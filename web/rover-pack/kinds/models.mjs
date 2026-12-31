@@ -64,12 +64,45 @@ export function models(game) {
       return b.geometry()
     },
     /** One link of a belt, y outwards, z along the belt. */
-    link(detail, long) {
+    link(detail, long, tire = 'road') {
       const b = new game.Build(detail)
+      const { matt, grey, steel, amber } = t.INK
       b.region = 9
-      b.block(0, 0.001, 0, 0.074, 0.01, long * 1.08, t.INK.matt)
-      b.block(0, 0.0065, 0, 0.08, 0.006, long * 0.52, t.INK.grey)
-      if (detail) b.block(0, -0.006, 0, 0.014, 0.008, long * 0.4, t.INK.grey)
+      const wide = { tracks: 0.104, slick: 0.084, balloon: 0.088, spikes: 0.066 }[tire] ?? 0.074
+      b.block(0, 0.001, 0, wide, 0.01, long * 1.08, matt)
+      if (detail) b.block(0, -0.006, 0, 0.014, 0.008, long * 0.4, grey)
+      // The pad outside: every tire of the shop has one, and the hull of the belt stays.
+      const pad = (x, w, h, l, ink = grey, z = 0) =>
+        b.block(x, 0.004 + h / 2, z * long, w, h, long * l, ink)
+      const pair = (x, ...rest) => {
+        pad(-x, ...rest)
+        pad(x, ...rest)
+      }
+      const pins = (list, h) => list.forEach(([x, z]) => pad(x, 0.0038, h, 0.17, steel, z))
+      if (tire === 'mud') pair(0.021, 0.036, 0.0105, 0.36)
+      else if (tire === 'rain') {
+        pair(0.026, 0.02, 0.006, 0.8)
+        pad(0, 0.02, 0.006, 0.8)
+      } else if (tire === 'studs') {
+        pad(0, 0.078, 0.006, 0.56)
+        pins([[-0.026, 0], [0, 0], [0.026, 0]], 0.0085) // prettier-ignore
+      } else if (tire === 'cobble') pair(0.02, 0.035, 0.0065, 0.86)
+      else if (tire === 'terrain') {
+        pad(0, 0.03, 0.008, 0.6)
+        pair(0.031, 0.018, 0.008, 0.6)
+      } else if (tire === 'tracks') pad(0, 0.112, 0.008, 0.4)
+      else if (tire === 'winter') {
+        for (const z of [-0.26, 0.02, 0.3]) pad(0, 0.078, 0.006, 0.18, grey, z)
+        pins([[-0.03, 0.02], [0.03, 0.02]], 0.008) // prettier-ignore
+      } else if (tire === 'slick') {
+        pad(0, 0.084, 0.0035, 1.06)
+        pair(0.0415, 0.003, 0.0042, 1.06, amber)
+      } else if (tire === 'balloon') pad(0, 0.09, 0.0095, 0.92)
+      else if (tire === 'paddle') pad(0, 0.08, 0.013, 0.16)
+      else if (tire === 'spikes') {
+        pad(0, 0.066, 0.004, 0.4)
+        pins([[-0.024, -0.1], [0, 0.1], [0.024, -0.1]], 0.0135) // prettier-ignore
+      } else pad(0, 0.08, 0.0055, 0.52)
       return b.geometry()
     },
     /** A leg in the frame of the game. */

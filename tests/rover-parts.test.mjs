@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { models, bounds, running } from '../web/rover-pack/parts/kit.mjs'
 import { COURIER, places } from '../web/rover-pack/parts/mounts.mjs'
-import { plateMoves } from '../web/rover-pack/parts/engines.mjs'
+import { plan } from '../web/rover-pack/parts/plan.mjs'
 import * as types from '../web/rover-pack/types.mjs'
 import { parts } from '../web/rover-pack/parts.mjs'
 import { Data, Paint, T } from './rover-parts-scene.mjs'
+import { burnt, space } from './rover-parts-space.mjs'
 
 const TIRES = 'road mud rain studs cobble terrain tracks winter slick balloon paddle spikes'.split(
   ' ',
@@ -169,7 +170,7 @@ test('the brake light and the plate can be seen from behind', () => {
       const over = hidden(m, strip, eye)
       assert.ok(over.size <= 1, `${name(b, mounts)}: ${[...over.values()]} over the brake light`)
       if (mounts.id !== 'courier') continue
-      const at = p.onLid(plateMoves(b) ? mounts.lid.z1 - 0.026 : 0.031)
+      const at = p.onLid(plan(b, p).plate ?? 0.031)
       const plate = [-0.04, 0, 0.04].flatMap(x =>
         [0.02, 0.045].map(y => [x, at.y + y, at.z + 0.012]),
       )
@@ -177,6 +178,87 @@ test('the brake light and the plate can be seen from behind', () => {
       assert.ok(gone.size <= 1, `${name(b, mounts)}: ${[...gone.values()]} over the number`)
     }
   }
+})
+
+// Every level of a line together with every level of the others.
+function* pairs() {
+  const list = [
+    ...ENGINES.flatMap(engine => [0, 1, 2, 3].map(stage => ({ engine, stage }))),
+    ...Object.entries(LEVELS).flatMap(([line, top]) =>
+      Array.from({ length: top }, (_, k) => ({ [line]: k + 1 })),
+    ),
+  ]
+  for (const [k, a] of list.entries())
+    for (const b of list.slice(k)) {
+      if (Object.keys(a)[0] === Object.keys(b)[0] && a !== b) continue
+      const both = { ...bare, ...a, ...b }
+      if ((both.tank || both.intake) && !both.turbine) both.turbine = 1
+      yield both
+    }
+}
+// What is bolted to what, or lies on it, and how many cubes of 5 mm they may share.
+// Anything else may only touch.
+const TOUCH = 75
+const ON = [
+  [/ × carbon-lid$/, Infinity], // everything stands on it
+  [/ × rails$/, 260],
+  [/ × corner$/, 130],
+  [/ × panel$/, 900],
+  [/ × blower$/, 1700], // it sits on the engine
+  [/^(engine|motor|motor-front|motor-back) × scoop$/, 170],
+  [/^saddle × skirt$/, 999],
+  [/^duct × armour-nose$/, 240],
+  [/^canard × armour-nose$/, 90],
+  [/^pod × armour-tail$/, 130],
+  [/^saddle × armour-tail$/, 80],
+]
+test('no two upgrades stand in each other, whatever they are combined with', () => {
+  for (const mounts of bodies) {
+    const shared = space()
+    const bad = new Map()
+    const see = b => {
+      for (const [pair, n] of shared(models(b, 1, types.mounts({ kind: mounts.id, build: b })))) {
+        const most = ON.find(([about]) => about.test(pair))?.[1] ?? TOUCH
+        if (n > most && !(bad.get(pair)?.n > n)) bad.set(pair, { n, build: name(b, mounts) })
+      }
+    }
+    // All pairs on the rover of every new player and on the shortest lids.
+    if (['courier', 'rookie', 'goose'].includes(mounts.id)) for (const b of pairs()) see(b)
+    for (const engine of ENGINES)
+      for (let stage = 0; stage < 4; stage++) see({ ...full(engine), stage })
+    assert.deepEqual([...bad], [], mounts.id)
+  }
+})
+
+test('nothing hangs in front of a turbine or of an exhaust pipe', () => {
+  for (const mounts of bodies)
+    for (const engine of ENGINES)
+      for (let stage = 0; stage < 4; stage++)
+        for (const more of [{}, { wing: 4 }, { tank: 4, wing: 3 }, { intake: 3 }, full(engine)]) {
+          const b = { ...bare, turbine: 5, ...more, engine, stage }
+          assert.deepEqual(burnt(models(b, 1, mounts)), [], name(b, mounts))
+        }
+})
+
+test('bigger wheels and longer springs turn free under every body kit', () => {
+  for (const { id } of bodies)
+    for (const [wheels, springs] of [
+      [4, 0],
+      [0, 4],
+      [4, 4],
+    ])
+      for (const kit of [1, 2, 3, 4]) {
+        const b = { ...full('diesel'), kit, wheels, springs }
+        const { wheel, axles } = types.mounts({ kind: id, build: b })
+        const m = models(b, 1, types.mounts({ kind: id, build: b }))
+        for (const p of m.body.parts)
+          for (let k = p.first; k < p.last; k++) {
+            const [x, y, z] = m.body.p.slice(k * 3, k * 3 + 3)
+            const inside = Math.abs(Math.abs(x) - wheel.x) < wheel.w + 0.002
+            const off = Math.min(...axles.map(a => Math.hypot(y - wheel.y, z - a)))
+            assert.ok(!inside || off > wheel.r + 0.001, `${p.name} in a wheel: ${name(b, { id })}`)
+          }
+      }
 })
 
 test('a full rover stays within its budget', () => {

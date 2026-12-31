@@ -88,13 +88,14 @@ export function wings(body, lid, build, accent) {
   if (!n) return
   const own = { line: 'wing', where: 'top' }
   const f = lid
-  const { lid: l, roof, hull, wheel, mast } = f.places
+  const { lid: l, roof, hull, wheel } = f.places
+  const how = f.plan
   if (n === 1) {
     f.part('lip', { ...own, title: 'Spoiler lip', mass: 0.4, breaks: 5 }, () =>
       f.onLid(
         l.z1 - 0.022,
         () => {
-          const w = (l.w * 1.84) / roof
+          const w = (how.lip * 2) / roof
           const side = [
             [-0.03, -0.004],
             [0.022, -0.012],
@@ -118,16 +119,17 @@ export function wings(body, lid, build, accent) {
     )
     return
   }
-  const width = n === 2 ? hull.w * 2 : n === 3 ? hull.w * 2 + 0.09 : (wheel.x + wheel.w) * 2 + 0.05
-  const chord = [0, 0, 0.082, 0.095, 0.118][n] * roof
+  const { chord, wingZ: zBack, pole } = how
+  let width = n === 2 ? hull.w * 2 : n === 3 ? hull.w * 2 + 0.09 : (wheel.x + wheel.w) * 2 + 0.05
+  // The mast of a pennant at the tail stands beside the wing, not in it.
+  if (pole && pole.z > zBack - chord * 0.7 - 0.03) width = Math.min(width, (pole.x - 0.02) * 2)
   const h = [0, 0, 0.112, 0.128, 0.148][n] * roof
-  // Some kinds have something tall behind the lid: the wing stays in front of it.
-  const wall = mast.r && mast.z > l.z1 ? mast.z - mast.r - 0.012 : 9
-  const zBack = Math.min(l.z1 - 0.03, wall - chord * (n > 2 ? 1.04 : 0.72))
   f.part('wing', { ...own, title: 'Wing', mass: [0, 0, 1.1, 1.6, 2.2][n], breaks: 4.5 }, () => {
     const p = f.places.onLid(zBack)
     f.at(0, p.y, p.z, 0, 0, 0, () => {
-      const x = Math.min(0.128 * roof, l.w * 0.68)
+      // Its feet stand beside the number plate, in front of nothing.
+      const x = how.foot
+      const slim = x < 0.1 ? 0.75 : 1
       const nose = -chord * 0.35
       if (n < 4)
         f.both(s => {
@@ -139,7 +141,7 @@ export function wings(body, lid, build, accent) {
             0.034,
             ALLOY,
           )
-          f.box(s * x, 0.002, -0.012, 0.026, 0.006, 0.052, BLACK, 0.002)
+          f.box(s * x, 0.002, -0.012, 0.026 * slim, 0.006, 0.052 * slim, BLACK, 0.002)
           f.both(k =>
             f.at(s * x, 0.004, -0.012 + k * 0.019, 0, 0, 0, () =>
               f.drum(0.002, 0.0032, 0.004, STEEL, 6),
@@ -151,9 +153,9 @@ export function wings(body, lid, build, accent) {
         f.both(s => {
           f.hose(
             [
-              [s * x, -0.004, -0.045],
-              [s * x, h * 0.55, -0.07],
-              [s * x, h * 1.12, -0.05],
+              [s * x, -0.004, -0.012 * slim],
+              [s * x, h * 0.55, -0.052],
+              [s * x, h * 1.12, -0.056],
               [s * x, h * 1.3, nose + chord * 0.12],
               [s * x, h * 1.12, nose + chord * 0.42],
             ],
@@ -162,7 +164,7 @@ export function wings(body, lid, build, accent) {
             8,
             6,
           )
-          f.box(s * x, 0.002, -0.045, 0.034, 0.007, 0.05, BLACK, 0.002)
+          f.box(s * x, 0.002, -0.012 * slim, 0.03 * slim, 0.007, 0.046, BLACK, 0.002)
           f.box(s * x, h * 1.07, nose + chord * 0.42, 0.016, 0.014, 0.034, ALLOY, 0.003)
         })
       f.at(0, h, nose, 0, 0, 0, () => {
@@ -205,12 +207,17 @@ export function wings(body, lid, build, accent) {
       s < 0 ? 'canard-left' : 'canard-right',
       { ...own, title: 'Nose wing', mass: 0.3, breaks: 4, where: 'front' },
       () => {
-        const low = Math.max(hull.y0 + 0.1, body.places.arch.y + 0.045)
+        const low = Math.max(
+          hull.y0 + 0.1,
+          body.places.arch.y + 0.045,
+          how.hump && how.hump + 0.028,
+        )
+        const plated = how.armour ? 0.012 : 0
         for (const [y, w, c] of [
           [low, 0.082, 0.085],
           [low + 0.065, 0.062, 0.066],
         ])
-          body.at(s * (hull.w - 0.012), y, hull.z0 + 0.03, 0.28, 0, s * 0.12, () => {
+          body.at(s * (hull.w - 0.012 + plated), y, hull.z0 + 0.03, 0.28, 0, s * 0.12, () => {
             const o = [
               [0, 0],
               [s * w * 0.9, c * 0.45],
@@ -232,13 +239,16 @@ export function bodykit(f, build, accent) {
   if (!n) return
   const own = { line: 'kit' }
   const { hull, nose, rear, wheel, axles, arch, number, floor, lamps, front, inner } = f.places
+  const { cooler, crowd, belts, ram } = f.plan
+  // Under four big turbines there is less room.
+  const under = crowd ? tailBottom(f.places, build.turbine) : 9
   const tube = n >= 4 ? BLACK : STEEL
   // Bull bar: two rails and four posts. It stays below the lamps.
   f.part(
     'bumper-front',
     { ...own, where: 'front', title: 'Bull bar', mass: 1.6, breaks: 7 },
     () => {
-      const z = Math.min(nose.z - 0.034, front - 0.026)
+      const z = Math.min(nose.z - 0.034, front - 0.026) - (cooler ? 0.014 : 0)
       // The ends go to the body, or stop in front of the wheels.
       const end = Math.min(nose.z + 0.01, front - 0.012)
       const low = nose.y0 - 0.012
@@ -290,7 +300,7 @@ export function bodykit(f, build, accent) {
     'bumper-back',
     { ...own, where: 'back', title: 'Back bumper', mass: 1.3, breaks: 7 },
     () => {
-      const y = Math.max(floor + 0.035, rear.y0 - 0.032)
+      const y = Math.min(under - 0.016, Math.max(floor + 0.035, rear.y0 - 0.032))
       const z = rear.z + 0.03
       const w = Math.min(rear.w + 0.02, inner - 0.012)
       f.hose(
@@ -323,7 +333,7 @@ export function bodykit(f, build, accent) {
       f.part(
         'skirt-' + side(s),
         { ...own, where: side(s), title: 'Side skirt', mass: 0.9, breaks: 5 },
-        () => skirt(f, s, wide, accent),
+        () => skirt(f, s, wide, accent, belts),
       ),
     )
   if (wide) {
@@ -382,7 +392,7 @@ export function bodykit(f, build, accent) {
       { ...own, where: 'front', title: 'Nose plate', mass: 0.8, breaks: 6 },
       () => {
         const y0 = Math.max(hull.y0 + 0.07, arch.y + 0.004)
-        const y1 = hull.y1 + 0.01
+        const y1 = hull.y1 + (ram ? -0.022 : 0.01)
         const mid = y0 + (y1 - y0) * 0.55
         const z = hull.z0
         const x = s * hull.w
@@ -449,7 +459,7 @@ export function bodykit(f, build, accent) {
     const w = Math.min(rear.w, wheel.x - wheel.w - 0.012)
     const y = Math.max(0.07, floor - 0.02)
     const z = rear.z
-    const top = Math.max(y + 0.05, rear.y0 - 0.052)
+    const top = Math.max(y + 0.02, Math.min(Math.max(y + 0.05, rear.y0 - 0.052), under - 0.034))
     // It rises to the back.
     const q = [
       [-w, y, z - 0.1],
@@ -502,7 +512,7 @@ function shield(f, list, s, m, accent) {
     }
 }
 // A sharp step along the side. Between the wheels it reaches down.
-function skirt(f, s, wide, accent) {
+function skirt(f, s, wide, accent, belts) {
   const { hull, axles, wheel, arch, floor } = f.places
   const x = s * (hull.w - 0.004)
   const y = arch.y + 0.002
@@ -528,6 +538,23 @@ function skirt(f, s, wide, accent) {
       ),
     )
   }
+  // Belts run where the wedges between the wheels would hang.
+  if (belts) {
+    if (wide) {
+      const [z0, z1] = [axles[0] - 0.02, axles.at(-1) + 0.02]
+      f.box(
+        x + out * 0.4,
+        y + 0.004,
+        (z0 + z1) / 2,
+        Math.abs(out) * 0.8,
+        0.008,
+        z1 - z0,
+        CARBON,
+        0.002,
+      )
+    }
+    return
+  }
   for (let k = 0; k + 1 < axles.length; k++) {
     const gap = axles[k + 1] - axles[k]
     const z = (axles[k] + axles[k + 1]) / 2
@@ -535,34 +562,32 @@ function skirt(f, s, wide, accent) {
     const low = Math.max(0.075, floor - 0.016)
     const e = x + out * (wide ? 1.35 : 1)
     const half = gap / 2 - (wheel.r + 0.004)
-    // A wedge that points down between two wheels.
-    const top = [
-      [e, y, z - w],
-      [e, y, z + w],
-    ]
-    const bottom = [
-      [e + s * 0.004, low, z + Math.max(0.012, half * 0.75)],
-      [e + s * 0.004, low, z - Math.max(0.012, half * 0.75)],
-    ]
-    const mid = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
-    const waist = [
-      [mid(top[1], bottom[0], 0.62)[0], wheel.y + 0.02, z + half],
-      [mid(top[0], bottom[1], 0.62)[0], wheel.y + 0.02, z - half],
-    ]
-    const outline = [top[0], top[1], waist[0], bottom[0], bottom[1], waist[1]]
-    f.face(s > 0 ? [...outline].reverse() : outline, CARBON)
-    const inner = outline.map(p => [p[0] - s * 0.006, p[1], p[2]])
-    f.face(s > 0 ? inner : [...inner].reverse(), BLACK)
-    for (let q = 0; q < outline.length; q++) {
-      const r = (q + 1) % outline.length
-      const quad = [outline[q], inner[q], inner[r], outline[r]]
-      f.face(s > 0 ? quad : [...quad].reverse(), q === 3 ? accent : CARBON)
+    // Wheels that almost touch leave no room for a wedge.
+    if (half < 0.008) continue
+    // A wedge that points down between two wheels and follows both of them.
+    const reach = wheel.r + 0.008
+    const rows = []
+    for (let k = 0; k <= 5; k++) {
+      const h = y + ((low - y) * k) / 5
+      const room = gap / 2 - Math.sqrt(Math.max(0, reach ** 2 - (h - wheel.y) ** 2))
+      const wish = k === 5 ? Math.max(0.012, half * 0.75) : w
+      rows.push([e + (s * 0.004 * k) / 5, h, Math.max(0.004, Math.min(wish, room))])
     }
+    const face = (list, look) => f.face(s > 0 ? list : [...list].reverse(), look)
+    const at = ([px, py, pw], end, deep) => [px - (deep ? s * 0.006 : 0), py, z + end * pw]
+    for (let k = 0; k < 5; k++) {
+      const [p, q] = [rows[k], rows[k + 1]]
+      face([at(p, 1), at(p, -1), at(q, -1), at(q, 1)].reverse(), CARBON)
+      face([at(p, 1, 1), at(p, -1, 1), at(q, -1, 1), at(q, 1, 1)], BLACK)
+      face([at(p, 1), at(q, 1), at(q, 1, 1), at(p, 1, 1)].reverse(), CARBON)
+      face([at(p, -1), at(q, -1), at(q, -1, 1), at(p, -1, 1)], CARBON)
+    }
+    face([at(rows[5], 1), at(rows[5], -1), at(rows[5], -1, 1), at(rows[5], 1, 1)].reverse(), accent)
     // Two stays to the body.
     for (const dz of [-0.012, 0.012])
       f.rod(
-        [e - s * 0.004, wheel.y + 0.03, z + dz],
-        [s * (hull.w - 0.07), wheel.y + 0.085, z + dz],
+        [e - s * 0.004, Math.max(wheel.y + 0.03, y - 0.12), z + dz],
+        [s * (hull.w - 0.07), Math.max(wheel.y + 0.085, y - 0.065), z + dz],
         0.0032,
         STEEL,
         5,
@@ -572,25 +597,25 @@ function skirt(f, s, wide, accent) {
 }
 /** A wide arch over one wheel, bolted on. */
 function flare(f, s, z, accent) {
-  const { hull, wheel, axles } = f.places
-  const gap = axles.length > 1 ? Math.min(...axles.slice(1).map((v, k) => v - axles[k])) : 1
-  const r0 = Math.min(wheel.r + 0.036, gap / 2 - 0.002)
+  const { hull, wheel } = f.places
+  const { r: r0, y: cy } = f.plan.flare
   const n = [6, 9, 15, 20][f.detail]
   const x0 = s * (hull.w - 0.028)
   const x1 = s * (wheel.x + wheel.w + 0.026)
-  const cy = wheel.y + 0.022
   const from = -1.22
   const to = 1.22
-  // Across: a flat top, a round shoulder and a lip that turns in.
+  // Across: a flat top, a round shoulder and a lip that turns in, as far as a big
+  // wheel leaves room for it.
+  const deep = Math.max(0.004, Math.min(0.02, r0 + 0.34 * (cy - wheel.y) - wheel.r - 0.005))
   const rows = [
     [x0, 0.004],
     [x0 + (x1 - x0) * 0.62, 0.006],
     [x0 + (x1 - x0) * 0.9, 0.001],
-    [x1, -0.006],
-    [x1 + s * 0.0012, -0.0098],
-    [x1 + s * 0.0012, -0.02],
-    [x1 - s * 0.007, -0.02],
-    [x1 - s * 0.008, -0.01],
+    [x1, -0.3 * deep],
+    [x1 + s * 0.0012, -0.49 * deep],
+    [x1 + s * 0.0012, -deep],
+    [x1 - s * 0.007, -deep],
+    [x1 - s * 0.008, -0.5 * deep],
     [x0, -0.004],
   ]
   const point = (k, q) => {
@@ -641,19 +666,26 @@ function flare(f, s, z, accent) {
     }
 }
 
+/** The lowest point of the four turbines at the tail. */
+function tailBottom({ middle, back }, level) {
+  return middle + (level > 4 ? -0.169 : -0.156) * back
+}
+
 // ---- the light frame ----
-export function frames(body, lid, build, { rack = false } = {}) {
+export function frames(body, lid, build) {
   const n = build.frame
   if (!n) return
   const own = { line: 'frame', where: 'top' }
   const f = lid
   const { lid: l, roof, free } = f.places
+  const how = f.plan
   const z0 = Math.max(l.z0 + 0.012, free)
-  const z1 = l.z1 - 0.014
+  // They end in front of a lip.
+  const z1 = l.z1 - (build.wing === 1 ? 0.062 : 0.014)
   const long = z1 - z0
   const w = l.w - 0.006
   const metal = n >= 2 ? ALLOY : DARK
-  if (n < 3 || !rack)
+  if (n < 3 || how.count < 3 || !how.beside)
     f.part(
       'rails',
       { ...own, title: n >= 2 ? 'Alloy edges' : 'Drilled rails', mass: 0.6, breaks: 8 },
@@ -682,11 +714,12 @@ export function frames(body, lid, build, { rack = false } = {}) {
               })
           })
           if (n >= 2)
-            for (const z of [z0, z1]) f.box(0, y + 0.002, z, w * 2, 0.007, 0.016, metal, 0.001)
+            for (const z of how.block && how.engine < z0 + 0.15 * roof ? [z1] : [z0, z1])
+              f.box(0, y + 0.002, z, w * 2, 0.007, 0.016, metal, 0.001)
         }),
     )
-  if (n >= 2)
-    // Corners of raw aluminium at the tail.
+  if (n >= 2 && !how.armour)
+    // Corners of raw aluminium at the tail. Armour covers them.
     body.both(s =>
       body.part(
         s < 0 ? 'corner-left' : 'corner-right',
@@ -773,8 +806,10 @@ export function frames(body, lid, build, { rack = false } = {}) {
           // A dagger of carbon under the number.
           const p = body.places
           const x = s * (p.hull.w + 0.0015)
-          const [y0, y1] = [p.arch.y + 0.008, p.number.y0 + 0.03]
-          const [a, b] = [p.hull.z0 + (p.hull.z1 - p.hull.z0) * 0.32, p.hull.z1 - 0.03]
+          const lift = how.arches ? 0.03 : 0
+          const [y0, y1] = [p.arch.y + 0.008 + lift, p.number.y0 + 0.03 + lift]
+          const a = p.hull.z0 + (p.hull.z1 - p.hull.z0) * 0.32
+          const b = p.hull.z1 - (how.pods ? 0.19 : how.armour ? 0.09 : 0.03)
           const q = [
             [x, y0, a],
             [x, y1, a + 0.04],
@@ -793,36 +828,97 @@ export function frames(body, lid, build, { rack = false } = {}) {
         return [x, p.y + h, p.z]
       }
       const r = 0.0066 * roof
-      const [a, b] = [z0 + 0.012, z1 - 0.07 * roof]
+      // Its feet stand on the shoulders of the lid, outside of everything else. The back
+      // hoop stays in front of a wing and behind a blower.
+      const a = z0 + 0.008
+      const tall = !!how.block || how.blown
+      const b = Math.max(
+        a + 0.12,
+        Math.min(z1 - 0.07 * roof, how.wingNose - 0.018),
+        tall ? how.engine + (how.blown && !how.block ? 0.106 : 0.13) * roof : -9,
+      )
       const mid = (a + b) / 2
-      const x = l.w - 0.004
+      const x = how.cage
       const h = 0.128 * roof
+      const back = tall ? 0 : -0.03
+      const foot = x > l.w + 0.01 ? -0.014 : -0.004
+      // The wing needs the room above the back hoop, a long engine that before the front one.
+      const wing = [9, 9, 0.112, 0.128, 0.148][build.wing] * roof
+      const high = b > how.wingNose - 0.018 ? Math.min(h * 1.2, wing - 0.048 * roof) : h * 1.2
+      const open = tall && how.engine - (how.blown ? 0.165 : 0.142) * roof < a
+      const side = open && how.beside ? 0.94 : 0.8
+      // Bottles lie right beside the diagonals.
+      const lean = how.beside ? 0.95 : 0.86
       const hoop = (z, top, lean) =>
         f.hose(
           [
-            at(-x, z, -0.004),
+            at(-x, z, foot),
             at(-x * 0.97, z + lean * 0.4, top * 0.5),
             at(-x * 0.86, z + lean * 0.9, top * 0.93),
             at(-x * 0.66, z + lean, top),
             at(x * 0.66, z + lean, top),
             at(x * 0.86, z + lean * 0.9, top * 0.93),
             at(x * 0.97, z + lean * 0.4, top * 0.5),
-            at(x, z, -0.004),
+            at(x, z, foot),
           ],
           r,
           DARK,
           8,
           4,
         )
-      hoop(a, h, 0.02)
-      hoop(b, h * 1.2, -0.03)
+      if (open)
+        f.both(s =>
+          f.hose(
+            [
+              at(s * x, a, foot),
+              at(s * x * 0.96, a, h * 0.5),
+              at(s * x * Math.max(0.88, side), a + 0.006, h * 0.86),
+              at(s * x * side, a + 0.022, h * 0.98),
+            ],
+            r,
+            DARK,
+            8,
+            4,
+          ),
+        )
+      else hoop(a, h, tall ? 0.004 : 0.02)
+      hoop(b, high, back)
       f.both(s => {
-        f.rod(at(s * x * 0.72, a + 0.02, h), at(s * x * 0.72, b - 0.03, h * 1.2), r, DARK, 8)
-        f.rod(at(s * x, mid, 0), at(s * x * 0.86, a + 0.02, h * 0.92), r * 0.8, DARK, 7)
-        f.rod(at(s * x, mid, 0), at(s * x * 0.86, b - 0.03, h * 1.1), r * 0.8, DARK, 7)
-        f.rod(at(s * x * 0.86, b - 0.03, h * 1.12), at(s * x * 0.94, z1, 0.002), r * 0.8, DARK, 7)
+        f.rod(
+          at(s * x * side, a + 0.02, h * 0.98),
+          at(s * x * 0.8, b + back, high * 0.98),
+          r,
+          DARK,
+          8,
+        )
+        f.rod(
+          at(s * x, mid, foot),
+          at(s * x * lean, a + 0.02, h * (how.beside ? 0.7 : 0.92)),
+          r * 0.8,
+          DARK,
+          7,
+        )
+        f.rod(
+          at(s * x, mid, foot),
+          at(s * x * lean, b + back, high * (how.beside ? 0.7 : 0.92)),
+          r * 0.8,
+          DARK,
+          7,
+        )
+        if (z1 - 0.03 > b)
+          f.rod(
+            at(
+              s * x * (how.wingNose < 9 ? 0.94 : 0.88),
+              b + back * (how.wingNose < 9 ? 0.6 : 1),
+              high * (how.wingNose < 9 ? 0.6 : 0.87),
+            ),
+            at(s * x, z1, foot),
+            r * 0.8,
+            DARK,
+            7,
+          )
         for (const z of [a, b, mid]) {
-          const p = at(s * x, z, 0.003)
+          const p = at(s * x, z, foot + 0.006)
           f.box(...p, 0.026, 0.006, 0.026, STEEL, 0.002)
         }
       })

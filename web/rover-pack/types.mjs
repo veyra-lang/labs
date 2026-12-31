@@ -179,7 +179,13 @@ export function types(host, pack) {
     const { track, axles } = MOUNTS[kind]
     const line = pieces(track)
     const pitch = line.at(-1).end / LINKS
-    const mesh = new T.Instanced(make.link(detail, pitch), material, 2 * LINKS)
+    const pads = l => make.link(detail, pitch, l?.build?.tire)
+    const mesh = new T.Instanced(pads(root.userData.loadout), material, 2 * LINKS)
+    // Other tires from the shop are other pads on this belt.
+    root.userData.pads = loadout => {
+      mesh.geometry.dispose()
+      mesh.geometry = pads(loadout)
+    }
     mesh.name = 'Packed rubber of two tracks'
     mesh.castShadow = mesh.receiveShadow = true
     root.add(mesh)

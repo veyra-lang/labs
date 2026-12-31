@@ -7,6 +7,8 @@ import {
   CARBON,
   CHROME,
   DARK,
+  IRON,
+  ORANGE,
   GOLD,
   RED,
   RUBBER,
@@ -15,7 +17,7 @@ import {
   WHITE,
 } from './metal.mjs'
 import { stuff } from './forge.mjs'
-import { plateMoves, scoopTop } from './engines.mjs'
+import { scoopTop } from './engines.mjs'
 
 const BACK = Math.PI / 2
 const BLUE = stuff('#1457c8', 0.3, 0.45)
@@ -58,13 +60,12 @@ const own = { line: 'tank', where: 'top' }
 export function tanks(body, lid, build) {
   const n = build.tank
   if (!n || !build.turbine) return
-  const { lid: l, roof, hull } = lid.places
+  const { roof } = lid.places
   // Bottles lie across the back of the lid, in front of the number plate. Beside
-  // a big engine they lie along both sides.
-  const engine = build.engine !== 'electric' || build.stage >= 3 || build.intake >= 4
-  const z = l.z1 - (plateMoves(build) ? 0.084 : 0.072) * roof
-  if (n < 4 && !(engine && n > 1)) {
-    const list = n === 1 ? [0] : plateMoves(build) ? [-0.054, 0] : [-0.03, 0.024]
+  // an engine they lie along the sides.
+  if (!lid.plan.beside) {
+    const z = lid.plan.across
+    const list = n === 1 ? [0] : [-0.053, 0]
     list.forEach((dz, k) =>
       lid.part('bottle-' + (k + 1), { ...own, title: 'Fuel bottle', mass: 1.1, breaks: 5 }, () =>
         lid.onLid(
@@ -83,8 +84,8 @@ export function tanks(body, lid, build) {
               [
                 [long / 2 + 0.008, r + 0.004, 0],
                 [long / 2 + 0.022, r + 0.008, 0.012],
-                [long / 2 + 0.018, r - 0.006, 0.04 - dz],
-                [0.12, -0.004, 0.07 - dz],
+                [long / 2 + 0.017, r - 0.008, 0.026 - dz],
+                [long / 2 + 0.002, -0.004, 0.034 - dz],
               ],
               0.0046,
               BRAID,
@@ -97,21 +98,23 @@ export function tanks(body, lid, build) {
       ),
     )
   } else
-    lid.both(s =>
+    lid.both(s => {
+      // A single bottle lies on the left.
+      if (n === 1 && s > 0) return
       lid.part(
         (n < 4 ? 'bottle-' : 'rack-') + (s < 0 ? 'left' : 'right'),
         n < 4
           ? { ...own, title: 'Fuel bottle', mass: 1.2, breaks: 5 }
           : { ...own, title: 'Pressure rack', mass: 2.4, breaks: 6 },
         () => rack(lid, s, n < 4 ? 1 : 3),
-      ),
-    )
+      )
+    })
   if (n >= 3)
     body.both(s =>
       body.part(
         s < 0 ? 'saddle-left' : 'saddle-right',
         { ...own, title: 'Saddle tank', mass: 1.8, breaks: 5, where: s < 0 ? 'left' : 'right' },
-        () => saddle(body, s, hull),
+        () => saddle(body, s),
       ),
     )
 }
@@ -123,7 +126,7 @@ function rack(f, s, count) {
   f.onLid(
     l.z1 - 0.036 - (long / 2) * roof,
     () => {
-      const x = Math.min(0.163, (l.w - 0.03) / roof)
+      const x = f.plan.rack / roof
       const r = count > 1 ? 0.0215 : 0.0245
       const spots =
         count > 1
@@ -178,15 +181,23 @@ function rack(f, s, count) {
   )
   // A braided hose over the tail, beside the brake light, to the turbines.
   const { brake, rear, tail } = f.places
-  const out = s * (brake.w + 0.009)
+  const out = s * Math.max(brake.w + 0.012, Math.min(rear.w, l.w) - 0.03)
   f.hose(
     [
       ...from,
       [out, f.places.edge + 0.012, l.z1 - 0.002],
       [out, brake.y1 - 0.004, tail(brake.y1) + 0.012],
-      [out, brake.y0 - 0.02, rear.z + 0.013],
-      [s * rear.w * 0.7, rear.y1 - 0.045, rear.z + 0.016],
-      [s * rear.w * 0.6, rear.y1 - 0.07, rear.z + 0.002],
+      // Fat pipes of air come around the corner: then the hose goes in above them.
+      ...(f.plan.ram
+        ? [
+            [out, brake.y0 + 0.012, rear.z + 0.012],
+            [out - s * 0.002, brake.y0 - 0.006, rear.z - 0.004],
+          ]
+        : [
+            [out, brake.y0 - 0.02, rear.z + 0.013],
+            [s * rear.w * 0.7, rear.y1 - 0.045, rear.z + 0.016],
+            [s * rear.w * 0.6, rear.y1 - 0.07, rear.z + 0.002],
+          ]),
     ],
     0.0048,
     BRAID,
@@ -195,13 +206,26 @@ function rack(f, s, count) {
   )
 }
 // A long tank along the side, over the wheels and under the number.
-function saddle(f, s, hull) {
-  const { arch, number } = f.places
+function saddle(f, s) {
+  const { arch, number, hull, back } = f.places
+  const { skirts, arches, pods, ducts, canards, armour, hump, pod } = f.plan
   const r = 0.0275
-  const y = Math.max(arch.y + r * 0.5, Math.min(number.y0 + 0.004, arch.y + r + 0.01))
-  const x = s * (hull.w + r * 0.9)
-  const z0 = hull.z0 + (hull.z1 - hull.z0) * 0.26
-  const z1 = hull.z1 - 0.045
+  // On a skirt or on wide arches it lies on top of them.
+  const y = Math.max(
+    arch.y + r * 0.5,
+    Math.min(number.y0 + 0.004, arch.y + r + 0.01),
+    skirts ? arch.y + 0.0145 + r : 0,
+    arches ? hump + r : 0,
+  )
+  const x = s * (hull.w + r + 0.001)
+  // Behind the ducts and in front of the pods.
+  const start = Math.max(
+    ducts ? ductAt(f.places, canards).z + 0.075 : -9,
+    armour ? hull.z0 + 0.206 : -9,
+  )
+  const z0 = Math.max(hull.z0 + (hull.z1 - hull.z0) * 0.26, start)
+  const low = y + r > pod - 0.056 * back
+  const z1 = pods && low ? hull.z1 - 0.146 - 0.012 * back : hull.z1 - 0.045
   const long = z1 - z0
   f.at(x, y, z0, BACK, 0, 0, () => {
     f.lathe(
@@ -227,38 +251,68 @@ function saddle(f, s, hull) {
     f.drum(0.004, 0.013, 0.012, CHROME, 16, 0.002)
     f.box(0, 0.012, 0, 0.02, 0.004, 0.005, RED, 0.001)
   })
-  f.hose(
-    [
-      [x, y, z1 + 0.008],
-      [x - s * 0.004, y + 0.002, z1 + 0.03],
-      [s * (hull.w - 0.03), y + 0.012, hull.z1 + 0.012],
-      [s * 0.17, y + 0.03, hull.z1 + 0.012],
-    ],
-    0.0052,
-    BRAID,
-    7,
-    5,
-  )
+  if (pods && low)
+    // The pod stands right behind it and drinks from it.
+    f.hose(
+      [
+        [x, y, z1 + 0.008],
+        [x - s * 0.004, y + 0.006, z1 + 0.024],
+        [s * (hull.w - 0.006), y + 0.02, z1 + 0.028],
+      ],
+      0.0052,
+      BRAID,
+      7,
+      5,
+    )
+  else
+    f.hose(
+      [
+        [x, y, z1 + 0.008],
+        [x - s * 0.004, y + 0.002, z1 + 0.03],
+        [s * (hull.w - 0.03), y + 0.012, hull.z1 + 0.012],
+        [s * 0.17, y + 0.03, hull.z1 + 0.012],
+      ],
+      0.0052,
+      BRAID,
+      7,
+      5,
+    )
 }
 
 const air = { line: 'intake', where: 'top' }
-export function intakes(body, lid, build, engineTop) {
+export function intakes(body, lid, build) {
   const n = build.intake
   if (!n || !build.turbine) return
-  const { lid: l, roof, hull, free } = lid.places
-  // The scoop stands behind the mast, in front of everything else on the lid.
-  const room = free
+  const { roof, hull, free } = lid.places
+  const { engine, top, block, burns, perched } = lid.plan
+  const onTop = make => {
+    // Motors lean with the lid, engines stand level.
+    if (!burns) return lid.onLid(engine, () => lid.grown(0, top / roof, 0, 0.92, make), roof)
+    const at = lid.places.onLid(engine)
+    lid.grown(0, at.y + top, at.z, roof * 0.92, make)
+  }
+  // The scoop stands behind the mast, in front of everything else on the lid. Where
+  // the lid is too short for both, it stands on the engine.
   if (n < 4)
     lid.part('scoop', { ...air, title: 'Air scoop', mass: 0.7, breaks: 6 }, () =>
-      lid.onLid(room + 0.062 * roof, () => scoop(lid), roof),
+      perched
+        ? onTop(() => {
+            stand(lid, block)
+            lid.at(0, 0, block === 'motor' ? -0.045 : 0, 0, 0, 0, () =>
+              lid.grown(0, 0, 0, 0.82, () => scoop(lid)),
+            )
+          })
+        : lid.onLid(free + 0.062 * roof, () => scoop(lid), roof),
     )
   else
     lid.part('blower', { ...air, title: 'Blower', mass: 2.6, breaks: 8 }, () => {
-      const place = make =>
-        engineTop
-          ? lid.grown(0, engineTop.y, engineTop.z, engineTop.k, make)
-          : lid.onLid(l.z0 + (l.z1 - l.z0) * 0.55, make, roof)
-      place(() => blower(lid, engineTop ? 0.86 : 1))
+      const drive = burns ? { drop: top / (roof * 0.92) } : null
+      if (block)
+        onTop(() => {
+          stand(lid, block)
+          blower(lid, 0.86, drive)
+        })
+      else lid.onLid(engine, () => blower(lid, 1, drive), roof)
     })
   if (n >= 2)
     body.both(s =>
@@ -276,6 +330,14 @@ export function intakes(body, lid, build, engineTop) {
         () => ram(body, s),
       ),
     )
+}
+/** What carries a blower or a scoop above motors that are round. */
+function stand(f, block) {
+  if (block !== 'motor' && block !== 'motors') return
+  const tall = block === 'motor' ? 0.026 : 0.012
+  f.both(s =>
+    f.box(s * 0.052, -tall / 2, block === 'motor' ? -0.012 : 0, 0.02, tall, 0.13, IRON, 0.002),
+  )
 }
 // A low, smooth scoop that looks forward.
 function scoop(f) {
@@ -322,36 +384,43 @@ function scoop(f) {
         4,
       )
 }
+/** Where the side ducts sit: behind the small wings of the nose, if it has them. */
+function ductAt({ hull, axles }, canards) {
+  const z = Math.max(hull.z0 + 0.085, axles[0] - 0.02)
+  return { z: canards ? Math.max(z, hull.z0 + 0.2) : z }
+}
 // A flared box on the side of the nose with a mesh in its mouth.
 function duct(f, s, hull) {
-  const { arch, number, axles } = f.places
+  const { arch, number } = f.places
   const y0 = Math.max(arch.y + 0.03, hull.y0 + 0.1)
   const y1 = Math.max(y0 + 0.1, Math.min(number.y1 - 0.02, hull.y1 - 0.06))
   const h = y1 - y0
-  const z = Math.max(hull.z0 + 0.085, axles[0] - 0.02)
-  f.at(s * hull.w, (y0 + y1) / 2, z, 0, 0, 0, () => {
+  const { z } = ductAt(f.places, f.plan.canards)
+  // Over the armour it stands on the plate.
+  const skin = f.plan.armour && z < hull.z0 + 0.2 ? 0.013 : 0
+  f.at(s * (hull.w + skin), (y0 + y1) / 2, z, 0, 0, 0, () => {
     const out = s * 0.036
     const long = 0.105
     // The outer skin: open to the front, runs into the body at the back.
-    const skin = [
+    const sheet = [
       [out, h * 0.5, -long * 0.42],
       [out, -h * 0.5, -long * 0.55],
       [0, -h * 0.42, long * 0.5],
       [0, h * 0.42, long * 0.62],
     ]
     const back = p => [p[0] - s * 0.003, p[1], p[2]]
-    f.face(s > 0 ? skin : [...skin].reverse(), CARBON)
-    f.face((s > 0 ? [...skin].reverse() : skin).map(back), SOOT)
+    f.face(s > 0 ? sheet : [...sheet].reverse(), CARBON)
+    f.face((s > 0 ? [...sheet].reverse() : sheet).map(back), SOOT)
     for (const [a, b, up] of [
-      [skin[0], skin[3], 1],
-      [skin[1], skin[2], -1],
+      [sheet[0], sheet[3], 1],
+      [sheet[1], sheet[2], -1],
     ]) {
       const q = [a, b, [-s * 0.002, b[1], b[2]], [-s * 0.002, a[1], a[2]]]
       f.face(s * up > 0 ? [...q].reverse() : q, CARBON)
       f.face(s * up > 0 ? q : [...q].reverse(), SOOT)
     }
     f.tube(
-      [[0, h * 0.5, -long * 0.42], skin[0], skin[1], [0, -h * 0.5, -long * 0.55]],
+      [[0, h * 0.5, -long * 0.42], sheet[0], sheet[1], [0, -h * 0.5, -long * 0.55]],
       0.003,
       ALLOY,
       6,
@@ -367,10 +436,15 @@ function duct(f, s, hull) {
 function ram(f, s) {
   const { hull, rear, back } = f.places
   const r = 0.0275
-  const x = s * (hull.w + r * 0.72)
+  const { pole, battery, many, armour } = f.plan
+  // The mast of the pennant stands between the pipe and the body: then both pipes
+  // keep that distance, on brackets.
+  const y = hull.y1 + (battery ? 0.034 : 0.016)
+  const passes = pole && pole.y < y + r && pole.z > hull.z0 + 0.05 && pole.z < hull.z1
+  const off = passes ? Math.max(0, pole.x + 0.006 - hull.w) : 0
+  const x = s * (hull.w + Math.max(r * 0.72, off + r))
   // The mouth stands off the body, so that all of it is open.
-  const out = s * (hull.w + r * 1.3)
-  const y = hull.y1 + 0.016
+  const out = s * (hull.w + Math.max(r * 1.3, off + r))
   const z = hull.z0 + 0.03
   const lead = t => (t < 0.08 ? CHROME : t > 0.9 ? RUBBER : ALLOY)
   const tail = f.places.tail(y)
@@ -411,10 +485,19 @@ function ram(f, s) {
       [out, y, z + 0.06],
       [x, y, z + 0.2],
       [x, y - 0.002, hull.z1 - 0.2],
-      [x, y - 0.012, tail - 0.06],
-      [x - s * 0.006, y - 0.045, tail + 0.012],
-      [s * (rear.w + 0.004), rear.y1 - 0.05 * back, rear.z + 0.026],
-      [s * rear.w * 0.82, rear.y1 - 0.075 * back, rear.z + 0.004],
+      ...(many && rear.w < 0.19
+        ? // No room beside the big turbines: it goes in through the side.
+          [
+            [x, y - 0.004, tail - 0.12],
+            [x - s * 0.012, y - 0.022, tail - 0.075],
+            [s * (hull.w - 0.012), y - 0.04, tail - 0.052],
+          ]
+        : [
+            [x, y - 0.012, tail - 0.06],
+            [x - s * 0.006, y - 0.045, tail + 0.012 + (armour ? 0.012 : 0)],
+            [s * (rear.w + 0.004), rear.y1 - 0.05 * back, rear.z + 0.026 + (armour ? 0.01 : 0)],
+            [s * rear.w * 0.82, rear.y1 - 0.075 * back, rear.z + 0.004],
+          ]),
     ],
     r,
     lead,
@@ -423,9 +506,23 @@ function ram(f, s) {
   )
   for (const t of [0.3, 0.5, 0.7])
     f.at(x, y, z + (tail - z) * t, BACK, 0, 0, () => f.hoop(0, r * 1.09, 0.01, 0.003, BLACK, 18))
+  if (off > 0.004)
+    for (const t of [0.3, 0.5, 0.7])
+      f.box(
+        s * (hull.w + off / 2),
+        y - 0.012,
+        z + (tail - z) * t,
+        off + 0.01,
+        0.012,
+        0.012,
+        IRON,
+        0.002,
+      )
 }
 // The big one: a ribbed case, three butterflies in a scoop, and a belt that runs.
-function blower(f, tall) {
+// drive: how far below it the crank of an engine is. An electric rover has no crank,
+// so there a motor of its own turns the blower.
+function blower(f, tall, drive) {
   const h = 0.058 * tall
   f.box(0, 0.005, 0, 0.13, 0.012, 0.19, ALLOY, 0.003)
   // Case: round shoulders and ribs.
@@ -441,7 +538,8 @@ function blower(f, tall) {
       )
   })
   // The drive at the front.
-  const z = -0.106
+  const z = drive ? -0.148 : -0.106
+  const axis = 0.01 + h / 2
   f.box(0, 0.01 + h / 2, -0.09, 0.1, h * 1.1, 0.012, BLACK, 0.004)
   const pull = (x, y, r) =>
     f.at(x, y, z, BACK, 0, 0, () =>
@@ -453,13 +551,38 @@ function blower(f, tall) {
           )
       }),
     )
-  pull(0, 0.01 + h / 2, 0.024)
-  pull(0.02, -0.036, 0.018)
-  f.both(s =>
-    f.at((s > 0 ? 0.033 : -0.012) + 0.0, 0, z, 0, 0, s > 0 ? 0.13 : 0.32, () =>
-      f.box(0, -0.002, 0, 0.0028, 0.085, 0.018, RUBBER),
-    ),
-  )
+  if (!drive) {
+    f.at(0, axis, -0.118, BACK, 0, 0, () => {
+      f.drum(0, 0.026, 0.05, ORANGE, 20, 0.004)
+      for (const y of [-0.012, 0, 0.012]) f.hoop(y, 0.0275, 0.005, 0.003, DARK, 20)
+      f.drum(-0.028, 0.02, 0.008, DARK, 16, 0.002)
+    })
+    f.hose(
+      [
+        [0.024, axis - 0.004, -0.122],
+        [0.052, axis - 0.012, -0.118],
+        [0.074, 0.012, -0.1],
+        [0.078, 0.004, -0.07],
+      ],
+      0.0048,
+      ORANGE,
+      7,
+      4,
+    )
+    top()
+    return
+  }
+  // A snout carries the wheel to the front of the engine, the belt goes down to its crank.
+  f.at(0, axis, (z - 0.09) / 2, BACK, 0, 0, () => f.drum(0, 0.015, -0.09 - z, ALLOY, 16, 0.002))
+  const down = Math.min(-0.03, 0.012 - drive.drop)
+  pull(0, axis, 0.024)
+  pull(0, down, 0.019)
+  f.both(s => {
+    const long = Math.hypot(axis - down, 0.005)
+    f.at(s * 0.0232, (axis + down) / 2, z, 0, 0, -s * Math.atan2(0.005, axis - down), () =>
+      f.box(0, 0, 0, 0.0028, long, 0.018, RUBBER),
+    )
+  })
   // Teeth of the belt run over the wheel.
   f.at(0, 0.01 + h / 2, z, BACK, 0, 0, () =>
     f.spin('engine', 'y', () => {
@@ -470,9 +593,12 @@ function blower(f, tall) {
         )
     }),
   )
+  top()
   // Scoop with three butterflies that look forward.
-  f.at(0, 0.014 + h * 1.08, 0.006, 0, 0, 0, () => {
-    f.box(0, 0.004, 0, 0.085, 0.01, 0.13, ALLOY, 0.002)
-    f.at(0, 0.004, 0, 0, 0, 0, () => scoopTop(f, 0.09, 0.05 * tall, 0.12, RED, 3))
-  })
+  function top() {
+    f.at(0, 0.014 + h * 1.08, 0.006, 0, 0, 0, () => {
+      f.box(0, 0.004, 0, 0.085, 0.01, 0.13, ALLOY, 0.002)
+      f.at(0, 0.004, 0, 0, 0, 0, () => scoopTop(f, 0.09, 0.05 * tall, 0.12, RED, 3))
+    })
+  }
 }

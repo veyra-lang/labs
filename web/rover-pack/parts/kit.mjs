@@ -2,13 +2,14 @@
 // more for what sits on the lid), moves it, and takes single parts off.
 import { COURIER, places } from './mounts.mjs'
 import { turbines } from './turbo.mjs'
-import { engines, plateMoves } from './engines.mjs'
+import { engines } from './engines.mjs'
 import { intakes, tanks } from './air3d.mjs'
 import { bodykit, frames, wings } from './bodywork.mjs'
 import { leg } from './legs.mjs'
 import { wheel } from './tires.mjs'
 import { LIME } from './metal.mjs'
 import { Forge, stuff } from './forge.mjs'
+import { plan } from './plan.mjs'
 
 const clip = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate)
@@ -18,14 +19,15 @@ export function models(build, detail, mounts = COURIER, accent = null) {
   const p = places(mounts)
   const body = new Forge(detail, p)
   const lid = new Forge(detail, p)
+  body.plan = lid.plan = plan(build, p)
   if (build.turbine) turbines(body, build.turbine)
   const paint = accent ? stuff(accent, 0.36, 0.05) : LIME
-  const top = engines(body, lid, build)
+  engines(body, lid, build)
   tanks(body, lid, build)
-  intakes(body, lid, build, top)
+  intakes(body, lid, build)
   wings(body, lid, build, paint)
   bodykit(body, build, paint)
-  frames(body, lid, build, { rack: build.tank >= 4 && build.turbine > 0 })
+  frames(body, lid, build)
   for (const f of [body, lid]) for (const hole of [...f.nozzles, ...f.pipes]) hole.lid = f === lid
   return {
     body,
@@ -217,7 +219,8 @@ export function kit3d(
   }
   function assemble() {
     clear()
-    plate?.(plateMoves(wearing) ? places(mounts).lid.z1 - 0.026 : null, places(mounts))
+    const p = places(mounts)
+    plate?.(plan(wearing, p).plate, p)
     made = levels.map(level => shape(wearing, level, mounts, accent))
     const rough = shadows && levels[0] > 0 ? shape(wearing, 0, mounts, accent) : null
     made.forEach((m, level) => {

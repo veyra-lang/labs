@@ -225,6 +225,7 @@ export function parts(host, pack) {
       if (size || next.springs !== old.springs || next.gears !== old.gears)
         change(wheels.struts, pack.leg(detail, as) ?? host.parts3d.leg?.(detail, as))
       if (next.tire === old.tire) return
+      root.userData.pads?.(as)
       const on = next.tire === 'tracks'
       let found = false
       for (const child of root.children)
