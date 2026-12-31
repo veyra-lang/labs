@@ -178,25 +178,10 @@ export const places = [
   ],
   ['name of a rover with a lost lid', '"Lid lost \\xB7 parcel secure"', '"Lid lost"'],
   [
-    'a lower back: the box',
-    '[.0097,.022]],Ls)}),t.geometry()}function Kp(n){',
-    '[.0097,.022]],Ls)}),RP.lower(t).geometry()}function Kp(n){',
-  ],
-  [
-    'a lower back: the parcel',
-    'return e.geometry()}function jp(n,e){',
-    'return RP.lower(e).geometry()}function jp(n,e){',
-  ],
-  [
-    'a lower back: the lid',
-    'let r=t.geometry();return r.userData.badgeStart=s,r}',
-    'let r=RP.lower(t).geometry();return r.userData.badgeStart=s,r}',
-  ],
-  [
-    'a lower back: the light around the brake strip',
+    'the light around the brake strip',
     'float d = length(vec2(max(0.0,abs(p.x)-0.166),p.y-0.549));',
     // White paint under a red lamp looks red, so the paint takes the colour as well.
-    'float d = length(vec2(max(0.0,abs(p.x)-0.166),max(0.0,abs(p.y-0.484)-0.004))); float lit = smoothstep(0.04,0.4,diffuseColor.r); diffuseColor.rgb *= mix(vec3(1.0),vec3(1.0,0.05,0.03),min(1.0,controls.x*1.5*exp(-d*42.0)));',
+    'float d = length(vec2(max(0.0,abs(p.x)-0.166),max(0.0,abs(p.y-0.549)-0.004))); float lit = smoothstep(0.04,0.4,diffuseColor.r); diffuseColor.rgb *= mix(vec3(1.0),vec3(1.0,0.05,0.03),min(1.0,controls.x*1.5*exp(-d*42.0)));',
   ],
   [
     'a brake light that one can see',

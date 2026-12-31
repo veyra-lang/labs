@@ -29,7 +29,6 @@ import {
 } from '../web/rover-pack/driver.mjs'
 import { decode, encode, line } from '../web/rover-pack/duel.mjs'
 import { places, skies } from '../web/rover-pack/places.mjs'
-import { DROP, bend, lower } from '../web/rover-pack/hull.mjs'
 import { ride } from '../web/rover-pack/ride.mjs'
 import { beacon } from '../web/rover-pack/beacon.mjs'
 import { lookBack } from '../web/rover-pack/behind.mjs'
@@ -376,17 +375,6 @@ test('one hard hit is one soft dip', () => {
   assert.ok(Math.min(...kick) < -0.004 && Math.min(...kick) > -0.04)
   assert.ok(Math.max(...kick) < 0.003, 'it does not swing back')
   assert.ok(Math.abs(kick.at(-1)) < 5e-4)
-})
-
-test('the lower hull keeps its floor, its front and what is inside', () => {
-  assert.deepEqual(bend(0.2, 0.38), [0.2, 0.38])
-  assert.deepEqual(bend(0.6, -0.3), [0.6, -0.3])
-  assert.ok(Math.abs(0.6 - bend(0.6, 0.389)[0] - DROP) < 1e-9)
-  // What lies below another point stays below it, so nothing breaks through the lid.
-  for (let z = -0.4; z < 0.4; z += 0.02)
-    for (let y = 0.33; y < 0.6; y += 0.01) assert.ok(bend(y + 0.01, z)[0] > bend(y, z)[0])
-  const mesh = lower({ points: [0, 0.6, 0.3], normals: [0, 1, 0] })
-  assert.ok(Math.abs(Math.hypot(...mesh.normals) - 1) < 1e-9 && mesh.normals[2] > 0.05)
 })
 
 test('every place in the published game is found once', t => {

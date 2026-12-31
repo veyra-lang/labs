@@ -25,7 +25,6 @@ import { director, INTRO } from './director.mjs'
 import { ride } from './ride.mjs'
 import { beacon } from './beacon.mjs'
 import { lookBack } from './behind.mjs'
-import { lower } from './hull.mjs'
 import { hud as display } from './hud.mjs'
 import { screens } from './screens.mjs'
 import { garage } from './garage.mjs'
@@ -232,7 +231,6 @@ export function create(host) {
   pack.palettes = PALETTES
 
   /** Wrap a simulation. Live races also feed the style score. */
-  pack.lower = lower
   pack.steady = ride()
   pack.blink = beacon()
   Object.assign(pack, lookBack())

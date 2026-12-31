@@ -37,7 +37,6 @@ last one that holds it: the page after it already has the pack inside.
 - **Sound.** One song per island, made in the browser. It follows the race.
 - **Replay.** Television cameras and a photo mode.
 - **Ride.** The camera follows hills and ignores bumps.
-- **Body.** The lid falls towards the back, so the rear wall is lower.
 
 ## Files
 
@@ -52,7 +51,7 @@ last one that holds it: the page after it already has the pack inside.
 | `radio.mjs`                            | Music and cues                                                                                                  |
 | `director.mjs`                         | Opening flight, television and photo cameras                                                                    |
 | `hud.mjs`, `screens.mjs`, `pack.css`   | Display and menus                                                                                               |
-| `ride.mjs`, `hull.mjs`                 | The steady camera and the lower back of the rover                                                               |
+| `ride.mjs`                             | The steady camera                                                                                               |
 | `version.mjs`                          | The version that players see in the menu                                                                        |
 | `pack.mjs`                             | Glue. `create(host)` returns the hooks that the game calls.                                                     |
 | `places.mjs`, `places/`                | Every place in the game that changes, by name, one file per area                                                |
