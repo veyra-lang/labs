@@ -666,12 +666,13 @@ export function bench(host, pack) {
   /** Where the middle of the rover stands, beside the controls of the page. */
   function begin() {
     pack.pit.frame(({ tall, wide }) => {
+      const flag = page === 'style' && last.look === 'flag'
       if (tall)
         return page === 'upgrades'
           ? { x: 0.5, y: 0.29, zoom: 0.82 }
           : {
               // The pennant stands beside the rover: it comes to the middle, before the plain wall.
-              x: page === 'style' && last.look === 'flag' ? 0.24 : 0.5,
+              x: flag ? (pennant.left ? 0.72 : 0.24) : 0.5,
               y: page === 'repair' ? 0.25 : 0.26,
               zoom: 0.86,
             }
@@ -684,7 +685,7 @@ export function bench(host, pack) {
         ? { x: wide > 1.92 ? 0.455 : rows || low ? 0.48 : 0.47, y: rows ? 0.39 : 0.42, zoom: 0.88 }
         : page === 'repair'
           ? { x: 0.44, y: 0.44, zoom: 0.88 }
-          : { x: 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
+          : { x: flag && pennant.left ? 0.78 : 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
     })
     pack.pit.ticker(() => {
       if (!run) return false

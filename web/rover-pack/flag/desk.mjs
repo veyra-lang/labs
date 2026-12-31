@@ -106,11 +106,12 @@ export function desk(host, pack, page) {
     view() {
       const { pennant, up = 0 } = pack.types.mounts({ kind: pack.garage.kind })
       const aim = pennant[1] + up + 0.42
-      const side = pennant[0] > 0.05 ? 24 : -16
+      const side = self.left ? 24 : -16
       return { see: side, far: 1.72, high: aim + 0.12, aim }
     },
-    get line() {
-      return line
+    /** On the picture its mast stands to the left of the rover. */
+    get left() {
+      return pack.types.mounts({ kind: pack.garage.kind }).pennant[0] > 0.05
     },
     acts: {
       'flag-line'(id) {
