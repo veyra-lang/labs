@@ -1,6 +1,7 @@
 // A whole online evening in one process and in virtual time: the lobby, the
 // races, the file with the records, and pages with the real client code.
 import { PRINT } from '../web/rover-server/game/print.mjs'
+import { checkPaint } from '../web/rover-pack/paint/art.mjs'
 import { guide } from '../web/rover-pack/course/pilot.mjs'
 import { RULES, loadout as tidy, trial } from '../web/rover-pack/arena.mjs'
 import { link } from '../web/rover-pack/link.mjs'
@@ -82,6 +83,7 @@ export function evening({
       asks: questions,
       now: () => w.now,
       random: dice(seed),
+      paint: checkPaint,
       features: { ...FEATURES, circuits: !!here.build, survival: !!here.survival },
     })
   let lobby = open(first ? 1 : 2)
@@ -205,6 +207,7 @@ export function evening({
     name = 'Ana',
     delay = 40,
     loadout = {},
+    paint = null,
     drive = follow,
     address,
     print = PRINT, // of this page
@@ -233,7 +236,7 @@ export function evening({
         renew: () => secret++,
       },
       shelf: { read: () => structuredClone(shelf), write: v => (shelf = structuredClone(v)) },
-      driver: () => ({ name, loadout }),
+      driver: () => ({ name, loadout, paint }),
       timers: w.timers,
       now: () => w.now,
       tune: { timer: () => 0 },
@@ -241,7 +244,7 @@ export function evening({
       enter(kind, o) {
         quit()
         const mine = net.client({
-          player: { name, loadout },
+          player: { name, loadout, paint },
           onState: s => {
             if (mine !== room) return
             log.states.push(s)
@@ -282,6 +285,7 @@ export function evening({
       net,
       log,
       heard,
+      sockets,
       get room() {
         return room
       },

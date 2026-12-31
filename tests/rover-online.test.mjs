@@ -28,6 +28,8 @@ import { plan as builtIn } from '../web/rover-pack/course/plans.mjs'
 import { harm, things, weather } from '../web/rover-pack/rules.mjs'
 import { suited } from '../web/rover-pack/rivals.mjs'
 import { full } from '../web/rover-pack/upgrades.mjs'
+import { checkPaint, openPaint, pack as shorten } from '../web/rover-pack/paint/art.mjs'
+import { NAMES } from '../web/rover-pack/paint/names.mjs'
 import { check } from '../web/rover-server/names.mjs'
 import { still } from '../web/rover-server/picture.mjs'
 import { fingerprint } from '../web/rover-server/print.mjs'
@@ -393,6 +395,7 @@ test('a time keeps the fingerprint of its day, and its ghost drives only where i
 
     // The game changed. A lap that waited meanwhile is driven again: here it still fits.
     const after = evening({ file, print: 'two' })
+    after.person({ name: 'Ana', print: 'two' }) // the first page of an evening has her key
     const b = after.person({ name: 'Bob', print: 'two' })
     await after.run(1)
     const drive = v => b.wait(b.net.submit(v))
@@ -409,7 +412,7 @@ test('a time keeps the fingerprint of its day, and its ghost drives only where i
     const later = evening({ file, print: 'two' })
     const c = later.person({ name: 'Cem', print: 'two' })
     await later.run(1)
-    assert.equal((await c.wait(c.net.ghost(rows[0].ghost))).why, 'ghost')
+    await assert.rejects(c.wait(c.net.ghost(rows[0].ghost)), { why: 'ghost' })
     assert.equal((await c.wait(c.net.board({ track: 1 }))).total, 2, 'the times stay')
     later.records.close()
 
@@ -424,6 +427,79 @@ test('a time keeps the fingerprint of its day, and its ghost drives only where i
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('paint: once for each player and room, asked for by those who see it, never in a race', async () => {
+  const e = evening()
+  const webp = kind => {
+    const data = Buffer.alloc(20000, kind)
+    data.set([0x2f, 63, 0, 16, 0]) // 64 x 65 pixels
+    const head = Buffer.from('RIFF\0\0\0\0WEBPVP8L\0\0\0\0', 'latin1')
+    head.writeUInt32LE(data.length + 12, 4)
+    head.writeUInt32LE(data.length, 16)
+    return 'data:image/webp;base64,' + Buffer.concat([head, data]).toString('base64')
+  }
+  const item = { side: 'lid', x: 0.5, y: 0.5, size: 0.4 }
+  const design = {
+    v: 1,
+    items: [
+      { id: NAMES[0], ...item },
+      { id: '#own', ...item },
+    ],
+  }
+  design.pics = { own: webp(7) }
+  const paint = { code: shorten(design), pics: [webp(7)] }
+  const checked = checkPaint(paint)
+  assert.equal(checked.pics.length, 1)
+
+  const a = e.person({ name: 'Ana', paint })
+  const b = e.person({ name: 'Bob', paint: { code: 'nonsense', pics: ['javascript:'] } })
+  await e.run(1)
+  // Everything that Bob's page hears and says, in letters.
+  const said = []
+  const heard = []
+  const line = b.sockets.at(-1)
+  const { onmessage, send } = line
+  line.onmessage = m => (heard.push(m.data), onmessage(m))
+  line.send = data => (said.push(data), send(data))
+  const asked = () => said.filter(t => typeof t === 'string' && t.includes('"op":"paint"')).length
+  const large = () => heard.filter(t => typeof t === 'string' && t.length > 20000).length
+
+  const { code } = await a.wait(a.net.host({ track: 5, laps: 1, fill: true }))
+  await b.wait(b.net.join({ kind: 'code', code }))
+  await e.run(1)
+  assert.deepEqual([asked(), large()], [1, 1], 'before the race')
+  for (let round = 0; round < 2; round++) {
+    b.room.ready()
+    await e.run(1)
+    a.room.start()
+    await e.until(() => a.log.starts.length > round && b.log.starts.length > round, 60)
+    const seen = b.log.starts[round].players
+    assert.deepEqual(await b.wait(seen[0].paint), checked)
+    assert.ok(seen.slice(1).every(p => p.paint === undefined))
+    assert.equal(a.log.starts[round].players[1].paint, undefined, 'nonsense is no paint')
+    if (round) break
+    await e.until(() => a.log.ends.length && b.log.ends.length, 300)
+    for (const p of [a, b]) p.room.rematch()
+    await e.run(1)
+  }
+  assert.deepEqual([asked(), large()], [1, 1], 'after two races')
+  a.net.leave()
+  b.net.leave()
+  await e.run(1)
+
+  // Strangers see the stickers of the game, never a picture of somebody.
+  const quick = [a, b].map(p => p.wait(p.net.join({ kind: 'quick' })))
+  for (const got of await Promise.all(quick)) assert.equal(got.ok, true)
+  await e.until(() => b.log.starts.length > 2, 60)
+  const got = await b.wait(b.log.starts[2].players.find(p => p.name === 'Ana').paint)
+  assert.deepEqual(got.pics, [])
+  assert.deepEqual(
+    openPaint(got).items.map(i => i.id),
+    [NAMES[0]],
+  )
+  assert.equal(large(), 1)
+  assert.deepEqual(e.failures, [])
 })
 
 test('a search ends, also when the server never starts the race', async () => {

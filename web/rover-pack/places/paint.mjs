@@ -93,15 +93,11 @@ export const places = [
     'function Y(){let Te=E/L,',
     'function Y(){if(RP.paint3d.camera?.(i,E,L,b)){q=!1;return}let Te=E/L,',
   ],
-  [
-    'paint: what others get to see',
-    'i=t?await u1(qi):null',
-    'i=t?await RP.paint3d.forRoom(qi):null',
-  ],
+  ['paint: what others get to see', 'i=t?await u1(qi):null', 'i=await RP.outfit(qi,!!t)'],
   [
     'paint: what others wear',
     'art:_?{...m.decal,image:_}:M?qi:null',
-    'art:_&&!M?RP.paint3d.fromRoom(m.decal,_):M?qi:null',
+    'paint:void 0,art:M?qi:m.paint?await RP.paint3d.receive(await m.paint).catch(()=>null):_?RP.paint3d.fromRoom(m.decal,_):null',
   ],
 ]
 

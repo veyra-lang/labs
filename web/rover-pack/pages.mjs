@@ -176,7 +176,7 @@ export function pages(host, pack) {
       <div>${main('name-save', 'Save')}${button('name-skip', 'Skip')}</div></div>`
     },
 
-    online({ link, first, reload }) {
+    online({ link, first, reload, pictures }) {
       const off = link === 'off'
       return `${top('home', 'Back')}<div class="lounge">
         <h1 class="title">Online</h1>
@@ -185,7 +185,7 @@ export function pages(host, pack) {
         <h2 class="subhead">With friends</h2>
         <div class="friends-row"><input id="ticket" maxlength="5" placeholder="Code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" ${off ? 'disabled' : ''}>${button('join', 'Join', 'tab', off ? 'disabled' : '')}${button('create', icon('plus') + 'Create room', 'tab', off ? 'disabled' : '')}</div>
         <input type="hidden" id="call-sign" value="${esc(host.profile().name)}">
-        ${host.custom() ? `<label class="share"><input type="checkbox" data-option="share" ${pack.sharing?.() ? 'checked' : ''}>Show my decal in rooms</label>` : ''}
+        ${pictures ? `<label class="share"><input type="checkbox" data-option="share" ${pack.sharing?.() ? 'checked' : ''}>${first ? 'Show my decal in rooms' : 'Show my own pictures in rooms'}</label>` : ''}
       </div>`
     },
     crew: friends =>

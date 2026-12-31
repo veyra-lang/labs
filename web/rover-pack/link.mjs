@@ -127,7 +127,7 @@ export function link({
 
   function ask(message) {
     if (closed) return
-    if (message.share && player.decal && !decal(player.decal.src)) {
+    if (message.share && player.decal?.src && !decal(player.decal.src)) {
       onError('Use a still WebP decal up to 48 KiB. You can also race without sharing it.')
       return
     }
@@ -169,14 +169,60 @@ export function link({
     answers.clear()
   }
 
+  // ---- the paint of the others ----
+  // States carry a number for each painted rover. What stands behind it comes on
+  // request, one at a time and before the race, so that a slow line stays alive.
+  const sheets = new Map() // number -> { paint, done, promise }
+  let fetching = null
+  function sheet(id) {
+    let s = sheets.get(id)
+    if (!s) {
+      s = { paint: null, asked: 0 }
+      s.promise = new Promise(done => (s.done = done))
+      sheets.set(id, s)
+      if (sheets.size > 48) sheets.delete(sheets.keys().next().value)
+      fetch()
+    }
+    return s
+  }
+  function fetch() {
+    if (!live || fetching !== null || state.status === 'racing') return
+    for (const [id, s] of sheets)
+      if (s.done && s.asked < 3) {
+        s.asked++
+        fetching = id
+        say({ op: 'paint', id })
+        return
+      }
+  }
+  function painted({ id, paint }) {
+    const s = sheets.get(id)
+    if (fetching === id) fetching = null
+    if (s?.done) {
+      s.paint = paint
+      s.done(paint)
+      s.done = null
+    }
+    fetch()
+  }
+  /** For the screen: the paint, or null when it does not come in time. */
+  const paintOf = (id, patience = 2500) => {
+    const s = sheet(id)
+    if (!s.done) return Promise.resolve(s.paint)
+    return Promise.race([s.promise, new Promise(ok => timers.setTimeout(() => ok(null), patience))])
+  }
+
   // ---- the lobby ----
   function lobby(message) {
     const { op: _, ...next } = message
     void _
+    for (const [i, p] of (next.players ?? []).entries())
+      if (Number.isInteger(p.paint) && i !== next.me) sheet(p.paint)
     if (race && next.round === race.id)
       for (const [i, p] of (next.players ?? []).entries()) {
-        const art = race.players[i]?.decal
+        const { decal: art, paint } = race.players[i] ?? {}
         if (art) p.decal = art
+        if (paint) p.paint = paint
       }
     if (next.status === 'lobby') race = null
     show(next)
@@ -195,7 +241,9 @@ export function link({
       .then(() =>
         onStart({
           track: r.track,
-          players: r.players,
+          players: r.players.map((p, i) =>
+            Number.isInteger(p.paint) && i !== r.me ? { ...p, paint: paintOf(p.paint) } : p,
+          ),
           me: r.me,
           race: r.play.view,
           laps: r.laps,
@@ -460,6 +508,7 @@ export function link({
   }
   function hello(m) {
     if (m.protocol !== 1) throw Error('Incompatible game.')
+    sheets.clear() // another server counts from 1 again
     timers.clearTimeout(patience)
     const other = m.upto >= 2 && (m.print ?? '') !== print
     server = {
@@ -548,9 +597,14 @@ export function link({
       }
       case 'state':
         lobby(m)
+        fetch()
+        break
+      case 'paint':
+        painted(m)
         break
       case 'begin':
         begin(m)
+        fetch()
         break
       case 'schedule':
         if (race?.id !== m.round) break
@@ -591,6 +645,7 @@ export function link({
     live = false
     leaving = 0
     if (race) race.talk = false
+    fetching = null
     drop('The connection was lost.')
     if (was) onEvent({ type: 'link' })
     timers.clearTimeout(retry)
@@ -728,7 +783,8 @@ export function link({
       p.level = player.level
       if (player.paint) p.paint = player.paint
     }
-    if (share && player.decal) {
+    // The paint goes to a server of today, the still picture to the first one.
+    if (share && player.decal?.src && !p.paint) {
       p.shareDecal = true
       p.decal = only(player.decal, ['x', 'y', 'scale', 'rotation', 'side'])
       p.decal.src = decal(player.decal.src)

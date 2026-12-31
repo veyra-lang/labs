@@ -611,8 +611,11 @@ export function menus(host, pack) {
     sessionStorage.setItem(RELOADED, net.other)
     location.reload()
   }
+  // Stickers of the game are always seen, like the livery. Own pictures only when wanted.
+  const pictures = () =>
+    net.first ? host.custom() : !!pack.paint3d?.design?.()?.items.some(i => i.id[0] === '#')
   let drawn = ''
-  const loungeKey = () => [net.link === 'off', net.first, stale()].join()
+  const loungeKey = () => [net.link === 'off', net.first, stale(), pictures()].join()
   pack.lounge = mode => {
     // The search ended without a room: race bots instead and say so.
     if (seeking?.kind === 'queue' && !seeking.met) return bots()
@@ -621,7 +624,7 @@ export function menus(host, pack) {
     seeking = null
     drawn = loungeKey()
     host.menu(
-      page.online({ link: net.link, first: net.first, reload: stale() }),
+      page.online({ link: net.link, first: net.first, reload: stale(), pictures: pictures() }),
       'online',
       shotOf(40),
     )
