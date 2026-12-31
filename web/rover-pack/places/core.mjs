@@ -76,6 +76,22 @@ export const places = [
     'fd(t,t.countdown,Nt?.state)}function L1',
     'fd(t,t.countdown,Nt?.state),RP.mood(t)}function L1',
   ],
+  // An online race does not wait: behind a menu it is driven, drawn and heard as before.
+  [
+    'the menu of an online race: who drives',
+    'l=Nt?.advance(e,r(t.race.cars[t.me]))',
+    'l=Nt?.advance(e,i||t.watch?r(t.race.cars[t.me]):null)',
+  ],
+  [
+    'the menu of an online race: the picture goes on',
+    'if(!i||Mt!=="race")return;let o=Math.ceil(t.countdown)',
+    'const on=Mt==="race";if(!on&&!(t.net&&(Mt==="pause"||Mt==="settings")))return;let o=Math.ceil(t.countdown)',
+  ],
+  [
+    'the menu of an online race: no display under it',
+    'fd(t,t.countdown,Nt?.state),RP.mood(t)}function L1',
+    'on&&fd(t,t.countdown,Nt?.state),RP.mood(t)}function L1',
+  ],
   ['rewards', 'ye.reward=Tg(we,ye,r),', 'ye.reward=RP.reward(ye,r,()=>Tg(we,ye,r)),RP.mood(null),'],
   ['result screen', 'Ci("award",e1(we,ye))', 'Ci("award",RP.award(ye,e1(we,ye)))'],
   [

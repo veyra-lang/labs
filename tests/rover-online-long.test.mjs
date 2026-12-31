@@ -485,3 +485,21 @@ test('a real server: records survive a crash, health, a calm end', async t => {
   assert.equal(await second.gone, 0)
   b.net.disconnect()
 })
+
+test('a menu in an online race: a calm driver keeps the rover on the road until the end', async () => {
+  const e = evening({ seed: 4 })
+  const a = e.person({ name: 'Ana', drive: () => null })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  await a.wait(a.net.host({ track: 2, laps: 1, fill: true }))
+  await b.wait(b.net.join({ kind: 'code', code: a.net.room.code }))
+  b.room.ready(true)
+  await e.run(0.3)
+  a.room.start()
+  await e.until(() => a.log.ends.length && b.log.ends.length, 400)
+  const { results } = a.log.ends[0]
+  assert.deepEqual(results, b.log.ends[0].results)
+  const me = a.log.starts[0].me
+  assert.ok(results.find(r => r.index === me).finished, 'the rover of the player in the menu arrives')
+  assert.deepEqual(a.log.errors, [])
+})
