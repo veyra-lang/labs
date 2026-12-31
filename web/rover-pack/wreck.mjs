@@ -392,7 +392,8 @@ export function wreck(race, track, options = {}) {
     const below = ny > 0 ? ny : 0
     const table = limits[i]
     // One crash takes the part that it hits hardest, a very hard one two. What else
-    // was hit hard hangs loose and goes with the next one.
+    // was hit hard hangs loose and goes with the next one, or at once if nothing holds
+    // it any more: a part that is gone always flies.
     let first = -1
     let second = -1
     for (let k = 0; k < names[i].length; k++) {
@@ -419,7 +420,8 @@ export function wreck(race, track, options = {}) {
     }
     for (let k = 0; k < names[i].length; k++) {
       if (!felt[k]) continue
-      if (k === first || (k === second && felt[k] >= 1.5)) lose(i, k, nx, ny, nz, p, from)
+      if (k === first || (k === second && felt[k] >= 1.5) || state[r + HEAD + k] >= 1)
+        lose(i, k, nx, ny, nz, p, from)
       else state[r + HEAD + k] = Math.max(state[r + HEAD + k], 0.8)
     }
     // Wheels out of line: a blow low on a front corner, or a bad landing.

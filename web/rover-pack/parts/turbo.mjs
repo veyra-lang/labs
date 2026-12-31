@@ -154,8 +154,8 @@ function turbine(
 
 /** A jet engine on a short arm beside the body. */
 function pod(f, side) {
-  const { hull, back, middle } = f.places
-  f.grown(side * hull.w, middle + 0.017, hull.z1 - 0.122, back, () => podAt(f, side))
+  const { hull, back } = f.places
+  f.grown(side * hull.w, f.plan.pod, hull.z1 - 0.122, back, () => podAt(f, side))
 }
 function podAt(f, side) {
   const x = side * 0.067

@@ -253,7 +253,7 @@ function petrol(f, stage, own) {
       [0.034, 0.066, 0.011],
       [-0.036, 0.062, 0.013],
     ])
-    fan(f, 0, 0.03, -0.124, 0.034, 5)
+    if (!f.plan.blown) fan(f, 0, 0.03, -0.124, 0.034, 5)
   })
   // The carburettors on the left, with trumpets as soon as they are bought.
   f.part('carburettors', { ...own, title: 'Carburettors', mass: 0.6, breaks: 6 }, () =>
@@ -274,11 +274,10 @@ function petrol(f, stage, own) {
       }
     }),
   )
-  const { lid, hull, mast } = f.places
+  const { hull } = f.places
   const back = (hull.z1 - f.zc) / f.k
-  // Beside a mast behind the lid the pipes keep their distance.
-  const wall = mast.r && mast.z > lid.z1 ? mast.r / f.k + 0.025 : 0
-  const edge = Math.max(wall, Math.min(0.176, (lid.w - 0.02) / f.k))
+  if (f.plan.up) return risers(f, stage, own)
+  const edge = f.plan.edge / f.k
   const fall = z => (f.places.onLid(f.zc + z * f.k).y - f.places.onLid(f.zc).y) / f.k
   const fat = stage >= 3 ? 0.0165 : stage >= 2 ? 0.0135 : 0.0115
   f.both(s =>
@@ -350,6 +349,58 @@ function petrol(f, stage, own) {
   )
 }
 
+/** Pipes of the petrol engine when bottles lie beside it: up between the two. */
+function risers(f, stage, own) {
+  const fat = stage >= 3 ? 0.0165 : stage >= 2 ? 0.0135 : 0.0115
+  const look = hot(0.95, stage >= 3 ? 0.35 : 0.1)
+  const x = 0.103
+  const top = 0.142 + stage * 0.006
+  // They end in front of the wing.
+  const z = Math.min(0.103, (f.plan.wingNose - 0.056 - f.zc) / f.k)
+  const info = { ...own, title: 'Exhaust pipe', mass: 0.7, breaks: 4.5 }
+  f.part('exhaust-left', info, () => {
+    exhaust(
+      f,
+      [
+        [-0.03, 0.02, 0.092],
+        [-0.072, 0.024, 0.1],
+        [-0.097, 0.05, Math.min(0.1, z + 0.005)],
+        [-x, 0.09, z + 0.002],
+        [-x, top - 0.02, z - 0.001],
+        [-x, top, z],
+      ],
+      fat,
+      look,
+    )
+  })
+  f.part('exhaust-right', info, () => {
+    const line = [
+      [x, 0.036, -0.05],
+      [x, 0.044, 0],
+      [x, 0.06, 0.05],
+      [x, 0.09, z - 0.015],
+      [x, top - 0.02, z - 0.001],
+      [x, top, z],
+    ]
+    for (let k = 0; k < 4; k++) {
+      const z = -0.069 + k * 0.046
+      f.hose(
+        [
+          [0.044, 0.05, z],
+          [0.066, 0.055, z + 0.002],
+          [0.084, 0.05 + 0.007 * k, z + 0.012],
+          [x - 0.004, [0.038, 0.045, 0.06, 0.089][k], z + 0.026],
+        ],
+        stage >= 2 ? 0.0078 : 0.0062,
+        stage >= 2 ? t => glowing(temper(0.9 - 0.75 * t), 0.7 * (1 - t), 'pipe') : IRON,
+        7,
+        4,
+      )
+    }
+    exhaust(f, line, fat, look)
+  })
+}
+
 // ---- diesel: a square block that never hurries ----
 function diesel(f, stage, own) {
   f.part('engine', { ...own, title: 'Diesel engine', mass: 3.6, breaks: 10 }, () => {
@@ -378,7 +429,7 @@ function diesel(f, stage, own) {
       [-0.03, 0.07, 0.014],
     ])
     pulley(f, -0.03, 0.07, -0.121, 0.015)
-    fan(f, 0, 0.05, -0.131, 0.045, 6, YELLOW)
+    if (!f.plan.blown) fan(f, 0, 0.05, -0.131, 0.045, 6, YELLOW)
   })
   f.part('pump', { ...own, title: 'Fuel pump', mass: 0.9, breaks: 7 }, () =>
     f.shake(() => {
@@ -408,9 +459,16 @@ function diesel(f, stage, own) {
       }
     }),
   )
+  // Beside bottles there is less room.
+  const [out, lift] = f.plan.beside ? [0.086, 0.012] : [0.094, 0]
+  // In front of a wing the stacks stand closer to the engine.
+  const last = Math.min(
+    f.plan.caged ? 0.076 : 0.1,
+    (f.plan.wingNose - (f.plan.canards ? 0.044 : 0.02) - f.zc) / f.k - 0.036,
+  )
   const charger = (s, z) => {
     // A snail beside the block.
-    f.at(s * 0.094, 0.066, z, BACK, 0, 0, () => {
+    f.at(s * out, 0.066 + lift, z, BACK, 0, 0, () => {
       const points = []
       const n = [9, 14, 22, 30][f.detail]
       for (let k = 0; k <= n; k++) {
@@ -436,7 +494,7 @@ function diesel(f, stage, own) {
         f.spin('fan', 'y', () => f.blades(7, 0.002, 0.012, 0.008, 0.7, STEEL)),
       )
     })
-    f.rod([s * 0.06, 0.066, z - 0.012], [s * 0.094, 0.066, z - 0.012], 0.01, IRON, 8)
+    f.rod([s * 0.06, 0.066, z - 0.012], [s * out, 0.066 + lift, z - 0.012], 0.01, IRON, 8)
   }
   if (stage >= 2)
     f.part('charger-right', { ...own, title: 'Turbo charger', mass: 0.9, breaks: 7 }, () =>
@@ -444,11 +502,11 @@ function diesel(f, stage, own) {
     )
   if (stage >= 3)
     f.part('charger-left', { ...own, title: 'Turbo charger', mass: 0.9, breaks: 7 }, () =>
-      charger(-1, 0.094),
+      charger(-1, last - 0.006),
     )
   const stack = (s, z, r, h, shiny) => {
     const base = 0.05
-    const x = s * (stage >= 3 ? 0.128 : 0.112)
+    const x = s * (stage >= 3 && !f.plan.beside ? 0.128 : 0.115)
     exhaust(
       f,
       [
@@ -480,25 +538,41 @@ function diesel(f, stage, own) {
   }
   if (stage < 3)
     f.part('stack-right', { ...own, title: 'Chimney', mass: 0.8, breaks: 5 }, () =>
-      stack(1, 0.06, stage >= 1 ? 0.0165 : 0.0125, stage >= 1 ? 0.205 : 0.19, false),
+      stack(
+        1,
+        Math.min(0.06, last),
+        stage >= 1 ? 0.0165 : 0.0125,
+        stage >= 1 ? 0.205 : 0.19,
+        false,
+      ),
     )
   else
     f.both(s =>
       f.part(
         s < 0 ? 'stack-left' : 'stack-right',
         { ...own, title: 'Chimney', mass: 0.8, breaks: 5 },
-        () => stack(s, 0.1, 0.0165, 0.215, true),
+        () => stack(s, last, 0.0165, 0.215, true),
       ),
     )
 }
 /** The cooler of the turbo diesel in the nose. It hangs on the body. */
 export function cooler(f, own) {
-  const { nose } = f.places
+  const { nose, lamps, hull } = f.places
   f.part('cooler', { ...own, title: 'Cooler', mass: 1, breaks: 5, where: 'front' }, () => {
     const h = (nose.y1 - nose.y0) * 0.62
-    const w = nose.w * 1.35
     const y = nose.y0 + h * 0.62
-    const z = nose.z - 0.012
+    // Low headlights stay free: it hangs between them, or in two halves beside them.
+    const low = lamps && lamps[1] - lamps[3] < y + h * 0.6 && nose.y0 < lamps[1]
+    if (low && lamps[0] - lamps[3] < 0.05) {
+      const from = lamps[0] + lamps[3] + 0.022
+      const w = Math.max(0.03, f.places.inner - 0.04 - from)
+      f.both(s =>
+        f.at(s * (from + w / 2), 0, 0, 0, 0, 0, () => core(w, h, hull.y0 - 0.02, hull.z0 - 0.012)),
+      )
+    } else if (low) core(2 * (lamps[0] - lamps[3]) - 0.05, h * 0.8, y + 0.014, nose.z - 0.012)
+    else core(nose.w * 1.35, h, y, nose.z - 0.012)
+  })
+  function core(w, h, y, z) {
     f.box(0, y, z, w, h, 0.022, BLACK, 0.003)
     const n = f.detail > 1 ? 9 : 5
     for (let k = 0; k < n; k++)
@@ -517,7 +591,7 @@ export function cooler(f, own) {
         4,
       )
     })
-  })
+  }
 }
 
 // ---- V8: two banks of four, open to the sky ----
@@ -588,7 +662,7 @@ function v8(f, stage, own, blown) {
       [-0.056, 0.03, 0.013],
     ])
     f.at(0.07, 0.036, -0.1, BACK, 0, 0, () => f.drum(0, 0.019, 0.03, ALLOY, 14, 0.004))
-    if (!race) fan(f, 0, 0.052 + up, front - 0.012, 0.042, 7, big ? CHROME : DARK)
+    if (!race && !blown) fan(f, 0, 0.052 + up, front - 0.012, 0.042, 7, big ? CHROME : DARK)
   })
   // What stands on top. The blower of the air line takes this place.
   const top = 0.062 + up
@@ -651,7 +725,62 @@ function v8(f, stage, own, blown) {
       { ...own, title: race ? 'Open pipes' : 'Exhaust pipes', mass: 1.1, breaks: 4.5 },
       () => {
         const port = z => [s * 0.096, 0.032 + up, z]
-        if (race)
+        const rise = f.plan.up
+        // In front of a wide wing they lean back only as far as there is room.
+        const lean = Math.min(0.036, (f.plan.wingNose - 0.046 - f.zc) / f.k - 0.066)
+        if (race && f.plan.steep)
+          for (const z of N)
+            exhaust(
+              f,
+              [
+                [s * 0.092, 0.036 + up, z],
+                [s * 0.108, 0.056 + up, z + lean * 0.1],
+                [s * 0.121, 0.086 + up, z + lean * 0.45],
+                [s * 0.129, 0.12 + up, z + lean * 0.85],
+                [s * 0.133, 0.146 + up, z + lean],
+              ],
+              0.0125,
+              hot(1, 0.35),
+              temper(0.7),
+            )
+        else if (!race && rise) {
+          const r = big ? 0.0195 : stage ? 0.0175 : 0.0125
+          const [x, y] = [s * 0.124, 0.076 + up * 0.5]
+          for (const z of N)
+            f.hose(
+              [
+                port(z),
+                [s * 0.112, 0.052 + up, z + 0.003],
+                [s * 0.12, 0.068 + up / 2, z + 0.012],
+                [x, y, z + 0.022],
+              ],
+              stage ? (big ? 0.0115 : 0.0098) : 0.0085,
+              stage
+                ? t =>
+                    glowing(
+                      temper(big ? 0.35 + 0.65 * (1 - t) : 0.75 * (1 - t)),
+                      0.8 * (1 - t),
+                      'pipe',
+                    )
+                : IRON,
+              7,
+              4,
+            )
+          // One fat pipe on each side, or two thin ones, and all of them look up.
+          for (const z of stage ? [0.03] : [-0.034, 0.05])
+            exhaust(
+              f,
+              [
+                [x, y, z - (stage ? 0.085 : 0.05)],
+                [x, y + 0.002, z],
+                [s * 0.127, y + 0.024, z + 0.034],
+                [s * 0.131, y + 0.056, z + 0.046],
+                [s * 0.133, y + 0.076, z + 0.05],
+              ],
+              r,
+              big ? CHROME : hot(0.8, 0.1),
+            )
+        } else if (race)
           for (const z of N)
             exhaust(
               f,
@@ -782,11 +911,20 @@ function battery(f, side, stage) {
   const y1 = hull.y1 - 0.004
   const y0 = Math.max(number.y1 + 0.004, y1 - 0.05)
   const h = y1 - y0
-  const z0 = Math.max(hull.z0 + 0.26, -0.13)
-  const z1 = hull.z1 - 0.1
+  let z0 = Math.max(hull.z0 + 0.26, -0.13)
+  let z1 = hull.z1 - 0.1
+  // The mast of the pennant stands on one side: the batteries keep to its longer half.
+  const { pole } = f.plan
+  if (pole?.side === side && pole.y > y0 - 0.2 && pole.z > z0 - 0.012 && pole.z < z1 + 0.045) {
+    if (pole.z - z0 > z1 - pole.z) z1 = pole.z - (stage >= 2 ? 0.05 : 0.016)
+    else z0 = pole.z + 0.016
+  }
   const deep = stage >= 3 ? 0.046 : 0.03
   const x = side * (hull.w + deep / 2 - 0.002)
-  const n = stage >= 3 ? 5 : stage >= 2 ? 4 : 3
+  const n = Math.max(
+    2,
+    Math.round((stage >= 3 ? 5 : stage >= 2 ? 4 : 3) * Math.min(1, (z1 - z0) / 0.36)),
+  )
   const one = (z1 - z0) / n
   f.box(
     side * (hull.w + 0.002),
@@ -811,7 +949,9 @@ function battery(f, side, stage) {
       [
         [x, y0 + h * 0.6, z1],
         [x + side * 0.004, y0 + h * 0.9, z1 + 0.026],
-        [side * (hull.w - 0.004), hull.y1 + 0.012, z1 + 0.034],
+        f.plan.ram
+          ? [side * (hull.w - 0.006), hull.y1 - 0.006, z1 + 0.036]
+          : [side * (hull.w - 0.004), hull.y1 + 0.012, z1 + 0.034],
       ],
       0.0056,
       ORANGE,
@@ -849,7 +989,7 @@ function phases(f, apart, r, points) {
       5,
     )
 }
-function electric(body, lid, stage) {
+function electric(body, lid, deck, stage) {
   if (!stage) return
   const own = { line: 'engine', where: 'top' }
   const side = s => ({
@@ -862,17 +1002,26 @@ function electric(body, lid, stage) {
   body.part('battery-left', side(-1), () => battery(body, -1, stage))
   if (stage >= 2) body.part('battery-right', side(1), () => battery(body, 1, stage))
   const f = lid
-  const { lid: l, roof } = f.places
-  const mid = (l.z0 + l.z1) / 2
-  if (stage < 3)
+  const { lid: l, roof, free } = f.places
+  const how = f.plan
+  // Two windows in the lid with the windings behind bars. They lie outside of the
+  // scoop; when bottles lie there, they lie behind it.
+  const wide = 0.036 * roof
+  const x = how.beside
+    ? Math.min(0.07 * roof, how.inner - wide - 0.006)
+    : Math.min((how.blown ? 0.141 : 0.125) * roof, l.w - 0.019 - wide)
+  const from = (how.beside && how.scoop ? free + 0.13 * roof : Math.max(l.z0, free - 0.02)) + 0.034
+  const long = Math.min(0.2 * roof, how.clear - from - 0.02 * roof)
+  const longest = long
+  const hidden = (stage === 2 && how.beside) || (how.blown && x - wide < 0.1 * roof)
+  if (stage < 3 && !hidden && long > 0.04)
     f.part('coils', { ...own, title: 'Coils', mass: 0.8, breaks: 8 }, () =>
-      // Two windows in the lid with the windings behind bars.
       f.both(s =>
         f.onLid(
-          mid + 0.06,
+          Math.min(l.z0 + (l.z1 - l.z0) * 0.61, how.clear - 0.012 * roof - long / 2),
           () =>
-            f.at(s * 0.125, 0, 0, 0, 0, 0, () => {
-              const long = 0.2
+            f.at((s * x) / roof, 0, 0, 0, 0, 0, () => {
+              const long = longest / roof
               f.box(0, 0.001, 0, 0.07, 0.006, long + 0.02, DARK, 0.002)
               f.box(0, 0.0035, 0, 0.056, 0.004, long + 0.004, SOOT)
               const n = f.detail > 1 ? 9 : 5
@@ -888,15 +1037,15 @@ function electric(body, lid, stage) {
     )
   if (stage === 2)
     for (const [name, z] of [
-      ['motor-front', -0.075],
-      ['motor-back', 0.2],
+      ['motor-front', -0.5],
+      ['motor-back', 0.5],
     ])
-      f.part(name, { ...own, title: 'Motor', mass: 1.8, breaks: 8 }, () =>
-        f.onLid(
-          mid - 0.118 + z,
+      deck.part(name, { ...own, title: 'Motor', mass: 1.8, breaks: 8 }, () =>
+        deck.onLid(
+          how.engine + z * how.apart,
           () => {
-            motor(f, 0.031, 0.15, 0.6)
-            phases(f, 0.018, 0.0046, [
+            motor(deck, 0.031, 0.15, 0.6)
+            phases(deck, 0.018, 0.0046, [
               [0.067, 0.008],
               [0.064, 0.026],
               [0.036, 0.042],
@@ -907,38 +1056,39 @@ function electric(body, lid, stage) {
         ),
       )
   if (stage === 3)
-    f.part('motor', { ...own, title: 'Race motor', mass: 3.4, breaks: 9 }, () =>
-      f.onLid(
-        mid + 0.02,
+    deck.part('motor', { ...own, title: 'Race motor', mass: 3.4, breaks: 9 }, () =>
+      deck.onLid(
+        how.engine,
         () => {
-          f.box(0, 0.002, 0.024, 0.25, 0.01, 0.205, BLACK, 0.003)
-          motor(f, 0.056, 0.21, 0.95)
+          const narrow = how.beside ? 0.222 : 0.25
+          deck.box(0, 0.002, 0.024, narrow, 0.01, 0.205, BLACK, 0.003)
+          motor(deck, 0.056, 0.21, 0.95)
           // The controller behind it: a finned box, three fat cables in, one out to
           // the batteries on each side.
-          f.box(0, 0.02, 0.095, 0.15, 0.03, 0.05, DARK, 0.004)
-          const n = f.detail > 1 ? 11 : 6
+          deck.box(0, 0.02, 0.095, 0.15, 0.03, 0.05, DARK, 0.004)
+          const n = deck.detail > 1 ? 11 : 6
           for (let k = 0; k < n; k++)
-            f.box((k / (n - 1) - 0.5) * 0.138, 0.04, 0.1, 0.0032, 0.014, 0.036, ALLOY)
-          phases(f, 0.026, 0.0072, [
+            deck.box((k / (n - 1) - 0.5) * 0.138, 0.04, 0.1, 0.0032, 0.014, 0.036, ALLOY)
+          phases(deck, 0.026, 0.0072, [
             [0.12, 0.014],
             [0.12, 0.044],
             [0.085, 0.07],
             [0.036, 0.078],
           ])
-          f.both(s => {
-            f.hose(
+          deck.both(s => {
+            deck.hose(
               [
                 [s * 0.074, 0.02, 0.095],
                 [s * 0.1, 0.018, 0.094],
-                [s * 0.128, 0.01, 0.076],
-                [s * 0.152, -0.004, 0.05],
+                [s * (narrow / 2 - 0.004), 0.012, 0.076],
+                [s * (narrow / 2 - 0.004), -0.004, 0.05],
               ],
               0.0072,
               ORANGE,
               8,
               5,
             )
-            f.at(s * 0.076, 0.02, 0.095, 0, 0, BACK, () => f.drum(0, 0.0105, 0.01, BLACK, 10))
+            deck.at(s * 0.076, 0.02, 0.095, 0, 0, BACK, () => deck.drum(0, 0.0105, 0.01, BLACK, 10))
           })
         },
         roof,
@@ -946,48 +1096,19 @@ function electric(body, lid, stage) {
     )
 }
 
-/** Is something on the lid that would hide the number plate? */
-export const plateMoves = b =>
-  b.engine !== 'electric' || b.stage >= 2 || b.wing >= 2 || (b.turbine > 0 && b.intake >= 4)
-
-/** The top of the engine, where a blower stands, or null: then it stands on the lid. */
-function topOf(lid, build) {
-  const h =
-    build.engine === 'v8'
-      ? 0.058 + (build.stage >= 2 ? 0.012 : 0)
-      : build.engine === 'petrol'
-        ? 0.084
-        : build.engine === 'diesel'
-          ? 0.108
-          : build.stage >= 3
-            ? 0.112
-            : build.stage === 2
-              ? 0.06
-              : 0
-  if (!h) return null
-  const { roof, lid: l } = lid.places
-  const at = lid.places.onLid(l.z0 + (l.z1 - l.z0) * 0.55)
-  return { y: at.y + h * roof, z: at.z, k: roof * 0.92 }
-}
-
 /** The engine of a build. `lid` collects what stands on the lid. */
-export function engines(body, lid, build) {
+/** top: what stands above the lid on the frame of the rover. */
+export function engines(body, lid, top, build) {
   const own = { line: 'engine', where: 'top' }
-  const top = topOf(lid, build)
-  if (build.engine === 'electric') {
-    electric(body, lid, build.stage)
-    return top
-  }
-  const { roof, lid: l } = lid.places
+  if (build.engine === 'electric') return electric(body, lid, top, build.stage)
+  const { roof } = top.places
   // The middle of the engine, and its size.
-  lid.zc = l.z0 + (l.z1 - l.z0) * 0.55
-  lid.k = roof
-  const { y, z } = lid.places.onLid(lid.zc)
+  top.zc = top.plan.engine
+  top.k = roof
+  const { y, z } = top.places.onLid(top.zc)
   const make = { petrol, diesel, v8 }[build.engine]
-  if (!make) return null
-  lid.grown(0, y, z, roof, () =>
-    make(lid, build.stage, own, build.turbine > 0 && build.intake >= 4),
-  )
-  if (build.engine === 'diesel' && build.stage >= 2) cooler(body, own)
-  return top
+  if (!make) return
+  const capped = top.plan.blown || top.plan.perched
+  top.grown(0, y, z, roof, () => make(top, build.stage, own, capped))
+  if (top.plan.cooler) cooler(body, own)
 }

@@ -116,6 +116,57 @@ test('buying takes the price once and puts the part on', () => {
   assert.equal(shop.offer(g, 'turbine:1', 0).act, 'equip')
 })
 
+test('a turbine that comes off takes tank and intake along, and brings them back', () => {
+  const g = shop.empty()
+  g.lines = { turbine: 3, tank: 2, intake: 1 }
+  for (const key of ['turbine:3', 'tank:2', 'intake:1']) shop.equip(g, key)
+  shop.equip(g, 'turbine:0')
+  assert.deepEqual([g.build.turbine, g.build.tank, g.build.intake], [0, 0, 0])
+  shop.equip(g, 'turbine:2')
+  assert.deepEqual([g.build.turbine, g.build.tank, g.build.intake], [2, 2, 1])
+  // Another step of the turbine leaves the rest as the player wears it.
+  shop.equip(g, 'tank:0')
+  shop.equip(g, 'turbine:3')
+  assert.equal(g.build.tank, 0)
+  // A tank goes on with the best turbine of the garage, not with the first one.
+  shop.equip(g, 'turbine:0')
+  shop.equip(g, 'tank:1')
+  assert.deepEqual([g.build.turbine, g.build.tank], [3, 1])
+})
+
+test('everything weighs something, only the light frame saves weight', () => {
+  for (const l of U.LINES) {
+    if (l.group === 'tires') continue
+    const list = [0, ...l.steps.map(s => s.fx.mass ?? 0)]
+    for (let k = 1; k < list.length; k++)
+      assert.equal(Math.sign(list[k] - list[k - 1]), l.id === 'frame' ? -1 : 1, `${l.id} ${k}`)
+  }
+  const [bare, all] = [U.spec(U.plain()).mass, U.spec(U.full()).mass]
+  const heavy = U.spec({ ...U.full(), frame: 0 }).mass
+  assert.ok(all > bare + 3, 'a rover with everything is heavy')
+  assert.ok(heavy > all + 5, 'and a light frame is worth its price')
+})
+
+test('the words of the shop are true on every kind of rover', () => {
+  const said = [
+    ...U.TIRES,
+    ...U.ENGINES,
+    ...U.ENGINES.flatMap(e => e.steps),
+    ...U.LINES.filter(l => l.group !== 'tires'),
+    ...U.LINES.filter(l => l.group !== 'tires').flatMap(l => l.steps),
+  ].map(x => x.name + ': ' + x.text)
+  // Some have four wheels, one has belts.
+  for (const s of said) assert.doesNotMatch(s, /\b(six|four) wheels|three wheels/i)
+  const g = shop.empty()
+  for (const key of shop.shelf('tires')) {
+    const it = shop.item(g, key)
+    assert.equal(shop.spoken(it), it)
+    const pads = shop.spoken(it, true)
+    assert.doesNotMatch(pads.name + pads.text, /tire|tracks/i, key)
+    assert.equal(pads.price, it.price)
+  }
+})
+
 test('everything can be bought, step by step', () => {
   const g = shop.empty()
   let sum = 0
