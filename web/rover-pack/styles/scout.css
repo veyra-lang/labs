@@ -1,0 +1,100 @@
+/* What the lidar tells: see scout.mjs. */
+.scout {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.scout > * {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.scout > .on {
+  opacity: 1;
+}
+/* Somebody is beside you: a bar at that edge of the picture. */
+.scout .beside {
+  top: 36%;
+  width: 0.7vmin;
+  min-width: 5px;
+  height: 24%;
+  background: #ff9a1f;
+  box-shadow: 0 0 3vmin 0.6vmin #ff9a1f88;
+}
+.scout .is-left {
+  left: 1.2vw;
+  transform: skewX(-6deg);
+}
+.scout .is-right {
+  right: 1.2vw;
+  transform: skewX(6deg);
+}
+.scout .bend {
+  left: 50%;
+  top: calc(var(--top-gap) + 1vh);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.12em 0.6em 0.12em 0.4em;
+  background: #14110ccc;
+  color: #fff;
+  font:
+    700 clamp(15px, 2.5vh, 30px) / 1.2 Barlow,
+    sans-serif;
+}
+.scout .bend svg {
+  width: 1.5em;
+  height: 1.5em;
+  fill: none;
+  stroke: #8dff6a;
+  stroke-width: 3;
+}
+.scout .bend[data-hard='2'] svg {
+  stroke: #ffc22e;
+}
+.scout .bend[data-hard='3'] svg {
+  stroke: #ff5a3c;
+}
+.scout .bend.to-left svg {
+  transform: scaleX(-1);
+}
+.scout .bend b {
+  min-width: 2.6em;
+  font-variant-numeric: tabular-nums;
+}
+.scout .bend.brake {
+  background: #c4210f;
+}
+.scout .bend.brake svg {
+  stroke: #fff;
+}
+.scout .rear {
+  left: 50%;
+  bottom: 5vh;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.1em 0.6em;
+  background: #14110ccc;
+  color: #fff;
+  font:
+    700 clamp(14px, 2.2vh, 26px) / 1.3 Barlow,
+    sans-serif;
+}
+.scout .rear i {
+  width: 0;
+  height: 0;
+  border: 0.42em solid transparent;
+  border-bottom: 0.7em solid var(--paint);
+  border-top: 0;
+}
+@media (max-aspect-ratio: 91/100) {
+  .scout .bend {
+    top: calc(var(--top-gap) + 22vw);
+  }
+  .scout .rear {
+    bottom: calc(max(15.5vh, 28vw) + 4vw);
+  }
+}

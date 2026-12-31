@@ -240,6 +240,10 @@ const NONE = {
   wing: 'No wing',
   kit: 'Bare body',
   frame: 'Steel frame',
+  nose: 'Stock nose',
+  shell: 'Plastic body',
+  lights: 'Stock lamps',
+  lidar: 'Stock sensor',
 }
 
 /**

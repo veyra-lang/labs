@@ -38,6 +38,7 @@ import { editor } from './editor.mjs'
 import { music as songs } from './music.mjs'
 import { drama } from './drama.mjs'
 import { types } from './types.mjs'
+import { scout } from './scout.mjs'
 import { survival } from './survival.mjs'
 
 // The game reads these before it makes the pack: circuit 51 is one of its circuits.
@@ -581,6 +582,7 @@ export function create(host) {
     drama,
     types,
     survival,
+    scout,
   ])
     area(host, pack)
   return pack

@@ -78,6 +78,9 @@ export function blank() {
     music: 0.55,
     glow: true,
     intro: true,
+    spots: true, // what the lidar shows: see scout.mjs
+    corners: true,
+    line: true,
     slid: false, // has held one slide: the hint in the race is done
     stats: {
       races: 0,

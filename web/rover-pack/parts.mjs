@@ -34,6 +34,10 @@ const LOOK = {
   wing: { yaw: 0.6, pitch: 0.3, distance: 1.5, y: 0.52 },
   kit: { yaw: 2.4, pitch: 0.22, distance: 1.7, y: 0.28 },
   frame: { yaw: 0.8, pitch: 0.5, distance: 1.5, y: 0.45 },
+  nose: { yaw: 2.6, pitch: 0.1, distance: 1.35, y: 0.26 },
+  shell: { yaw: 2.1, pitch: 0.28, distance: 1.8, y: 0.36 },
+  lights: { yaw: 2.75, pitch: 0.16, distance: 1.5, y: 0.42 },
+  lidar: { yaw: 2.3, pitch: 0.2, distance: 1.35, y: 0.62 },
 }
 const LINES = [
   'stage',
@@ -46,6 +50,10 @@ const LINES = [
   'kit',
   'frame',
   'wheels',
+  'nose',
+  'shell',
+  'lights',
+  'lidar',
 ]
 const TIRES = ['road', 'mud', 'studs', 'tracks']
 
@@ -76,6 +84,8 @@ export function parts(host, pack) {
     glow: { value: new T.V4(0, 0, 0, 0) },
     flare: { value: new T.V4(1, 0.5, 0.15, 0) },
     nest: { value: new T.V4(0.34, 0.5, 0.1, 0) },
+    crust: { value: new T.V4(0, 0, 9, 0) },
+    snout: { value: new T.V4(0, -9, 0, 0) },
   })
   pack.belted = loadout => buildOf(loadout).tire === 'tracks'
   const places = loadout => pack.types?.mounts?.(loadout) ?? COURIER
@@ -194,6 +204,10 @@ export function parts(host, pack) {
       pipes.pipes()
       const u = material.userData.rig
       if (!u) return
+      const at = kit.at()
+      // The skin of the body: its material, where its bare edges begin, and its nose.
+      u.crust.value.set(kit.build.shell, at.arch.y + 0.012, at.lid.w * 0.78, at.hull.z0)
+      u.snout.value.set(kit.build.nose, at.id === 'courier' ? -0.15 : at.hull.z0 + 0.07, 0, 0)
       const n = kit.nozzles
       u.nest.value.set(
         n.reduce((a, q) => a + q.y, 0) / (n.length || 1),

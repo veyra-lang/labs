@@ -13,7 +13,10 @@ import { burnt, space } from './rover-parts-space.mjs'
 const TIRES = 'road mud rain studs cobble terrain tracks winter slick balloon paddle spikes'.split(
   ' ',
 )
-const LEVELS = { turbine: 5, tank: 4, intake: 4, wing: 4, kit: 4, frame: 4 }
+const LEVELS = {
+  ...{ turbine: 5, tank: 4, intake: 4, wing: 4, kit: 4, frame: 4 },
+  ...{ nose: 4, shell: 4, lights: 4, lidar: 4 },
+}
 const bare = {
   tire: 'road',
   engine: 'electric',
@@ -26,6 +29,10 @@ const bare = {
   wing: 0,
   kit: 0,
   frame: 0,
+  nose: 0,
+  shell: 0,
+  lights: 0,
+  lidar: 0,
 }
 const full = engine => ({
   ...bare,
@@ -39,6 +46,10 @@ const full = engine => ({
   wing: 4,
   kit: 4,
   frame: 4,
+  nose: 4,
+  shell: 4,
+  lights: 4,
+  lidar: 4,
 })
 const ENGINES = ['electric', 'petrol', 'diesel', 'v8']
 // The kinds of rovers, as soon as that area is there.
@@ -149,7 +160,13 @@ test('parts keep clear of the wheels, the road and the sensors', () => {
             const inside = Math.abs(Math.abs(x) - wheel.x) < wheel.w + 0.004
             if (inside && axles.some(a => Math.hypot(y - wheel.y, z - a) < wheel.r + 0.005))
               bad.add(p.name + ' is in a wheel')
-            if (mast.r && y > mast.y + 0.02 && Math.hypot(x, z - mast.z) < mast.r)
+            // A lidar from the garage stands around the sensor of the body.
+            if (
+              p.line !== 'lidar' &&
+              mast.r &&
+              y > mast.y + 0.02 &&
+              Math.hypot(x, z - mast.z) < mast.r
+            )
               bad.add(p.name + ' is in the mast')
           }
       assert.deepEqual([...bad], [], name(b, mounts))
@@ -186,9 +203,9 @@ test('the brake light and the plate can be seen from behind', () => {
 function* pairs() {
   const list = [
     ...ENGINES.flatMap(engine => [0, 1, 2, 3].map(stage => ({ engine, stage }))),
-    ...Object.entries(LEVELS).flatMap(([line, top]) =>
-      Array.from({ length: top }, (_, k) => ({ [line]: k + 1 })),
-    ),
+    ...Object.entries(LEVELS)
+      .filter(([line]) => line !== 'shell') // only another look of the same walls
+      .flatMap(([line, top]) => Array.from({ length: top }, (_, k) => ({ [line]: k + 1 }))),
   ]
   for (const [k, a] of list.entries())
     for (const b of list.slice(k)) {
@@ -202,12 +219,12 @@ function* pairs() {
 // Anything else may only touch.
 const TOUCH = 75
 const ON = [
-  [/ × carbon-lid$/, Infinity], // everything stands on it
+  [/ × ribs$/, Infinity], // everything stands on it
   [/ × rails$/, 260],
   [/^coils × lips$/, 130], // side by side on a narrow lid
-  [/^cradle × |^(rails|carbon-lid) × lips$/, 700], // it carries them all, through the lips
+  [/^cradle × |^(rails|ribs) × lips$/, 700], // it carries them all, through the lips
   [/ × corner$/, 130],
-  [/ × panel$/, 900],
+  [/ × truss$/, 900],
   [/ × blower$/, 1700], // it sits on the engine
   [/^(engine|motor|motor-front|motor-back) × scoop$/, 170],
   [/^saddle × skirt$/, 999],
@@ -215,6 +232,12 @@ const ON = [
   [/^canard × armour-nose$/, 90],
   [/^pod × armour-tail$/, 130],
   [/^saddle × armour-tail$/, 80],
+  // The nose is a frame around the cooler, and the bars of light sit on the bull bar.
+  [/^cooler × (nose|led)$/, 700],
+  [/^bumper-front × (nose|led|chin|snout)$/, 450],
+  [/^(nose|chin|snout) × led$/, 400],
+  [/^splitter × nose$/, 200],
+  [/^rails × scope$/, 110],
 ]
 test('no two upgrades stand in each other, whatever they are combined with', () => {
   for (const mounts of bodies) {
@@ -255,7 +278,8 @@ function* tops() {
   for (const engine of ENGINES)
     for (let tank = 1; tank <= 4; tank++) yield { ...full(engine), tank }
 }
-const LIGHT = /^(scoop|lip|lips|coils|rails|carbon-lid|cover)(-|$)/
+// A lidar stands on the lid of the two kinds without a mast.
+const LIGHT = /^(scoop|lip|lips|coils|rails|ribs|cover|scope)(-|$)/
 test('nothing heavy hangs on the lid, and fire comes from what stays', () => {
   for (const mounts of bodies)
     for (const b of tops()) {
@@ -382,9 +406,9 @@ test('a full rover stays within its budget', () => {
       const m = models(full(engine), d)
       return (m.body.i.length + m.lid.i.length) / 3
     }
-    assert.ok(size(2) < 35000, `${engine}: ${size(2)} near`)
-    assert.ok(size(1) < 18500, `${engine}: ${size(1)} on a phone`)
-    assert.ok(size(0) < 8000, `${engine}: ${size(0)} far away`)
+    assert.ok(size(2) < 39000, `${engine}: ${size(2)} near`)
+    assert.ok(size(1) < 20800, `${engine}: ${size(1)} on a phone`)
+    assert.ok(size(0) < 9600, `${engine}: ${size(0)} far away`)
   }
 })
 
