@@ -82,6 +82,15 @@ export function blank() {
     spots: true, // what the lidar shows: see scout.mjs
     corners: true,
     line: true,
+    touch: {
+      buttons: false,
+      swap: false,
+      latch: false,
+      size: 1,
+      buzz: false,
+      saver: false,
+      awake: true,
+    },
     slid: false, // has held one slide: the hint in the race is done
     stats: {
       races: 0,
@@ -128,6 +137,7 @@ export function revive(text) {
     }
   }
   walk(p, e)
+  if (![0, 1, 2].includes(p.touch.size)) p.touch.size = 1
   if (plain(e.times))
     for (const [k, v] of Object.entries(e.times).slice(0, 400))
       if (/^\d{1,3}$/.test(k) && Array.isArray(v))

@@ -280,7 +280,7 @@ export const places = [
   [
     'look back: let go',
     'function h(){i.clear(),s.clear(),',
-    'function h(){RP.behind=false,i.clear(),s.clear(),',
+    'function h(){RP.behind=false,RP.cancelLook(),i.clear(),s.clear(),',
   ],
   [
     'look back: the view',

@@ -40,6 +40,7 @@ import { drama } from './drama.mjs'
 import { types } from './types.mjs'
 import { scout } from './scout.mjs'
 import { survival } from './survival.mjs'
+import { touch } from './touch.mjs'
 
 // The game reads these before it makes the pack: circuit 51 is one of its circuits.
 export { WINTER, winter, SCOUT }
@@ -487,15 +488,42 @@ export function create(host) {
   }
 
   // ---- replay cameras and photos ----
+  const inPhoto = () => document.documentElement.classList.contains('photo-mode')
+  const fingers = new Map()
+  function setPhoto(on) {
+    fingers.clear()
+    document.documentElement.classList.toggle('photo-mode', on)
+    if (!on) return
+    if (pack.touch.handheld) host.freeze()
+    host.notice(
+      pack.touch.handheld ? 'Drag to turn. Pinch to zoom.' : 'Drag to turn. Scroll to zoom.',
+      1800,
+    )
+  }
+  let returnTo = 5
+  pack.acts.photo = () => {
+    const race = host.race()
+    if (host.screen() !== 'replay' || !race) return
+    if (race.cam === 6) race.cam = returnTo
+    else {
+      returnTo = race.cam
+      race.cam = 6
+    }
+    setPhoto(race.cam === 6)
+    host.redraw()
+  }
   pack.nextCam = (cam, where) => {
     const list = where === 'replay' ? [5, 0, 1, 2, 6] : [0, 1, 2]
     const next = list[(list.indexOf(cam) + 1) % list.length]
-    document.documentElement.classList.toggle('photo-mode', next === 6 && where === 'replay')
-    if (next === 6) host.notice('Drag to turn. Scroll to zoom.', 2200)
+    if (next === 6) returnTo = cam
+    setPhoto(next === 6 && where === 'replay')
     return next
   }
   pack.reel = html =>
     html +
+    (pack.touch.handheld
+      ? `<button class="tab take-photo" data-act="photo"><span>Photo</span><span>Done</span></button>`
+      : '') +
     `<button class="action photo-save" data-act="photo-save">${host.icon('save')}Save photo</button>`
   function snap() {
     const race = host.race()
@@ -510,31 +538,52 @@ export function create(host) {
       setTimeout(() => URL.revokeObjectURL(a.href), 4000)
     }, 'image/png')
   }
-  let drag = null
+  // Use incremental distances. Lifting either finger of a pinch leaves the
+  // other at its own last point and the orbit never jumps.
+  const span = () => {
+    const [a, b] = fingers.values()
+    return Math.max(12, Math.hypot(a.x - b.x, a.y - b.y))
+  }
+  let pending = false
+  function redrawPhoto() {
+    if (pending) return
+    pending = true
+    requestAnimationFrame(() => {
+      pending = false
+      if (inPhoto()) host.redraw()
+    })
+  }
   host.canvas.addEventListener('pointerdown', e => {
-    if (document.documentElement.classList.contains('photo-mode')) {
-      drag = { x: e.clientX, y: e.clientY }
-      host.canvas.setPointerCapture(e.pointerId)
-    }
+    if (!inPhoto() || fingers.size >= 2 || e.button !== 0) return
+    host.canvas.setPointerCapture(e.pointerId)
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   })
   host.canvas.addEventListener('pointermove', e => {
+    const drag = fingers.get(e.pointerId)
     if (!drag) return
-    photo.yaw += (e.clientX - drag.x) * 0.008
-    photo.pitch = clamp(photo.pitch + (e.clientY - drag.y) * 0.006, 0.02, 1.4)
-    drag = { x: e.clientX, y: e.clientY }
-    host.redraw()
+    const before = fingers.size === 2 ? span() : 0
+    if (!before) {
+      photo.yaw += (e.clientX - drag.x) * 0.008
+      photo.pitch = clamp(photo.pitch + (e.clientY - drag.y) * 0.006, 0.02, 1.4)
+    }
+    drag.x = e.clientX
+    drag.y = e.clientY
+    if (before) photo.distance = clamp((photo.distance * before) / span(), 0.9, 7)
+    redrawPhoto()
   })
-  host.canvas.addEventListener('lostpointercapture', () => (drag = null))
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    host.canvas.addEventListener(event, e => fingers.delete(e.pointerId))
+  addEventListener('blur', () => fingers.clear())
   host.canvas.addEventListener(
     'wheel',
     e => {
-      if (!document.documentElement.classList.contains('photo-mode')) return
+      if (!inPhoto()) return
       photo.distance = clamp(photo.distance * (1 + Math.sign(e.deltaY) * 0.08), 0.9, 7)
       host.redraw()
     },
     { passive: true },
   )
-  pack.leaveReplay = () => document.documentElement.classList.remove('photo-mode')
+  pack.leaveReplay = () => setPhoto(false)
 
   // ---- sound and settings ----
   pack.sound = context => {
@@ -583,6 +632,7 @@ export function create(host) {
     types,
     survival,
     scout,
+    touch,
   ])
     area(host, pack)
   return pack

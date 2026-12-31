@@ -5,6 +5,7 @@ import { CLOSING, SKIES } from './calendar.mjs'
 import { esc } from './hud.mjs'
 import { weather } from './rules.mjs'
 import { TIRES } from './upgrades.mjs'
+import { shareIcon } from './editor-drive.mjs'
 
 const KEPT = 'rover-rally-room'
 const COUNTS = [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 30]
@@ -240,7 +241,7 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const boss = room.isHost
     const chief = room.players.find(p => p.host)
     return `<div class="room-code"><h2 class="subhead">Room code</h2><h1 class="title code">${room.code}</h1></div>
-      <div class="room-keys">${button('copy-invite', icon('save') + 'Copy link')}${button('copy-code', 'Copy code')}</div>
+      <div class="room-keys">${pack.touch?.handheld && navigator.share ? button('invite', shareIcon + 'Invite') : button('copy-invite', icon('save') + 'Copy link')}${button('copy-code', 'Copy code')}</div>
       <p class="room-say ${said ? 'news' : ''}" role="status">${
         starts !== null
           ? 'Starts in <b id="starts"></b>'
@@ -409,6 +410,18 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
   acts.kick = id => host.net()?.kick(+id)
   acts.crown = id => host.net()?.crown(+id)
   acts.hold = () => host.net()?.start(false)
+  acts.invite = async () => {
+    const { code } = now() ?? {}
+    if (!code) return
+    // Drop any unrelated settings, replay or circuit in the current link.
+    const url = new URL(location.pathname, location.origin)
+    url.searchParams.set('room', code)
+    try {
+      await navigator.share({ title: 'Rover Rally', url: url.href })
+    } catch (error) {
+      if (error.name !== 'AbortError') host.notice('Room code ' + code, 5000)
+    }
+  }
   acts['copy-code'] = async () => {
     const { code } = now() ?? {}
     if (!code) return

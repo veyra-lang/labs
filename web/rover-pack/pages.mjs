@@ -181,23 +181,34 @@ export function pages(host, pack) {
       : ''
 
   const page = {
-    home({ link, people, open, editor }) {
+    home({ link, people, open, editor, solo }) {
       const { level, rest, need } = levelOf(p.xp)
       const medalled = Object.keys(p.tops).length
+      const online =
+        link === 'off'
+          ? 'Bots, no connection'
+          : people > 1
+            ? plural(people, 'player') + ' online'
+            : 'Race up to 5 rivals'
+      const attack = open ? 'New daily challenge' : `${medalled} / ${list.length} medals`
+      const tools =
+        button('garage', icon('garage') + 'Garage', 'side') +
+        (editor ? button('workshop', icon('slope') + 'My circuits', 'side') : '')
       return `<header class="top"><button class="me" data-act="player" aria-label="Player: ${esc(host.profile().name)}, level ${level}, ${won()} of ${all().length} achievements"><b class="lvl">${level}</b><span><strong>${esc(host.profile().name)}</strong>${bar(rest / need)}</span><span class="count">${icon('star')}${won()} / ${all().length}</span></button>
       <div class="funds">${money(host.profile().credits)}</div></header>
       <h1 class="wordmark">${host.wordmark}</h1>
-      <nav class="doors">
-        <button class="door acid" data-act="online" data-first><b>Online</b><small>${link === 'off' ? 'Bots, no connection' : people > 1 ? plural(people, 'player') + ' online' : 'Race up to 5 rivals'}</small>${icon('arrow')}</button>
-        <button class="door" data-act="circuits"><b>Time attack</b><small>${open ? 'New daily challenge' : `${medalled} / ${list.length} medals`}</small>${icon('arrow')}</button>
-        <button class="door low" data-act="tables"><b>Leaderboards</b><small>Drivers, records, friends</small>${icon('arrow')}</button>
-        <div>${button('garage', icon('garage') + 'Garage', 'side')}${editor ? button('workshop', icon('slope') + 'My circuits', 'side') : ''}${button('settings', icon('settings') + 'Settings', 'side')}</div>
+      <nav class="doors${solo ? ' grid-start' : ''}">
+        ${solo ? `<button class="door acid race-now" data-act="race-now" data-first><b>Race now</b><small>${esc(solo.name)} · 5 bots</small>${icon('arrow')}</button>` : ''}
+        <button class="door${solo ? '' : ' acid'}" data-act="online" ${solo ? '' : 'data-first'}><b>Online</b><small>${online}</small>${icon('arrow')}</button>
+        <button class="door" data-act="circuits"><b>Time attack</b><small>${attack}</small>${icon('arrow')}</button>
+        ${solo ? '' : `<button class="door low" data-act="tables"><b>Leaderboards</b><small>Drivers, records, friends</small>${icon('arrow')}</button>`}
+        <div>${tools}${solo ? button('tables', icon('cup') + 'Rankings', 'side') : ''}${button('settings', icon('settings') + 'Settings', 'side')}</div>
       </nav><small class="edition">Version ${VERSION}</small>`
     },
 
     name() {
       return `<div class="first-name"><h1 class="title">Your name</h1>
-      <input id="new-name" maxlength="16" autocomplete="nickname" spellcheck="false" aria-label="Name" placeholder="${esc(host.profile().name)}">
+      <input id="new-name" maxlength="16" autocomplete="nickname" enterkeyhint="done" spellcheck="false" aria-label="Name" placeholder="${esc(host.profile().name)}">
       <div>${main('name-save', 'Save')}${button('name-skip', 'Skip')}</div></div>`
     },
 
@@ -215,7 +226,7 @@ export function pages(host, pack) {
         }</div>
         ${reload ? button('new-version', 'Reload for the new version', 'tab') : ''}
         <h2 class="subhead">With friends</h2>
-        <div class="friends-row"><input id="ticket" maxlength="5" placeholder="Code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" ${off ? 'disabled' : ''}>${button('join', 'Join', 'tab', off ? 'disabled' : '')}${button('create', icon('plus') + 'Create room', 'tab', off ? 'disabled' : '')}</div>
+        <div class="friends-row"><input id="ticket" maxlength="5" placeholder="Code" aria-label="Room code" autocomplete="off" autocorrect="off" enterkeyhint="go" autocapitalize="characters" spellcheck="false" ${off ? 'disabled' : ''}>${button('join', 'Join', 'tab', off ? 'disabled' : '')}${button('create', icon('plus') + 'Create room', 'tab', off ? 'disabled' : '')}</div>
         <input type="hidden" id="call-sign" value="${esc(host.profile().name)}">
         ${pictures ? `<label class="share"><input type="checkbox" data-option="share" ${pack.sharing?.() ? 'checked' : ''}>${first ? 'Show my decal in rooms' : 'Show my own pictures in rooms'}</label>` : ''}
       </div>`

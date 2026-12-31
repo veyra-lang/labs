@@ -2317,3 +2317,229 @@ dl.stats dd {
     transform: none;
   }
 }
+/* Allow an actual finger-sized header, including in a short landscape window. */
+.handheld :is(.course-page, .circuits, .lounge, .player-page, .shell-page, .tables) {
+  top: calc(var(--y) + max(50px, 7vh));
+}
+.handheld .lounge {
+  max-height: calc(100% - var(--y) - 52px - var(--foot));
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.handheld .circuits {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: hidden;
+}
+.handheld #ui .circuits {
+  scroll-padding-top: 54px;
+}
+.handheld .circuits .tabs {
+  margin-inline: 0;
+  padding-inline: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #0e1012f2;
+}
+.handheld .circuits .tabs,
+.handheld .course-page .tabs {
+  display: flex;
+  gap: 5px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  pointer-events: auto;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+.handheld .circuits .tabs .tab {
+  flex: 0 0 auto;
+}
+.handheld .course-page .tabs .tab {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+.handheld[data-screen='circuit'] .footer .action {
+  min-height: 48px;
+  font-size: clamp(20px, 5.2vmin, 32px);
+}
+.handheld .row-line {
+  min-height: 44px;
+}
+.handheld .first-name {
+  top: max(var(--y), min(24vh, 140px));
+}
+.handheld .first-name .tab {
+  min-height: 44px;
+}
+.handheld .first-name .title {
+  font-size: clamp(28px, min(7.5vw, 10vh), 68px);
+}
+.handheld .player-page .who label {
+  margin-bottom: 0;
+}
+.handheld .player-page .who input:not([type]) {
+  font-size: clamp(18px, 4.2vmin, 30px);
+}
+.handheld .player-page .stats {
+  gap: 8px 14px;
+}
+.handheld :is(.board, .ladder, .table, .course-page #board, .today .what) {
+  min-width: 0;
+}
+@media (max-aspect-ratio: 91/100) {
+  .handheld .first-name {
+    top: calc(var(--y) + 10px);
+  }
+  .handheld .course-page {
+    bottom: calc(var(--foot) + 108px);
+    padding-block: 4px 16px;
+  }
+  .handheld .course-page.of-day {
+    bottom: calc(var(--foot) + 139px);
+  }
+  .handheld .course-page .lead {
+    position: relative;
+  }
+  .handheld .course-page .lead:has(.nuts-had) .title {
+    max-width: 78%;
+    font-size: 9.1vw;
+  }
+  .handheld .course-page .nuts-had {
+    top: 0.65em;
+    right: 0;
+  }
+  .handheld[data-screen='circuit'] .footer {
+    isolation: isolate;
+    gap: 4px;
+    background: #0a0c0c;
+    box-shadow:
+      0 0 0 5px #0a0c0c,
+      0 -10px 24px #0a0c0c;
+  }
+  .handheld[data-screen='circuit'] .footer-group:last-child {
+    gap: 6px;
+  }
+  .handheld .ghost-pick > span {
+    min-width: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .handheld .ghost-pick b {
+    max-width: 100%;
+  }
+  .handheld .ghost-pick .step {
+    flex: none;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 91/100) {
+  .handheld .course-page {
+    gap: 2.4vw;
+    bottom: calc(var(--foot) + 58px);
+    overflow: hidden auto;
+    pointer-events: auto;
+    touch-action: pan-y;
+    grid-auto-rows: minmax(100%, max-content);
+  }
+  .handheld .course-page .lead .course-map {
+    min-height: 64px;
+  }
+  .handheld .course-page .ladder li {
+    gap: 4px;
+    font-size: clamp(13px, 1.8vw, 16px);
+  }
+  .handheld .ladder li > span {
+    min-width: 3.3em;
+  }
+  .handheld .course-page .terms b {
+    font-size: 13px;
+  }
+  .handheld .course-page #board {
+    overflow: visible;
+  }
+  .handheld .course-page .table {
+    grid-column: 3;
+  }
+  .handheld .course-page .table .tabs .tab {
+    flex: 1 0 auto;
+    padding-inline: 0.5em;
+  }
+  .handheld .course-page .table .quiet {
+    font-size: 13px;
+  }
+  .handheld[data-screen='circuit'] .footer button {
+    margin: 0;
+  }
+  .handheld[data-screen='circuit'] .footer-group {
+    gap: 4px;
+  }
+  .handheld .ghost-pick > span {
+    min-width: 6em;
+    max-width: 7em;
+  }
+  .handheld .ghost-pick {
+    gap: 0;
+  }
+  .handheld .footer #ghost {
+    margin-right: 4px;
+  }
+  .handheld .circuits .tabs .tab {
+    padding-inline: 0.9em;
+  }
+  .handheld .circuits .tabs {
+    padding: 1px 5px;
+  }
+  .handheld .circuits .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
+@media (max-width: 710px) and (min-aspect-ratio: 91/100) {
+  .handheld[data-screen='circuit'] .footer [data-act='from-track'] {
+    min-width: 44px;
+    padding: 0;
+  }
+  .handheld[data-screen='circuit'] .footer .wide {
+    display: none;
+  }
+  .handheld .course-page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    overflow: hidden auto;
+    pointer-events: auto;
+    touch-action: pan-y;
+    bottom: calc(var(--foot) + 60px);
+  }
+  .handheld .course-page .lead .course-map {
+    height: min(18vh, 130px);
+    flex: none;
+  }
+  .handheld .course-page #board {
+    overflow: visible;
+  }
+  .handheld[data-screen='circuit'] .footer-group {
+    gap: 4px;
+  }
+  .handheld[data-screen='circuit'] .footer button {
+    margin: 0;
+    min-height: 44px;
+  }
+  .handheld[data-screen='circuit'] .footer .square {
+    width: 44px;
+  }
+  .handheld .ghost-pick {
+    gap: 0;
+  }
+  .handheld .ghost-pick > span {
+    min-width: 5.2em;
+    max-width: 6.4em;
+  }
+  .handheld .course-page .table {
+    grid-column: 1/-1;
+  }
+  .handheld .course-page .table .tabs {
+    margin-top: 6px;
+  }
+  .handheld[data-screen='circuit'] .footer .action {
+    font-size: 19px;
+    padding-inline: 0.8em;
+  }
+}

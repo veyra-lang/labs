@@ -87,6 +87,8 @@ export function pit(host, pack) {
   let from = null
   let to = null
   let t = 1
+  let finalShot = false
+  let wasTall = null
   let fresh = true // a new view: its numbers come with the next picture
   let auto = true // the rover turns by itself until the player takes it
   let yaw = 0
@@ -188,7 +190,12 @@ export function pit(host, pack) {
     turn(b, dt) {
       yaw = b
       if (fresh) return b
-      if (t < 1) t = host.settings().reduced ? 1 : Math.min(1, t + dt / GLIDE)
+      if (t < 1) {
+        t = host.settings().reduced ? 1 : Math.min(1, t + dt / GLIDE)
+        // turn() runs before the renderer checks gliding. Do not lose the
+        // last frame, especially when reduced motion takes the whole step.
+        finalShot = t === 1
+      }
       if (auto) {
         yaw = yawFrom + (yawTo - yawFrom) * ease(t)
         if (t === 1) auto = false
@@ -218,6 +225,22 @@ export function pit(host, pack) {
         to.y = put.y ?? y
         to.lens = lens / (put.zoom ?? 1)
       }
+      if (mode === 'home' && pack.touch?.handheld) {
+        if (tall) {
+          // Keep the flag below the wordmark and the wheels above Race now.
+          to.x = 0.5
+          to.y = pack.touch.home?.y ?? 0.45
+          to.lens = Math.max(lens, pack.touch.home?.lens ?? 46)
+        } else {
+          to.x = 0.704
+          to.y = 0.525
+          to.lens = Math.max(lens, 26, 40 / shape)
+        }
+      }
+      if (mode === 'garage' && tall && pack.touch?.handheld) {
+        to.y = 0.43
+        to.lens = Math.max(lens, innerHeight < 680 ? 54 : 44)
+      }
       if (fresh) {
         fresh = false
         // The nose looks along yaw 0 and the camera stands at -angle from it.
@@ -227,6 +250,10 @@ export function pit(host, pack) {
           t = 1
         }
       }
+      // The starting position of a glide is in the old screen coordinates.
+      if (host.settings().reduced || (wasTall !== null && wasTall !== tall)) t = 1
+      wasTall = tall
+      finalShot = false
       const k = ease(t)
       now = {}
       for (const key of Object.keys(to)) now[key] = from[key] + (to[key] - from[key]) * k
@@ -234,7 +261,7 @@ export function pit(host, pack) {
     },
     /** True while the camera moves. */
     get gliding() {
-      return fresh || t < 1
+      return fresh || t < 1 || finalShot
     },
     /** Once a picture, also when nothing is drawn. True when something moves. */
     step(b, dt, x) {

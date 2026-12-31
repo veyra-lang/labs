@@ -1,0 +1,830 @@
+/* Touch menus. Measure from both sides of the notch; the game can turn
+   either way. All panels use the visible height as browser chrome moves. */
+:root.handheld {
+  --x: max(
+    clamp(14px, 4vw, 56px),
+    calc(env(safe-area-inset-left) + 10px),
+    calc(env(safe-area-inset-right) + 10px)
+  );
+  --y: max(clamp(8px, 2.4vh, 30px), calc(env(safe-area-inset-top) + 6px));
+  --foot: max(clamp(10px, 2.8vh, 36px), calc(env(safe-area-inset-bottom) + 6px));
+  height: 100dvh;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.handheld #ui {
+  -webkit-touch-callout: none;
+}
+.handheld #ui :is(input, textarea) {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+}
+.handheld #ui :is(input:not([type]), input[type='text'], select) {
+  font-size: max(16px, 1em);
+}
+.handheld #ui .top :is(button, a) {
+  min-height: 44px;
+}
+.handheld #ui .menu .nav-stack .nav-choice {
+  min-height: 44px;
+}
+.handheld #ui .menu .nav-choice {
+  flex-shrink: 0;
+}
+.handheld #ui :is(#call-sign, #new-name, #ticket) {
+  min-height: 44px;
+}
+.handheld #ui .top {
+  min-height: 44px;
+}
+.handheld #ui .scroll {
+  scroll-padding-block: 10px;
+}
+.handheld #ui :is(button, summary, label, input, select) {
+  -webkit-tap-highlight-color: transparent;
+}
+.handheld #ui :is(input[type='checkbox'], input[type='range']) {
+  margin-block: 0;
+}
+.handheld #ui .row label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.handheld #ui input[type='range'] {
+  height: 44px;
+  touch-action: pan-y;
+}
+.handheld #ui :is(button, select, input, summary):focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: -2px;
+}
+.handheld #ui :is(.action, .door.acid):focus-visible {
+  outline-color: #191b18;
+}
+
+/* Start grid. A single tap takes the player to the race shown here. */
+.handheld[data-screen='home'] #ui .top {
+  height: clamp(44px, 6vh, 66px);
+  top: var(--y);
+}
+.handheld .top .me {
+  min-width: 0;
+  gap: 0.55em;
+  max-width: 78%;
+  font-size: clamp(16px, 2.9vmin, 26px);
+}
+.handheld .me > span:not(.count) {
+  min-width: 0;
+  width: clamp(80px, 23vw, 166px);
+}
+.handheld .me .lvl {
+  height: 1.65em;
+  min-width: 1.76em;
+  font-size: 1.38em;
+}
+.handheld .me strong {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.handheld .me .count {
+  white-space: nowrap;
+  font-size: 0.9em;
+}
+.handheld #ui .top .funds {
+  font-size: clamp(17px, 3.8vmin, 30px);
+  white-space: nowrap;
+}
+.handheld[data-screen='home'] .wordmark {
+  left: var(--x);
+  top: calc(var(--y) + max(48px, 7vh));
+  width: min(43vw, 71vh);
+  height: min(15vw, 23vh);
+  pointer-events: none;
+}
+.handheld[data-screen='home'] .wordmark svg {
+  overflow: visible;
+}
+.handheld[data-screen='home'] #shade {
+  background:
+    linear-gradient(90deg, #090a0ae0, #090a0a4d 40%, transparent 62%),
+    linear-gradient(180deg, #07070969, transparent 30%, transparent 68%, #0007);
+}
+.grid-start {
+  --gutter: clamp(6px, 1.3vmin, 14px);
+  display: grid;
+  align-content: end;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(45vw, 82vh);
+  bottom: var(--foot);
+  gap: var(--gutter);
+}
+.grid-start .door {
+  --cut: clamp(8px, 2.2vmin, 17px);
+  min-height: clamp(62px, 10.5vmin, 98px);
+  padding: 0.3em 0.55em 0.36em 0.74em;
+  font-size: clamp(16px, 3.5vmin, 34px);
+  gap: 4px;
+  background: #101417eb;
+  border-bottom: 2px solid #ffffff47;
+  grid-template-columns: minmax(0, 1fr);
+}
+.grid-start .door b {
+  font-size: inherit;
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+.grid-start .door small {
+  font-size: clamp(12px, 1.95vmin, 17px);
+  line-height: 1.12;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid-start .door:not(.race-now) > .icon {
+  display: none;
+}
+.grid-start .race-now {
+  --cut: clamp(12px, 3.4vmin, 24px);
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: var(--acid);
+  border: none;
+  padding: 0.27em 0.65em 0.32em 0.74em;
+  font-size: clamp(28px, min(5vw, 7.8vh), 64px);
+  min-height: clamp(66px, 14.4vmin, 132px);
+  isolation: isolate;
+}
+.grid-start .race-now::before {
+  content: '';
+  position: absolute;
+  right: 2.45em;
+  top: 0;
+  bottom: 0;
+  width: 22%;
+  z-index: -1;
+  opacity: 0.13;
+  background: repeating-conic-gradient(#101510 0 25%, transparent 0 50%) 0 0/0.72em 0.72em;
+  mask-image: linear-gradient(90deg, transparent, #000);
+  transform: skewX(-15deg);
+}
+.grid-start .race-now > .icon {
+  font-size: 0.82em;
+}
+.grid-start .race-now small {
+  font-size: clamp(14px, 2.2vmin, 20px);
+}
+.grid-start > div {
+  padding: 0.3em 0 0;
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+}
+.grid-start .side {
+  position: relative;
+  min-height: clamp(50px, 8vmin, 80px);
+  flex-direction: column;
+  justify-content: center;
+  font-size: clamp(13px, 2.3vmin, 20px);
+  text-align: center;
+  gap: 0.34em;
+}
+.grid-start .side .icon {
+  font-size: 1.35em;
+}
+.grid-start .side + .side::before {
+  content: '';
+  position: absolute;
+  inset: 14% auto 14% 0;
+  width: 1px;
+  background: #fff3;
+  transform: skew(-10deg);
+}
+.handheld .grid-start .door.acid:hover:not(:active) {
+  background: var(--acid);
+  color: var(--ink);
+}
+.handheld .grid-start .door:active {
+  background: white;
+  color: var(--ink);
+  transform: translateY(2px);
+}
+.handheld .edition {
+  display: none;
+}
+@media (max-aspect-ratio: 91/100) {
+  .handheld[data-screen='home'] #shade {
+    background: linear-gradient(
+      180deg,
+      #060809a8,
+      transparent 34%,
+      transparent 54%,
+      #07090b8a 69%,
+      #08090af5 94%
+    );
+  }
+  .handheld[data-screen='home'] .wordmark {
+    top: calc(var(--y) + max(48px, 7.5vh));
+    width: min(75vw, 44vh);
+    height: min(24vw, 14.5vh);
+    left: calc(50% - 3vw);
+    transform: translateX(-50%);
+  }
+  .grid-start {
+    width: auto;
+    right: var(--x);
+    --gutter: clamp(8px, 1.25vh, 14px);
+  }
+  .grid-start .door:not(.race-now) {
+    font-size: clamp(21px, min(5.65vw, 3.85vh), 38px);
+    min-height: clamp(58px, 8.65vh, 110px);
+  }
+  .grid-start .door small {
+    font-size: clamp(12px, 3.32vw, 20px);
+  }
+  .grid-start .race-now {
+    font-size: clamp(32px, 5.25vh, 68px);
+    min-height: clamp(70px, 10.7vh, 146px);
+  }
+  .grid-start .race-now small {
+    font-size: clamp(14px, 3.9vw, 22px);
+  }
+  .grid-start .side {
+    min-height: clamp(50px, 7.35vh, 78px);
+    font-size: clamp(14px, 4vw, 23px);
+  }
+}
+@media (max-height: 470px) and (min-aspect-ratio: 91/100) {
+  .handheld[data-screen='home'] .wordmark {
+    height: 19vh;
+    width: min(40vw, 58vh);
+  }
+  .grid-start {
+    width: min(47vw, 90vh);
+    gap: 6px;
+  }
+  .grid-start .door {
+    min-height: clamp(48px, 14vh, 64px);
+    font-size: clamp(17px, 2.6vw, 24px);
+  }
+  .grid-start .door:not(.race-now) {
+    padding: 0.3em 0.5em 0.35em 0.62em;
+  }
+  .grid-start .race-now {
+    min-height: clamp(54px, 17vh, 84px);
+    font-size: clamp(25px, 7.9vh, 38px);
+  }
+  .grid-start .side {
+    min-height: 44px;
+    gap: 4px;
+  }
+  .grid-start > div {
+    padding: 0;
+  }
+  .grid-start .door small {
+    font-size: 12px;
+  }
+}
+@media (max-height: 355px) and (min-aspect-ratio: 91/100) {
+  .handheld[data-screen='home'] .wordmark {
+    height: 16vh;
+    width: 51vh;
+  }
+  .grid-start .door:not(.race-now) small {
+    display: none;
+  }
+  .grid-start .door {
+    min-height: 44px;
+  }
+  .grid-start .race-now {
+    min-height: 54px;
+  }
+}
+@media (max-height: 290px) and (min-aspect-ratio: 91/100) {
+  .handheld[data-screen='home'] .wordmark {
+    height: 11vh;
+    width: 35vh;
+  }
+  .grid-start {
+    gap: 4px;
+  }
+  .grid-start .race-now {
+    min-height: 47px;
+    font-size: 22px;
+  }
+}
+@media (min-aspect-ratio: 91/100) and (max-aspect-ratio: 13/10) {
+  .grid-start {
+    width: 48vw;
+  }
+  .grid-start .door:not(.race-now) {
+    font-size: clamp(16px, 3.1vw, 28px);
+  }
+  .grid-start .door:not(.race-now) small {
+    white-space: normal;
+  }
+}
+
+/* Controls. The same geometry as the race is interactive here. */
+.handheld[data-screen='settings'] #shade {
+  background: linear-gradient(100deg, #080b0ef2 0%, #080b0eb3 52%, #080b0e63 100%);
+}
+.handheld[data-screen='settings'] #ui .options {
+  top: calc(var(--y) + 52px);
+  bottom: calc(var(--foot) + 62px);
+  left: var(--x);
+  right: var(--x);
+  width: auto;
+  max-width: 630px;
+  max-height: none;
+  align-content: start;
+  padding: 0 3px 14px;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  touch-action: pan-y;
+}
+.handheld[data-screen='settings'] .options .title {
+  font-size: clamp(30px, min(9vw, 6.6vh), 64px);
+  margin: 0 0 5px;
+}
+.handheld[data-screen='settings'] .tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.handheld[data-screen='settings'] .tab {
+  min-height: 44px;
+  justify-content: center;
+  font-size: clamp(16px, 4.2vmin, 23px);
+  padding: 4px 0.7em;
+  flex: 1;
+  margin: 0;
+}
+.handheld[data-screen='settings'] .row {
+  min-height: 48px;
+  padding: 2px 12px;
+  gap: 0.36em;
+  background: #171b1ee8;
+}
+.handheld[data-screen='settings'] .row :is(label, output) {
+  font-size: clamp(17px, 4.5vmin, 24px);
+}
+.handheld[data-screen='settings'] #ui .row select {
+  font-size: clamp(16px, 4.25vmin, 24px);
+  min-height: 44px;
+  text-align: right;
+  padding-right: 1em;
+  background: linear-gradient(-45deg, var(--acid) 5px, transparent 6px) #23272a;
+}
+.handheld[data-screen='settings'] .row input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+}
+.handheld[data-screen='settings'] .footer .action {
+  font-size: clamp(20px, 4.8vmin, 28px);
+  min-height: 48px;
+}
+.touch-options {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.try-drive {
+  display: grid;
+  gap: 10px;
+  padding: 14px 10px;
+  background: #0e1114e6;
+  border-left: 3px solid var(--acid);
+}
+.try-drive .pedals.practice {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  --bank: min(48%, calc(190px * var(--scale)));
+  --pad: calc(50px * var(--scale));
+}
+.try-drive .practice[data-size='large'] {
+  --bank: min(49%, 220px);
+}
+.try-drive .practice[data-size='small'] {
+  --bank: min(42%, 160px);
+}
+.wheel-tip,
+.touch-guide,
+.keys-guide {
+  font:
+    700 clamp(14px, 2.4vmin, 18px)/1.28 Barlow,
+    sans-serif;
+  text-transform: none;
+  text-shadow: none;
+  color: #e6e9e9;
+}
+.touch-guide,
+.keys-guide {
+  background: #111518e8;
+  padding: 12px;
+}
+.keys-guide summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.keys-guide summary::before {
+  content: '+';
+  color: var(--acid);
+  font-size: 21px;
+}
+.keys-guide[open] summary::before {
+  content: '−';
+}
+.keys-guide {
+  padding-block: 0;
+}
+.keys-guide .controls-list {
+  padding-inline: 0;
+  background: none;
+}
+.keys-guide kbd {
+  white-space: normal;
+}
+@media (min-aspect-ratio: 13/10) and (min-width: 548px) {
+  .handheld[data-screen='settings'] #ui .options {
+    max-width: min(94vw, 1050px);
+  }
+  .handheld[data-screen='settings'] #ui .options:has(.touch-options:not([hidden])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+  .handheld[data-screen='settings'] .options > :not(.touch-options) {
+    grid-column: 1;
+  }
+  .handheld[data-screen='settings'] .touch-options {
+    display: contents;
+  }
+  .handheld[data-screen='settings'] .touch-options > .row {
+    grid-column: 1;
+  }
+  .handheld[data-screen='settings'] .try-drive {
+    grid-area: 1/2 / span 4;
+    align-content: center;
+  }
+  .handheld[data-screen='settings'] .touch-guide {
+    grid-area: 5/2 / span 3;
+  }
+  .handheld[data-screen='settings'] .options .title {
+    display: none;
+  }
+  .handheld[data-screen='settings'] .keys-guide {
+    grid-column: 1/-1;
+  }
+  .handheld[data-screen='settings'] .options:not(:has(.touch-options:not([hidden]))) {
+    max-width: min(70vw, 640px);
+  }
+}
+@media (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  .handheld[data-screen='pause'] .menu {
+    top: var(--y);
+    bottom: var(--foot);
+    max-width: 65vw;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .handheld[data-screen='pause'] .menu .title {
+    font-size: max(26px, 8.2vh);
+    margin-bottom: 2vh;
+  }
+  .handheld[data-screen='pause'] .nav-stack {
+    gap: 1px;
+  }
+  .handheld[data-screen='pause'] .menu .nav-choice {
+    font-size: 21px;
+    min-height: 44px;
+  }
+  .handheld[data-screen='pause'] .note {
+    margin-top: 6px;
+  }
+}
+.handheld[data-screen='settings'] .top .still-racing {
+  color: var(--acid);
+}
+.handheld[data-screen='settings'] .top .still-racing::before {
+  content: '';
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (max-aspect-ratio: 91/100) {
+  .handheld[data-screen='pause'] .menu > .title {
+    top: max(10vh, var(--y));
+  }
+  .handheld[data-screen='pause'] .menu .note {
+    display: block;
+    position: absolute;
+    left: var(--x);
+    top: calc(max(10vh, var(--y)) + min(14vw, 7vh) + 10px);
+    max-width: calc(100% - 2 * var(--x));
+    margin: 0;
+    padding: 6px 11px;
+    background: #0b0e11d9;
+    color: #fff;
+  }
+}
+/* Replay and photo mode. */
+.handheld .exit-top,
+.handheld .take-photo,
+.handheld .photo-save {
+  position: absolute;
+  top: var(--y);
+  min-height: 44px;
+}
+.handheld .exit-top .tab,
+.handheld .take-photo,
+.handheld .photo-save {
+  margin: 0;
+  padding-inline: 1em;
+  min-height: 44px;
+  font-size: clamp(17px, 3.8vmin, 26px);
+}
+.handheld .take-photo {
+  right: var(--x);
+}
+.handheld .replay-title {
+  top: calc(var(--y) + 52px);
+  right: var(--x);
+  font-size: clamp(17px, 4.2vmin, 30px);
+}
+.handheld.photo-mode .replay-title,
+.handheld .take-photo span + span,
+.handheld.photo-mode .take-photo span:first-child {
+  display: none;
+}
+.handheld.photo-mode .take-photo span + span {
+  display: inline;
+}
+.handheld.photo-mode .photo-save {
+  top: calc(var(--y) + 52px);
+}
+.handheld .reel {
+  padding: 6px 9px;
+  gap: 5px;
+  font-size: clamp(16px, 3.8vmin, 24px);
+}
+.handheld .reel :is(.square, .tab) {
+  margin: 0;
+  padding: 0 4px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.handheld .reel output {
+  min-width: 4.2em;
+  font-variant-numeric: tabular-nums;
+}
+.handheld #ui .reel input {
+  min-width: 0;
+  margin-inline: 3px;
+  touch-action: none;
+}
+.handheld[data-screen='replay'] #notice.shown {
+  top: auto;
+  bottom: calc(var(--foot) + 68px);
+}
+.handheld[data-screen='award'] .outcome {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.handheld .closing-skip {
+  min-height: 44px;
+  bottom: var(--foot);
+  opacity: 1;
+  background: #101417d9;
+  padding-inline: 16px;
+}
+@media (max-aspect-ratio: 91/100) {
+  .handheld[data-screen='award'] .outcome {
+    top: var(--y);
+    max-height: calc(100% - var(--y) - var(--foot) - 126px);
+  }
+  .handheld[data-screen='award'] .outcome:has(+ .up-next) {
+    max-height: calc(100% - var(--y) - var(--foot) - 262px);
+  }
+  .handheld[data-screen='award'] .up-next {
+    bottom: calc(var(--foot) + 120px);
+    max-height: 132px;
+    overflow: auto;
+    pointer-events: auto;
+    touch-action: pan-y;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: calc(100% - var(--x) * 2);
+    gap: 5px;
+    align-items: center;
+    background: #080b0fbd;
+    padding: 6px 9px;
+  }
+  .handheld[data-screen='award'] .up-next .subhead {
+    font-size: 15px;
+    color: var(--acid);
+  }
+  .handheld[data-screen='award'] .up-next b {
+    grid-column: 1;
+    font-size: 21px;
+  }
+  .handheld[data-screen='award'] .up-next p {
+    grid-column: 1/-1;
+    margin: 0;
+    font-size: 13px;
+  }
+  .handheld[data-screen='award'] .up-next [data-act='next-pick'] {
+    grid-column: 2;
+    grid-row: 1/3;
+    font-size: 15px;
+  }
+  .handheld[data-screen='award'] .up-next > div {
+    grid-column: 1/-1;
+    touch-action: pan-x;
+  }
+  .handheld[data-screen='award'] .footer {
+    gap: 6px;
+  }
+  .handheld[data-screen='award'] .footer-group:first-child {
+    gap: 5px;
+    width: 100%;
+    overflow-x: auto;
+    pointer-events: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .handheld[data-screen='award'] .footer-group .tab {
+    flex: 1 0 auto;
+    padding: 0 0.58em;
+    font-size: clamp(14px, 4vw, 20px);
+    margin: 0;
+  }
+}
+.handheld[data-screen='settings'] .tabs .tab {
+  flex: 1 1 0;
+  padding: 0 0.32em;
+  min-width: 0;
+}
+.handheld .device-settings {
+  display: grid;
+  gap: 7px;
+}
+.handheld .device-copy,
+.handheld .device-settings {
+  color: var(--paper);
+  font:
+    700 16px/1.26 Barlow,
+    sans-serif;
+  text-shadow: none;
+  text-transform: none;
+}
+.handheld :is(.device-copy, .lean-controls) {
+  background: #101417ed;
+  padding: clamp(12px, 2.4vmin, 22px);
+  display: grid;
+  gap: 8px;
+  margin-top: 0.5em;
+}
+.handheld :is(.device-copy, .lean-controls) .subhead {
+  font-size: clamp(20px, 5vmin, 30px);
+  color: var(--acid);
+}
+.handheld .device-note {
+  color: #e4e6e5;
+  font-size: clamp(14px, 2.3vmin, 20px);
+  margin: 0;
+}
+.handheld .device-settings > .device-note {
+  padding: 4px 10px 12px;
+}
+.handheld .device-copy [data-copy-status] {
+  color: var(--paper);
+}
+.handheld .device-copy progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--acid);
+}
+.handheld .device-copy progress::-webkit-progress-bar {
+  background: #394045;
+}
+.handheld .device-copy progress::-webkit-progress-value {
+  background: var(--acid);
+}
+.handheld .copy-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.handheld .copy-buttons .tab {
+  background: #24292c;
+}
+.handheld .copy-buttons [data-act='save-copy'] {
+  --back: var(--acid);
+  color: var(--ink);
+}
+@media (max-width: 355px) {
+  .handheld[data-screen='settings'] .tabs .tab {
+    font-size: 15px;
+  }
+}
+/* The name, outline and length are from the actual race. The moving stripe
+   shows work in progress without inventing a percentage. */
+.handheld #progress:has(.loading-grid) {
+  isolation: isolate;
+  align-items: end;
+  justify-items: start;
+  padding: var(--y) var(--x) max(var(--foot), 8vh);
+}
+.loading-grid,
+.loading-grid::before {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: -1;
+}
+.loading-grid::before {
+  content: '';
+  background:
+    linear-gradient(80deg, #060909ed, transparent 90%),
+    linear-gradient(0deg, #060909ce, transparent 60%);
+}
+.loading-grid .course {
+  position: absolute;
+  right: max(8%, var(--x));
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(32vw, 56vh);
+  filter: drop-shadow(0 3px 6px #000b);
+}
+.loading-grid .course polygon:nth-of-type(2) {
+  stroke: var(--acid);
+}
+.handheld #progress:has(.loading-grid) > div:first-child {
+  display: grid;
+  gap: clamp(6px, 1.55vh, 16px);
+  max-width: 46vw;
+}
+.handheld #progress:has(.loading-grid) b {
+  text-align: left;
+  letter-spacing: -0.025em;
+  font-size: clamp(20px, 5.6vh, 52px);
+  margin-bottom: 4vh;
+}
+.handheld #progress:has(.loading-grid) small {
+  font: var(--font);
+  text-align: left;
+  margin: 0;
+  text-wrap: balance;
+  letter-spacing: -0.02em;
+  line-height: 0.96;
+  font-size: clamp(34px, 6.65vw, 105px);
+}
+.starting-line {
+  color: var(--acid);
+  font:
+    700 clamp(14px, 2.4vmin, 22px)/1.2 Barlow,
+    sans-serif;
+  letter-spacing: 0.06em;
+}
+.handheld #progress:has(.loading-grid) i:last-child {
+  height: 6px;
+  transform: skewX(-18deg);
+  margin-top: 1.6vh;
+}
+@media (max-aspect-ratio: 91/100) {
+  .loading-grid::before {
+    background: linear-gradient(180deg, #050808b8, #0508084d 39%, #050808ee 92%);
+  }
+  .loading-grid .course {
+    width: min(57vw, 32vh);
+    top: 37%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .handheld #progress:has(.loading-grid) > div:first-child {
+    max-width: 96%;
+  }
+  .handheld #progress:has(.loading-grid) b {
+    position: absolute;
+    top: calc(var(--y) + 2vh);
+    font-size: clamp(24px, 6.5vw, 45px);
+  }
+  .handheld #progress:has(.loading-grid) small {
+    font-size: min(14vw, 8vh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .handheld #progress i {
+    animation: none;
+  }
+}

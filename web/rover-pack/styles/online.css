@@ -656,7 +656,11 @@ dl .set {
   }
   [data-screen='lobby'] .reactions {
     flex-wrap: nowrap;
-    gap: 0;
+    gap: 10px;
+    overflow-x: auto;
+    touch-action: pan-x;
+    pointer-events: auto;
+    scrollbar-width: none;
   }
   [data-screen='lobby'] .reactions .say {
     flex: 1 0 auto;
@@ -679,7 +683,11 @@ dl .set {
     order: -1;
     flex: 1 0 100%;
     flex-wrap: nowrap;
-    gap: 0;
+    gap: 10px;
+    overflow-x: auto;
+    touch-action: pan-x;
+    pointer-events: auto;
+    scrollbar-width: none;
     margin: 0;
   }
   [data-screen='award'] .reactions .say {

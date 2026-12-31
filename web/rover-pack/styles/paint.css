@@ -944,3 +944,97 @@
     font-size: 22px;
   }
 }
+/* On a phone the sticker editor uses the library's space. Keeping the
+   surface picker even with nothing selected leaves all five sides reachable. */
+.handheld .ps :is(.ps-tabs .tab, .ps-sides .tab, .ps-main .square, .ps-main .action) {
+  min-height: 44px;
+}
+.handheld .ps .ps-main .square {
+  min-width: 44px;
+}
+.handheld .ps-sides {
+  width: 100%;
+  justify-content: center;
+  min-width: 0;
+}
+.handheld .ps-sides .tab {
+  min-width: 0;
+  padding-inline: 0.5em;
+  margin-inline: 1px;
+  flex: 0 1 5em;
+}
+.handheld .ps-groups button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.handheld .ps-tools {
+  max-height: 100%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+@media (min-aspect-ratio: 91/100) and (max-width: 1050px),
+  (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  .handheld .ps {
+    --side: clamp(224px, 34vw, 310px);
+  }
+  .handheld .ps :is(.ps-sides, .ps-free) {
+    margin: 0;
+  }
+  .handheld .ps .ps-sides .tab {
+    font-size: clamp(14px, 2.4vw, 18px);
+    padding-inline: 2px;
+  }
+  .handheld .ps.chosen .ps-shelf {
+    visibility: hidden;
+  }
+  .handheld .ps .ps-tools {
+    grid-area: shelf;
+    width: auto;
+    place-self: stretch;
+    align-content: start;
+  }
+  .handheld .ps-tools .ps-keys {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-aspect-ratio: 91/100) {
+  .handheld .ps .ps-sides {
+    padding-inline: 8px;
+  }
+  .handheld .ps .ps-sides .tab {
+    font-size: clamp(14px, 4.2vw, 20px);
+  }
+  .handheld .ps .ps-tools {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .handheld .ps .ps-shelf {
+    padding-bottom: max(5px, env(safe-area-inset-bottom));
+  }
+}
+.handheld[data-screen='skins'] #ui .footer button {
+  min-height: 44px;
+  margin-inline: 0;
+}
+.handheld[data-screen='skins'] #ui #skin-strip {
+  touch-action: pan-x;
+  scroll-padding-inline: var(--x);
+  bottom: calc(var(--foot) + 60px);
+}
+@media (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  .handheld[data-screen='skins'] #ui .footer button {
+    font-size: clamp(17px, 4.7vh, 24px);
+  }
+  .handheld[data-screen='skins'] .choices-summary {
+    display: none;
+  }
+}
+@media (max-width: 430px) {
+  .handheld[data-screen='skins'] #ui .footer-group {
+    gap: 5px;
+  }
+  .handheld[data-screen='skins'] #ui .footer button {
+    font-size: clamp(16px, 4.5vw, 19px);
+    padding-inline: 0.84em;
+  }
+}

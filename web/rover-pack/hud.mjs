@@ -75,6 +75,46 @@ export function hooter(host, pack) {
 
 const LANDING = 0.5 // seconds a coin flies: see coins.mjs
 
+// Keep labels attached to the right rover. When several race in a line, show
+// the nearest one rather than stacking unrelated names on top of each other.
+// Prefer a label that is already on screen when the distances are close.
+export function separateTags(tags, w, h) {
+  tags.sort((a, b) => a.order - b.order)
+  let visible = 0
+  for (let i = 0; i < tags.length; i++) {
+    const tag = tags[i]
+    if (!tag.on) continue
+    const half = (tag.width * tag.scale) / 2
+    tag.left = tag.x - half
+    tag.right = tag.x + half
+    tag.top = tag.y - tag.height * tag.scale
+    if (
+      tag.left < 4 ||
+      tag.right > w - 4 ||
+      tag.top < Math.max(50, h * 0.12) ||
+      tag.y > h * 0.66 ||
+      visible >= (w < 520 ? 3 : 4)
+    ) {
+      tag.on = false
+      continue
+    }
+    for (let j = 0; j < i; j++) {
+      const peer = tags[j]
+      if (
+        peer.on &&
+        peer.right + 4 > tag.left &&
+        peer.left - 4 < tag.right &&
+        peer.y + 3 > tag.top &&
+        peer.top - 3 < tag.y
+      ) {
+        tag.on = false
+        break
+      }
+    }
+    if (tag.on) visible++
+  }
+}
+
 /** One short word in the middle: "Perfect start". */
 export function caller(node) {
   let until = -1
@@ -115,7 +155,13 @@ export function hud(host, race, pack) {
   const turbo = plan.turbo ? tank(host, race, root, wrap) : null
   const $ = s => wrap.querySelector(s)
   const gaps = $('.gaps')
-  const tags = [...wrap.querySelectorAll('[data-tag]')]
+  const tags = [...wrap.querySelectorAll('[data-tag]')].map(node => ({
+    node,
+    i: +node.dataset.tag,
+  }))
+  const touch = host.settings().touch
+  let width = 0,
+    height = 0
   const nuts = [...wrap.querySelectorAll('[data-nut]')]
   const word = caller($('.call'))
   const purse = $('.purse')
@@ -187,7 +233,7 @@ export function hud(host, race, pack) {
           const behind = near.filter(x => x.d <= 0).sort((a, b) => b.d - a.d)[0]
           const line = (x, sign) =>
             x && x.t < 20
-              ? `<div><i style="--paint:${host.paint[race.players[x.i].loadout.skin]}"></i>${esc(race.players[x.i].name)} <b>${sign}${x.t.toFixed(1)}</b></div>`
+              ? `<div><i style="--paint:${host.paint[race.players[x.i].loadout.skin]}"></i><span>${esc(race.players[x.i].name)}</span><b>${sign}${x.t.toFixed(1)}</b></div>`
               : '<div></div>'
           const html = line(ahead, '+') + line(behind, '−')
           if (before !== html) gaps.innerHTML = before = html
@@ -206,22 +252,38 @@ export function hud(host, race, pack) {
         find({ w, h })
         pay(now)
       }
-      for (const node of tags) {
-        const other = race.race.cars[+node.dataset.tag]
+      if (touch && countdown < 0 && (w !== width || h !== height)) {
+        width = w
+        height = h
+        for (const tag of tags) {
+          tag.width = tag.node.offsetWidth
+          tag.height = tag.node.offsetHeight
+        }
+      }
+      for (const tag of tags) {
+        const other = race.race.cars[tag.i]
         const d = Math.hypot(other.x - camera.position.x, other.z - camera.position.z)
         point.set(other.x, other.y + 1.24, other.z).project(camera)
-        const on =
+        tag.on =
           race.cam < 2 &&
           countdown < 0 &&
           d < 15 &&
           d > 1.2 &&
-          !(pack.veil?.left(+node.dataset.tag) < 0.5) &&
+          !(pack.veil?.left(tag.i) < 0.5) &&
           point.z < 1 &&
           Math.abs(point.x) < 0.94 &&
           Math.abs(point.y) < 0.8
-        if (on !== node.classList.contains('on')) node.classList.toggle('on', on)
-        if (on)
-          node.style.transform = `translate(${((point.x * 0.5 + 0.5) * w).toFixed(1)}px,${((0.5 - point.y * 0.5) * h).toFixed(1)}px) translate(-50%,-100%) scale(${Math.min(1, 5.4 / d + 0.35).toFixed(3)})`
+        if (!tag.on) continue
+        tag.order = d - (tag.shown ? 0.55 : 0) - (tag.node.classList.contains('last') ? 20 : 0)
+        tag.x = (point.x * 0.5 + 0.5) * w
+        tag.y = (0.5 - point.y * 0.5) * h
+        tag.scale = Math.min(1, 5.4 / d + 0.35)
+      }
+      if (touch && countdown < 0) separateTags(tags, w, h)
+      for (const tag of tags) {
+        if (tag.on !== tag.shown) tag.node.classList.toggle('on', (tag.shown = tag.on))
+        if (tag.on)
+          tag.node.style.transform = `translate(${tag.x.toFixed(1)}px,${tag.y.toFixed(1)}px) translate(-50%,-100%) scale(${tag.scale.toFixed(3)})`
       }
       word.tick(now)
     },

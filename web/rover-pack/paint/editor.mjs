@@ -119,6 +119,9 @@ export function editor(host, pack, store) {
     at.hold({ destroy: close })
     const root = host.ui.querySelector('.ps')
     const $ = q => root.querySelector(q)
+    if (pack.touch?.handheld && !back && !pack.screens?.[from]) {
+      $('.ps-top .ps-back span').textContent = 'Livery'
+    }
     const on = (el, type, fn, more) =>
       el.addEventListener(type, fn, { signal: stop.signal, ...more })
     const stage = host.stage()

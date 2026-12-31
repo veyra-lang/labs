@@ -6,6 +6,21 @@ import { prepare } from './prepare.mjs'
 import { thin } from './thin.mjs'
 import { variants } from './variant.mjs'
 
+/** Skip drawing only. The next frame gets all the intervening physics ticks. */
+export function batteryLimit() {
+  let next = 0
+  const period = 1000 / 30
+  return (now, on) => {
+    if (!on) {
+      next = 0
+      return false
+    }
+    if (now < next - 1) return true
+    next = (next && now - next < period ? next : now) + period
+    return false
+  }
+}
+
 const KEY = 'rover-rally-speed-1'
 /** Screens that show a moving circuit. */
 const MOVING = new Set(['race', 'replay', 'award'])
@@ -41,6 +56,9 @@ export const roads = small => [
 export function perf(host, pack) {
   const saved = read()
   const pace = pacer({ scale: saved.scale, every: saved.every })
+  const limit = batteryLimit()
+  const saving = () => pack.touch?.handheld && pack.profile.touch.saver
+  const savingDetail = () => saving() && host.settings().quality < 0
   let racing = false
   let { below, until } = saved
 
@@ -119,17 +137,21 @@ export function perf(host, pack) {
     pacer: pace,
     /** What the machine can carry now: 1 = everything, 0.5 = half the particles. */
     get level() {
-      return pace.level
+      return savingDetail() ? Math.min(0.7, pace.level) : pace.level
     },
     get hidden() {
       return document.hidden || host.screen() !== 'race'
     },
     /** Sharpness of the picture for the automatic quality. */
     get sharp() {
-      return pace.scale
+      // The 30 Hz cap bypasses the pacer. Bound the 3D buffer as well, or
+      // a warm phone can draw more pixels per second with the cap than without.
+      // Leave menu type, maps and controls at native resolution.
+      return savingDetail() ? Math.min(0.8, pace.scale) : pace.scale
     },
     /** Quality level of a new stage when the choice is automatic. */
-    auto: (usual, scene) => (scene === 'track' ? Math.max(0, usual - below) : usual),
+    auto: (usual, scene) =>
+      scene === 'track' ? (saving() ? 0 : Math.max(0, usual - below)) : usual,
     wait,
     worked,
     variant: variants(),
@@ -164,11 +186,13 @@ export function perf(host, pack) {
       if (host.settings().quality >= 0) pace.every = 1
       if (!on) end()
     }
-    if (!on) return false
-    return !pace.tick(now, host.settings().quality < 0)
+    const saver = on && saving()
+    if (limit(now, saver)) return true
+    if (!on || saver) return false
+    return !pace.tick(now, host.settings().quality < 0, pack.touch?.handheld)
   }
   function worked(began) {
-    if (racing) pace.worked(performance.now() - began)
+    if (racing && !saving()) pace.worked(performance.now() - began)
   }
   function end() {
     // Nothing helped at this level: the next race takes the one below.
@@ -191,7 +215,7 @@ export function perf(host, pack) {
   setTimeout(() => {
     if (navigator.connection?.saveData || host.stage()?.current === 'track') return
     const { quality } = host.settings()
-    const small = quality < 0 ? view.small : quality === 0
+    const small = quality < 0 ? view.small || saving() || !!below : quality === 0
     for (const name of roads(small)) {
       const image = new Image()
       // As the loader of the game asks for them, or they would come twice.

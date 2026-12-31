@@ -52,7 +52,7 @@ export function teacher(host, pack) {
   const picks = new WeakMap()
   /** Called with every new race display. Returns what to do on each frame, or null. */
   return race => {
-    if (pack.profile.slid || !race.plan) return null
+    if (pack.profile.slid || !race.plan || race.plan.rule === 'nobrake') return null
     const { ui } = host
     const actual = race.local.actual
     const root = ui.querySelector('.hud .pack-hud')

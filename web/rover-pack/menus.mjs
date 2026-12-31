@@ -425,6 +425,7 @@ export function menus(host, pack) {
         people: net.people,
         open: profile.days.last !== dayNow(),
         editor: !!pack.editor?.open,
+        solo: pack.touch?.handheld ? soloTrack() : null,
       }),
       'home',
     )
@@ -557,7 +558,8 @@ export function menus(host, pack) {
     if (net.me?.tag && net.can('profiles') && !pack.menus.mine)
       net.ask('player', null, net.me.tag).then(card => {
         pack.menus.mine = card
-        if (card && host.screen() === 'player') screens.player()
+        if (card && host.screen() === 'player' && document.activeElement?.id !== 'call-sign')
+          screens.player()
       })
   }
   let decalNow = null
@@ -611,7 +613,7 @@ export function menus(host, pack) {
       rename(e.target.value).then(() => (e.target.value = host.profile().name))
   })
   ui.addEventListener('keydown', e => {
-    if (e.key !== 'Enter') return
+    if (e.key !== 'Enter' || e.isComposing) return
     if (e.target.id === 'new-name') acts['name-save']()
     else if (e.target.id === 'moved') acts.recover()
     else if (e.target.id === 'ticket') acts.join()
@@ -653,6 +655,7 @@ export function menus(host, pack) {
   /** Can people meet on this circuit? Else it is a race against bots there. */
   const meets = () => net.link !== 'off' && (net.link !== 'on' || net.can('choice'))
   pack.lounge = mode => {
+    fromHome = false
     // The search ended without a room: race bots instead and say so.
     choose.close()
     if (seeking?.kind === 'queue' && !seeking.met) return bots(seeking.wish)
@@ -717,6 +720,18 @@ export function menus(host, pack) {
         (net.link === 'off' ? 'Bots, no connection' : 'Bots'),
     }
   }
+  // A local race from the home screen never waits for a connection. Start
+  // newcomers on the short training circuit, then follow the next-race card.
+  let fromHome = false
+  function soloTrack() {
+    upcoming ??= profile.stats.races ? deal() : deal(0)
+    return list[upcoming.track]
+  }
+  acts['race-now'] = () => {
+    if (host.screen() !== 'home') return
+    fromHome = true
+    bots()
+  }
   function bots(wish) {
     seeking = null
     // A circuit of a player comes from the server, and there is none.
@@ -726,6 +741,7 @@ export function menus(host, pack) {
     }
     const plan = Number.isInteger(wish) ? deal(wish) : (upcoming ?? deal())
     upcoming = null
+    if (fromHome) plan.note = plan.rule ? RACES[plan.rule].name : ''
     pack.plans.bots = () => plan
     later(() => host.start('bots'), 0)
   }
@@ -867,6 +883,15 @@ export function menus(host, pack) {
     if (html) $('.friends-row').insertAdjacentHTML('afterend', html)
   }
   setInterval(() => host.screen() === 'online' && !document.hidden && openRooms(), 8000)
+  // A phone can paste the invitation itself into the five-character field.
+  ui.addEventListener('paste', event => {
+    if (event.target.id !== 'ticket') return
+    const text = event.clipboardData?.getData('text/plain')?.trim() ?? ''
+    const code = text.match(/[?&]room=([A-Z2-9]{5})(?:[&#\s]|$)/i)?.[1] ?? text
+    if (!/^[A-Z2-9]{5}$/i.test(code)) return
+    event.preventDefault()
+    event.target.value = code.toUpperCase()
+  })
   acts.join = () => {
     const code = ($('#ticket')?.value ?? '').trim().toUpperCase()
     if (!/^[A-Z2-9]{5}$/.test(code)) return host.notice('A code has five letters or numbers.')
@@ -879,7 +904,7 @@ export function menus(host, pack) {
     return false
   }
   acts['next-race'] = () => bots()
-  pack.exits.bots = () => screens.online()
+  pack.exits.bots = () => (fromHome ? pack.home() : screens.online())
   pack.exits.trial = () => screens.track(host.profile().track)
   pack.exits.daily = () => screens.daily()
   pack.lobby = state => {
@@ -1131,9 +1156,11 @@ export function menus(host, pack) {
       if (node) node.innerHTML = page.rating(race.rating)
       climbed(race)
     } else if (event?.type === 'link' && host.screen() === 'online') {
-      if (!seeking && !$('#ticket')?.value && drawn !== loungeKey()) screens.online()
+      const ticket = $('#ticket')
+      if (!seeking && !ticket?.value && ticket !== document.activeElement && drawn !== loungeKey())
+        screens.online()
     } else if (event?.type === 'link' && host.screen() === 'home') {
-      const node = $('.door.acid small')
+      const node = $('.door[data-act="online"] small')
       if (node)
         node.textContent =
           net.link === 'off'
@@ -1316,6 +1343,7 @@ export function menus(host, pack) {
     const own = host.profile()
     const fresh =
       own.name === 'Racer' && !profile.seen.name && !profile.xp && !Object.keys(own.records).length
-    if (fresh) screens.name()
+    // On touch, let the player drive first. named() still runs before joining a room.
+    if (fresh && !pack.touch?.handheld) screens.name()
   }
 }

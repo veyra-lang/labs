@@ -95,6 +95,7 @@ export function desk(host, pack, { shelf, drives }) {
           ${button('close', icon('back'), 'desk-key', 'aria-label="Back"')}
           <input class="desk-name" maxlength="24" value="${esc(d.name)}" aria-label="Name of the circuit" spellcheck="false" autocomplete="off" enterkeyhint="done">
           <span class="desk-group">
+            ${pack.touch?.handheld ? button('tray', icon('arrow'), 'desk-key', 'aria-controls="desk-tray" aria-expanded="true" aria-label="Hide tools"') : ''}
             ${button('undo', ICONS.undo, 'desk-key', 'aria-label="Undo"')}
             ${button('redo', ICONS.redo, 'desk-key', 'aria-label="Redo"')}
             ${button('share', shareIcon, 'desk-key', 'aria-label="Share"')}
@@ -103,7 +104,7 @@ export function desk(host, pack, { shelf, drives }) {
         <nav class="desk-tools" aria-label="Tools">${TOOLS.map(([id, name]) => button('tool:' + id, ICONS[id] + `<span>${name}</span>`, 'desk-tool', `aria-pressed="false"`)).join('')}</nav>
         <p class="desk-fact" role="status"></p>
         <div class="desk-side">${button('fit', ICONS.whole, 'desk-key', 'aria-label="Whole circuit" hidden')}</div>
-        <div class="desk-tray"></div>
+        <div class="desk-tray" id="desk-tray"></div>
         <div class="desk-start">
           ${button('line', ICONS.flag, 'desk-key', 'aria-label="Drive from the start line" hidden')}
           ${button('drive', 'Drive' + icon('arrow'), 'action desk-go')}
@@ -275,6 +276,7 @@ export function desk(host, pack, { shelf, drives }) {
   }
   function size() {
     const { width, height } = d.el.root.getBoundingClientRect()
+    placeDrive()
     d.w = width
     d.h = height
     d.ratio = Math.min(2, devicePixelRatio || 1)
@@ -1139,6 +1141,24 @@ export function desk(host, pack, { shelf, drives }) {
   }
 
   // ---- the tray ----
+  // The tray can move without a tool change (rotation, split view, browser bars).
+  function placeDrive() {
+    const { el } = d
+    const edge = el.tray.hidden ? el.root.querySelector('.desk-tools') : el.tray
+    const top = edge.getBoundingClientRect().top - el.root.getBoundingClientRect().top
+    el.root.style.setProperty('--tray', Math.round(top) + 'px')
+  }
+  function fold(closed) {
+    const { el } = d
+    const button = el.root.querySelector('[data-desk="tray"]')
+    el.tray.hidden = closed
+    button.setAttribute('aria-expanded', String(!closed))
+    button.setAttribute('aria-label', closed ? 'Show tools' : 'Hide tools')
+    if (closed) placeDrive()
+    else tray()
+    if (d.fitted !== false) fit()
+    refresh()
+  }
   const chip = (act, html, on, more = '') =>
     button(act, html, 'desk-chip' + (on ? ' on' : ''), `aria-pressed="${!!on}" ${more}`)
   const tile = (act, name, on, more = '') =>
@@ -1161,9 +1181,7 @@ export function desk(host, pack, { shelf, drives }) {
     el.tray.dataset.what = what()
     el.tray.innerHTML = html
     if (same && at) el.tray.querySelector('.desk-row.wide').scrollLeft = at
-    // Phones put their buttons above the tray, however high it is.
-    const top = el.tray.getBoundingClientRect().top - el.root.getBoundingClientRect().top
-    el.root.style.setProperty('--tray', Math.round(top) + 'px')
+    placeDrive()
     pictures()
     if (tool === 'height') watchProfile()
     settle()
@@ -1175,8 +1193,8 @@ export function desk(host, pack, { shelf, drives }) {
     return `<div class="desk-row">
         ${chip('mode:move', 'Points', d.mode === 'move')}${chip('mode:draw', 'Draw', d.mode === 'draw')}
         <i class="desk-gap"></i>
-        ${button('turn', ICONS.turn + '<span>Turn round</span>', 'desk-key')}
-        ${button('drop', ICONS.bin + '<span>Point</span>', 'desk-key', point ? '' : 'disabled')}
+        ${button('turn', ICONS.turn + '<span>Turn round</span>', 'desk-key', 'aria-label="Turn round"')}
+        ${button('drop', ICONS.bin + '<span>Point</span>', 'desk-key', 'aria-label="Delete point" ' + (point ? '' : 'disabled'))}
       </div>
       <div class="desk-row wide scroll">${SHAPES.map((s, k) => tile('shape:' + k, s.name, false, `data-shape="${k}"`)).join('')}</div>`
   }
@@ -1446,11 +1464,14 @@ export function desk(host, pack, { shelf, drives }) {
         return pack.editor.share(d.record, { proof: d.proof, drive: () => drive(0) })
       case 'fit':
         return fit()
+      case 'tray':
+        return fold(!d.el.tray.hidden)
       case 'tool':
-        if (a === d.tool) return
+        if (a === d.tool) return d.el.tray.hidden ? fold(false) : undefined
         d.tool = a
         d.pick = null
         d.thing = null
+        if (d.el.tray.hidden) return fold(false)
         return (tray(), refresh())
       case 'mode':
         d.mode = a

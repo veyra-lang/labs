@@ -1,0 +1,897 @@
+/* The touch HUD. Leave the middle of the picture to the road. */
+.hud.touch {
+  --side: clamp(12px, 3.2vw, 42px);
+  --lhs: max(var(--side), calc(env(safe-area-inset-left) + 10px));
+  --rhs: max(var(--side), calc(env(safe-area-inset-right) + 10px));
+  --edge-gap: var(--lhs);
+  --top-gap: max(10px, 2.4vh, calc(env(safe-area-inset-top) + 5px));
+  --bottom: max(clamp(16px, 4.6vh, 60px), calc(env(safe-area-inset-bottom) + 10px));
+  --strip: clamp(44px, 5.7vmax, 58px);
+  --readout: calc(var(--top-gap) + var(--strip) + 6px);
+  --panel: linear-gradient(120deg, #0b0e11ed, #171b1fce);
+  --edge: 7px;
+  --digit: clamp(17px, min(5.2vw, 5.15vh), 32px);
+  --unit: clamp(14px, 2.2vmin, 20px);
+}
+.hud.touch,
+.pedals.practice {
+  --scale: 1;
+  --bank: min(41vw, calc(clamp(144px, 48vmin, 224px) * var(--scale)));
+  --pad: min(22vw, calc(clamp(66px, 19.5vmin, 98px) * var(--scale)));
+  --high: calc(var(--pad) * 1.24);
+  --gap: clamp(6px, 1.9vmin, 10px);
+  --cut: clamp(8px, 2.4vmin, 14px);
+}
+.hud.touch[data-size='large'],
+.practice[data-size='large'] {
+  --scale: 1.16;
+}
+.hud.touch[data-size='small'],
+.practice[data-size='small'] {
+  --scale: 0.85;
+}
+.hud.touch .pedals {
+  left: var(--lhs);
+  right: var(--rhs);
+  bottom: var(--bottom);
+  z-index: 3;
+}
+.pedals {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.pedals.mirrored,
+.pedals.mirrored .drive-pad {
+  flex-direction: row-reverse;
+}
+.pedals > :is(.wheel-pad, .drive-pad) {
+  flex: 0 0 var(--bank);
+  height: var(--high);
+  position: relative;
+  gap: var(--gap);
+}
+.pedals > .wheel-pad {
+  gap: 0;
+  height: var(--pad);
+  isolation: isolate;
+}
+/* Sloped corners and two layers of the steering rocker. Its rectangular
+   hit area stays still even when the artwork moves under a thumb. */
+.wheel-pad::before,
+.wheel-pad::after,
+.pedals .pedal::before,
+.pedals .pedal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  z-index: -1;
+}
+.wheel-pad::before,
+.drive-pad .pedal::before {
+  background: linear-gradient(#ffffffa8, #ffffff48 78%, #14161bc2);
+}
+.wheel-pad::after,
+.drive-pad .pedal::after {
+  inset: 1px 1px 4px;
+  background: linear-gradient(120deg, #171b21e8, #06090ce6);
+  box-shadow: inset 0 -3px 0 #0005;
+}
+#ui .pedals .pedal {
+  position: relative;
+  width: auto;
+  height: 100%;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: none;
+  color: var(--paper);
+  transform: none;
+  touch-action: none;
+  text-shadow: none;
+  font: var(--font);
+  font-size: clamp(14px, calc(var(--pad) * 0.235), 23px);
+  isolation: isolate;
+  gap: 0;
+  flex-direction: column;
+  padding-bottom: 4px;
+}
+#ui .pedals .wheel-pad .pedal::before,
+#ui .pedals .wheel-pad .pedal::after {
+  display: none;
+}
+.wheel-pad svg {
+  height: 42%;
+  width: auto;
+  overflow: visible;
+}
+.wheel-pad .right svg {
+  transform: scaleX(-1);
+}
+.wheel-pad .rack,
+.wheel-pad .grip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+}
+.wheel-pad .rack {
+  width: 18%;
+  height: 22%;
+  background: repeating-linear-gradient(90deg, #fff5 0 2px, transparent 2px 6px) center;
+  mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+}
+.wheel-pad .grip {
+  border-radius: 2px;
+  left: calc(50% + 33% * var(--turn, 0));
+  width: 4px;
+  height: 38%;
+  background: var(--acid);
+  transition: left 90ms ease-out;
+}
+.wheel-pad.tracking .grip {
+  transition: none;
+  height: 70%;
+  background: linear-gradient(to bottom, var(--acid) 0 10%, transparent 10% 90%, var(--acid) 90%);
+}
+.digital .wheel-pad .grip {
+  width: 1px;
+  background: #fff5;
+  height: 46%;
+  left: 50%;
+}
+.digital .wheel-pad .rack {
+  display: none;
+}
+#ui .wheel-pad .pedal:is(.pressed, .held) {
+  color: var(--acid);
+}
+#ui .wheel-pad .pedal:is(.pressed, .held)::after {
+  display: block;
+  background: linear-gradient(#ebff001a, #ebff0033);
+  box-shadow: inset 0 -4px 0 var(--acid);
+  inset: 1px 1px 4px;
+}
+#ui .drive-pad .brake {
+  height: var(--pad);
+  color: var(--paper);
+  flex: 0.88;
+}
+#ui .drive-pad .gas {
+  color: var(--ink);
+  height: var(--high);
+}
+#ui .drive-pad .gas::before {
+  background: #78860c;
+}
+#ui .drive-pad .gas::after {
+  background: linear-gradient(140deg, #f8ff70 0, var(--acid) 35%, #c6eb00);
+  box-shadow:
+    inset 0 2px 0 #fff8,
+    inset 0 -3px 0 #0001;
+}
+#ui .drive-pad .pedal i {
+  width: 48%;
+  height: 34%;
+  max-width: 44px;
+  background: repeating-linear-gradient(90deg, currentColor 0 16%, transparent 16% 28%);
+  transform: skewX(-10deg);
+  border-radius: 2px;
+  opacity: 0.92;
+  margin-bottom: 0.28em;
+}
+#ui .drive-pad .brake i {
+  background: repeating-linear-gradient(0deg, #ff785c 0 22%, transparent 22% 39%);
+  height: 27%;
+}
+.drive-pad b {
+  font: inherit;
+  letter-spacing: 0.01em;
+}
+#ui .drive-pad .pedal.turbo {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + var(--gap));
+  width: 39%;
+  height: max(48px, calc(var(--pad) * 0.72));
+  color: #281703;
+}
+#ui .mirrored .drive-pad .pedal.turbo {
+  left: auto;
+  right: 0;
+}
+#ui .drive-pad .turbo::after {
+  background: linear-gradient(135deg, #ffd849, #ff851f);
+}
+#ui .drive-pad .pedal:is(.pressed, .held)::after {
+  inset: 3px 2px 1px;
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    inset 0 -4px 0 #0003;
+}
+#ui .drive-pad .brake:is(.pressed, .held)::after {
+  background: #da391b;
+}
+#ui .drive-pad .brake:is(.pressed, .held) i {
+  filter: brightness(3);
+}
+#ui .drive-pad .gas:is(.pressed, .held)::after {
+  background: #f5ff9f;
+}
+#ui .drive-pad .turbo.pressed::after {
+  background: #fff0a5;
+}
+#ui .pedals .pedal:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+#ui .pedals .pedal > * {
+  pointer-events: none;
+}
+#ui .pedals .pedal:active > *,
+#ui .pedals .pedal.pressed > * {
+  translate: 0 2px;
+}
+.hud.touch .pedals {
+  filter: drop-shadow(0 3px 5px #0005);
+}
+.hud.touch .race-top {
+  left: var(--lhs);
+  right: var(--rhs);
+  top: var(--top-gap);
+  align-items: flex-start;
+  gap: 4px;
+}
+.hud.touch .timer,
+.hud.touch .position {
+  font-size: var(--digit);
+  gap: 0.22em;
+  padding: 0 0.58em;
+  height: var(--strip);
+  letter-spacing: -0.025em;
+  background: var(--panel);
+  clip-path: polygon(
+    var(--edge) 0,
+    100% 0,
+    100% calc(100% - var(--edge)),
+    calc(100% - var(--edge)) 100%,
+    0 100%,
+    0 var(--edge)
+  );
+}
+.hud.touch :is(.position, .timer, .aim)::before {
+  display: none;
+}
+.hud.touch .position strong {
+  color: var(--acid);
+  font-size: 1.48em;
+}
+.hud.touch .position span {
+  font-size: 0.82em;
+}
+.hud.touch .position b {
+  font-size: 0.78em;
+  padding-left: 0.52em;
+  margin-left: 0.22em;
+  white-space: nowrap;
+}
+.hud.touch .lap-line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  transform-origin: left center;
+  background: var(--acid);
+}
+.hud.touch .timer {
+  padding-right: 0;
+  gap: 0;
+}
+.hud.touch #watch-time {
+  padding-right: 0.64em;
+  min-width: 3.4em;
+  text-align: center;
+}
+.hud.touch .timer button {
+  position: relative;
+  border: none;
+  padding: 0;
+  width: var(--strip);
+  height: var(--strip);
+  min-width: var(--strip);
+  font-size: calc(var(--strip) * 0.44);
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.hud.touch .timer button::before {
+  content: '';
+  position: absolute;
+  inset: 23% auto 23% 0;
+  width: 1px;
+  background: #fff4;
+}
+.hud.touch .timer button:active,
+.hud.touch .timer button:focus-visible {
+  background: var(--acid);
+  color: var(--ink);
+  transform: none;
+}
+.hud.touch .timer button svg {
+  width: 1.12em;
+  height: 1.12em;
+}
+.hud.touch .aim {
+  left: var(--lhs);
+  top: var(--top-gap);
+  background: var(--panel);
+  padding: 6px 12px;
+  font-size: var(--digit);
+  gap: 5px;
+  max-width: 43vw;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+.hud.touch .aim .rival {
+  font-size: 0.76em;
+}
+.hud.touch .aim .rival small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hud.touch .aim :is(.rival, .next) {
+  min-width: 0;
+}
+.hud.touch .again-now {
+  top: var(--readout);
+  right: var(--rhs);
+  width: var(--strip);
+  height: var(--strip);
+  font-size: calc(var(--strip) * 0.47);
+  background: var(--panel);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+.hud.touch .nuts {
+  right: var(--rhs);
+  top: var(--readout);
+  gap: 0.28em;
+  background: #0c0f13c9;
+  padding: 4px 8px;
+  font-size: var(--unit);
+}
+.hud.touch .nuts .purse {
+  margin-right: 0.1em;
+  font-size: 1.15em;
+}
+.hud.touch .nuts i:not(.had, .found) {
+  filter: grayscale(1);
+  opacity: 0.65;
+}
+.hud.touch .nuts .purse i {
+  filter: none;
+  opacity: 1;
+}
+.hud.touch .gaps,
+.hud.touch .survival {
+  top: var(--readout);
+  left: var(--lhs);
+  font-size: var(--unit);
+}
+.hud.touch.survives .gaps {
+  top: calc(var(--readout) + 2.3em);
+}
+.hud.touch .gaps div:not(:empty) {
+  width: fit-content;
+  max-width: min(30vw, 220px);
+  margin-bottom: 3px;
+  padding: 1px 7px;
+  background: #0b0e11ba;
+}
+.hud.touch .gaps div:empty {
+  display: none;
+}
+.hud.touch .gaps span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hud.touch .gaps :is(i, b) {
+  flex-shrink: 0;
+}
+.hud.touch .chase-map {
+  bottom: calc(var(--bottom) + var(--pad) + 12px);
+  left: var(--lhs);
+  width: clamp(72px, min(25vw, 23vh), 138px);
+  filter: drop-shadow(0 1px 3px #000a);
+}
+.hud.touch .chase-map polygon:first-of-type {
+  stroke-width: 14;
+  stroke-opacity: 0.65;
+}
+.hud.touch .chase-map polygon:nth-of-type(2) {
+  stroke-width: 7;
+}
+.hud.touch .dial {
+  bottom: calc(var(--bottom) + var(--high) + var(--gap) + 3px);
+  right: var(--rhs);
+  font-size: clamp(28px, min(9.2vw, 10vh), 54px);
+  gap: 4px;
+  padding: 0.08em 0.25em 0.2em;
+  background: var(--panel);
+  filter: none;
+}
+.hud.touch .dial strong {
+  font-size: 1em;
+}
+.hud.touch .dial small {
+  font-size: 0.38em;
+}
+.hud.touch .dial > div {
+  gap: 0.12em;
+}
+.hud.touch .dial .meter {
+  font-size: 0.28em;
+}
+.hud.touch .dial .battery {
+  height: 2px;
+}
+.hud.touch .dial .aid {
+  top: -0.1em;
+  right: 0.04em;
+  width: 0.43em;
+  height: 0.43em;
+}
+.hud.touch .sketch {
+  left: auto;
+  right: calc(100% + 7px);
+  bottom: 0;
+  font-size: 1.1em;
+}
+.hud.touch.mirrored .dial {
+  left: var(--lhs);
+  right: auto;
+}
+.hud.touch.mirrored .chase-map {
+  right: var(--rhs);
+  left: auto;
+}
+.hud.touch.mirrored .sketch {
+  right: auto;
+  left: calc(100% + 7px);
+}
+.hud.touch:has(.tank) .dial {
+  font-size: min(8.7vw, 9.2vh, 52px, calc(var(--bank) * 0.19));
+}
+.hud.touch:has(.tank) .sketch {
+  bottom: 120%;
+  right: 0;
+}
+.hud.touch .tank {
+  --lift: max(48px, calc(var(--pad) * 0.72));
+  bottom: calc(var(--bottom) + var(--high) + var(--lift) + 2 * var(--gap));
+  right: var(--rhs);
+  width: var(--bank);
+  font-size: clamp(13px, 3.8vmin, 20px);
+  gap: 3px;
+}
+.hud.touch.mirrored .tank {
+  left: var(--lhs);
+  right: auto;
+}
+.hud.touch .tank span {
+  text-shadow:
+    0 1px 4px #000,
+    0 1px 8px #000;
+}
+.hud.touch .tank .cell {
+  height: 8px;
+}
+.hud.touch .tank .cell::after {
+  left: 14%;
+}
+.hud.touch #recover,
+.hud.touch .stuck {
+  bottom: calc(var(--bottom) + var(--high) + 10px);
+  z-index: 4;
+}
+.hud.touch #count {
+  top: calc(var(--top-gap) + var(--strip) + 8px);
+  font-size: clamp(48px, min(14vw, 17vh), 112px);
+  line-height: 0.96;
+  text-shadow: 0 3px 2px #15190ad1;
+}
+.hud.touch #count .bars {
+  display: none;
+}
+.lights {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  padding: 5px 8px;
+  background: #0b0d0eeb;
+  margin-top: 5px;
+  border-radius: 14px;
+}
+.lights i {
+  width: 0.16em;
+  height: 0.16em;
+  min-height: 9px;
+  min-width: 9px;
+  border-radius: 100%;
+  background: #55332e;
+}
+.lights i.on {
+  background: #ff5b37;
+  box-shadow: 0 0 6px #ff3928;
+}
+[data-lights='0'] .lights i {
+  background: var(--acid);
+  box-shadow: 0 0 8px #ebff00b8;
+}
+.hud.touch .call,
+.hud.touch #event,
+.hud.touch .split {
+  top: calc(var(--readout) + 7px);
+  font-size: clamp(22px, 6.6vmin, 44px);
+  line-height: 1.15;
+}
+.hud.touch :is(.call, #event) {
+  padding: 2px 10px 4px;
+  background: #0b0e11da;
+  font-size: clamp(16px, 4.7vmin, 32px);
+}
+.hud.touch:has(:is(.call, .split):not([hidden])) #event,
+.hud.touch:has(#count:not([hidden])) .call {
+  visibility: hidden;
+}
+.hud.touch .teach {
+  top: calc(var(--readout) + 8px);
+  font-size: var(--unit);
+}
+.hud.touch .weather-sign {
+  right: var(--rhs);
+  left: auto;
+  top: calc(var(--readout) + 34px);
+  max-width: 34vw;
+  font:
+    700 var(--unit)/1.1 Barlow,
+    sans-serif;
+  text-transform: none;
+  border-radius: 0;
+  padding: 0.35em 0.55em;
+  transform: none;
+  background: #0b0e11cc;
+}
+.hud.touch .weather-sign.early {
+  top: var(--readout);
+}
+.hud.touch .weather-sign.early :is(span, small) {
+  display: none;
+}
+.hud.touch:has(.weather-sign.early:not([hidden])) .nuts {
+  top: calc(var(--readout) + 2.7em);
+}
+.hud.touch:has(.again-now) .weather-sign {
+  right: calc(var(--rhs) + var(--strip) + 6px);
+  top: var(--readout);
+}
+.hud.touch .weather-sign.early svg {
+  width: 1.45em;
+  height: 1.45em;
+}
+.hud.touch .weather-sign i {
+  flex: 0 0 0.6em;
+}
+.hud.touch .race-note {
+  top: calc(var(--top-gap) + var(--strip) / 2);
+  transform: translate(-50%, -50%);
+  left: 50%;
+  background: #0b0e11ba;
+  padding: 0.27em 0.56em;
+  font-size: var(--unit);
+  white-space: nowrap;
+}
+.hud.touch #connection {
+  right: var(--rhs);
+  top: calc(var(--readout) + 4.8em);
+  font-size: 13px;
+  font-family: Barlow, sans-serif;
+  font-style: normal;
+  text-transform: none;
+  background: #101215bf;
+  padding: 3px 6px;
+}
+.hud.touch #connection:empty {
+  display: none;
+}
+.hud.touch .skip-flight {
+  position: absolute;
+  right: var(--rhs);
+  bottom: var(--bottom);
+  min-height: 48px;
+  padding: 0 20px;
+  background: var(--panel);
+  font-size: 19px;
+  z-index: 5;
+}
+.hud.touch.flying > .skip-flight {
+  opacity: 1;
+}
+#ui .hud.touch.flying :is(.pedals, .race-top, .pack-hud) button {
+  pointer-events: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  .hud.touch #count {
+    top: max(18%, calc(var(--readout) + 58px));
+    font-size: min(19vw, 12vh);
+  }
+  .hud.touch .call,
+  .hud.touch #event,
+  .hud.touch .split,
+  .hud.touch .teach {
+    top: max(18%, calc(var(--readout) + 56px));
+  }
+  .hud.touch .race-note {
+    top: var(--readout);
+    left: var(--lhs);
+    transform: none;
+    max-width: 48vw;
+    white-space: normal;
+  }
+  .hud.touch[data-lights='0'] .race-note {
+    display: none;
+  }
+  .hud.touch .survival {
+    max-width: 88vw;
+  }
+  .hud.touch.survives .race-note {
+    display: none;
+  }
+  .hud.touch.survives .nuts {
+    top: calc(var(--readout) + 2.4em);
+  }
+  .hud.touch.survives .weather-sign {
+    top: calc(var(--readout) + 5em);
+  }
+  .hud.touch .gaps div:not(:empty) {
+    max-width: 41vw;
+  }
+  .hud.touch .scout .bend {
+    top: calc(var(--readout) + 52px);
+  }
+  .hud.touch .scout .rear {
+    bottom: calc(var(--bottom) + 1em);
+  }
+  .hud.touch #recover,
+  .hud.touch .stuck {
+    bottom: calc(var(--bottom) + var(--high) + 84px);
+  }
+}
+@media (max-width: 520px) {
+  .hud.touch .gaps {
+    display: none;
+  }
+  .hud.touch:has([data-act='horn']) {
+    --strip: 44px;
+    --digit: clamp(14px, 4.2vw, 20px);
+  }
+  .hud.touch .aim {
+    max-width: 40vw;
+    padding: 7px 8px;
+  }
+}
+@media (max-height: 710px) {
+  .hud.touch .tank span {
+    display: none;
+  }
+  .hud.touch .tank {
+    bottom: calc(var(--bottom) + var(--high) + var(--gap) + 2px);
+    width: calc(var(--bank) * 0.55);
+  }
+  .hud.touch:has(.tank) .dial {
+    bottom: calc(var(--bottom) + var(--high) + var(--gap) + 14px);
+  }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  .hud.touch {
+    --top-gap: max(6px, env(safe-area-inset-top));
+    --bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px));
+  }
+  .hud.touch .gaps {
+    display: none;
+  }
+  .hud.touch .chase-map {
+    bottom: calc(var(--bottom) + var(--pad) + 6px);
+  }
+  .hud.touch #recover,
+  .hud.touch .stuck {
+    bottom: var(--bottom);
+  }
+  .hud.touch #connection {
+    top: calc(var(--readout) + 2.5em);
+  }
+}
+@media (max-width: 680px) and (orientation: landscape) {
+  .hud.touch {
+    --bank: min(32vw, calc(44vmin * var(--scale)));
+    --digit: 16px;
+  }
+  .hud.touch .race-note {
+    font-size: 12px;
+    max-width: 28vw;
+    white-space: normal;
+  }
+  .hud.touch .weather-sign:not(.early) :is(span) {
+    display: none;
+  }
+  .hud.touch .weather-sign:not(.early) small {
+    display: inline;
+  }
+  .hud.touch .teach {
+    font-size: 13px;
+  }
+}
+/* Same live indicator while calibrating and while racing. */
+.lean-meter {
+  margin: 8px 0;
+  position: relative;
+  height: 12px;
+  background: linear-gradient(90deg, #fff2 49.5%, white 49.5% 50.5%, #fff2 50.5%);
+  transform: skew(-12deg);
+}
+.lean-meter::after {
+  content: '';
+  position: absolute;
+  height: 100%;
+  width: 10px;
+  left: calc(50% + 47% * var(--tilt, 0));
+  translate: -50% 0;
+  background: var(--acid);
+}
+.wheel-pad.tilting:not(.tracking) .grip {
+  transition: none;
+  left: calc(50% + 38% * var(--tilt, 0));
+  width: 8px;
+  height: 6px;
+  top: auto;
+  bottom: 5px;
+  background: var(--acid);
+}
+/* Small windows and the monitor in spectator mode. */
+.hud.touch .position span {
+  white-space: nowrap;
+}
+.hud.touch .survival .hindmost {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hud.touch .tags > span {
+  max-width: 26vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform-origin: center bottom;
+}
+.hud.touch .tags > span:not(.on) {
+  transition: none;
+}
+.hud.touch .race-top {
+  z-index: 1;
+}
+.hud.touch .gaps {
+  pointer-events: none;
+}
+.hud.touch .weather-sign:not(.early) {
+  width: max-content;
+  white-space: normal;
+}
+.hud.touch .weather-sign:not(.early) small {
+  white-space: nowrap;
+}
+.hud.touch #recover > .pedal {
+  max-width: 92vw;
+}
+.hud.touch:has(.teach:not([hidden])) :is(.call, #event),
+.hud.touch:has(.split:not([hidden])) :is(.call, .teach),
+.hud.touch:has(.scout .bend.on) .race-note {
+  visibility: hidden;
+}
+.handheld .spectate {
+  bottom: var(--foot);
+}
+.handheld .spectate button,
+.handheld .hud:not(.touch) .timer button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.handheld .spectate span {
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 355px) {
+  .hud.touch:has([data-act='horn']) .position {
+    padding: 0 6px;
+    gap: 2px;
+  }
+  .hud.touch:has([data-act='horn']) .position b {
+    padding-left: 4px;
+    margin-left: 2px;
+  }
+  .hud.touch:has([data-act='horn']) .timer {
+    padding-left: 6px;
+  }
+  .hud.touch:has([data-act='horn']) #watch-time {
+    padding-right: 6px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .hud.touch .scout .bend.on {
+    top: calc(var(--readout) + 10px);
+  }
+  .hud.touch.survives .scout .bend.on {
+    top: calc(var(--readout) + 44px);
+  }
+  .hud.touch:is(.survives, .attack):has(.scout .bend.on) .teach {
+    visibility: hidden;
+  }
+  .hud.touch #recover,
+  .hud.touch .stuck {
+    top: 28%;
+    bottom: auto;
+  }
+  .hud.touch .scout .rear {
+    max-width: 31vw;
+    overflow: hidden;
+  }
+}
+@media (max-height: 327px) and (orientation: landscape) {
+  .hud.touch .pedals {
+    --high: min(31vh, var(--pad) * 1.24);
+  }
+  .hud.touch {
+    --pad: min(21vh, 68px);
+    --strip: 44px;
+  }
+  .hud.touch .dial {
+    font-size: min(9.4vh, 30px);
+  }
+  .hud.touch .chase-map {
+    width: min(22vh, 78px);
+  }
+  .hud.touch .weather-sign:not(.early) {
+    display: none;
+  }
+  .hud.touch #connection {
+    top: var(--readout);
+    left: var(--lhs);
+    right: auto;
+  }
+  .hud.touch.survives #connection:not(.alert) {
+    display: none;
+  }
+}
+.hud.touch #connection.alert {
+  top: var(--readout);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  background: #17191c;
+  color: var(--acid);
+  z-index: 3;
+}

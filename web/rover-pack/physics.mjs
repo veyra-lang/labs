@@ -47,7 +47,8 @@ export function rescue(car, touch = false) {
   if (car.hop > 0 || car.finished || car.out) return ''
   const press = touch ? 'Tap' : 'Press R'
   if (car.tipped) return press + ' to flip back'
-  if (car.off > 0.5 || car.stuck > 0.8) return press + ' to get back on the road'
+  if (car.off > 0.5 || car.stuck > 0.8)
+    return touch ? 'Tap to recover' : 'Press R to get back on the road'
   return ''
 }
 

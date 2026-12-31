@@ -13,7 +13,62 @@ node web/rover-pack/build.mjs --from=site --out=docs/rover
 The build needs the game without the pack. Commit 41ff2db of the site is the
 last one that holds it: the page after it already has the pack inside.
 
-`docs/rover` then holds a complete page with its assets.
+`docs/rover` then holds the game, its images, the app manifest, a service worker
+and `offline.json`. Keep these files together when publishing under a subdirectory.
+
+## Phones and tablets
+
+**Race now** starts a local six-rover race. The first course is Sunshade Loop.
+Pick **Online** to race with friends. Paste a room code or the whole invitation
+into the Code field. A player can name their rover before joining.
+
+- Steer with either arrow. Slide toward the middle for a finer turn. Move the
+  other thumb between gas and brake, or slide up for turbo if fitted.
+  Hold the brake to reverse. Tap the camera to change the view and hold it to look back.
+- **Settings → Controls** has a working practice pad. Swap hands, choose a size,
+  switch to full steering or tap gas once to lock it on. Tap again to coast.
+  A turn of the screen clears the controls and pauses local races. Online races continue.
+- **Settings → Device** offers a 30 fps battery saver. With automatic graphics
+  it also reduces effects and the size of the 3D image, leaving the controls
+  at native resolution. Where supported, enable vibration,
+  screen wake lock or tilt steering. Tilt is opt-in for this visit. To recalibrate,
+  hold the device in the driving position and tap **Center**. The arrows still work.
+  The local input adapter projects the [device axes](https://www.w3.org/TR/orientation-event/)
+  onto the [screen orientation](https://www.w3.org/TR/screen-orientation/). Only the resulting
+  steering command goes through the normal input and replay path.
+- In **Replay**, tap **Photo**, drag to orbit and pinch to zoom. Save photo exports
+  the canvas without the controls. In **My circuits**, use the arrow in the top bar
+  to hide the tool tray and make more room for the map.
+
+**Offline racing** is optional on HTTPS or localhost. Download the copy from Device
+and wait for **Saved**. Three requests at a time fetch the static game files and
+verify their build hashes. A new copy replaces the old one only after it is complete.
+The worker tries the network first so an online visit gets the current game. Removing
+the copy keeps the player's progress, designs and circuits. Browser storage limits
+and eviction still apply.
+
+### Try the game locally
+
+Use the unmodified `site/rover` checkout above. The preview builds a temporary
+page and runs a matching race server. Stop both with Ctrl+C. The browser keeps
+its garage. The server's test rooms and records last for this session.
+
+```sh
+npm ci
+npm ci --prefix web/rover-server
+node tools/rover-preview.mjs --from=site
+```
+
+With an existing production build, use `--built=docs/rover` in place of
+`--from=site`. The preview keeps the build intact. It substitutes the local
+server address in memory and updates the script and offline hashes.
+
+On the same computer, open the printed URL. Append `?touch=1` on 127.0.0.1 to
+try the touch layout with a mouse. For a private network, pass `--wifi` to
+bind the preview to a private LAN address. Anyone who can reach that address
+can join. Use a trusted network. Each device opens the same printed URL. The
+LAN preview uses HTTP, so use HTTPS to test motion, installation and offline
+launch on physical devices.
 
 ## What it adds
 
@@ -241,6 +296,25 @@ A new kind: numbers in `kinds.mjs`, a file in `kinds/`, its name in `kinds/model
 over many circuits: change its mass and the height of its mass, not its power.
 
 ## Tests
+
+The mobile checks use a temporary server bound to 127.0.0.1 and separate
+Playwright profiles. Install Chromium and WebKit for the locked Playwright
+version. Add `--shots=directory` to keep screenshots.
+
+```sh
+node --test tests/rover-touch.test.mjs tests/rover-perf.test.mjs
+node tools/rover-touch-test.mjs --from=site
+node tools/rover-touch-test.mjs --from=site --webkit
+node tools/rover-touch-test.mjs --from=site --offline
+node tools/rover-touch-test.mjs --from=site --webkit --offline
+```
+
+Chromium also exercises simultaneous contacts, steering from a simulated
+orientation sensor and safe insets. Both browsers check the garage, editor,
+replay, photo export, room entry with the keyboard open and driving with two
+clients. The offline test cancels a download, interrupts an update and cuts
+HTTP before starting a new race. Run `node --test tests/rover-online-drift.test.mjs`
+to replay the delayed steering release on Blue Summit and a six-player reconnect.
 
 ```sh
 node --test tests/rover-pack.test.mjs tests/rover-menus.test.mjs

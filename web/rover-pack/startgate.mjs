@@ -2,6 +2,7 @@
 // carries the name of the circuit, a board of light dots and five start lamps.
 // The board tells what comes next: the start, the next lap, the finish.
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+export const lampsLit = left => clamp(Math.ceil((4 - left) * 1.67), 0, 5)
 const ROWS = 8
 
 /** Places where the rovers stand before the start: metres before the line and d. */
@@ -509,7 +510,7 @@ export function startgate(T, W, n) {
       const left = race?.countdown ?? 0
       if (left > 0) {
         uniforms.row.value = 1
-        lamps.set(clamp(Math.ceil((4 - left) * 1.67), 0, 5), 0)
+        lamps.set(lampsLit(left), 0)
         return
       }
       const laps = race?.laps ?? 0

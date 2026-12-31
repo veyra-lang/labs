@@ -28,6 +28,7 @@ export function pacer({ scale = 1, every = 1, level = 1 } = {}) {
   let patience = 15e3
   let worst = 0
   let script = 0
+  let stalled = 0
   const steps = []
 
   const me = {
@@ -55,7 +56,23 @@ export function pacer({ scale = 1, every = 1, level = 1 } = {}) {
      * Call it on every step of the screen with its time stamp.
      * Returns false when this step should not draw.
      */
-    tick(now, automatic = true) {
+    tick(now, automatic = true, touch = false) {
+      // At <15 fps the normal 48-frame window costs several seconds. A very
+      // slow phone may even miss it entirely (the individual gaps look like
+      // pauses). Require six consecutive misses, never a single load or resume.
+      const interval = now - called
+      stalled = touch && automatic && last && interval > 67 && interval < 1500 ? stalled + 1 : 0
+      if (stalled === 6) {
+        stalled = 0
+        me.level = Math.max(0.5, me.level - 0.25)
+        if (script < interval * 0.55) {
+          me.scale = Math.max(FLOOR, me.scale * 0.8)
+          ceiling = me.scale
+          ceilingUntil = now + 5000
+        }
+        quietUntil = now + 250
+        slow = good = seen = total = doubt = 0
+      }
       if (!last || now - last > 400 || now < last) {
         if (last) me.rest(now)
         last = called = now

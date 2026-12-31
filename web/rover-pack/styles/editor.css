@@ -901,3 +901,71 @@
     font-size: 14px;
   }
 }
+.handheld .desk-chip,
+.handheld .desk-go {
+  min-height: 44px;
+}
+.handheld .desk .desk-key {
+  min-width: 44px;
+  height: 44px;
+}
+.handheld .desk-row:not(.scroll) {
+  overflow-x: auto;
+  touch-action: pan-x;
+  scrollbar-width: thin;
+}
+.handheld .desk-row:has(.desk-profile) {
+  overflow: visible;
+  touch-action: none;
+}
+.handheld .desk-tray > .desk-row:not(.scroll) > .desk-key {
+  flex-shrink: 0;
+}
+@media (max-width: 420px) {
+  .handheld .desk-row .desk-key:is([data-desk='turn'], [data-desk='drop']) span {
+    display: none;
+  }
+  .handheld .desk-row .desk-key {
+    padding-inline: 0.35em;
+  }
+  .handheld .desk-chip {
+    font-size: 15px;
+    padding-inline: 0.66em;
+  }
+}
+.desk [data-desk='tray'] .icon {
+  transform: rotate(90deg);
+}
+.desk [data-desk='tray'][aria-expanded='false'] .icon {
+  transform: rotate(-90deg);
+  color: var(--acid);
+}
+.handheld .desk-group .desk-key {
+  padding-inline: 5px;
+}
+.handheld .desk .desk-tools {
+  pointer-events: auto;
+}
+@media (min-aspect-ratio: 91/100) and (max-height: 340px) {
+  .handheld .desk .desk-tools {
+    top: 44px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    grid-auto-rows: minmax(44px, 1fr);
+    scrollbar-width: none;
+  }
+  .handheld .desk-bar {
+    padding-top: 0;
+  }
+  .handheld .desk-start {
+    top: 0;
+  }
+  .handheld .desk-go {
+    padding-inline: 0.8em;
+    font-size: 19px;
+  }
+  .handheld .desk-group {
+    margin-right: 140px;
+  }
+}

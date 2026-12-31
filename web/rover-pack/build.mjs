@@ -10,7 +10,6 @@
 // once, and what stands there afterwards. If the game changes, the build
 // stops and names the place. README.md lists the same places by name, for
 // moving the pack into the sources of the game.
-import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +18,8 @@ import { SERVER } from './address.mjs'
 import { extras, places, skies } from './places.mjs'
 import { module } from '../rover-server/extract.mjs'
 import { fingerprint } from '../rover-server/print.mjs'
+import { app, head } from './app/build.mjs'
+import { scriptPolicy } from './app/integrity.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
@@ -104,6 +105,8 @@ async function main() {
     )
   }
   swap('style', '</style></head>', css + '</style></head>')
+  swap('installable game', '</head>', head + '</head>')
+  swap('local manifest', "worker-src 'self' blob:", "manifest-src 'self'; worker-src 'self' blob:")
   // The page and the server race together only with the same simulation.
   const print = await fingerprint(await module(html))
   if (count(code, MARK) !== 1) throw Error('The pack has no place for its fingerprint.')
@@ -112,9 +115,7 @@ async function main() {
   const start = html.indexOf(open)
   if (start < 0) throw Error('The game changed: cannot find its script.')
   html = html.slice(0, start) + '<script>' + code + ';' + html.slice(start + '<script>'.length)
-  const body = html.slice(start + '<script>'.length, html.indexOf('</script>', start))
-  const hash = createHash('sha256').update(body).digest('base64')
-  html = html.replace(/'sha256-[^']+'/, `'sha256-${hash}'`)
+  html = scriptPolicy(html)
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(path.join(out, 'index.html'), html)
   for (const name of ['assets', 'rally.wasm'])
@@ -123,6 +124,7 @@ async function main() {
   // New pictures and models of the pack: files/x becomes pack/x beside the page.
   fs.rmSync(path.join(out, 'pack'), { recursive: true, force: true })
   fs.cpSync(path.join(here, 'files'), path.join(out, 'pack'), { recursive: true })
+  app(out)
   console.log(
     `rover-pack: ${places.length + skies.length + 1} places, ${(code.length / 1024).toFixed(0)} KB of code, ${(html.length / 1024).toFixed(0)} KB page, fingerprint ${print} -> ${out}`,
   )

@@ -676,12 +676,14 @@ export function bench(host, pack) {
       const flag = page === 'style' && last.look === 'flag'
       if (tall)
         return page === 'upgrades'
-          ? { x: 0.5, y: 0.29, zoom: 0.82 }
+          ? pack.touch?.handheld
+            ? { x: 0.5, y: 0.265, zoom: 0.68 }
+            : { x: 0.5, y: 0.29, zoom: 0.82 }
           : {
               // The pennant stands beside the rover: it comes to the middle, before the plain wall.
               x: flag ? (pennant.left ? 0.72 : 0.24) : 0.5,
               y: page === 'repair' ? 0.25 : 0.26,
-              zoom: 0.86,
+              zoom: pack.touch?.handheld && !flag ? 0.76 : 0.86,
             }
       // Tires and kinds of rovers stand in two rows, so the rover stands higher.
       const rows =
@@ -733,7 +735,9 @@ export function bench(host, pack) {
     hardware: () => pack.open('upgrades'),
     tune: () => pack.open('upgrades'),
     service: () => pack.open('repair'),
-    paint: () => pack.paint3d.open(),
+    // The base livery shelf also uses "paint" (buy or apply) and "look"
+    // (preview a colour). Return those commands to the shelf.
+    paint: () => (host.screen() === 'skins' ? false : pack.paint3d.open()),
     bench(group) {
       last.group = group
       last.line[group] ??= group === 'tires' ? 'tires' : linesOf(group)[0].id
@@ -752,6 +756,7 @@ export function bench(host, pack) {
     },
     'bench-do': apply,
     look(kind) {
+      if (host.screen() !== 'style') return false
       if (last.look === 'flag' && kind !== 'flag') pennant.rest()
       last.look = kind
       drawLooks(true)

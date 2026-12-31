@@ -5,8 +5,12 @@ const LONG_PRESS = 180
 
 export function lookBack() {
   let last = 0
+  let cancel = null
   return {
     behind: false,
+    cancelLook() {
+      cancel?.()
+    },
     /** The view to draw instead of the chosen one. */
     view(view) {
       return this.behind && view < 3 ? BEHIND : view
@@ -21,21 +25,29 @@ export function lookBack() {
     press(event, held, active) {
       const button = event.target.closest('.hud [data-act="camera"]')
       if (!button || !active()) return null
+      cancel?.()
       const id = event.pointerId
       const timer = setTimeout(() => held.set(id, 'look'), LONG_PRESS)
       const swallow = click => {
+        if (!button.contains(click.target)) return
         click.stopImmediatePropagation()
         click.preventDefault()
       }
-      const end = up => {
-        if (up.pointerId !== id) return
+      cancel = () => {
         clearTimeout(timer)
         removeEventListener('pointerup', end, true)
         removeEventListener('pointercancel', end, true)
-        if (!held.has(id)) return
+        held.delete(id)
+        cancel = null
+      }
+      const end = up => {
+        if (up.pointerId !== id) return
+        const looking = held.has(id)
+        cancel()
+        if (!looking || up.type === 'pointercancel') return
         // The click that follows a long press must not change the camera.
-        addEventListener('click', swallow, { capture: true, once: true })
-        setTimeout(() => removeEventListener('click', swallow, true), 60)
+        button.addEventListener('click', swallow, { capture: true, once: true })
+        setTimeout(() => button.removeEventListener('click', swallow, true), 350)
       }
       addEventListener('pointerup', end, true)
       addEventListener('pointercancel', end, true)
