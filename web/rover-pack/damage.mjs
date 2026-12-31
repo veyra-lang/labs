@@ -669,8 +669,14 @@ function shell(T, mesh, fine, more) {
         const moved = name === 'position' || name === 'normal' || name === 'hurt'
         if (!moved && !room.cut) continue
         a.clearUpdateRanges()
-        if (moved) for (const b of blocks) a.addUpdateRange(b * 256 * a.itemSize, 256 * a.itemSize)
-        else a.addUpdateRange(room.sent * a.itemSize, (room.points - room.sent) * a.itemSize)
+        if (moved) {
+          // A phone's low-detail lid can be smaller than one block. WebGL
+          // rejects the entire upload if the last range extends past the array.
+          for (const b of blocks) {
+            const first = b * 256
+            a.addUpdateRange(first * a.itemSize, Math.min(256, room.points - first) * a.itemSize)
+          }
+        } else a.addUpdateRange(room.sent * a.itemSize, (room.points - room.sent) * a.itemSize)
         a.needsUpdate = true
       }
       if (room.cut) {

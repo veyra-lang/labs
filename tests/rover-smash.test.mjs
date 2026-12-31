@@ -321,7 +321,7 @@ test('the parts that fly are known to the rules, and every sound is clean', () =
 })
 
 /** Just enough of the drawing library for the hull of a rover: a closed box of twelve triangles. */
-function hull() {
+function hull(part = 'Chassis') {
   class Attribute {
     constructor(array, itemSize) {
       Object.assign(this, { array, itemSize, count: array.length / itemSize })
@@ -329,8 +329,17 @@ function hull() {
     getComponent(i, c) {
       return this.array[i * this.itemSize + c]
     }
-    clearUpdateRanges() {}
-    addUpdateRange() {}
+    updates = []
+    clearUpdateRanges() {
+      this.updates.length = 0
+    }
+    addUpdateRange(start, count) {
+      assert.ok(
+        start >= 0 && count >= 0 && start + count <= this.array.length,
+        `upload ${start} + ${count} in an array of ${this.array.length}`,
+      )
+      this.updates.push([start, count])
+    }
   }
   class Geometry {
     attributes = {}
@@ -372,10 +381,22 @@ function hull() {
     ),
   )
   const mesh = { geometry: g }
-  const root = { getObjectByName: name => (name.startsWith('Chassis') ? mesh : null) }
+  const root = { getObjectByName: name => (name.startsWith(part) ? mesh : null) }
   const T = { Attribute, Geometry, V3, Quat: V3 }
   return { mesh, dents: more => dents({ T }, { root, update() {} }, { ready: true, ...more }) }
 }
+
+test('a hit on a low-detail lid uploads only its live vertices, including the last partial block', () => {
+  const { mesh, dents } = hull('Hinged cover')
+  const wear = dents({ quality: 0, hero: false })
+  const { position, normal, hurt } = mesh.geometry.attributes
+  assert.ok(position.count < 256)
+  wear.wear({ v: 1, hits: [[25, 55, 40, 90, 80, 0]], lost: [], bent: [0, 0, 0, 0] })
+  for (const attr of [position, normal, hurt]) {
+    assert.ok(attr.updates.length > 0)
+    assert.ok(attr.updates[0][1] > 0 && attr.updates[0][1] <= attr.array.length)
+  }
+})
 
 test('a dent cuts the hull finer where it is, without gaps and within its room', () => {
   for (const [quality, hero, limit] of [
