@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { models, bounds, running } from '../web/rover-pack/parts/kit.mjs'
 import { COURIER, places } from '../web/rover-pack/parts/mounts.mjs'
+import { wheel } from '../web/rover-pack/parts/tires.mjs'
 import { plateMoves } from '../web/rover-pack/parts/engines.mjs'
 import * as types from '../web/rover-pack/types.mjs'
 import { parts } from '../web/rover-pack/parts.mjs'
@@ -191,20 +192,59 @@ test('a full rover stays within its budget', () => {
   }
 })
 
-test('twelve tires, each its own, none larger than the wheel of the simulation', () => {
+// Rubber may not reach farther than the wheel of the simulation, 0.105 m; steel
+// pins and needles stand out of it.
+const REACH = { winter: 0.1125, studs: 0.1125, spikes: 0.116 }
+const widest = (p, from = 0) => {
+  let r = 0
+  for (let k = from; k < p.length; k += 3) r = Math.max(r, Math.hypot(p[k], p[k + 2]))
+  return r
+}
+/** How wide a wheel is at the height of its tread, without hub and rim. */
+function broad(p) {
+  let [a, b] = [9, -9]
+  for (let k = 0; k < p.length; k += 3)
+    if (Math.hypot(p[k], p[k + 2]) > 0.08) {
+      a = Math.min(a, p[k + 1])
+      b = Math.max(b, p[k + 1])
+    }
+  return b - a
+}
+test('twelve tires on five rims, none larger than the wheel of the simulation', () => {
+  const accent = { c: [1, 0, 0], f: [0.4, 0, 0], region: 8 }
   const seen = new Set()
   for (const tire of TIRES)
-    for (const detail of [0, 1, 2]) {
-      const w = running('wheel', detail, { ...bare, tire })
-      assert.ok(w.position.every(Number.isFinite), tire)
-      let r = 0
-      for (let k = 0; k < w.position.length; k += 3)
-        r = Math.max(r, Math.hypot(w.position[k], w.position[k + 2]))
-      assert.ok(r > 0.09 && r < 0.1078, `${tire}: ${r}`)
-      for (let k = 3; k < w.finish.length; k += 4) assert.equal(w.finish[k], 4)
-      if (detail === 2) seen.add(w.position.length + ':' + w.index.length)
+    for (let wheels = 0; wheels < 5; wheels++)
+      for (const detail of [0, 1, 2]) {
+        const what = `${tire} ${wheels} ${detail}`
+        const f = wheel(detail, { tire, wheels }, { accent })
+        assert.ok(f.p.every(Number.isFinite) && f.n.every(Number.isFinite), what)
+        const r = widest(f.p)
+        const least = tire === 'tracks' ? 0.0925 : 0.0985
+        assert.ok(r > least && r < (REACH[tire] ?? 0.1078), `${what}: ${r}`)
+        for (let k = 0; k < f.p.length; k += 3)
+          assert.ok(f.p[k + 1] > -0.0435 && f.p[k + 1] < 0.072, `${what}: ${f.p[k + 1]}`)
+        for (let k = 3; k < f.f.length; k += 4) assert.equal(f.f[k], 4)
+        assert.ok(f.i.length / 3 < [1150, 3100, 7000][detail], `${what}: ${f.i.length / 3}`)
+        if (detail === 2) seen.add(f.p.length + ':' + f.i.length)
+      }
+  assert.ok(seen.size > 55, 'every pair is a model of its own')
+})
+
+test('one knows a tire by its width', () => {
+  const wide = id => broad(wheel(2, { tire: id }, { rim: false }).p)
+  assert.ok(wide('spikes') < 0.8 * wide('road'))
+  for (const id of ['slick', 'balloon']) assert.ok(wide(id) > 1.2 * wide('road'), id)
+})
+
+test('the hub of the gears sits in every rim, and only one hub does', () => {
+  for (let wheels = 0; wheels < 5; wheels++)
+    for (let gears = 0; gears < 5; gears++) {
+      const f = wheel(2, { tire: 'road', wheels, gears })
+      let top = -9
+      for (let k = 0; k < f.p.length; k += 3) top = Math.max(top, f.p[k + 1])
+      assert.ok(top < 0.062, `${wheels} ${gears}: ${top}`)
     }
-  assert.ok(seen.size >= 11)
 })
 
 test('a leg reaches the hub and stays inside of the wheel', () => {
