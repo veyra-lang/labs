@@ -329,7 +329,7 @@ export function birds(T, W, n, { dark = false, snow } = {}) {
     const loose = new T.Group()
     loose.name = 'Feathers and high birds'
     n.root.add(loose)
-    const lost = quality ? 7 : 4
+    const lost = quality ? 5 : 3
     const extra = flocks.flatMap((_, k) => {
       const own_ = sitting.filter(b => b.flock === k)
       return Array.from({ length: lost }, (_, q) => ({ ...own_[q % own_.length], feather: q + 1 }))
@@ -361,7 +361,7 @@ export function birds(T, W, n, { dark = false, snow } = {}) {
         'rally-bird-cards-' + kind.name,
         path + cards(kind, [sun.x, sun.y, sun.z], quality ? 0.5 : 0.6),
         'card',
-        { ...shared, plume: tone(kind.paint.secondary({ i: 0.5, t: 0.3 })[0]) },
+        { ...shared, plume: tone(kind.paint.covert({ u: 0.5, v: 0.3 })[0]) },
         {
           vertexColors: false,
           transparent: true,
