@@ -3,6 +3,7 @@
 import { KINDS } from './kinds.mjs'
 import { dice } from './race.mjs'
 import { CIRCUITS as CLOSING } from './survival/list.mjs'
+import { tidy } from './upgrades.mjs'
 
 export const DAY = 864e5
 export const today = (now = Date.now()) => Math.floor(now / DAY)
@@ -60,7 +61,7 @@ const lent = (word, kind, parts, build) => ({
   name: word + ' ' + KINDS.find(k => k.id === kind)?.name,
   kind,
   parts,
-  build,
+  build: tidy(build), // whole: the sound and the pictures read every line of it
 })
 export const LOANERS = [
   lent('Stock', 'courier', { tires: 0 }, { turbine: 1 }),

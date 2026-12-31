@@ -6,7 +6,7 @@
 import { Mold, SHADE_F, SHADE_V } from './goods.mjs'
 import { jumps } from './course/bends.mjs'
 import { bends } from './signs.mjs'
-import { CLOTH, DOG, PERSON, dogLook, dogShape, dressed, personShape } from './people.mjs'
+import { CLOTH, DOG, PERSON, POSE, dogLook, dogShape, dressed, personShape } from './people.mjs'
 
 const TAU = Math.PI * 2
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -294,6 +294,7 @@ export function crowd(T, W, n, { dark = false } = {}) {
   }
   const pick = list => list[Math.floor(roll() * list.length)]
   const winter = track.region === 3 || track.region === 5
+  const coast = track.region === 1
   const own = { value: dark ? 0.16 : 0.05 }
   // Nobody stands in a start gate or in front of a board.
   const boards = bends(track).map(b => b.s)
@@ -344,7 +345,11 @@ export function crowd(T, W, n, { dark = false } = {}) {
         const p = stand(s, side, child ? back * 0.5 : back + Math.abs(off) * -0.12 + roll() * 0.3)
         if (!p) continue
         const face = p.face + off * side * 0.2 + (roll() - 0.5) * 0.35
-        people.push({ p, face, index, wears: dressed(roll, track.region, { child }) })
+        // On the coast some sit on a towel, and some come from the water with a board.
+        const way = roll()
+        const role =
+          coast && way < 0.34 ? POSE.sit : coast && !child && way > 0.76 ? POSE.carry : null
+        people.push({ p, face, index, wears: dressed(roll, track.region, { child, role }) })
         put++
         here++
       }
@@ -354,6 +359,55 @@ export function crowd(T, W, n, { dark = false } = {}) {
       }
     }
   })
+
+  // Two or three friends stroll to and fro behind the others.
+  spots.forEach((spot, index) => {
+    for (let q = 0, put = 0; q < 24 && put < (quality ? 2 : 1); q++) {
+      const side = spot.side || (roll() < 0.5 ? -1 : 1)
+      const walk = 2.2 + roll() * 1.6
+      const middle = spot.s + (roll() * 2 - 1) * (spot.reach + 7)
+      const out = 1.2 + roll() * 1.3
+      const ends = [-1, 1].map(e => stand(middle + e * walk, side, out))
+      if (!ends[0] || !ends[1]) continue
+      const [a, b] = ends
+      const p = a.clone().lerp(b, 0.5)
+      const long = Math.hypot(b.x - a.x, b.z - a.z) / 2
+      let free = Math.abs(a.y - b.y) < 0.16
+      for (let k = 0; k <= 8 && free; k++) {
+        const c = a.clone().lerp(b, k / 8)
+        free =
+          n.clear(c, 1.1) &&
+          !full(c, 0.25) &&
+          Math.abs(n.height(c.x, c.z) - p.y) < 0.14 &&
+          !people.some(o => Math.hypot(o.p.x - c.x, o.p.z - c.z) < 0.6 + (o.walk ?? 0))
+      }
+      if (!free) continue
+      const face = Math.atan2(b.x - a.x, b.z - a.z)
+      const role = coast && roll() < 0.5 ? POSE.carry : null
+      const wears = dressed(roll, track.region, { skate: -long, role })
+      people.push({ p, face, index, wears, walk: long })
+      put++
+    }
+  })
+
+  // On the coast people stand on boards on the water and paddle along the shore.
+  if (coast)
+    for (let q = 0, put = 0; q < 80 && put < [2, 3, 4][quality]; q++) {
+      const s = roll() * track.length
+      const p = n.edge(s, roll() < 0.5 ? -1 : 1, 6 + roll() * 9)
+      const walk = 4 + roll() * 4
+      const face = p.yaw + (roll() - 0.5) * 0.5 + Math.PI
+      const wet = [-1, -0.5, 0, 0.5, 1].every(e => {
+        const x = p.x + Math.sin(face) * e * (walk + 1.6)
+        const z = p.z + Math.cos(face) * e * (walk + 1.6)
+        return n.height(x, z) < n.seaLevel - 0.35 && n.nearest(x, z).distance > 3
+      })
+      if (!wet || people.some(o => o.index === 3 && o.p.distanceTo(p) < 14)) continue
+      p.y = n.seaLevel + 0.07
+      const wears = dressed(roll, track.region, { skate: -walk, role: POSE.paddle })
+      people.push({ p, face, index: 3, wears, walk })
+      put++
+    }
 
   // Skaters go round and round on a cleared piece of ice.
   const rink = n.rink
@@ -385,7 +439,8 @@ export function crowd(T, W, n, { dark = false } = {}) {
     for (const { p } of list) middle.add(p)
     middle.multiplyScalar(1 / list.length)
     let r = 0
-    for (const { p, skate = 0 } of list) r = Math.max(r, middle.distanceTo(p) + skate + 2.4)
+    for (const { p, skate = 0, walk = 0 } of list)
+      r = Math.max(r, middle.distanceTo(p) + skate + walk + 2.4)
     g.computeBoundingSphere()
     m.boundingSphere = g.boundingSphere.clone()
     m.boundingSphere.center.copy(middle)
@@ -394,7 +449,7 @@ export function crowd(T, W, n, { dark = false } = {}) {
     root.add(m)
   }
   if (people.length) {
-    const shape = personShape(T, quality)
+    const shape = personShape(T, quality, coast)
     const cloth = { code: CLOTH, call: 'dress(vAt,vWho,vCloth,vTrim,.5*length(fwidth(vAt)))' }
     const material = lambert(W, 'rally-person', PERSON, 'person', uniforms, own, cloth)
     for (let q = 0; q < 4; q++) {
@@ -402,7 +457,7 @@ export function crowd(T, W, n, { dark = false } = {}) {
       if (list.length) many(shape, material, list, o => o.wears, 'People')
     }
     // A soft shade under every pair of feet. A skater has none: it would stay behind.
-    const feet = [...people.filter(o => !o.skate), ...dogs]
+    const feet = [...people.filter(o => !o.skate && !o.walk), ...dogs]
     const shades = new T.Instanced(
       new T.Plane(1, 1),
       new T.Shader({

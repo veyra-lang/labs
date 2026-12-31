@@ -1,11 +1,13 @@
-// One hint, in the first races: how to start a slide. It stands on the screen before
-// every bend that suits, until the player has held one slide. Then it never comes again.
+// One hint, in the first races: how to start a slide. It stands on the screen before a
+// bend that suits, twice in a race at most, until the player has held one slide. Then it
+// never comes again.
 import { braking } from './course/bends.mjs'
 
 const BEFORE = 11 // metres before the bend
 const ENOUGH = 4 // metres: this was a slide and not a slip
 const TURN = 1.1 // radians
-const FAST = 5.5 // m/s: slower than this no slide starts
+const FAST = 5.5 // m/s: a slide is no use in a slow bend
+const TIMES = 2 // in one race
 
 /** Bends that are worth a slide, in the order of the lap: { from, to, way }. */
 export const suited = track =>
@@ -17,6 +19,19 @@ export const suited = track =>
 export function coming(bends, s, length) {
   const at = d => ((d % length) + length) % length
   return bends.find(b => at(s - b.from + BEFORE) < at(b.to - b.from) * 0.6 + BEFORE) ?? null
+}
+
+/** Which bends of a race get the hint: each one once, `times` in all. */
+export function chosen(bends, length, times = TIMES) {
+  const had = new Set()
+  let now = null
+  return s => {
+    const bend = s === null ? null : coming(bends, s, length)
+    if (bend === now) return now
+    now = bend && !had.has(bend) && had.size < times ? bend : null
+    if (now) had.add(now)
+    return now
+  }
 }
 
 /** What to press. `way` is 1 for a bend to the right. */
@@ -33,14 +48,17 @@ export function teacher(host, pack) {
   addEventListener('keydown', e => {
     if (e.isTrusted && /^(Arrow|Key[WASD]$)/.test(e.code)) arrows = e.code[0] === 'A'
   })
+  // A pause builds the display again; the race and its bends stay.
+  const picks = new WeakMap()
   /** Called with every new race display. Returns what to do on each frame, or null. */
   return race => {
     if (pack.profile.slid || !race.plan) return null
     const { ui } = host
     const actual = race.local.actual
     const root = ui.querySelector('.hud .pack-hud')
-    const bends = suited(race.track)
-    if (!root || !actual.moves || !bends.length) return null
+    if (!root || !actual.moves) return null
+    if (!picks.has(race)) picks.set(race, chosen(suited(race.track), race.track.length))
+    const pick = picks.get(race)
     const node = document.createElement('p')
     node.className = 'teach'
     node.hidden = true
@@ -54,10 +72,7 @@ export function teacher(host, pack) {
         return node.remove()
       }
       const car = race.race.cars[race.me]
-      const now =
-        actual.tick && !car.finished && car.speed > 3
-          ? coming(bends, car.s, race.track.length)
-          : null
+      const now = pick(actual.tick && !car.finished && car.speed > 3 ? car.s : null)
       if (now === shown) return
       shown = now
       node.hidden = !now

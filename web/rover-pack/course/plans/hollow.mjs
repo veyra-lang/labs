@@ -718,7 +718,7 @@ hollow[8] = {
     ['6<', 7],
   ],
   items: [
-    ['split', '1>+16', 30, { width: 1.2, d: 1, left: 3, right: 2 }],
+    ['split', '1>+16', 30, { width: 1.2, d: 0.8, left: 3, right: 2 }],
     ['crest', '2<-6', 14, { height: 0.5 }],
     ['gap', '2>+11', 14, { height: 1.3, hole: 6, depth: 2, lane: 1.6, side: 1, by: 4 }],
     ['bowl', '3<-1', 20, { height: 1.8, side: -1 }],

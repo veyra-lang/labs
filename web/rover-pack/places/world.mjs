@@ -62,6 +62,38 @@ export const places = [
     'wi(n,o(-3.42,3.28,-.533),o(3.42,3.28,-.533),.17)}',
     'wi(n,o(-3.42,3.28,-.533),o(3.42,3.28,-.533),.17),RP.world.backs(i,h)}',
   ],
+  // Real flowers, rocks and banks of layers, no house in a rock or in a house.
+  ['flowers', 'function Dm(n,e,t,i){', 'function Dm(n,e,t,i){return RP.world.bloom(n,e,t);'],
+  [
+    'big rocks have layers',
+    'function hr(n,e,t,i,s=14800582,r=!1,o="structure"){let{rand:a}=n,',
+    'function hr(n,e,t,i,s=14800582,r=!1,o="structure"){if(t>.9&&RP.world.rock(n,e,t,i,r))return;let{rand:a}=n,',
+  ],
+  [
+    'houses keep apart',
+    'return{at:c,box:(g,m,y,_,M,b,S,v=16,w=h)=>',
+    'let k0=c(0,0,r*.5);k0.yaw=a.yaw;if(!RP.world.built(k0,s,r))return;return{at:c,box:(g,m,y,_,M,b,S,v=16,w=h)=>',
+  ],
+  [
+    'wet sand at the edge of the sea',
+    'x.vertex(It(C,V,N),ze(16777215,k),l,C*.22,N*.22)',
+    'x.vertex(It(C,V,N),ze(16777215,k*RP.world.wet(V-s,c)),l,C*.22,N*.22)',
+  ],
+  [
+    'the sea breathes',
+    'varying vec3 vSite;\n  void main(){\n    vSite=position;\n    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);',
+    'varying vec3 vSite;\n  uniform float seconds;\n  void main(){\n    vSite=position;\n    gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(0.,.04*sin(seconds*.62),0.),1.);',
+  ],
+  [
+    'lines of foam roll to the shore',
+    'float foam=smoothstep(.389,.499,depth+pulse+.091*chop.r+.082*b.g);',
+    'float roll=fract(depth*5.5-seconds*.12+a.r*.8);float net=texture2D(swell,p*1.27+chop.rg*.22).g;float surf=smoothstep(.62,.95,roll)*smoothstep(1.,.97,roll)*smoothstep(.12,.34,depth);float foam=clamp(smoothstep(.43,.5,depth+pulse+.09*chop.r)+surf*smoothstep(.34,.62,net+.3*depth),0.,1.);',
+  ],
+  [
+    'white foam',
+    'sea=mix(sea,vec3(.69,.78,.8),foam*(.58+.36*chop.b));',
+    'sea=mix(sea,vec3(.8,.86,.86),foam*(.78+.36*chop.b));',
+  ],
   // Every island: free places first, then its own gate and boards, then all that moves.
   ['places that stay free', 'Tm(l),bm(l)', 'Tm(l),bm(l),RP.world.begin(l)'],
   ['the gate and the boards', 'function bb(n){', 'function bb(n){return RP.world.signs(n);'],
@@ -120,7 +152,7 @@ export const places = [
     'E=c?4:t.forest?3:o()<.72?0:1;',
     'E=c?4:t.forest?3:e.region===4?o()<.5?3:0:e.region===1||o()<.72?0:1;',
   ],
-  ['a second row', 'l.finishLights(),l.commit()', 'RP.world.behind(),l.finishLights(),l.commit()'],
+  ['a second row', 'l.finishLights(),l.commit()', 'RP.world.behind(l),l.finishLights(),l.commit()'],
   [
     'all that moves',
     'l.commit(),l.finishLayout()',

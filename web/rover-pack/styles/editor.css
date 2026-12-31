@@ -563,7 +563,7 @@
   position: absolute;
   left: var(--x);
   right: var(--x);
-  top: calc(var(--y) + 17vh);
+  top: calc(var(--y) + 19.5vh);
   bottom: calc(var(--foot) + 3.4em);
 }
 .shelf .tabs ~ .shelf-list {
@@ -871,8 +871,8 @@
     font-size: 16px;
   }
   .built-info .medal-row.tall li {
-    grid-template-columns: 1.5em auto auto;
-    justify-content: space-between;
+    grid-template-columns: 1.5em 3.3em auto;
+    justify-items: start;
     gap: 0.45em;
   }
   .built-info .medal-row .medal-art {
