@@ -80,7 +80,8 @@ export function parts(host, pack) {
   pack.leg = (detail, loadout) => {
     const build = buildOf(loadout)
     const m = places(loadout)
-    if (m.ownLegs || !build.springs) return pack.types?.leg?.(detail, loadout) ?? null
+    const usual = m.ownLegs || !build.springs ? pack.types?.leg?.(detail, loadout) : null
+    if (usual) return usual
     const g = geometry(T, running('leg', detail, build, m))
     g.userData.hold = m.leg.y
     return g

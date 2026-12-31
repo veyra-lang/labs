@@ -16,6 +16,7 @@ import { fromLink } from './paint/maker.mjs'
 import { forRoom, fromRoom } from './paint/room.mjs'
 import { SIX, shellOf, wrap } from './paint/shell.mjs'
 import { WIDTH, base, makeSheet } from './paint/sheet.mjs'
+import { tail } from './tail.mjs'
 
 const NUMBERS = ['07', '22', '31', '68', '12', '54', '16', '93']
 
@@ -35,6 +36,7 @@ export function paint(host, pack) {
   useDigits(at.digits)
   const store = closet(host)
   // Every part of a body goes through here and learns its place on the sheet.
+  pack.tail = tail
   pack.vinyl = (mesh, kind) => wrap(mesh, shellOf(kind))
 
   let pit = null // the sheet of the rover in the garage

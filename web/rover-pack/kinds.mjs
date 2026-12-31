@@ -69,7 +69,7 @@ const wheel = (x, r, w = 0.037) => ({ x, y: r + 0.002, r, w })
 const BODIES = {
   courier: {
     hull: { w: 0.235, y0: 0.186, y1: 0.548, z0: -0.393, z1: 0.39 },
-    rear: { z: 0.389, y0: 0.18, y1: 0.49, w: 0.2 },
+    rear: { z: 0.396, y0: 0.18, y1: 0.485, w: 0.2 },
     nose: { z: -0.393, y0: 0.18, y1: 0.29, w: 0.2 },
     lid: { z0: -0.152, z1: 0.389, y: 0.609, w: 0.2 },
     floor: 0.111,
@@ -78,7 +78,7 @@ const BODIES = {
     arch: { x: 0.237, y: 0.255, half: 0.086 },
     leg: { y: 0.238 },
     mast: { y: 0.611, z: -0.248, r: 0.086 },
-    brake: { y0: 0.534, y1: 0.564, w: 0.176 },
+    brake: { y0: 0.488, y1: 0.556, w: 0.144 },
     number: { z0: -0.12, z1: 0.31, y0: 0.27, y1: 0.5 },
     pennant: [-0.25, 0.51, -0.076],
     lamps: [0.104, 0.406, -0.4, 0.05],
@@ -273,7 +273,15 @@ const NATURE = {
   // Wide knobbly wheels on a light body.
   pip: { firm: 0.95, rough: 1.05, loose: 1.09, ice: 1.02, sink: 0.88, free: 0.985 },
   // Big wheels roll over what others fall into. Big wheels are also slow to spin up.
-  barrow: { firm: 0.98, rough: 1.08, loose: 1.04, sink: 0.9, torque: 0.94, free: 1.007, plate: 0.35 },
+  barrow: {
+    firm: 0.98,
+    rough: 1.08,
+    loose: 1.04,
+    sink: 0.9,
+    torque: 0.94,
+    free: 1.007,
+    plate: 0.35,
+  },
   // Light, on city tires.
   cupid: { firm: 1.02, rough: 0.96, loose: 0.94, ice: 0.97, torque: 1.02, free: 0.99 },
   // Belts: a big foot on soft ground, and a lot of rubber to turn round.
@@ -294,21 +302,38 @@ export const natureOf = kind => ({ ...PLAIN, ...NATURE[kind] })
 
 const WORDS = {
   courier: ['Courier', 'Six wheels, a low box and a sensor turret. Steady everywhere.'],
-  rookie: ['Rookie', 'The first of its family: low, narrow and quick to settle after a jump.'],
-  loaf: ['Loaf', 'The round one of the family, with its lidar up on the hump.'],
-  pebble: ['Pebble', 'Small, round and light. Stays low in fast corners.'],
-  picnic: ['Picnic', 'A tall cooler on four thin wheels. Leans in corners, easy to steer.'],
-  pip: ['Pip', 'A box with a screen for a face on the wheels of a model truck. Turns on a coin.'],
-  barrow: ['Barrow', 'A tub with two eyes on four big wheels. Rolls over bumps.'],
-  goose: ['Goose', 'Rubber tracks and a head on a neck that looks where it steers.'],
-  cupid: ['Cupid', 'All face, and it likes everybody. Light and quick to turn.'],
+  rookie: ['Rookie', 'The first of its family: low, on small wheels, strong uphill.'],
+  loaf: ['Loaf', 'Round and slippery with long gears. Slow to start, hard to catch.'],
+  pebble: ['Pebble', 'The smallest nose of all. Loves smooth roads, hates holes.'],
+  picnic: ['Picnic', 'A tall cooler on thin wheels. Jumps off the line, but pushes a lot of air.'],
+  pip: ['Pip', 'A light box on the wheels of a model truck. Turns on a coin.'],
+  barrow: ['Barrow', 'A tub on four big wheels. Rolls over what others fall into, turns wide.'],
+  goose: [
+    'Goose',
+    'Rubber belts and a head that looks where it steers. At home where others sink.',
+  ],
+  cupid: ['Cupid', 'All face and very light. The best grip in corners, little on dirt.'],
 }
 
-/** For the garage: [{ id, name, text }], the default first. */
+// Where a kind is at home, measured on circuits of every road.
+const HOMES = {
+  courier: 'A bit of everything',
+  rookie: 'Hills and dry asphalt',
+  loaf: 'Long straights',
+  pebble: 'Fast, smooth roads',
+  picnic: 'Standing starts and tight streets',
+  pip: 'Sand, mud and hairpins',
+  barrow: 'Stone, brick and holes',
+  goose: 'Snow, ice and deep mud',
+  cupid: 'Corner after corner',
+}
+
+/** For the garage: [{ id, name, text, home }], the default first. */
 export const KINDS = Object.keys(BODIES).map(id => ({
   id,
   name: WORDS[id][0],
   text: WORDS[id][1],
+  home: HOMES[id],
 }))
 export const DEFAULT = 'courier'
 export const MOUNTS = Object.fromEntries(

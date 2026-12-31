@@ -134,7 +134,8 @@ const NOSE = {
   ],
 }
 const QUARTER = Math.PI / 2
-const TAIL = { flat: 0.34, wide: 0.185, round: 0.05 }
+const TAIL = { flat: 0.326, wide: 0.171, round: 0.064 }
+const COVER = 0.3894 // whatever lies further back is the cover on the back wall
 const HEAD = { flat: 0.331, wide: 0.173, round: 0.062 }
 
 /**
@@ -162,7 +163,10 @@ function place(side, part, [x, y, z], [nx, , nz]) {
     return [x + mirror * ax * out, -(z + az * out)]
   }
   if (side === 'back')
-    return [mirror * (TAIL.wide + TAIL.round * (QUARTER - turn)), y + read(LID.up, y)]
+    return [
+      z > COVER ? x : mirror * (TAIL.wide + TAIL.round * (QUARTER - turn)),
+      y + read(LID.up, y),
+    ]
   const round = nz > 0 && z > TAIL.flat - 0.03 ? TAIL.flat + TAIL.round * turn - z : 0
   const u = z + round
   return [side === 'left' ? u : -u, y + read(LID.up, y)]
@@ -181,7 +185,8 @@ function partOf(f, i, z) {
   if (same(rough, 0.32) && same(metal, 0.02) && z > -0.2) return 'rim'
   return null
 }
-function panelOf(part, nx, ny, nz, x) {
+function panelOf(part, nx, ny, nz, x, z) {
+  if (part === 'tub' && z > COVER * 3) return 'back'
   const flank = x < 0 ? 'left' : 'right'
   if (part === 'plate') return Math.abs(nz) > 2 ? (nz > 0 ? 'back' : 'front') : 'lid'
   if (part === 'face') return nz < 0 ? 'front' : 'back'
@@ -250,15 +255,16 @@ export function wrap(mesh, shell = SIX) {
   for (let k = 0; k < t.length; k += 3) {
     const part = parts[t[k]]
     if (!part || parts[t[k + 1]] !== part || parts[t[k + 2]] !== part) continue
-    let [nx, ny, nz, x] = [0, 0, 0, 0]
+    let [nx, ny, nz, x, z] = [0, 0, 0, 0, 0]
     for (let j = 0; j < 3; j++) {
       const i = t[k + j] * 3
       nx += n[i]
       ny += n[i + 1]
       nz += n[i + 2]
       x += p[i]
+      z += p[i + 2]
     }
-    const side = shell.panelOf(part, nx, ny, nz, x)
+    const side = shell.panelOf(part, nx, ny, nz, x, z)
     for (let j = 0; j < 3; j++) t[k + j] = vertex(t[k + j], side, part)
   }
   return mesh
@@ -306,7 +312,11 @@ SIX.seams = (() => {
     ['right', 1],
   ]) {
     const tail = y => [
-      ['tub', [m * (0.185 + 0.05 * half), y, 0.34 + 0.05 * half], [m * half, 0, half]],
+      [
+        'tub',
+        [m * (TAIL.wide + TAIL.round * half), y, TAIL.flat + TAIL.round * half],
+        [m * half, 0, half],
+      ],
     ]
     const head = y => [
       ['nose', [m * (0.173 + 0.062 * half), y, -0.331 - 0.062 * half], [m * half, 0, -half]],

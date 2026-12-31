@@ -228,7 +228,7 @@ const NONE = {
   tank: 'Small can',
   intake: 'No intake',
   gears: 'Short gears',
-  springs: 'Soft springs',
+  springs: 'Stock suspension',
   wing: 'No wing',
   kit: 'Bare body',
   frame: 'Steel frame',

@@ -7,7 +7,7 @@ export const COURIER = {
   // The box: half width, sill, where the lid starts, nose and tail.
   hull: { w: 0.235, y0: 0.186, y1: 0.548, z0: -0.393, z1: 0.39 },
   // The free plate at the back, below the brake strip.
-  rear: { z: 0.389, y0: 0.18, y1: 0.49, w: 0.2 },
+  rear: { z: 0.396, y0: 0.18, y1: 0.485, w: 0.2 },
   nose: { z: -0.393, y0: 0.18, y1: 0.29, w: 0.2 },
   // The flat top of the lid; bend(y, z) -> [y, z] if it is not level.
   lid: { z0: -0.152, z1: 0.389, y: 0.609, w: 0.2 },
@@ -17,7 +17,7 @@ export const COURIER = {
   arch: { x: 0.237, y: 0.255, half: 0.086 },
   leg: { y: 0.238 },
   mast: { y: 0.611, z: -0.248, r: 0.086 },
-  brake: { y0: 0.534, y1: 0.564, w: 0.176 },
+  brake: { y0: 0.488, y1: 0.556, w: 0.144 },
   number: { z0: -0.12, z1: 0.31, y0: 0.27, y1: 0.5 },
 }
 

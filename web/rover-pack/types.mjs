@@ -2,6 +2,7 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import * as kinds from './kinds.mjs'
 import { models } from './kinds/models.mjs'
+import { LIGHT } from './tail.mjs'
 import { at as along, pieces } from './kinds/belt.mjs'
 import { addKind } from './paint/shell.mjs'
 
@@ -42,7 +43,7 @@ export function types(host, pack) {
   })
   const stock = () => ({
     kindAxles: { value: new T.V4(-0.286, 0, 0.286, 2) },
-    kindLight: { value: new T.V4(0.549, 0.361, 0.166, 0) },
+    kindLight: { value: new T.V4(LIGHT.y, 0.361, LIGHT.hw, LIGHT.r) },
     kindBody: { value: new T.V4(1, 0.105, 1, 0) },
     kindLook: { value: new T.V4(0, 0, 1, 0) },
   })

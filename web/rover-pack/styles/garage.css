@@ -201,7 +201,8 @@
 .gear:hover {
   background: #1f241d;
 }
-.gear[aria-pressed='true'] {
+.gear[aria-pressed='true'],
+.gear[aria-pressed='true']:is(:hover, :focus-visible, :active) {
   background: var(--acid);
   color: var(--ink);
 }
@@ -219,8 +220,8 @@
   grid-template: 1fr auto / auto minmax(0, 1fr);
   column-gap: 0.45em;
   min-height: max(56px, 11.4vh);
-  padding: 1vh 0.6vh 1vh 1.5vh;
-  font-size: clamp(14px, 2.3vh, 32px);
+  padding: 1vh 0.9vh 1vh 1.5vh;
+  font-size: clamp(13px, min(2.2vh, 1.16vw), 32px);
 }
 [data-group='tires'] .gear small {
   font-size: clamp(11px, 1.75vh, 21px);
@@ -235,6 +236,39 @@
 }
 [data-page='rover'] .gear {
   min-height: max(48px, 8.6vh);
+}
+
+/* What a kind of rover can do, against the one that is driven. */
+[data-page='rover'] .figures {
+  gap: 0.75vh;
+}
+[data-page='rover'] .figures h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1em;
+}
+.versus {
+  display: inline-flex;
+  gap: 0.9em;
+}
+.versus button {
+  min-height: 32px;
+  font: inherit;
+  opacity: 0.6;
+}
+.versus button[aria-pressed='true'] {
+  opacity: 1;
+  color: var(--acid);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.built {
+  margin: 0;
+  font:
+    700 clamp(13px, 2.1vh, 26px) / 1.15 Barlow,
+    sans-serif;
+  color: var(--acid);
 }
 
 /* ---- about the selected thing ---- */

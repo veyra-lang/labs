@@ -25,6 +25,8 @@ const ABOUT = {
   kit: ['top', 'armour'],
   frame: ['mass', 'start'],
 }
+// What tells one kind of rover from another.
+const KIND = ['top', 'start', 'corner', 'turn', 'loose', 'bumps', 'air', 'mass', 'armour']
 const LOOKS = {
   trail: { name: 'Turbo trail', list: TRAILS },
   glow: { name: 'Underglow', list: GLOWS },
@@ -59,6 +61,7 @@ export function bench(host, pack) {
   let page = null // 'upgrades' | 'style' | 'rover' | 'repair'
   let at = null // what is selected on this page
   let run = null // a preview of an engine or a turbine
+  let dressed = false // compare rovers with their upgrades on
   let tapped = false // the last click came from a finger or a mouse
   let tried = {} // looks that are only tried on
   const designs = new Map() // what other rovers wear, by the id of the design
@@ -173,8 +176,8 @@ export function bench(host, pack) {
       const b = GAINS.paces[build.tire]
       return `<h3>Speed on each road, km/h</h3>${ROADS.map((_, k) => barHtml(paceBar(k, a[k], b[k]))).join('')}`
     }
-    const a = figures(own().build)
-    const b = figures(build)
+    const a = figures(own().build, pack.garage.kind)
+    const b = figures(build, pack.garage.kind)
     const about = ABOUT[group]
     const list = Object.keys(FIGURES).map(key => ({ key, ...bar(key, a[key], b[key]) }))
     return [
@@ -475,10 +478,21 @@ export function bench(host, pack) {
     }
     const mine = at === pack.garage.kind
     const n = count(pack.garage.of(at))
+    // Bare against bare, so that one sees the rover and not what was bought for it.
+    const parts = kind => (dressed && pack.garage.of(kind)?.build) || plain()
+    const a = figures(parts(pack.garage.kind), pack.garage.kind)
+    const b = figures(parts(at), at)
+    const some = n || count(own())
+    const choice = (on, name) =>
+      button('kind-with:' + (on ? 1 : 0), name, '', `aria-pressed="${dressed === on}"`)
     $('.bench-info').innerHTML =
-      `<h1 class="title">${esc(k.name)}</h1><p class="note">${esc(k.text)}</p><p class="hint">${
-        n ? plural(n) : 'Stock. It has its own upgrades.'
-      }</p>${button(
+      `<h1 class="title">${esc(k.name)}</h1><p class="note">${esc(k.text)}</p><p class="built">Best at: ${esc(
+        k.home.toLowerCase(),
+      )}</p><div class="figures"><h3>${mine ? 'What it can do' : `Against your ${esc(kindName())}`}${
+        some
+          ? `<span class="versus">${choice(false, 'Stock')}${choice(true, 'With upgrades')}</span>`
+          : ''
+      }</h3>${KIND.map(key => barHtml(bar(key, a[key], b[key]))).join('')}</div>${button(
         'kind-wear',
         mine ? icon('check') + 'Your rover' : 'Choose',
         'action' + (mine ? ' is-worn' : ''),
@@ -709,6 +723,10 @@ export function bench(host, pack) {
       if (id === at) return
       at = id
       body(id)
+      drawKind()
+    },
+    'kind-with'(on) {
+      dressed = on === '1'
       drawKind()
     },
     'kind-wear'() {

@@ -417,11 +417,11 @@ const MODELS = {
       { open: true, sharp: f.detail > 2 },
     )
   },
-  // Small blocks full of fine cuts, a white ring with snowflakes.
+  // Small blocks full of fine cuts, with steel pins that stand out of them.
   winter(f) {
     casing(f, { r: 0.0955, tread: GROOVE })
     const n = some(f, 24)
-    around(n, a => {
+    around(n, (a, k) => {
       const half = Math.PI / n
       for (const [q, [y, b]] of [
         [-0.0285, 0],
@@ -443,6 +443,22 @@ const MODELS = {
           TREAD,
           { slim: 0.94 },
         )
+        // A steel pin with a wide foot in every second block.
+        if (f.detail && (k + q) % 2 === 0)
+          f.at(0, y, 0, 0, a + b, 0, () =>
+            f.at(0, 0, q % 3 ? 0.105 : 0.1035, Math.PI / 2, 0, 0, () => {
+              f.drum(0.0004, 0.0036, 0.0016, STEEL, 9)
+              f.lathe(
+                [
+                  [0.0008, 0.0023],
+                  [0.0034, 0.0019],
+                  [0.0052, 0.0006],
+                ],
+                CHROME,
+                7,
+              )
+            }),
+          )
         if (f.detail > 1)
           // Two fine cuts in a zigzag; they lie on top of the block.
           for (const d of [-0.0035, 0.0035]) {
@@ -467,15 +483,6 @@ const MODELS = {
       }
     })
     ring(f, 0.0374, 0.0705, 0.0016, WHITE)
-    if (f.detail > 1)
-      around(6, a =>
-        f.at(0.0782 * Math.sin(a), 0.0381, 0.0782 * Math.cos(a), 0, a, 0, () => {
-          for (let k = 0; k < 3; k++)
-            f.at(0, 0, 0, 0, (k * Math.PI) / 3, 0, () =>
-              stroke(f, k * 0.00005, [-0.0046, 0, 0.0046, 0], 0.0007, WHITE),
-            )
-        }),
-      )
   },
   // Smooth, a little wider, a yellow ring.
   slick(f) {
@@ -658,6 +665,34 @@ function spoke(f, a, { w0, w1, y0 = 0.032, y1 = 0.0275, r0 = 0.012, r1 = 0.0588,
 const FORGED = stuff('#a9aeb3', 0.33, 0.8)
 const PAINTED = stuff('#2f3237', 0.42, 0.45)
 const RIMS = {
+  // What every rover comes with: a closed black cover with a thin bright edge.
+  cap(f) {
+    f.lathe(
+      [
+        [0.034, 0.0655],
+        [0.0385, 0.0645],
+        [0.0398, 0.0615],
+        [0.0392, 0.046],
+        [0.0372, 0.043],
+        [0.0372, 0.0005],
+      ],
+      BLACK,
+      56,
+      { open: true },
+    )
+    f.lathe(
+      [
+        [0.0372, 0.0405],
+        [0.0425, 0.0395],
+        [0.0442, 0.0365],
+        [0.0446, 0.0005],
+      ],
+      DARK,
+      40,
+      { open: true },
+    )
+    if (f.detail) f.hoop(0.0398, 0.0428, 0.0016, 0.0012, ALLOY, 40)
+  },
   // Five double spokes.
   sport(f, accent) {
     barrel(f, FORGED)
@@ -777,7 +812,7 @@ function mark(f, accent) {
     }
 }
 const RIM = {
-  road: 'sport',
+  road: 'cap',
   slick: 'mesh',
   rain: 'mesh',
   mud: 'beadlock',
@@ -962,6 +997,6 @@ export function wheel(
     f.at(0, tire === 'spikes' ? -0.0105 : 0, 0, 0, 0, 0, () =>
       RIMS[RIM[tire] ?? 'sport'](f, accent),
     )
-  if (rim || gears) hub(f, gears, accent)
+  if (gears || (rim && RIM[tire] !== 'cap')) hub(f, gears, accent)
   return f
 }
