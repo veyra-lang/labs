@@ -464,11 +464,11 @@ export function quarters(T, W, n) {
       const x = (q - 1) * 2.45
       const c = colours[(first + q) % 4]
       const h = 2.2 + roll() * 0.25
-      r.box(x, h / 2 - 0.35, 1.2, 1.95, h + 0.7, 2.2, 0xf4efe2, 19)
+      r.box(x, h / 2 - 0.35, 1.2, 1.95, h + 0.7, 2.2, 0xf4efe2, 9)
       for (let k = 0; k < 4; k++)
-        r.box(x + (k - 1.5) * 0.5, h / 2 + 0.1, 0.07, 0.25, h - 0.2, 0.04, c, 19)
-      r.main.tri(r.at(x - 1, h, 0.09), r.at(x, h + 0.95, 0.09), r.at(x + 1, h, 0.09), c, 19)
-      r.main.tri(r.at(x - 1, h, 2.3), r.at(x, h + 0.95, 2.3), r.at(x + 1, h, 2.3), c, 19)
+        r.box(x + (k - 1.5) * 0.5, h / 2 + 0.1, 0.07, 0.25, h - 0.2, 0.04, c, 9)
+      r.main.tri(r.at(x - 1, h, 0.09), r.at(x, h + 0.95, 0.09), r.at(x + 1, h, 0.09), c, 9)
+      r.main.tri(r.at(x - 1, h, 2.3), r.at(x, h + 0.95, 2.3), r.at(x + 1, h, 2.3), c, 9)
       for (const k of [-1, 1])
         r.main.quad(
           r.at(x + k * 1.2, h - 0.16, -0.15),
@@ -480,7 +480,7 @@ export function quarters(T, W, n) {
           1.4,
           2,
         )
-      r.box(x, 0.95, 0.03, 0.85, 1.75, 0.05, W.tone(c, 0.62), 19)
+      r.box(x, 0.95, 0.03, 0.85, 1.75, 0.05, W.tone(c, 0.62), 9)
       r.box(x, 0.02, -0.4, 1.5, 0.14, 0.8, 0xb89a75, 19)
       dress(r.main, (a, y, out) => r.at(x + a, y, 2.31 + out), {
         wide: 1.95,

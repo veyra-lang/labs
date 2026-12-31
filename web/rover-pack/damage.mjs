@@ -737,6 +737,8 @@ export function dents(
       .filter(inside)
       .flatMap(b => b.faces)
     if (!faces.length) return null
+    // From now on the shadow takes this mesh and not its rougher copy (coarse.mjs).
+    g.userData.open = true
     const list = []
     for (const i of faces) {
       list.push(index[i], index[i + 1], index[i + 2])

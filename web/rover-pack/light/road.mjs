@@ -51,6 +51,8 @@ export function calm(shader) {
     f,
     'sky=mix(sky,texture2D(reflection,reflUV).rgb,rimFade);',
     `float haze=clamp(roughnessFactor*7.-.9,0.,4.);
+    // A flat mirror is only right where the road is flat. On a wall it would look like glass.
+    rimFade*=smoothstep(.978,.9945,transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix).y);
     sky=mix(sky,min(textureLod(reflection,reflUV,haze).rgb,vec3(4.)),rimFade);`,
   )
   f = f.replace(/smoothstep\(\.0,\.08,min\(min\(reflUV/, 'smoothstep(.0,.03,min(min(reflUV')
