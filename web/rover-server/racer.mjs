@@ -3,7 +3,7 @@
 // worker by pool.mjs, so that a long check never holds up a race.
 import fs from 'node:fs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { arena, loadout, trial } from '../rover-pack/arena.mjs'
+import { MOST, arena, loadout, trial } from '../rover-pack/arena.mjs'
 import '../rover-pack/rules.mjs'
 import { putPath, takeDrive } from '../rover-pack/wire.mjs'
 import { game as current } from './game/sim.mjs'
@@ -48,6 +48,18 @@ export function world() {
     build: course?.build,
     survival: last?.CIRCUITS ?? null, // circuit -> laps
   })
+}
+
+/** How many rovers the simulation takes, at most MOST. */
+export function room(game = world()) {
+  const own = loadout({})
+  try {
+    const desc = trial({ track: 0, laps: 1, loadout: own })
+    game.race({ ...desc, players: Array(MOST).fill(own) })
+    return MOST
+  } catch {
+    return 6
+  }
 }
 
 /**

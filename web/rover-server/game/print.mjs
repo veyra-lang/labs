@@ -1,2 +1,2 @@
 // Written by extract.mjs: the fingerprint of the simulation, see ../print.mjs.
-export const PRINT = '2f55e763dd91c422'
+export const PRINT = '40c81dd73e839e2e'

@@ -246,6 +246,17 @@ test('damage: a landing on the roof costs the lidar, a scrape costs nothing', ()
   assert.ok(other.data(0).hits.length < 6, 'one long scrape is a few marks')
 })
 
+test('damage: no part is lost without flying', () => {
+  for (let speed = 1; speed < 30; speed += 0.5) {
+    const { harm } = start([0], [], undefined, {
+      parts: [[{ name: 'wing', breaks: 6, where: 'rear lid' }]],
+    })
+    harm.test.blow(0, 100, 0, 0.5, 0.38, 0, -0.3, -0.95, speed)
+    const flew = harm.events().flatMap(e => (e.kind === 'part' ? [e.part] : []))
+    assert.deepEqual(harm.lost(0).sort(), flew.sort(), `${speed} m/s`)
+  }
+})
+
 test('saved damage comes back as it was, adds up and rubbish is thrown away', () => {
   const first = start([0], []).harm
   first.test.blow(0, 100, 0.2, 0.3, -0.39, -0.2, 0, 0.98, 5)

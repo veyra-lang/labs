@@ -3,54 +3,23 @@
 //
 // All motion is in the shader. A frame sends a few numbers, not a buffer.
 import { Mold } from './mold.mjs'
+import { gather, middle, watch } from './birds/flock.mjs'
+import { above as soaring, body, cards, course } from './birds/shader.mjs'
+import { farShape, joints, plumage } from './birds/shape.mjs'
+import { above, species } from './birds/species.mjs'
 
 const TAU = Math.PI * 2
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const mix = (a, b, t) => a + (b - a) * t
-const around = (a, b, length) => {
-  const d = Math.abs(a - b) % length
-  return Math.min(d, length - d)
-}
+/** At most so many flocks live on one circuit. */
+const FLOCKS = 4
+/** Metres from the camera: up to here birds have all their feathers, beyond FAR none are drawn. */
+const FINE = 20
+const FAR = 85
 
 // ---- shapes ----
 
-/** A bird that looks along +z. uv.x is how far out on the wing, uv.y the colour. */
-export function birdShape(T) {
-  const m = new Mold(T)
-  const body = [
-    [-0.2, 0.1, 0.004],
-    [-0.13, 0.105, 0.03],
-    [0, 0.1, 0.056],
-    [0.08, 0.115, 0.048],
-    [0.12, 0.15, 0.034],
-    [0.155, 0.16, 0.03],
-    [0.18, 0.155, 0.012],
-  ]
-  m.part++
-  m.sheet(6, body.length - 1, (u, v) => {
-    const k = Math.round(v * (body.length - 1))
-    const [z, y, r] = body[k]
-    const a = u * TAU
-    return [[Math.sin(a) * r, y + Math.cos(a) * r, z], 0, k > 3 ? 0.9 : 0.2, 0xffffff]
-  })
-  m.part++
-  m.sheet(1, 1, (u, v) => [
-    [(u - 0.5) * 0.016 * (1 - v), 0.155, 0.175 + v * 0.05],
-    0,
-    0.5,
-    0xffffff,
-  ])
-  for (const s of [-1, 1]) {
-    m.part++
-    m.sheet(4, 1, (u, v) => [
-      [s * (0.03 + u * 0.33), 0.13, 0.075 - v * 0.13 * (1 - u * 0.62) - u * u * 0.09],
-      s * u * 0.5 + 0.5,
-      u > 0.8 ? 0.5 : 0.7,
-      0xffffff,
-    ])
-  }
-  return m.bake()
-}
+/** The simplest bird, for the sky far above. */
+export const birdShape = T => farShape(T)
 
 /** A delivery rover that waits: simpler than the ones in the race. +z is its front. */
 export function parkedShape(T) {
@@ -133,85 +102,71 @@ export function parkedShape(T) {
 
 // ---- looks ----
 
-const BIRD = `
-attribute vec4 place; attribute vec3 look; uniform float seconds; uniform vec4 flight[4]; varying vec3 vCloth;
-uniform vec3 birdBack; uniform vec3 birdHead; uniform vec3 birdTip;
-vec3 bird(inout vec3 n){
-  vec3 p=position; float wing=uv.x>0.001?(uv.x-.5)*2.:0.; float span=abs(wing);
-  vec4 f=flight[int(look.x)]; float t=seconds-f.x-look.y*.45;
-  bool fly=f.x>0.&&t>0.;
-  float yaw=place.w;
-  vec3 at=place.xyz;
-  if(fly){
-    float beat=sin(t*(23.-min(t,3.)*3.)+look.z*6.28);
-    p.y+=span*beat*.26*(1.-.35*span); p.x*=1.25;
-    vec2 way=normalize(f.yz+vec2(sin(look.z*50.),cos(look.z*37.))*.55);
-    float run=1.4*t+1.9*t*t/(1.+.22*t);
-    at.xz+=way*run; at.y+=2.5*t/(1.+.09*t)+.12*beat*-.3+.4*sin(t*1.3+look.z*9.)*min(1.,t);
-    yaw=atan(way.x,way.y)+.3*sin(t*.9+look.z*20.);
-    float tilt=.35*exp(-t*.5); p.yz=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p.yz;
-    p*=smoothstep(11.,8.,t);
-  } else {
-    // On the ground: wings folded, now and then it picks something up.
-    p.x=wing==0.?p.x:sign(wing)*(.05+.012*span); p.z=wing==0.?p.z:.05-span*.2+p.z*.2;
-    float beak=smoothstep(.72,1.,sin(seconds*(1.1+look.z)+look.z*70.));
-    float a=beak*.75*smoothstep(-.02,.12,p.z);
-    p.y-=a*.13; p.z+=a*.03;
-    yaw+=.5*floor(sin(seconds*.31+look.z*44.)*2.);
-    p.y+=.03*pow(max(0.,sin(seconds*1.7+look.z*90.)),18.);
-  }
-  float c=cos(yaw),s=sin(yaw); mat2 r=mat2(c,-s,s,c);
-  p.xz=r*p.xz; n.xz=r*n.xz;
-  vCloth=uv.y>.8?birdHead:uv.y>.6?birdBack:uv.y>.4?birdTip:mix(birdHead,birdBack,smoothstep(.09,.13,position.y));
-  return p+at;
-}`
-
 /** A lit material for things that are placed by their own code in the shader. */
-function lambert(W, name, code, call, uniforms, own) {
-  const m = new W.Lambert({ side: 2, vertexColors: true })
+function lit(W, name, code, call, uniforms, { paint = '', glow = '', ...how } = {}) {
+  const m = new W.Lambert({ side: 2, vertexColors: true, ...how })
+  m.name = name
   m.customProgramCacheKey = () => name
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms, { ownLight: own })
+    Object.assign(s.uniforms, uniforms)
     s.vertexShader =
       code +
       '\n' +
       s.vertexShader
         .replace(
           '#include <beginnormal_vertex>',
-          `#include <beginnormal_vertex>
-          vec3 made=${call}(objectNormal);`,
+          `#include <beginnormal_vertex>\nvec3 made=${call}(objectNormal);`,
         )
         .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=made;')
     s.fragmentShader =
-      'varying vec3 vCloth; uniform float ownLight;\n' +
+      HEAD +
       s.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.rgb*=vCloth;',
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          'outgoingLight+=diffuseColor.rgb*ownLight;\n#include <opaque_fragment>',
-        )
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + paint)
+        .replace('#include <opaque_fragment>', glow + '\n#include <opaque_fragment>')
   }
   return m
 }
+const HEAD = `
+uniform float ownLight; uniform vec3 sheenA; uniform vec3 sheenB;
+uniform vec3 underWing; varying float vOpen;
+varying vec4 vSkin; varying float vFar; varying vec2 vAt; varying vec2 vKind; varying vec3 vCloth;
+float ramp(float a,float b,float v){v=clamp((v-a)/(b-a),0.,1.); return v*v*(3.-2.*v);}
+`
+// Down is a net of small round scales; a feather has a shaft, and its edge is darker.
+const DOWN = `
+vec3 toEye=normalize(vViewPosition); float facing=clamp(dot(toEye,normal),0.,1.);
+float gloss=vSkin.w, close=1.-vFar;
+if(vSkin.z<.5){
+  vec2 q=vSkin.xy; q.x+=.5*mod(floor(q.y),2.); vec2 c=vec2(abs(fract(q.x)-.5),fract(q.y));
+  float edge=ramp(.62,.98,length(vec2(c.x*1.5,c.y)));
+  diffuseColor.rgb*=1.+close*(.07+.25*vSkin.z)*(edge-.45);
+} else if(vSkin.z<1.5){
+  // Wings are pale below.
+  if(vOpen>.5&&gl_FrontFacing) diffuseColor.rgb=mix(diffuseColor.rgb,underWing,.6*max(KEEP,ramp(.03,.2,diffuseColor.g)));
+  float a=abs(vSkin.x), barb=sin((vSkin.y*46.-a*9.))*.5;
+  diffuseColor.rgb*=1.-close*(.26*ramp(.62,1.,a)+.05*barb)-.06*vFar;
+  diffuseColor.rgb*=1.+close*.3*ramp(.1,.03,a);
+}
+// The neck of a pigeon and the wing of a crow change their colour with the direction.
+float turn_=facing*2.1+normal.y*.9;
+vec3 shine=mix(sheenA,sheenB,.5+.5*sin(turn_*3.6));
+diffuseColor.rgb=mix(diffuseColor.rgb,shine*.62,gloss*.6*ramp(.15,.75,facing)*SHINE);
+`
+const RIM = `
+vec3 lightHere=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb,vec3(.015));
+float rim=pow(1.-facing,3.);
+outgoingLight+=lightHere*(rim*(.07+.05*gloss)*(1.-2.*fract(vSkin.z))+diffuseColor.rgb*.05);
+outgoingLight+=lightHere*gloss*mix(vec3(.4),shine,.45)*.085*pow(clamp(facing*.35+normal.y*.65,0.,1.),5.);
+if(vSkin.z>2.5) outgoingLight+=lightHere*1.1*ramp(.93,.985,dot(normalize(normal*.8+toEye*.2),normalize(vec3(-.25,.75,.65))));
+else if(vSkin.z>1.5) outgoingLight+=lightHere*.09*pow(clamp(normal.y*.7+facing*.5,0.,1.),6.);
+outgoingLight+=diffuseColor.rgb*ownLight;
+`
 
-/**
- * Put birds and waiting rovers on the island. `dark` is true at night. The result
- * has `update(cars, time)`.
- */
-export function birds(T, W, n, { dark = false } = {}) {
-  const { track, quality } = n
-  const roll = W.dice(track.id * 977 + 31)
-  const root = new T.Group()
-  root.name = 'Birds and waiting rovers'
-  n.root.add(root)
-  const colour = new T.Color()
-  const winter = track.region === 3 || track.region === 5
-  const own = { value: dark ? 0.16 : 0.05 }
-  // ---- rovers that wait beside the start ----
+/** Rovers that wait beside the start. */
+function waiters(T, W, n, root, roll) {
+  const { track } = n
   const waiting = []
+  const colour = new T.Color()
   for (let q = 0; q < 40 && waiting.length < 4; q++) {
     const s = 6 + roll() * 9
     const side = q % 2 ? 1 : -1
@@ -243,100 +198,240 @@ export function birds(T, W, n, { dark = false } = {}) {
     m.name = 'Waiting rovers'
     root.add(m)
   }
+}
 
-  // ---- birds ----
-  const flocks = []
-  const sitting = []
-  if (track.theme !== 'tunnel') {
-    const many = quality ? 4 : 3
-    for (let q = 0; q < many; q++) {
-      let s = ((q + 0.35 + roll() * 0.5) / many) * track.length
-      for (let k = 0; k < 12 && busy(s); k++) s = (s + 4) % track.length
-      if (busy(s)) continue
-      const { width } = track.sample(s)
-      const mid = (roll() - 0.5) * width
-      const flock = { x: 0, z: 0, s, gone: 0 }
-      const size = quality ? 7 + Math.floor(roll() * 3) : 6
-      for (let k = 0; k < size; k++) {
-        const d = clamp(mid + (roll() - 0.5) * 2.6, 0.35 - width, width - 0.35)
-        const p = track.sample(s + (roll() - 0.5) * 3, d)
-        flock.x += p.x / size
-        flock.z += p.z / size
-        sitting.push({ p, flock: flocks.length, delay: roll(), seed: roll() })
-      }
-      flocks.push(flock)
-    }
+const CARD = `
+diffuseColor.rgb=vCloth;
+if(vKind.x<.5){ float r=length(vAt); diffuseColor.a=vKind.y*pow(max(0.,1.-r*r),1.6); }
+else {
+  float a=abs(vAt.x), l=vAt.y*.5+.5, wide=pow(max(0.,sin(3.1416*pow(l,.7))),.6);
+  diffuseColor.a=vKind.y*max(ramp(wide,wide-.18,a),.8*ramp(.12,.05,a)*step(l,.96));
+  diffuseColor.rgb*=1.+.35*ramp(.14,.05,a)+.25*(1.-l);
+}
+`
+
+/** Gives the instances of a mesh what the shader has to know about each bird. */
+function seat(list, g, all) {
+  list(
+    g,
+    'place',
+    all.flatMap(b => [b.p.x, b.p.y, b.p.z, b.seed]),
+    4,
+  )
+  list(
+    g,
+    'look',
+    all.flatMap(b => [b.flock, b.slot, b.size, b.seat]),
+    4,
+  )
+  list(
+    g,
+    'lay',
+    all.flatMap(b => b.lay),
+    2,
+  )
+}
+
+const QUAD = [-0.5, -0.5, 0.5, -0.5, -0.5, 0, 0.5, 0, -0.5, 0.5, 0.5, 0.5]
+
+/**
+ * Put birds and waiting rovers on the island. `dark` is true at night, `snow(s, d)`
+ * tells how deep the snow lies on the road. The result has `update(cars, time)`.
+ */
+export function birds(T, W, n, { dark = false, snow } = {}) {
+  const { track, quality } = n
+  const roll = W.dice(track.id * 977 + 31)
+  const root = new T.Group()
+  root.name = 'Birds and waiting rovers'
+  n.root.add(root)
+  waiters(T, W, n, root, roll)
+
+  const kind = species(track)
+  const { flocks, sitting } = gather(n, kind, roll, snow)
+  const flat = () => ({ value: new Array(FLOCKS * 4).fill(0) })
+  const own = { value: dark ? 0.14 : 0.03 }
+  const [flight, heed, roost] = [flat(), flat(), flat()]
+  flocks.forEach((o, k) => roost.value.splice(k * 4, 4, o.x, o.z, o.y + o.high, o.away))
+  const tone = hex => ({ value: new T.Color(hex) })
+  const shared = {
+    seconds: n.clock,
+    flight,
+    heed,
+    roost,
+    ownLight: own,
+    sheenA: tone(kind.sheen[0]),
+    sheenB: tone(kind.sheen[1]),
+    underWing: tone(kind.paint.under),
   }
-  function busy(s) {
-    return (
-      n.covered(s) ||
-      around(s, 0, track.length) < 9 ||
-      (track.features ?? []).some(f => around(f.s, s, track.length) < f.length / 2 + 3)
-    )
-  }
-  const flight = { value: Array.from({ length: 4 }, () => [0, 0, 0, 0]).flat() }
-  if (sitting.length) {
-    const crow = track.region === 2 || winter
-    const g = birdShape(T)
-    const looks = crow ? [0x23242a, 0x16171b, 0x2f2c30] : [0x9fb0bd, 0xfdfdfa, 0x33383e]
-    const tone = k => ({ value: new T.Color(looks[k]) })
-    const m = new T.Instanced(
-      g,
-      lambert(
-        W,
-        'rally-bird',
-        BIRD,
-        'bird',
-        { seconds: n.clock, flight, birdBack: tone(0), birdHead: tone(1), birdTip: tone(2) },
-        own,
-      ),
-      sitting.length,
-    )
+  const list = (g, name, values, size) =>
+    g.setAttribute(name, new T.InstancedAttribute(new Float32Array(values), size))
+  const many = (g, material, count, name, to) => {
+    const mesh = new T.Instanced(g, material, count)
     const matrix = new T.Matrix()
-    const place = []
-    const look = []
-    sitting.forEach((b, k) => {
-      m.setMatrixAt(k, matrix)
-      place.push(b.p.x, b.p.y, b.p.z, roll() * TAU)
-      look.push(b.flock, b.delay, b.seed)
+    for (let k = 0; k < count; k++) mesh.setMatrixAt(k, matrix)
+    mesh.frustumCulled = false
+    mesh.name = name
+    to.add(mesh)
+    return mesh
+  }
+  const drawn = []
+  let eye = null
+  if (sitting.length) {
+    const path = course(kind, FLOCKS)
+    const anatomy = joints(kind)
+    const move = path + body(kind, anatomy)
+    const shade = path + body(kind, anatomy, true)
+    const looks = lit(W, 'rally-bird-' + kind.name, move, 'bird', shared, {
+      paint: DOWN.replace('SHINE', kind.name === 'pigeon' ? '1.' : '.015').replace(
+        'KEEP',
+        kind.name === 'gull' || kind.name === 'magpie' ? '0.' : '1.',
+      ),
+      glow: RIM,
     })
-    g.setAttribute('place', new T.InstancedAttribute(new Float32Array(place), 4))
-    g.setAttribute('look', new T.InstancedAttribute(new Float32Array(look), 3))
-    m.frustumCulled = false
-    m.name = 'Birds'
-    root.add(m)
+    // The sun draws their real shadow, too. The game has the class for it here.
+    const Depth = quality > 0 && n.materials?.branchDepth?.constructor
+    const depth = Depth && new Depth({ side: 2 })
+    if (depth) {
+      depth.customProgramCacheKey = () => 'rally-bird-shade-' + kind.name
+      depth.onBeforeCompile = s => {
+        Object.assign(s.uniforms, shared)
+        s.vertexShader =
+          shade +
+          '\n' +
+          s.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\nvec3 bent=normal; transformed=bird(bent);',
+          )
+      }
+    }
+    // Each flock is drawn by itself: only the one beside the camera needs the fine shape.
+    const shapes = quality ? [plumage(T, kind, 1), plumage(T, kind, 0)] : [plumage(T, kind, 0)]
+    flocks.forEach((_, k) => {
+      const own_ = sitting.filter(b => b.flock === k)
+      drawn.push(
+        shapes.map((shape, q) => {
+          const g = new T.Geometry()
+          for (const name in shape.attributes) g.setAttribute(name, shape.attributes[name])
+          g.setIndex(shape.index)
+          seat(list, g, own_)
+          const mesh = many(g, looks, own_.length, q ? 'Birds afar' : 'Birds', root)
+          mesh.receiveShadow = quality > 0
+          if (depth) {
+            mesh.customDepthMaterial = depth
+            mesh.castShadow = true
+          }
+          return mesh
+        }),
+      )
+    })
+
+    // Soft spots under them, and some feathers of each flock: one more mesh.
+    const loose = new T.Group()
+    loose.name = 'Feathers and high birds'
+    n.root.add(loose)
+    const lost = quality ? 5 : 3
+    const extra = flocks.flatMap((_, k) => {
+      const own_ = sitting.filter(b => b.flock === k)
+      return Array.from({ length: lost }, (_, q) => ({ ...own_[q % own_.length], feather: q + 1 }))
+    })
+    const all = [...sitting, ...extra]
+    const c = new T.Geometry()
+    const at = []
+    const uv = []
+    for (let k = 0; k < QUAD.length; k += 2) {
+      at.push(QUAD[k], QUAD[k + 1], 0)
+      uv.push(QUAD[k] + 0.5, QUAD[k + 1] + 0.5)
+    }
+    c.setAttribute('position', new T.Attribute(new Float32Array(at), 3))
+    c.setAttribute('normal', new T.Attribute(new Float32Array(at), 3))
+    c.setAttribute('uv', new T.Attribute(new Float32Array(uv), 2))
+    c.setIndex(new T.Attribute(new Uint16Array([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]), 1))
+    seat(list, c, all)
+    list(
+      c,
+      'part',
+      all.flatMap(b => [b.feather ? 1 : 0, b.feather ?? 0]),
+      2,
+    )
+    const sun = n.style?.sunDir ?? { x: 0, y: 1, z: 0 }
+    const spots = many(
+      c,
+      lit(
+        W,
+        'rally-bird-cards-' + kind.name,
+        path + cards(kind, [sun.x, sun.y, sun.z], quality ? 0.5 : 0.6),
+        'card',
+        { ...shared, plume: tone(kind.paint.covert({ u: 0.5, v: 0.3 })[0]) },
+        {
+          vertexColors: false,
+          transparent: true,
+          depthWrite: false,
+          paint: CARD,
+          glow: 'outgoingLight+=diffuseColor.rgb*ownLight;',
+        },
+      ),
+      all.length,
+      'Bird shadows and feathers',
+      loose,
+    )
+    // This one is always drawn, so it knows where the camera is.
+    spots.onBeforeRender = (_, __, camera) => (eye = camera.matrixWorld.elements)
+    high(loose)
   }
 
+  /** A few birds that circle far above. */
+  function high(to) {
+    const what = above(track, dark)
+    if (!what) return
+    const [name, count] = what
+    const g = farShape(T, name)
+    const { x, y, z, wide } = middle(track)
+    const lift = { swift: 21, gull: 19, buzzard: 34 }[name]
+    list(
+      g,
+      'look',
+      Array.from({ length: count }, (_, k) => [
+        roll(),
+        roll(),
+        roll(),
+        name === 'buzzard' ? k * 2.6 : k * 0.23 + roll() * 0.4,
+      ]).flat(),
+      4,
+    )
+    many(
+      g,
+      lit(
+        W,
+        'rally-high-bird',
+        soaring,
+        'soar',
+        {
+          seconds: n.clock,
+          ownLight: own,
+          ring: { value: [x, y + lift, z, Math.min(38, Math.max(18, wide * 0.7))] },
+          wind: {
+            value: { swift: [11, 6, 0.1], gull: [7, 2.4, 0.55], buzzard: [6, 1.8, 0.85] }[name],
+          },
+        },
+        { glow: 'outgoingLight+=diffuseColor.rgb*ownLight;' },
+      ),
+      count,
+      'High birds',
+      to,
+    )
+  }
+
+  const decide = watch(flocks, flight.value, heed.value)
   return {
     birds: sitting.length,
     update(cars, time) {
-      const list = flight.value
-      for (let k = 0; k < flocks.length; k++) {
-        const flock = flocks[k]
-        const at = k * 4
-        if (flock.gone) {
-          // They come back when nobody is near for a while.
-          if (time < flock.gone || time - flock.gone > 14) {
-            let far = 1e9
-            for (let i = 0; i < cars.length; i++)
-              far = Math.min(far, Math.hypot(cars[i].x - flock.x, cars[i].z - flock.z))
-            if (far > 32 || time < flock.gone) list[at] = flock.gone = 0
-          }
-          continue
-        }
-        for (let i = 0; i < cars.length; i++) {
-          const c = cars[i]
-          const dx = flock.x - c.x
-          const dz = flock.z - c.z
-          const far = Math.hypot(dx, dz)
-          if (far > 8 || Math.abs(c.speed) < 0.8) continue
-          flock.gone = Math.max(1e-3, time)
-          list[at] = flock.gone
-          list[at + 1] = mix(dx / (far || 1), Math.sin(c.yaw), 0.5)
-          list[at + 2] = mix(dz / (far || 1), -Math.cos(c.yaw), 0.5)
-          break
-        }
-      }
+      decide(cars, time)
+      if (!eye) return
+      drawn.forEach((meshes, k) => {
+        const far = Math.hypot(eye[12] - flocks[k].x, eye[14] - flocks[k].z)
+        const best = far > FAR ? -1 : far > FINE ? meshes.length - 1 : 0
+        meshes.forEach((mesh, q) => (mesh.visible = q === best))
+      })
     },
   }
 }

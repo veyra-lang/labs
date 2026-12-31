@@ -27,6 +27,7 @@ export const VIEWS = {
   tires: { see: -56, far: 2.9, high: 0.34, aim: 0.42 },
   trail: { see: 128, far: 3.5, high: 0.95, aim: 0.25 },
   glow: { see: -46, far: 3, high: 0.5, aim: 0.3 },
+  flag: { see: -12, far: 1.75, high: 1.12, aim: 1.02 },
   horn: { see: -20, far: 2.9, high: 0.55, aim: 0.42 },
   rover: { see: -38, far: 3.05, high: 0.55, aim: 0.42 },
   repair: { see: -140, far: 2.9, high: 0.8, aim: 0.42 },
@@ -95,7 +96,7 @@ export function pit(host, pack) {
   let shine = 0
   let plain = null
   let clock = 0
-  let lamp = -1
+  let stale = true
   let ticks = null
 
   const rgb = hex => {
@@ -148,7 +149,7 @@ export function pit(host, pack) {
     },
     /** Draw the next picture even if nothing moves. */
     redraw() {
-      lamp = -1
+      stale = true
     },
     /** Turn to a view by its name: one of VIEWS or a screen of the game. */
     go(where, at = yaw) {
@@ -249,10 +250,10 @@ export function pit(host, pack) {
         shine = Math.max(0, shine - dt / 0.6)
         moves = true
       }
-      // The lamp in the pennant blinks: draw when it changes.
-      const lit = pack.blink ? Math.round(pack.blink(x) * 10) : 0
-      if (lit !== lamp) moves = true
-      lamp = lit
+      // The pennant beats and waves.
+      if (pack.flag?.idle(dt, host.stage()?.model)) moves = true
+      if (stale) moves = true
+      stale = false
       if (ticks?.(dt)) moves = true
       return moves || !!kit?.live
     },

@@ -1,6 +1,7 @@
 // The garage: upgrades, looks, kinds of rovers, repair, the pennant.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { adopt, complete, empty, known, nearest, rovers } from './shop.mjs'
+import { rival as pennant } from './flag.mjs'
 import { rivals } from './rivals.mjs'
 import { DEFAULT, KINDS, kindOf, livery, rivalKinds } from './kinds.mjs'
 import { outfit } from './upgrades.mjs'
@@ -35,6 +36,8 @@ export function garage(host, pack) {
     Object.assign(kit, nearest(g.build), { build: { ...g.build }, kind: all.kind })
     if (g.damage) kit.damage = g.damage
     else delete kit.damage
+    if (g.flag) kit.flag = g.flag
+    else delete kit.flag
     Object.assign(g, looks())
     try {
       localStorage.setItem(KEY, JSON.stringify(all))
@@ -101,6 +104,7 @@ export function garage(host, pack) {
     const body = rivalKinds(bots.length, seed, mine)
     bots.forEach((bot, i) => {
       Object.assign(bot.loadout, nearest(wear[i]), body[i], { build: wear[i] })
+      bot.loadout.flag = pennant(i + 1, seed)
     })
   }
 

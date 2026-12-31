@@ -3,10 +3,11 @@
 import { GLOWS, HORNS, TRAILS, levelOf, unlocked } from './driver.mjs'
 import { money } from './decals.mjs'
 import { FIGURES, bar, figures } from './figures.mjs'
+import { desk } from './flag/desk.mjs'
 import { GAINS } from './gains.mjs'
 import { KINDS, livery, mounts } from './kinds.mjs'
 import { mend, wounds } from './repair.mjs'
-import { buy, count, equip, item, next, offer, payday, shelf } from './shop.mjs'
+import { buy, count, equip, item, next, offer, payday, shelf, spoken } from './shop.mjs'
 import { rimArt, tread } from './tire-art.mjs'
 import { ENGINES, GROUPS, LINES, ROADS, line, plain, tire } from './upgrades.mjs'
 
@@ -53,12 +54,14 @@ export function bench(host, pack) {
   const { h, icon, ui } = host
   const { keep, half } = pack.garage
   const own = () => pack.garage.own
+  /** Is it a rover on belts? */
+  const tracked = () => !!mounts({ kind: pack.garage.kind }).track
   const kindName = () => KINDS.find(k => k.id === pack.garage.kind)?.name ?? 'Rover'
   const $ = s => ui.querySelector(s)
   const all = s => [...ui.querySelectorAll(s)]
   const credits = () => host.profile().credits
   const kit = () => host.stage()?.model?.kit
-  const last = { group: 'turbo', line: {}, look: 'trail' } // where the player was
+  const last = { group: 'turbo', line: {}, look: 'flag' } // where the player was
   let page = null // 'upgrades' | 'style' | 'rover' | 'repair'
   let at = null // what is selected on this page
   let run = null // a preview of an engine or a turbine
@@ -88,11 +91,11 @@ export function bench(host, pack) {
     if (group === 'tires')
       list.push({
         id: 'tires',
-        name: 'Tires',
+        name: tracked() ? 'Belts' : 'Tires',
         have: own().tires.length,
         worn: 0,
         most: 0,
-        note: tire(b.tire).name,
+        note: spoken(item(own(), 'tires:' + b.tire), tracked()).name,
       })
     if (group === 'engine')
       for (const e of ENGINES) {
@@ -213,7 +216,7 @@ export function bench(host, pack) {
   }
   function chip(key) {
     const o = offer(own(), key, credits(), half)
-    const { it } = o
+    const it = spoken(o.it, tracked())
     const state = it.worn ? 'worn' : it.owned ? 'owned' : o.act
     const foot = it.worn
       ? icon('check') + (it.group === 'tires' ? '' : 'Equipped')
@@ -247,7 +250,8 @@ export function bench(host, pack) {
         : o.it.half
           ? '<p class="hint">Half price: another rover of yours has it.</p>'
           : ''
-    return `<h1 class="title">${esc(o.it.name)}</h1><p class="note">${esc(o.it.text)}</p>${note}<div class="figures">${bars(o.it)}</div>${action(o)}`
+    const it = spoken(o.it, tracked())
+    return `<h1 class="title">${esc(it.name)}</h1><p class="note">${esc(it.text)}</p>${note}<div class="figures">${bars(o.it)}</div>${action(o)}`
   }
   /** Keep the focus on a button while the page draws it anew. */
   function hold(work) {
@@ -391,6 +395,13 @@ export function bench(host, pack) {
   const drawLooks = whole => hold(() => drawStyle(whole))
   function drawStyle(whole = false) {
     const kind = last.look
+    $('.bench').dataset.look = kind
+    if (kind === 'flag') {
+      if (whole) mark('look:flag')
+      pennant.draw(whole)
+      return center()
+    }
+    $('.bench-lines').innerHTML = ''
     const x = lookOf(kind)
     at = x.id
     if (whole) {
@@ -436,14 +447,15 @@ export function bench(host, pack) {
     undress()
     page = 'style'
     tried = {}
+    pennant.rest()
     const kind = last.look
     host.garage(
       top() +
         `<section class="bench" data-page="style">${tabs(
           'look',
-          Object.entries(LOOKS).map(([id, l]) => [id, l.name]),
+          [['flag', 'Flag'], ...Object.entries(LOOKS).map(([id, l]) => [id, l.name])],
           kind,
-        )}<div class="bench-info" aria-live="polite"></div><div class="bench-steps"></div></section>`,
+        )}<div class="bench-lines"></div><div class="bench-info" aria-live="polite"></div><div class="bench-steps"></div></section>`,
       'style',
       kind,
     )
@@ -453,6 +465,23 @@ export function bench(host, pack) {
   }
   /** For the fire of the area parts: the trail that is tried on, else the own one. */
   pack.trail = () => lookOf('trail') ?? null
+
+  // ---- the pennant: shape, colour, light, beat (flag/desk.mjs) ----
+  const pennant = desk(host, pack, {
+    $,
+    all,
+    button,
+    credits,
+    deny,
+    draw: whole => drawLooks(whole),
+    tapped: () => tapped,
+    paid(price) {
+      const before = credits()
+      host.credit(-price)
+      runDown(before, credits())
+      host.jingle('unlock')
+    },
+  })
 
   // ---- which rover ----
   function rover() {
@@ -640,10 +669,16 @@ export function bench(host, pack) {
   /** Where the middle of the rover stands, beside the controls of the page. */
   function begin() {
     pack.pit.frame(({ tall, wide }) => {
+      const flag = page === 'style' && last.look === 'flag'
       if (tall)
         return page === 'upgrades'
           ? { x: 0.5, y: 0.29, zoom: 0.82 }
-          : { x: 0.5, y: page === 'repair' ? 0.25 : 0.26, zoom: 0.86 }
+          : {
+              // The pennant stands beside the rover: it comes to the middle, before the plain wall.
+              x: flag ? (pennant.left ? 0.72 : 0.24) : 0.5,
+              y: page === 'repair' ? 0.25 : 0.26,
+              zoom: 0.86,
+            }
       // Tires and kinds of rovers stand in two rows, so the rover stands higher.
       const rows =
         innerHeight > 520 &&
@@ -653,7 +688,7 @@ export function bench(host, pack) {
         ? { x: wide > 1.92 ? 0.455 : rows || low ? 0.48 : 0.47, y: rows ? 0.39 : 0.42, zoom: 0.88 }
         : page === 'repair'
           ? { x: 0.44, y: 0.44, zoom: 0.88 }
-          : { x: 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
+          : { x: flag && pennant.left ? 0.78 : 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
     })
     pack.pit.ticker(() => {
       if (!run) return false
@@ -668,13 +703,18 @@ export function bench(host, pack) {
   pack.garage.rest = () => {
     page = null
     tried = {}
+    pennant.rest()
     stop()
     pack.pit.ticker(null)
     pack.pit.show()
     kit()?.wear?.(own().build)
   }
   pack.garage.look = name =>
-    name === 'repair' && at ? wounds(own().damage).list.find(x => x.id === at)?.view : undefined
+    name === 'flag'
+      ? pennant.view()
+      : name === 'repair' && at
+        ? wounds(own().damage).list.find(x => x.id === at)?.view
+        : undefined
   pack.garage.view = () => mounts({ kind: page === 'rover' && at ? at : pack.garage.kind }).view
 
   // ---- commands ----
@@ -708,6 +748,7 @@ export function bench(host, pack) {
     },
     'bench-do': apply,
     look(kind) {
+      if (last.look === 'flag' && kind !== 'flag') pennant.rest()
       last.look = kind
       drawLooks(true)
       light(kind)
@@ -721,6 +762,7 @@ export function bench(host, pack) {
       light(kind)
       if (kind === 'horn') hoot(id)
     },
+    ...pennant.acts,
     'look-wear'() {
       const kind = last.look
       const x = lookOf(kind)
@@ -774,7 +816,7 @@ export function bench(host, pack) {
     const row = e.target.closest('.bench-steps')
     if (row && e.relatedTarget && !row.contains(e.relatedTarget))
       return row.querySelector('[aria-pressed=true]')?.focus()
-    if (key !== undefined || /^(bench-line|wound):/.test(act))
+    if (key !== undefined || /^(bench-line|flag-line|wound):/.test(act))
       pack.act(act.split(':')[0], act.split(':')[1], act)
   })
   pack.garage.next = () => next(own(), half)

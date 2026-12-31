@@ -68,7 +68,7 @@ export function loadout(raw) {
  * SAME: a value, or a function that knows the circuit.
  */
 export const SAME = {}
-const LOOKS = ['skin', 'kind', 'type', 'paint']
+const LOOKS = ['skin', 'kind', 'type', 'paint', 'flag']
 export const equal = (from, track) =>
   loadout({
     ...Object.fromEntries(
@@ -228,3 +228,5 @@ export function arena({ sim, wasm, old = null, build = null }) {
   }
 }
 export { REST }
+/** The most rovers in one race. A server says how many its simulation takes. */
+export const MOST = 30

@@ -15,7 +15,7 @@ import { asks } from './asks.mjs'
 import { PRINT } from './game/print.mjs'
 import { hall } from './hall.mjs'
 import { pool } from './pool.mjs'
-import { clock, warmer, world } from './racer.mjs'
+import { clock, room, warmer, world } from './racer.mjs'
 import { store } from './store.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -44,6 +44,7 @@ export async function serve(options = {}) {
   const records = store(path.join(o.data, 'rally.db'), { rules: RULES, print: PRINT })
   const races = await pool({ threads: o.threads, log: o.log })
   const game = world()
+  game.most ??= room(game)
   const features = {
     boards: true,
     profiles: true,
@@ -54,6 +55,8 @@ export async function serve(options = {}) {
     winter: game.list.length > 50,
     circuits: !!game.build,
     survival: !!game.survival,
+    choice: true, // a quick race on the circuit of one's choice
+    rooms: true, // private rooms with all settings, and a list of open ones
   }
   const questions = asks({ store: records, races, world: game, print: PRINT })
   questions.log = error => o.log('Question failed: ' + (error?.stack ?? error))

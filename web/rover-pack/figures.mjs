@@ -68,7 +68,7 @@ export const FIGURES = {
   corner: { name: 'Grip at 30 km/h', unit: 'g', low: 0.55, high: 1.05, digits: 2 },
   turn: { name: 'Turning at 30 km/h', unit: '°/s', low: 45, high: 76, digits: 0 },
   air: { name: 'Air drag', unit: '%', low: 150, high: 55, digits: 0, less: true },
-  mass: { name: 'Weight', unit: 'kg', low: 36, high: 19, digits: 1, less: true },
+  mass: { name: 'Weight', unit: 'kg', low: 46, high: 19, digits: 1, less: true },
   wheel: { name: 'Wheels', unit: 'cm', low: 12, high: 32, digits: 1 },
   clear: { name: 'Ground clearance', unit: 'cm', low: 5, high: 30, digits: 1 },
   range: { name: 'Full power for', unit: 's', low: 40, high: 480, digits: 0 },

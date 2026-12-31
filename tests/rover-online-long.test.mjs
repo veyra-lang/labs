@@ -102,14 +102,15 @@ test('a private room: code, settings, ready, start, again', async () => {
   })
   await b.wait(b.net.join({ kind: 'code', code: code.toLowerCase() }))
   assert.equal(a.net.room.isHost, true)
+  await e.run(20)
+  assert.equal(a.net.room.status, 'waiting', 'nothing starts by itself')
   b.room.start() // only the host may
-  a.room.start()
+  await e.run(1)
+  assert.equal(a.net.room.starting, null)
+  a.room.start() // Bob is not ready: the host decides
   await e.run(1)
   assert.equal(a.net.room.status, 'waiting')
-  assert.match(a.log.errors.at(-1), /ready/)
-  b.room.ready(true)
-  await e.run(0.5)
-  a.room.start()
+  assert.ok(b.net.room.starting > 1 && b.net.room.starting <= 3, 'everybody sees the countdown')
   await e.until(() => a.log.ends.length && b.log.ends.length, 200)
   assert.equal(a.log.ends[0].results.length, 2)
   assert.equal(a.net.room.status, 'over')
@@ -484,4 +485,25 @@ test('a real server: records survive a crash, health, a calm end', async t => {
   second.child.kill('SIGTERM')
   assert.equal(await second.gone, 0)
   b.net.disconnect()
+})
+
+test('a menu in an online race: a calm driver keeps the rover on the road until the end', async () => {
+  const e = evening({ seed: 4 })
+  const a = e.person({ name: 'Ana', drive: () => null })
+  const b = e.person({ name: 'Bob' })
+  await e.run(1)
+  await a.wait(a.net.host({ track: 2, laps: 1, fill: true }))
+  await b.wait(b.net.join({ kind: 'code', code: a.net.room.code }))
+  b.room.ready(true)
+  await e.run(0.3)
+  a.room.start()
+  await e.until(() => a.log.ends.length && b.log.ends.length, 400)
+  const { results } = a.log.ends[0]
+  assert.deepEqual(results, b.log.ends[0].results)
+  const me = a.log.starts[0].me
+  assert.ok(
+    results.find(r => r.index === me).finished,
+    'the rover of the player in the menu arrives',
+  )
+  assert.deepEqual(a.log.errors, [])
 })

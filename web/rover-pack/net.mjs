@@ -20,7 +20,23 @@ const FEATURES = [
   'circuits',
   'reactions',
   'survival',
+  'choice',
+  'rooms',
 ]
+const SET = [
+  'parts',
+  'tire',
+  'turbo',
+  'coins',
+  'sky',
+  'seats',
+  'grid',
+  'late',
+  'listed',
+  'random',
+  'skill',
+]
+const only = (from, keys) => Object.fromEntries(keys.map(k => [k, from[k]]))
 const OFFLINE = 'No connection.'
 const OLD = 'This server keeps no records yet.'
 const KINDS = { quick: 'queue', code: 'code', watch: 'code', host: 'host' }
@@ -120,6 +136,11 @@ export function network({
           return
         }
         if (event.type === 'me') me = event.me
+        if (event.type === 'pings')
+          for (const [id, ping] of event.pings) {
+            const p = self.state.players.find(p => p.id === id)
+            if (p) p.ping = ping
+          }
         tell(event)
       },
       onState(state) {
@@ -348,14 +369,28 @@ export function network({
         fill: s.fill,
         equal: s.equal,
         rule: s.rule ?? null,
+        circuit: s.circuit ?? null, // of a player: { id, name, by, region }
+        vote: s.vote ?? null, // for the next circuit, after a public race
+        // What the host of a private room can set: see settingsOf in hall.mjs.
+        ...(s.parts && s.private ? { set: only(s, SET) } : {}),
+        most: s.most ?? 6, // rovers in a race here
+        starting: s.starting ?? null, // seconds, after the host has pressed Start
+        guest: !!s.guest, // came during the race: drives in the next one
+        last: s.last ?? null, // the results of the race before
+        seed: s.seed,
         wait: s.private ? null : s.wait,
         me: s.me,
         message: s.message,
         spectators: s.spectators,
         players: s.players.map((p, i) => ({
           name: p.name,
+          id: p.id,
           tag: p.tag,
           level: p.level,
+          division: p.division ?? null,
+          rating: p.rating ?? null,
+          ping: p.ping ?? null,
+          results: !!p.results, // still looks at the results
           skin: p.loadout?.skin ?? 0,
           loadout: p.loadout,
           bot: !!p.bot,
@@ -414,6 +449,8 @@ export function network({
     },
     player: tag => ask('player', { tag }),
     friends: () => ask('friends'),
+    /** Rooms that everybody may join. */
+    rooms: () => ask('rooms'),
     follow: (tag, on = true) => ask('follow', { tag, on: !!on }),
     recovery: () => ask('recovery'),
     recover: code => ask('recover', { code }),
@@ -450,7 +487,10 @@ const PASS = [
   'configure',
   'ready',
   'start',
+  'kick',
+  'crown',
   'rematch',
+  'vote',
   'react',
   'leave',
   'reconnect',
