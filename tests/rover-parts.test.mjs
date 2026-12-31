@@ -271,6 +271,7 @@ function stand(build, { kind, hero = true, quality = 1, looks } = {}) {
   pack.parts.on(e => heard.push(e.kind))
   const loadout = { build, kind, skin: 0 }
   const [root, lid] = [new T.Group(), new T.Group()]
+  root.userData ??= {} // as every group of the game has
   const wheels = {
     wheels: new T.Mesh(pack.tire(1, loadout)),
     struts: new T.Mesh(pack.leg(1, loadout) ?? new T.Geometry()),

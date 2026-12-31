@@ -376,7 +376,7 @@ const MODELS = {
   },
   // Round shoulders; long blades sweep from a rib in the middle, the water runs
   // out between them.
-  rain(f, { b, big, lip }) {
+  rain(f, { b, lip }) {
     const h = 0.0092
     const shape = {
       i: 0.038,
@@ -407,7 +407,8 @@ const MODELS = {
       [0.017, 0.017, d * 0.92, h],
       [0.027, 0.0065, d, h * 0.98],
       [0.037, -0.0015, d, h * 0.86],
-      [0.0465, -0.0055, d * 0.94, h * 0.45],
+      // They end above the blue ring.
+      [Math.min(0.0465, on.until(lip + 0.0105)), -0.0055, d * 0.94, h * 0.45],
     ].filter((_, k) => f.detail > 1 || k !== 1)
     around(n, a =>
       f.both(s => {
@@ -419,7 +420,6 @@ const MODELS = {
           cut(f, on, turn, [s * 0.017, 0.017], [s * 0.034, 0.001], h * 1.02, 0.0018, DEEP)
       }),
     )
-    if (big) biters(f, on, n, 0.049, 0.007, 0.003, d * 0.6)
     ring(f, shape.o + 0.0006, lip + 0.0062, 0.0062, BLUE)
     return shape
   },
