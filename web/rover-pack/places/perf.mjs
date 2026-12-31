@@ -37,6 +37,11 @@ export const places = [
     'u===at&&(G=!0)}',
     'u===at&&(G=!0,RP.perf.prepare(t,r,i,C,d,de,$e,j=>{let pe={...JM,...j},U={body:RP.types.tub(0,pe)??Jp(0,pe),lid:RP.types.lid(0)??jp(0,pe),tire:RP.tire(0,pe),leg:RP.leg(0,pe)??IM(0,pe)};return RP.types.tub(0,{}),U}))}',
   ],
+  [
+    'speed: plants and lamps in fewer, bigger meshes',
+    'c=(r[o]?.[1]??100)<44?13:25',
+    'c=RP.perf.cell(o,i)??((r[o]?.[1]??100)<44?13:25)',
+  ],
   ['speed: fewer triangles far away', 'l.cull(t),', 'l.cull(t),RP.perf.near(t),'],
   [
     'speed: the reflection in the road takes rougher shapes',

@@ -10,6 +10,25 @@ const KEY = 'rover-rally-speed-1'
 /** Screens that show a moving circuit. */
 const MOVING = new Set(['race', 'replay', 'award'])
 
+/**
+ * Still things are put together in square cells, one mesh for each kind. These
+ * kinds have few triangles in a cell, so their cells can be bigger (metres).
+ */
+const CELLS = [
+  {
+    groves: 60,
+    undergrowth: 40,
+    foliage: 45,
+    light: 45,
+    cable: 45,
+    glass: 45,
+    detail: 26,
+    scatter: 20,
+  },
+  { groves: 50, undergrowth: 26, foliage: 40, light: 40, cable: 40, glass: 40 },
+  { groves: 40, light: 40, cable: 40, glass: 40 },
+]
+
 /** Pictures of the road and the plants, for the lowest level or for the others. */
 export const roads = small => [
   small ? 'matter-small.jpg' : 'matter.jpg',
@@ -126,6 +145,7 @@ export function perf(host, pack) {
       prepare(host.T, renderer, scene, camera, direct(quality), rough.shapes)
     },
     rough,
+    cell: (kind, quality) => CELLS[quality]?.[kind],
     /** What is far away takes fewer triangles in this picture. */
     near: camera => canvas && far.step(camera, canvas.height),
     direct,
