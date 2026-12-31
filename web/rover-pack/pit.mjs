@@ -20,6 +20,7 @@ export const VIEWS = {
   engine: { see: -52, far: 2.6, high: 0.95, aim: 0.46 },
   gears: { see: -82, far: 2.75, high: 0.42, aim: 0.38 },
   springs: { see: -64, far: 2.8, high: 0.34, aim: 0.42 },
+  wheels: { see: -58, far: 3.1, high: 0.4, aim: 0.42 },
   wing: { see: 132, far: 2.85, high: 0.86, aim: 0.5 },
   kit: { see: -40, far: 2.8, high: 0.5, aim: 0.44 },
   frame: { see: -58, far: 2.8, high: 0.8, aim: 0.47 },

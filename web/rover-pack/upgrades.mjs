@@ -369,7 +369,7 @@ export const GROUPS = [
   { id: 'turbo', name: 'Turbo' },
   { id: 'engine', name: 'Engine' },
   { id: 'body', name: 'Body' },
-  { id: 'tires', name: 'Tires' },
+  { id: 'tires', name: 'Wheels' },
 ]
 export const LINES = [
   {
@@ -518,7 +518,7 @@ export const LINES = [
   },
   {
     id: 'springs',
-    group: 'body',
+    group: 'tires',
     name: 'Suspension',
     text: 'All six wheels stay down on planks, stone, sand and mud.',
     at: 'the legs, between body and wheels',
@@ -652,6 +652,40 @@ export const LINES = [
       },
     ],
   },
+  {
+    id: 'wheels',
+    group: 'tires',
+    name: 'Wheels',
+    text: 'Bigger wheels roll over what small ones fall into. They lift the rover, too.',
+    at: 'the wheels, and the body rises with them',
+    show: ['wheel', 'clear', 'loose'],
+    steps: [
+      {
+        name: 'Steel wheels',
+        text: 'A size up, on painted steel.',
+        look: 'Painted steel wheels with slots, a little bigger.',
+        fx: { rough: 1.012, loose: 1.02, free: 1.004, mass: 0.4 },
+      },
+      {
+        name: 'Alloy wheels',
+        text: 'Wide, light and polished.',
+        look: 'Machined spokes and a bright lip, wider tires.',
+        fx: { rough: 1.025, loose: 1.045, free: 1.009, mass: 1 },
+      },
+      {
+        name: 'Forged wheels',
+        text: 'Deep dish, bead locks, big brakes.',
+        look: 'A deep dish with a ring of bolts and a brake disc behind the spokes.',
+        fx: { rough: 1.04, loose: 1.075, free: 1.016, mass: 2 },
+      },
+      {
+        name: 'Monster wheels',
+        text: 'Taller than some of your rivals. Drives over the rest.',
+        look: 'Huge wheels with thick spokes and portal hubs. The body stands high above them.',
+        fx: { rough: 1.06, loose: 1.11, free: 1.024, mass: 3.4 },
+      },
+    ],
+  },
 ]
 const SCALE =
   (BUDGET - FIRST) /
@@ -733,6 +767,7 @@ export function spec(build, kind) {
   const t = tire(b.tire)
   const e = engine(b.engine)
   let rough = 1
+  let loose = 1
   let lean = 1
   const at = {
     mass: STOCK.mass + t.mass,
@@ -759,11 +794,14 @@ export function spec(build, kind) {
       else if (key === 'air') at.wing += v
       else if (key === 'torque' || key === 'free' || key === 'range') at[key] *= v
       else if (key === 'springs') at.springs = v
-      else if (key === 'rough') rough = v
+      else if (key === 'rough') rough *= v
+      else if (key === 'loose') loose *= v
       else if (key === 'lean') lean = v
       else at.turbo[key] = v
   at.turbo.thirst *= lean
-  at.grip = at.grip.map((g, k) => g * e.hold[k] * (BUMPY.has(k) ? rough : 1))
+  at.grip = at.grip.map(
+    (g, k) => g * e.hold[k] * (BUMPY.has(k) ? rough : 1) * (GROUND[k] === 'loose' ? loose : 1),
+  )
   if (kind) {
     const n = natureOf(kind)
     at.torque *= n.torque

@@ -11,6 +11,7 @@ import { post } from './post.mjs'
 import { scenery } from './scenery.mjs'
 import { radio } from './radio.mjs'
 import { director, INTRO } from './director.mjs'
+import { encore } from './encore.mjs'
 import { ride } from './ride.mjs'
 import { beacon } from './beacon.mjs'
 import { lookBack } from './behind.mjs'
@@ -87,7 +88,6 @@ export function create(host) {
   let photo = { yaw: 2.6, pitch: 0.22, distance: 2.1, lift: 0, fov: 38, tilt: 0 }
   let intro = 0
   let pressed = null
-  let orbit = 0
   const references = new Map()
 
   /**
@@ -145,7 +145,10 @@ export function create(host) {
   pack.palettes = PALETTES
 
   /** Wrap a simulation. Live races also count the moves of the player. */
-  pack.steady = ride()
+  pack.steady = ride(() => {
+    const race = host.race()
+    return pack.types?.mounts?.(race?.players?.[race.me ?? 0]?.loadout)?.up ?? 0
+  })
   pack.blink = beacon()
   Object.assign(pack, lookBack())
   pack.wrap = (race, track, p, alive, skill, players, seed, laps) => {
@@ -175,6 +178,8 @@ export function create(host) {
     })
     all.step = inputs => {
       const car = all.cars[0]
+      // Behind the line it drives by itself: nothing counts any more.
+      if (car.finished) return step(inputs)
       if (all.tick % SAMPLE === 0 && trace.length < 1500)
         trace.push({ s: car.s, d: car.d, yaw: car.yaw })
       const result = step(inputs)
@@ -281,7 +286,6 @@ export function create(host) {
       sunDir: stage.sunDir,
     })
     stage.fx = fx
-    orbit = 0
   }
   pack.unmount = () => {
     fx?.dispose()
@@ -297,8 +301,10 @@ export function create(host) {
     shotFov = 0
     if (!race.results && race.countdown > 3.02 && intro)
       cameras.intro(camera, cars, me, clamp(1 - (race.countdown - 3) / intro))
-    else if (cam === 5) cameras.tv(camera, cars, me, time, reset)
-    else if (cam === 6) cameras.photo(camera, cars, me, photo)
+    else if (cam === 5) {
+      if (host.screen() === 'replay') cameras.tv(camera, cars, me, time, reset)
+      else cameras.show(camera, cars, me, time, dt, reset, host.settings().reduced)
+    } else if (cam === 6) cameras.photo(camera, cars, me, photo)
     else if (cam === 7) {
       const now = pack.drama.frame()
       if (now) cameras.line(camera, cars, me, now.rival, now.t)
@@ -339,10 +345,10 @@ export function create(host) {
       camera.updateProjectionMatrix()
     }
     // Beside the results the rover stands in the middle of the free space.
-    const aside = info.cam === 4 && host.screen() === 'award' && camera.aspect > 1
+    const aside = info.cam >= 4 && host.screen() === 'award' && camera.aspect > 1
     const full = 1000 * camera.aspect
     if (aside) camera.setViewOffset(full, 1000, -0.17 * full, 0, full, 1000)
-    const away = host.screen() === 'award' ? tidyUp(scene) : null
+    const away = info.cam === 4 && host.screen() === 'award' ? tidyUp(scene) : null
     const draw = () => {
       renderer.render(scene, camera)
       ghost()
@@ -367,12 +373,8 @@ export function create(host) {
       camera.updateProjectionMatrix()
     }
   }
-  /** Keep the finish alive behind the results. */
-  pack.idle = (race, dt) => {
-    if (!race?.results || host.screen() !== 'award' || race.net) return
-    orbit += dt
-    host.stage().frame(race.race.cars, race.me, 4, race.race.tick / HZ + orbit, dt)
-  }
+  // Behind the line the rover drives on by itself, and television shows it.
+  Object.assign(pack, encore(host))
 
   // ---- the end of a race ----
   /** What the circuits are like, for counting. */

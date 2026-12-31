@@ -345,8 +345,68 @@ export const SHELLS = Object.fromEntries(Object.entries(MOUNTS).map(([id, m]) =>
 /** The id of the kind of a loadout. Missing or unknown = the default. */
 export const kindOf = loadout =>
   typeof loadout?.kind === 'string' && Object.hasOwn(MOUNTS, loadout.kind) ? loadout.kind : DEFAULT
-/** The attach points of a loadout. */
-export const mounts = loadout => MOUNTS[kindOf(loadout)]
+
+// ---- bigger wheels, longer springs ----
+// r, w = factors on the size of a wheel, out = how much wider it stands, apart =
+// how much farther the axles stand from each other, so that the wheels have room.
+const WHEELS = [
+  { r: 1, w: 1, out: 0, apart: 1 },
+  { r: 1.07, w: 1.1, out: 0.003, apart: 1 },
+  { r: 1.15, w: 1.22, out: 0.009, apart: 1 },
+  { r: 1.26, w: 1.38, out: 0.02, apart: 1.02 },
+  { r: 1.42, w: 1.58, out: 0.036, apart: 1.1 },
+]
+// How much each suspension lifts the body, in metres, and its travel as a factor.
+const LIFT = [0, 0.014, 0.03, 0.05, 0.076]
+const LONGER = [1, 1.04, 1.09, 1.16, 1.25]
+const step = (v, list) => (Number.isInteger(v) && v > 0 ? Math.min(v, list.length - 1) : 0)
+const stances = new Map()
+
+/**
+ * The attach points of a loadout with its wheels and springs. They are places in
+ * the frame of the body, which stands `up` metres higher than that of a new rover,
+ * so only the wheels and the legs move in it.
+ */
+export function mounts(loadout) {
+  const id = kindOf(loadout)
+  const m = MOUNTS[id]
+  const wheels = step(loadout?.build?.wheels, WHEELS)
+  const springs = step(loadout?.build?.springs, LIFT)
+  if (!wheels && !springs) return m
+  const key = [id, wheels, springs].join()
+  let made = stances.get(key)
+  if (made) return made
+  const size = WHEELS[wheels]
+  const { x, r, w } = m.wheel
+  let axles = m.axles
+  let big = r
+  let up = LIFT[springs]
+  if (m.track)
+    // A belt keeps its wheels. Bigger steps give it longer brackets.
+    up += [0, 0.01, 0.022, 0.036, 0.054][wheels]
+  else {
+    axles = m.axles.map(z => z * size.apart)
+    const gap = Math.min(...m.axles.slice(1).map((z, i) => z - m.axles[i]))
+    // A kind that has big wheels already grows in smaller steps to the same end.
+    const last = WHEELS.at(-1)
+    const most = Math.min(last.r, (gap * last.apart) / 2 / r - 0.006 / r, 0.156 / r)
+    big = r * (1 + ((size.r - 1) * (most - 1)) / (last.r - 1))
+    up += 2.1 * (big - r)
+  }
+  const wide = w * size.w
+  made = Object.freeze({
+    ...m,
+    key,
+    up,
+    axles,
+    wheel: { x: x + (wide - w) * 0.6 + size.out, y: big + 0.002 - up, r: big, w: wide },
+    // Longer legs start a little higher in the body, too.
+    travel: LONGER[springs],
+    stance: { wheels, springs },
+  })
+  stances.set(key, made)
+  return made
+}
 
 // The rover of today, exactly as the simulation knows it.
 const COURIER = {
@@ -359,9 +419,10 @@ const round = v => Math.round(v * 1000) / 1000
 /** What the simulation needs: `player.chassis` in the notes of the area physics. */
 export function chassis(loadout) {
   const id = kindOf(loadout)
-  const m = MOUNTS[id]
+  const m = mounts(loadout)
   const { x, r, w } = m.wheel
-  return {
+  const up = m.up ?? 0
+  const made = {
     wheels: m.axles.flatMap(z => [
       [-x, z],
       [x, z],
@@ -378,34 +439,56 @@ export function chassis(loadout) {
     ...(id === DEFAULT && COURIER),
     ...DRIVE[id],
   }
+  if (!m.stance) return made
+  const { body } = made
+  return {
+    ...made,
+    radius: round(r + 0.002),
+    tread: round((made.tread * w) / MOUNTS[id].wheel.w),
+    // Big wheels, long arms and their steel hang low, so the middle hardly rises. With
+    // half of the lift it would roll over twice a lap.
+    heavy: round(made.heavy + up * 0.06),
+    travel: round(made.travel * m.travel),
+    body: {
+      ...body,
+      wide: round(Math.max(body.wide, x + w)),
+      long: round(Math.max(body.long, m.axles.at(-1) + r)),
+      low: round(body.low + up),
+      high: round(body.high + up),
+    },
+  }
 }
 
+const shades = new Map()
 /**
  * What hides the sky from the ground, for the area light: the box, the frame
- * between the wheels and the wheels, right half, in metres. One object per kind.
+ * between the wheels and the wheels, right half, in metres. One object per shape.
  */
-export const SHADES = Object.fromEntries(
-  Object.entries(MOUNTS).map(([id, { hull, floor, lid, wheel, axles }]) => [
-    id,
-    {
-      body: {
-        x: hull.w - 0.02,
-        z0: hull.z0 + 0.018,
-        z1: hull.z1 - 0.015,
-        y0: hull.y0 + 0.01,
-        y1: lid.y - 0.03,
-      },
-      frame: {
-        x: wheel.x - wheel.w - 0.033,
-        z0: axles[0] - wheel.r * 0.7,
-        z1: axles.at(-1) + wheel.r * 0.7,
-        y0: floor,
-        y1: hull.y0 + 0.02,
-      },
-      wheels: axles.map(z => ({ x: wheel.x, z, r: wheel.r + 0.002, half: wheel.w - 0.003 })),
+export function shade(loadout) {
+  const m = mounts(loadout)
+  if (!shades.has(m)) shades.set(m, shadeOf(m))
+  return shades.get(m)
+}
+function shadeOf({ hull, floor, lid, wheel, axles, up = 0 }) {
+  return {
+    body: {
+      x: hull.w - 0.02,
+      z0: hull.z0 + 0.018,
+      z1: hull.z1 - 0.015,
+      y0: hull.y0 + 0.01 + up,
+      y1: lid.y - 0.03 + up,
     },
-  ]),
-)
+    frame: {
+      x: wheel.x - wheel.w - 0.033,
+      z0: axles[0] - wheel.r * 0.7,
+      z1: axles.at(-1) + wheel.r * 0.7,
+      y0: floor + up,
+      y1: hull.y0 + 0.02 + up,
+    },
+    wheels: axles.map(z => ({ x: wheel.x, z, r: wheel.r + 0.002, half: wheel.w - 0.003 })),
+  }
+}
+export const SHADES = Object.fromEntries(Object.entries(MOUNTS).map(([id, m]) => [id, shadeOf(m)]))
 
 const dice = seed => {
   let a = seed >>> 0 || 1

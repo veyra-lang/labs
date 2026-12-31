@@ -307,7 +307,8 @@ export function tuned(race, track, options = {}) {
   function step(list = race.inputs) {
     const tick = race.tick
     for (let i = 0; i < n; i++) {
-      let input = list?.[i] ?? null
+      // Behind the line nobody steers any more: the rover drives on by itself.
+      let input = body.finished[i] ? null : (list?.[i] ?? null)
       // Challenge of the day: without brakes there is no reverse either.
       if (rule === 'nobrake' && input?.brake) input = { ...input, brake: 0 }
       inputs[i] = input
@@ -317,6 +318,13 @@ export function tuned(race, track, options = {}) {
         // The spoiler: grip grows with the square of the speed.
         const more = 1 + press * Math.min(1.6, (body.speed[i] / 10) ** 2)
         for (let k = 0; k < 9; k++) grips[i * 9 + k] = specs[i].grip[k] * more
+      }
+      if (turbo && body.finished[i] && state[field(i, 1)]) {
+        // The flame goes out at the line.
+        state[field(i, 1)] = 0
+        body.boost[i] = 0
+        if (sim.solid) sim.blow(i, 0)
+        else kit.free[i] = free[i]
       }
       if (!turbo || body.finished[i] || body.out?.[i]) continue
       const tank = field(i, 0)

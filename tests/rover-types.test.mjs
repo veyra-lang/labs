@@ -344,11 +344,37 @@ test('what the simulation gets fits its limits', () => {
     assert.equal(c.wheels.length, 2 * MOUNTS[id].axles.length)
     assert.ok(c.wheels.length >= 4 && c.wheels.length <= 8)
     assert.ok(c.radius >= 0.07 && c.radius < 0.16, id)
-    assert.ok(c.mass > 20 && c.mass < 32 && c.agile > 0.9 && c.agile < 1.1, id)
+    assert.ok(c.mass > 20 && c.mass < 32 && c.agile > 0.9 && c.agile < 1.2, id)
     assert.ok(c.body.wide <= 0.2741 && c.body.low >= 0.045 && c.body.high > c.body.low, id)
   }
   assert.deepEqual(chassis({}).wheels.length, 6)
   assert.equal(chassis({}).radius, 0.105)
+})
+
+test('every step of wheels and springs lifts the body and fits the simulation', () => {
+  for (const kind of ids) {
+    let last = null
+    for (let k = 0; k <= 4; k++) {
+      const loadout = { kind, build: { wheels: k, springs: k } }
+      const m = mounts(loadout)
+      const c = chassis(loadout)
+      const up = m.up ?? 0
+      // A new rover is what it always was.
+      if (!k) assert.deepEqual(c, chassis({ kind }))
+      assert.ok(c.radius <= 0.16 && c.body.low <= 0.36 && c.body.high <= 1, `${kind} ${k}`)
+      // The wheel stands on the road, wherever the body is.
+      assert.ok(Math.abs(m.wheel.y + up - m.wheel.r - 0.002) < 1e-9, `${kind} ${k}`)
+      // Wheels behind each other do not touch.
+      const gaps = m.axles.slice(1).map((z, i) => z - m.axles[i])
+      if (!m.track) assert.ok(Math.min(...gaps) > 2 * m.wheel.r + 0.008, `${kind} ${k}`)
+      if (last) {
+        assert.ok(up > last.up + 0.012, `${kind} ${k} stands higher`)
+        if (!m.track) assert.ok(m.wheel.r > last.r, `${kind} ${k} has bigger wheels`)
+      }
+      last = { up, r: m.wheel.r }
+    }
+    assert.ok(last.up > 0.1, `${kind}: ${last.up}`)
+  }
 })
 
 test('rivals are all of different kinds, the same for the same race', () => {

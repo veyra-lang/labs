@@ -51,19 +51,19 @@ function pack(forge) {
 
 /** One wheel, or one leg, for the instances of the game. `add`: the rim of another kind. */
 export function running(what, detail, build, mounts = COURIER, accent = null, add = null) {
-  const key = [what, detail, mounts.id, accent, build.tire, build.gears, build.springs].join()
+  const size = `${mounts.id}.${build.wheels ?? 0}.${build.springs ?? 0}`
+  const key = [what, detail, size, accent, build.tire, build.gears].join()
   let made = shelf.get(key)
   if (made) shelf.delete(key)
   else {
-    const own = mounts.id === 'courier'
-    if (what === 'leg') made = pack(leg(detail, build, own ? null : mounts))
+    if (what === 'leg') made = pack(leg(detail, build, mounts))
     else {
       const f = wheel(detail, build, {
         rim: !add,
         accent: accent ? stuff(accent, 0.36, 0.05) : null,
       })
       const [r, w] = [mounts.wheel.r / 0.103, mounts.wheel.w / 0.037]
-      if (!own) for (let k = 0; k < f.p.length; k++) f.p[k] *= k % 3 === 1 ? w : r
+      for (let k = 0; k < f.p.length; k++) f.p[k] *= k % 3 === 1 ? w : r
       made = pack(f)
       if (add) made = join(made, add)
     }
@@ -292,7 +292,8 @@ export function kit3d(
     return out
   }
 
-  kit.wear = (next, { show } = {}) => {
+  kit.wear = (next, { show } = {}, at = mounts) => {
+    mounts = at
     const before = new Set(list.map(p => p.name + p.title))
     wearing = next
     lost.clear()

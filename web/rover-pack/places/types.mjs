@@ -59,7 +59,18 @@ export const places = [
   [
     'types: dirt on other wheels',
     'let s=[8,17,29,39][e],',
-    'let KC=RP.types.dirt(),os=KC.axles,s=KC.arches?[8,17,29,39][e]:0,',
+    'let KC=n.userData.mud=RP.types.dirt(),s=KC.arches?[8,17,29,39][e]:0,',
+  ],
+  [
+    'types: axles of the wheels in the dirt',
+    'C=E%2,N=C?1:-1,V=os[E>>1],k=',
+    'C=E%2,N=C?1:-1,V=KC.axles[E>>1],k=',
+  ],
+  ['types: dirt under a raised body', 'Ue=.224+.026*Le', 'Ue=KC.up+.224+.026*Le'],
+  [
+    'types: what falls off a wheel',
+    'V.origin.set(L*(.245+x()*.021),q?.105+(A.travel||0)+B:.235,os[v>>1]+G)',
+    'V.origin.set(L*(KC.x+.041+x()*.021),q?KC.y+(A.travel||0)+B:.235+KC.up,KC.axles[v>>1]+G)',
   ],
   ['types: no arches to freeze', 'f=e?new lt(YM(e),t):null', 'f=e&&KC.arches?new lt(YM(e),t):null'],
   [

@@ -27,10 +27,22 @@ export function ground(host, pack) {
   const wrap = pack.wrap
   pack.wrap = (race, track, plan, alive, ...rest) => {
     const all = wrap(race, track, plan, alive, ...rest)
-    if (!alive) return all
+    const step = all.step
+    if (!alive) {
+      // The replay goes on behind the results: there it writes the book further.
+      const mine = book
+      all.step = inputs => {
+        const result = step(inputs)
+        const now = host.race()
+        if (mine && now?.results && now.local?.actual === mine.race && all.tick % 2 === 0)
+          if (all.tick > (mine.end ??= mine.race.tick))
+            mine.log.sample(all.cars, (mine.end = all.tick))
+        return result
+      }
+      return all
+    }
     const log = treadLog(track)
     book = { race: all, log }
-    const step = all.step
     all.step = inputs => {
       const result = step(inputs)
       if (all.tick % 2 === 0) log.sample(all.cars, all.tick)
@@ -172,7 +184,7 @@ export function ground(host, pack) {
       const now = host.race()
       // The results show the last moment of the race. The rivals drive on in the book.
       weather(made.log, stage)
-      const still = now?.results && host.screen() !== 'replay'
+      const still = now?.results && now.net && host.screen() !== 'replay'
       made.update(cars, me, still ? now.race.tick : time * 120)
     }
   }
