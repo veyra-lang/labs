@@ -160,15 +160,59 @@ node web/rover-server/extract.mjs --from=<folder with the built page>
 
 `classic/` is the simulation of version 1.0, for protocol 1. Never change it.
 
-That also writes `game/print.mjs`, the fingerprint. When only files of the pack
-changed and the page is not at hand, `node web/rover-server/extract.mjs --print` does
-that part alone. A test fails when it was forgotten, and two branches that both
-changed the simulation meet there: take either side, then run the command again.
+That also writes `game/print.mjs`, the fingerprint. A test fails when it was forgotten.
 
-Publish the page first and put the server from the same commit up right after it.
-In between new pages race with the classic rules; then the pages that are still open
-see the button, and a reload brings the page that fits. The other way round the
-button would bring the old page once more.
+### After every merge that touches the simulation
+
+Two branches that both changed it meet in `game/print.mjs`. Take either side, then:
+
+```
+node web/rover-pack/build.mjs --from=<checkout of the published site>
+node web/rover-server/extract.mjs --from=docs/rover
+node --test tests/rover-online.test.mjs
+git add web/rover-server/game && git commit
+```
+
+When the page cannot be built where you are and only files of `web/rover-pack`
+changed, `node web/rover-server/extract.mjs --print` writes the fingerprint alone.
+
+### A release: first the page, right after it the server, both from one commit
+
+1. Build the page and look at the last line: it names the fingerprint, and it says
+   so when the server folder does not fit.
+
+   ```
+   node web/rover-pack/build.mjs --from=<checkout of the published site>
+   ```
+
+2. Does `curl https://<server>/rally/health` say the same `print`? Then the
+   simulation is the same: publish the page, and leave the server alone.
+3. Publish `docs/rover` as the folder `rover` of the site.
+4. On the machine of the server, with the same commit checked out:
+
+   ```
+   docker tag rover-rally rover-rally:before
+   docker build -f web/rover-server/Dockerfile -t rover-rally web
+   docker exec rover node -e "new (require('node:sqlite').DatabaseSync)('/data/rally.db').prepare('VACUUM INTO ?').run('/data/before-'+Date.now()+'.db')"
+   docker stop rover && docker rm rover
+   ```
+
+   Then the same `docker run` as in "Put it on the internet". `docker stop` waits
+   until running races have ended, four minutes at most.
+
+5. `curl https://<server>/rally/health` must now say the fingerprint of step 1.
+
+What players see between step 3 and step 5: online races go on, with the classic
+rules for everybody whose page is new. Tables and friends are hidden for them. No
+time is lost: laps wait in the browser and are handed in when the server fits. In
+the minutes of `docker stop` races are against bots. After step 5 pages that were
+open all the time show "Reload for the new version", and one reload brings
+everything back. Do not turn the order round: with the server first, that button
+would bring the old page once more.
+
+If something is wrong, start `rover-rally:before` instead of `rover-rally`. It
+refuses a data file that a newer version has changed; then put the copy from step 4
+in its place. Times driven since the copy are lost in that case.
 
 Times keep the fingerprint they were driven with (column `print` of `runs` and `best`)
 and stay in the tables. A ghost of an earlier version is shown only when its inputs
