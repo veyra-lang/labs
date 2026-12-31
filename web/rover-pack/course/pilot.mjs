@@ -300,10 +300,11 @@ function speeds(track, w, kit, feel, v = new Float64Array(w.count)) {
     for (const a of l.flights ?? [])
       for (let q = 0; q < 5; q += w.step)
         slowdown[Math.floor(around(l.s + a.q + q, track.length) / w.step) % w.count] = 0.8
-    if (l.item?.type === 'logs' || l.item?.type === 'steps' || l.item?.type === 'moguls')
+    const calm = { logs: 7.6, steps: 7.6, moguls: 7, rhythm: 7.5, pillar: 7.6 }[l.item?.type]
+    if (calm)
       for (let q = 0; q < l.length; q += w.step) {
         const r = Math.floor(around(l.s + q, track.length) / w.step) % w.count
-        v[r] = Math.min(v[r], l.item.type === 'moguls' ? 7 : 7.6)
+        v[r] = Math.min(v[r], calm)
       }
   }
   for (let k = 2 * w.count - 1; k >= 0; k--) {
@@ -572,6 +573,9 @@ export function pilots(track, race, options = {}) {
       push += way * (0.82 - Math.abs(beside)) * (gap > 0.6 ? 1 : 0.6)
     }
     d = clamp(d + (plank ? 0 : clamp(push, -0.9, 0.9)), lo, Math.max(lo, hi))
+    // The faster, the further from the walls: a wave or a jump takes the grip away.
+    const space = hi - lo > 4 ? 0.1 * clamp(speed - 6, 0, 6) : 0
+    d = clamp(d, lo + space, Math.max(lo, hi) - space)
 
     // Moving things: find the free side at the time of arrival, or arrive later.
     for (const l of waits) {
@@ -589,7 +593,8 @@ export function pilots(track, race, options = {}) {
       }
       if (gap < 1.1) continue
       const place = t => {
-        const shut = l.wait.at(t, half + 0.34)
+        // A little earlier and later as well: nobody arrives to the tenth of a second.
+        const shut = [t - 0.2, t, t + 0.2].flatMap(u => l.wait.at(u, half + 0.34))
         let best
         for (const v of [
           clamp(w.d[row(gap)], -half, half),
@@ -608,7 +613,11 @@ export function pilots(track, race, options = {}) {
         while (v === undefined && wait < soon + 6) v = place(time + (wait += 0.2))
         limit = Math.min(limit, gap > 1.6 ? Math.max(0.6, (gap - 0.9) / wait) : 0)
       }
-      if (v !== undefined && gap < 9) d = mix(v, d, clamp((gap - 5) / 4))
+      if (v === undefined) continue
+      d = mix(v, d, clamp((gap - 9) / 5))
+      // Too far to the side for this speed: slower.
+      const away = Math.abs(v - mine) - 0.3
+      if (away > 0) limit = Math.min(limit, Math.max(2.2, (gap - 0.8) / (0.25 + away / 2.4)))
     }
 
     // With a wall between here and there, keep to this side of it.
