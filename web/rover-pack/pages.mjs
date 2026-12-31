@@ -229,7 +229,7 @@ export function pages(host, pack) {
                   '',
                 )}</select></label><label class="share"><input type="checkbox" data-option="lobby-fill" ${room.fill ? 'checked' : ''}>Bots</label>${
                 survival
-                  ? `<label class="share"><input type="checkbox" data-act="room-survival" ${room.rule === 'survival' ? 'checked' : ''} ${CLOSING[room.track] ? '' : 'disabled'}>${RACES.survival.name}</label>`
+                  ? `<label class="share"><input type="checkbox" id="room-survival" ${room.rule === 'survival' ? 'checked' : ''} ${CLOSING[room.track] ? '' : 'disabled'}>${RACES.survival.name}</label>`
                   : ''
               }`
             : ''

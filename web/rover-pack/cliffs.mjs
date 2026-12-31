@@ -19,7 +19,7 @@ const LAYERS = [
   { rock: [0xe2c39a, 0xd2a97f, 0xeed8b4, 0xc79a70], ledge: 0xecd9b4, soft: 3 },
   { rock: [0x86836f, 0x716f60, 0x979079, 0x66655a], ledge: 0x7c8c4c, soft: 13 },
 ]
-const RED = { rock: [0xc8714a, 0xb35c3b, 0xdc946a, 0xa04e35, 0xe2b18a], ledge: 0xd9a57c, soft: 12 }
+const RED = { rock: [0xf09160, 0xd97a50, 0xffb488, 0xc4664a, 0xffd2a8], ledge: 0xf6c49a, soft: 12 }
 const look = track => (track.theme === 'cliff' && track.region === 1 ? RED : LAYERS[track.region])
 
 /** How far a layer stands out, 0 to 1, and its colour. */

@@ -8,7 +8,7 @@ import { rover } from '../web/rover-pack/sim/rover.mjs'
 import { LONG } from '../web/rover-pack/survival/barrier.mjs'
 import { CIRCUITS } from '../web/rover-pack/survival/list.mjs'
 import { LEAST, closing, lapsFor, raceTime } from '../web/rover-pack/survival/road.mjs'
-import { POSE, REST, rows } from '../web/rover-pack/survival/row.mjs'
+import { POSE, REST, hides, rows } from '../web/rover-pack/survival/row.mjs'
 import { survival } from '../web/rover-pack/survival/rule.mjs'
 import { HZ, binary, ids, mark, road } from './rover-survival-kit.mjs'
 
@@ -152,4 +152,25 @@ test('barriers stand where the simulation has the edge', () => {
       }
   }
   assert.ok(LONG > 1)
+})
+
+test('a barrier between the camera and the rover is left out', () => {
+  const track = circuit(0)
+  const laps = 7
+  const { poses, more } = rows(track, closing(track, laps - 1))
+  const i = more[1].findIndex((v, k) => k % REST === 7 && v) >> 3
+  const [o, r, settled] = [i * POSE, i * REST, 1e4]
+  const p = poses[1]
+  // Metres along the barrier, away from the road and up, from where it stands now.
+  const spot = (along, away, up) => ({
+    x: p[o + 12] + more[1][r] + p[o] * along + p[o + 8] * away,
+    y: p[o + 13] + more[1][r + 1] + up,
+    z: p[o + 14] + more[1][r + 2] + p[o + 2] * along + p[o + 10] * away,
+  })
+  const over = (eye, who) => hides(p, more[1], i, settled, spot(...eye), spot(...who))
+  assert.equal(over([0, 1.5, 0.6], [0, -1, 0]), true, 'eye behind the barrier')
+  assert.equal(over([0, -1.5, 0.6], [0, 1, 0]), true, 'and the other way round')
+  assert.equal(over([0, 1.5, 4], [0, -1, 0]), false, 'the camera looks over it')
+  assert.equal(over([0, -4, 0.6], [0, -1, 0]), false, 'it stands behind the rover')
+  assert.equal(over([3, 1.5, 0.6], [3, -1, 0]), false, 'it stands beside the view')
 })
