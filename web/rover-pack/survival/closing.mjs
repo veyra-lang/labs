@@ -3,9 +3,10 @@
 // jump to any moment.
 import { LOOKS, paint, shade, shape } from './barrier.mjs'
 import { dust } from './dust.mjs'
-import { POSE, REST, rows } from './row.mjs'
+import { POSE, REST, hides, rows } from './row.mjs'
 import { ALL, MOVE, WARN } from './rule.mjs'
 
+const LENS = Math.tan(30 * (Math.PI / 180)) // of the camera behind the rover, at 60 degrees
 const DARK = new Set(['night', 'aurora', 'blue', 'storm', 'fair'])
 
 export function closing(host, { scene, camera, track, quality }, plan) {
@@ -25,7 +26,7 @@ export function closing(host, { scene, camera, track, quality }, plan) {
   afar.geometry.setAttribute('there', there)
   const near = (level ? [0, 1] : [0]).map(k => instanced(shape(T, k)))
   near.at(-1).castShadow = !!depth
-  // Up to how many metres from the camera.
+  // Up to how many metres from the camera, with the lens of a race.
   const REACH = level ? [19, 6.5] : [8.5]
   function instanced(g) {
     const mesh = new T.Instanced(g, material, count)
@@ -75,18 +76,27 @@ export function closing(host, { scene, camera, track, quality }, plan) {
   set(0)
 
   // Which barriers are near changes a few times a second.
-  const from = { x: 1e9, y: 0, z: 0 }
+  const from = { x: 1e9, y: 0, z: 0, lens: 1 }
+  const seen = { x: 1e9, z: 0 } // the rover, when that was looked up
   const depths = new Uint8Array(count) // 0 far, then the number of the mesh in `near`
   const HIDDEN = 9
   let showed = null
-  function choose(fresh, hero) {
+  function choose(fresh, hero, car, since) {
     const { x, y, z } = camera.position
-    if (hero !== showed) fresh = true
+    // A long lens, as beside the road in a replay, brings far barriers near.
+    const lens = Math.min(1, Math.max(0.35, Math.tan(camera.fov * 0.00873) / LENS))
+    if (hero !== showed || Math.abs(lens - from.lens) > 0.08) fresh = true
     showed = hero
-    if (!fresh && (x - from.x) ** 2 + (y - from.y) ** 2 + (z - from.z) ** 2 < 0.8) return
+    const still =
+      (x - from.x) ** 2 + (y - from.y) ** 2 + (z - from.z) ** 2 < 0.8 &&
+      (car.x - seen.x) ** 2 + (car.z - seen.z) ** 2 < 0.3
+    if (!fresh && still) return
     from.x = x
     from.y = y
     from.z = z
+    from.lens = lens
+    seen.x = car.x
+    seen.z = car.z
     const pose = poses[shown]
     const rest = more[shown]
     let changed = fresh
@@ -96,7 +106,7 @@ export function closing(host, { scene, camera, track, quality }, plan) {
       const dx = pose[o + 12] + rest[r] * 0.5 - x
       const dy = pose[o + 13] + rest[r + 1] * 0.5 - y
       const dz = pose[o + 14] + rest[r + 2] * 0.5 - z
-      const far = Math.sqrt(dx * dx + dy * dy + dz * dz)
+      const far = Math.sqrt(dx * dx + dy * dy + dz * dz) * lens
       let now = 0
       for (let q = 0; q < REACH.length; q++) if (far < REACH[q]) now = q + 1
       if (hero) {
@@ -104,6 +114,7 @@ export function closing(host, { scene, camera, track, quality }, plan) {
         const hz = pose[o + 14] + rest[r + 2] - hero.z
         if (hx * hx + hz * hz < 20) now = HIDDEN
       }
+      if (hides(pose, rest, i, since, camera.position, car)) now = HIDDEN
       if (now === depths[i]) continue
       depths[i] = now
       there.array[i] = now ? 1 : 0
@@ -159,8 +170,8 @@ export function closing(host, { scene, camera, track, quality }, plan) {
      */
     update(rule, tick, time, car, dt, hero) {
       const k = rule.stepAt(tick)
-      choose(set(k), hero)
       const since = k ? tick - rule.closedAt(k) : -1
+      choose(set(k), hero, car, since)
       heard.since = since
       heard.step = k
       heard.roll = heard.knock = 0
