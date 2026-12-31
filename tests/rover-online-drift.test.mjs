@@ -27,6 +27,56 @@ const round = 5
 const seats = [{ name: 'Racer' }]
 const ms = tick => (1000 * tick) / HZ
 
+// Glass Walk, the rain and the turn where the bot could choose turbo on the
+// first tick after reconnecting. Put the rover one step before the snapshot.
+function rain(tick, s = 71.47, d = 1.58) {
+  const plan = trial({
+    track: 2,
+    laps: 2,
+    seed: 17311232,
+    skill: 1,
+    mode: 'race',
+    loadout: loadout({}),
+  })
+  const race = game.race(plan)
+  const { body, wheel, hub } = race.data
+  race.base.place(0, s, d)
+  const yaw = game.track(plan).sample(s).yaw
+  const speed = 5.78
+  body.vx[0] = speed * Math.sin(yaw)
+  body.vz[0] = -speed * Math.cos(yaw)
+  body.speed[0] = speed
+  for (let k = 0; k < race.cars[0].wheels.length; k++) wheel.omega[k] = speed / hub.radius[k]
+  race.data.race.tick[0] = tick
+  race.fill(0, 1)
+  race.step([{ throttle: 0.4 }])
+  return race
+}
+
+test('a bot keeps its turbo decision when a rainy race resumes on a wetter patch', () => {
+  const server = rain(1543)
+  const page = rain(1199, 52.88, 0.32)
+  assert.ok(server.data.mood.grip[0] < page.data.mood.grip[0])
+  page.load(server.save())
+  server.step([null])
+  page.step([null])
+  assert.equal(server.burning(0), false)
+  assert.equal(page.burning(0), server.burning(0))
+  assert.deepEqual(page.save(), server.save())
+})
+
+test('rewinding a dry page to the last wet tick clears grip when the road dries', () => {
+  const server = rain(6089)
+  const page = rain(6092)
+  assert.equal(page.data.mood.grip[0], 1)
+  page.load(server.save())
+  assert.ok(page.data.mood.grip[0] < 1)
+  server.step([null])
+  page.step([null])
+  assert.equal(page.data.mood.grip[0], 1)
+  assert.deepEqual(page.save(), server.save())
+})
+
 function summit() {
   const race = game.race(desc)
   const { body, wheel, hub } = race.data

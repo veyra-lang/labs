@@ -12,7 +12,9 @@ const ACROSS = 65
 const SPOKES = 8
 const HEAD = 12
 const MAGIC = 0x52563031
-const SAVED = new Set(['race', 'body', 'wheel', 'mast', 'cargo'])
+// The bot decides on turbo using the previous tick's road grip before
+// underwheel lays the weather for the next tick.
+const SAVED = new Set(['race', 'body', 'wheel', 'mast', 'cargo', 'mood'])
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const unit = (v, other = 0) => (Number.isFinite(v) ? clamp(v, 0, 1) : other)
 const pick = (v, most) => (Number.isInteger(v) && v >= 0 && v <= most ? v : 0)

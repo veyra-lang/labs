@@ -25,11 +25,9 @@ export function underwheel(weather, race) {
   const road = {}
   const felt = {}
   const air = [0, 0]
-  let dry = true
+  let dryTick
 
   function clear() {
-    if (dry) return
-    dry = true
     film.hold.fill(1)
     film.wade.fill(1)
     film.more.fill(0)
@@ -74,8 +72,10 @@ export function underwheel(weather, race) {
       weather.wind(t, air)
       const now = weather.levels(t)
       const wet = now[0] || now[3] || now[4]
-      if (wet) dry = false
-      else clear()
+      // Loading a snapshot restores the grip the bots used, but the wheel
+      // film is local. Reuse it only across consecutive dry ticks.
+      if (!wet && dryTick !== tick - 1) clear()
+      dryTick = wet ? undefined : tick
       for (let i = 0; i < n; i++) {
         const blows = tick > 0 && !body.finished[i]
         const push = blows ? WIND * weather.exposure(body.s[i], body.d[i]) : 0
