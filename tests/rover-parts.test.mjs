@@ -282,7 +282,8 @@ test('twelve tires, each its own, none larger than the wheel of the simulation',
       let r = 0
       for (let k = 0; k < w.position.length; k += 3)
         r = Math.max(r, Math.hypot(w.position[k], w.position[k + 2]))
-      assert.ok(r > 0.09 && r < 0.1078, `${tire}: ${r}`)
+      // The pins of the winter tire stand out by three millimetres.
+      assert.ok(r > 0.09 && r < (tire === 'winter' ? 0.111 : 0.1078), `${tire}: ${r}`)
       for (let k = 3; k < w.finish.length; k += 4) assert.equal(w.finish[k], 4)
       if (detail === 2) seen.add(w.position.length + ':' + w.index.length)
     }
@@ -318,6 +319,7 @@ function stand(build, { kind, hero = true, quality = 1, looks } = {}) {
     struts: new T.Mesh(pack.leg(1, loadout) ?? new T.Geometry()),
   }
   root.add(lid, wheels.wheels, wheels.struts)
+  root.userData = {}
   scene.add(root)
   const material = new Paint()
   material.userData.rig = pack.rig()

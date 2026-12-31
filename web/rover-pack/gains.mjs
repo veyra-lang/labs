@@ -1,5 +1,5 @@
 // Written by measure.mjs. Do not edit: run it again when parts, circuits or the
-// simulation change. Thousandths of a second per lap, mean of 50 circuits.
+// simulation change. Thousandths of a second per lap, mean of 17 circuits.
 export const GAINS = {
   // against the set every rover starts with, on the circuits that suit it best
   homes: {
