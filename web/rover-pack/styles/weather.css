@@ -2,10 +2,9 @@
 .weather-sign {
   position: absolute;
   z-index: 4;
-  left: 50%;
-  /* Under the row with place and time, over the calls in the middle. */
-  top: max(12.5%, calc(env(safe-area-inset-top) + 3.4em));
-  transform: translateX(-50%);
+  /* Under the clock and the bottles: the gaps stand on the left, calls and hints in the middle. */
+  right: max(3vw, env(safe-area-inset-right));
+  top: calc(var(--top-gap) + min(6.4vw, 12vh) + min(2.8vw, 5vh));
   display: flex;
   align-items: center;
   gap: 0.5em;
@@ -41,29 +40,44 @@
 @keyframes weather-sign {
   from {
     opacity: 0;
-    transform: translate(-50%, -0.8em);
+    translate: 0 -0.8em;
   }
 }
 /* The forecast at the start stands under the number of the countdown. */
 .weather-sign.early {
+  right: auto;
+  left: 50%;
   top: 44%;
+  transform: translateX(-50%);
+}
+.weather-sign small {
+  display: none;
+  font-size: inherit;
 }
 .weather-sign.early span {
   max-width: 70vw;
   white-space: normal;
   text-wrap: balance;
 }
-/* The bar of the survival race stands there. */
-.hud:has(.survival:not([hidden])) .weather-sign:not(.early) {
-  top: 21%;
-}
-@media (max-aspect-ratio: 1/1) {
+@media (max-aspect-ratio: 91/100) {
   .weather-sign {
-    top: calc(env(safe-area-inset-top) + 11.2%);
+    right: 5vw;
+    top: calc(var(--top-gap) + 22vw);
     font-size: 0.6em;
   }
+  .weather-sign:not(.early) span {
+    display: none;
+  }
+  .weather-sign:not(.early) small {
+    display: inline;
+  }
   .weather-sign.early {
+    right: auto;
     top: 30%;
+  }
+  /* In a survival race the bottles stand lower. */
+  .hud:has(.survival:not([hidden])) .weather-sign:not(.early) {
+    top: calc(var(--top-gap) + 27.5vw);
   }
 }
 @media (prefers-reduced-motion: reduce) {

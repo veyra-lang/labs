@@ -293,7 +293,9 @@ const SLIP = [0.72, 0.76, 0.84, 0, 0, 0, 0, 0, 0.74]
  */
 export function feel(surface, row, road, out = {}) {
   const { wet, pool, snow, sand } = road
-  const water = clamp(row[7] / row[0], 0.3, 1)
+  // The fine cuts that hold snow close in water, so a winter tire is no rain tire.
+  const cuts = clamp((row[5] / row[0] - 0.6) / 0.3)
+  const water = clamp(row[7] / row[0] - 0.05 * cuts, 0.3, 1)
   // What the water takes from this tire. Bare rubber loses more than its share.
   const slip = (1 - water) * (0.55 + 1.4 * (1 - water))
   let grip = row[surface]
@@ -632,7 +634,7 @@ export function weatherOf(
           sum(some.dust, t, 5) * 0.8,
         ),
       ),
-    /** The sign before the weather turns, or null: { kind, text, in }. */
+    /** The sign before the weather turns, or null: { kind, on, in, text, brief }. */
     sign(t) {
       for (const q of turns) {
         const left = q.t - t
@@ -650,6 +652,7 @@ export function weatherOf(
             : s > 0
               ? `${what} ends in ${s} s`
               : 'It clears',
+          brief: s > 0 ? `in ${s} s` : 'now',
         }
       }
       return null

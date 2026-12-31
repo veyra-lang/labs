@@ -557,17 +557,28 @@
 .shelf .tabs {
   position: absolute;
   left: var(--x);
-  top: calc(var(--y) + 17vh);
+  top: calc(var(--y) + 18.5vh);
 }
 .shelf-list {
   position: absolute;
   left: var(--x);
   right: var(--x);
-  top: calc(var(--y) + 17vh);
+  top: calc(var(--y) + 19.5vh);
   bottom: calc(var(--foot) + 3.4em);
 }
 .shelf .tabs ~ .shelf-list {
-  top: calc(var(--y) + 25vh);
+  top: calc(var(--y) + 27vh);
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  /* Little height: the tabs stand beside the title. */
+  .shelf .tabs {
+    left: auto;
+    right: var(--x);
+    top: calc(var(--y) + 8vh);
+  }
+  .shelf .tabs ~ .shelf-list {
+    top: calc(var(--y) + 22vh);
+  }
 }
 .shelf-note {
   position: absolute;
@@ -612,6 +623,7 @@
 }
 .shelf-card span {
   display: flex;
+  align-items: baseline;
   gap: 0.7em;
   padding-inline: 12px;
   font:
@@ -765,7 +777,7 @@
     top: 17vh;
   }
   .shelf .tabs ~ .shelf-list {
-    top: 30vh;
+    top: 25vh;
   }
   .shelf-grid {
     gap: 10px;
@@ -801,10 +813,6 @@
   }
   .built-page .footer .action {
     font-size: min(6.5vw, 3.8vh);
-  }
-  .built-info .medal-row.tall {
-    gap: 0.25em;
-    font-size: clamp(15px, 2.3vh, 24px);
   }
   .built-info .title,
   .share-info .title {
@@ -852,5 +860,44 @@
   }
   .test-drive .to-desk kbd {
     display: none;
+  }
+}
+
+/* Phones: the medals in two columns, so that the table of times is on the screen too. */
+@media (max-aspect-ratio: 91/100), (max-height: 500px) {
+  .built-info .medal-row.tall {
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.35em 1.3em;
+    font-size: 16px;
+  }
+  .built-info .medal-row.tall li {
+    grid-template-columns: 1.5em 3.3em auto;
+    justify-items: start;
+    gap: 0.45em;
+  }
+  .built-info .medal-row .medal-art {
+    font-size: 1.3em;
+  }
+  .built-facts {
+    margin-bottom: 1.6vh;
+  }
+  #built-board {
+    margin-top: 1.6vh;
+  }
+  .own-best {
+    margin-top: 1.2vh;
+  }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .built-info {
+    top: 11vh;
+    bottom: calc(var(--foot) + 3.4em);
+  }
+  .built-info .title {
+    font-size: 11vh;
+  }
+  .built-info .medal-row.tall {
+    gap: 0.25em 0.9em;
+    font-size: 14px;
   }
 }

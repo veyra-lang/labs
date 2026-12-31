@@ -21,9 +21,11 @@ export function drives(host, pack, shelf) {
    * `record` is its entry on the shelf, `back` is where the player goes afterwards,
    * `enter` sends a lap to the table of a published circuit.
    */
-  async function go({ record, track, from = 0, back, count = 1, enter = null }) {
+  function go({ record, track, from = 0, back, count = 1, enter = null }) {
     ride = { record, track, from, back, count, enter, id: track.id }
-    if (!(await onStage())) host.start(MODE)
+    const plan = standing()
+    if (plan) again(plan)
+    else host.start(MODE)
   }
 
   // The race whose island still stands, and what it was built for.
@@ -38,29 +40,31 @@ export function drives(host, pack, shelf) {
           : null
     return begin(race)
   }
-  /** The same road once more, perhaps from another place: nothing to load. */
-  async function onStage() {
-    const mine = ride
+  /** The plan of this ride when the island that stands can serve it, else null. */
+  function standing() {
     const stage = host.stage()
-    if (!stood || !host.resume || stage?.current !== 'track' || stood.looks !== looks())
-      return false
-    const { race } = stood
-    if (race.track.id !== mine.track.id || (race.track.sky ?? null) !== (mine.track.sky ?? null))
-      return false
-    const { from, laps, marks, reference } = pack.plans[MODE]()
+    if (!stood || stage?.current !== 'track' || stood.looks !== looks()) return null
+    const { track } = stood.race
+    const same = track.id === ride.track.id && (track.sky ?? null) === (ride.track.sky ?? null)
+    if (!same) return null
+    const plan = pack.plans[MODE]()
     // The weather is made for a number of laps, and the marks are painted on the road.
-    if (race.track.plan.weather && laps !== stood.laps) return false
-    if (!marks.every(m => stood.marks.includes(m))) return false
+    if (track.plan.weather && plan.laps !== stood.laps) return null
+    return plan.marks.every(m => stood.marks.includes(m)) ? plan : null
+  }
+  /** The same road once more, perhaps from another place: nothing to load. */
+  async function again({ from, laps, marks, reference }) {
+    const mine = ride
+    const at = stood
+    const { race } = at
     Object.assign(race.plan, { ride: mine, course: mine, from, laps, marks, reference })
     Object.assign(race, { laps, run: null, settled: null, link: null, rank: '', next: undefined })
-    const at = stood
-    const line = await pack.ghost(race)
+    const line = await pack.ghost(race).catch(() => null)
     // Somebody pressed something else meanwhile.
-    if (stood !== at || ride !== mine) return true
+    if (stood !== at || ride !== mine) return
     host.resume(race)
-    stage.setGhost(line)
+    host.stage().setGhost(line)
     host.again(race, mine.count)
-    return true
   }
 
   pack.plans[MODE] = () => {

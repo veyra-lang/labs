@@ -217,6 +217,9 @@ export function tuned(race, track, options = {}) {
     }
   }
 
+  /** A slide that counts: it fills the tank, and its metres go to the achievements. */
+  const slides = i => body.speed[i] > 3.4 && sim.sliding(i) && sim.touching(i) > 2
+
   function charge(tick) {
     for (let i = 0; i < n; i++) {
       if (body.finished[i] || body.out?.[i]) continue
@@ -226,7 +229,7 @@ export function tuned(race, track, options = {}) {
         const { trickle } = engine[i]
         if (trickle && !state[field(i, 1)]) give(i, trickle * Math.min(1.5, speed / 8) * DT)
         if (!grip && speed > 2.5) give(i, TURBO.air * DT)
-        if (grip > 2 && speed > 3.4 && sim.sliding(i)) give(i, TURBO.drift * DT)
+        if (slides(i)) give(i, TURBO.drift * DT)
         const [fx, fz] = sim.ahead(i)
         for (let j = 0; j < n; j++) {
           if (j === i || speed < 4) continue
@@ -387,6 +390,8 @@ export function tuned(race, track, options = {}) {
       return m
     },
     burning: i => state[field(i, 1)] > 0,
+    /** Does this rover hold a slide that fills the tank? */
+    sliding: slides,
     /** Put turbo into a tank: test drives, tutorials, benches. */
     fill: give,
     ready: k => race.tick - state[taken + k] >= BACK[items[k].kind],

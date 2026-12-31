@@ -14,6 +14,7 @@ import {
 import { ceilingOf } from '../web/rover-pack/overcast.mjs'
 import { paving } from '../web/rover-pack/paving.mjs'
 import { roofsOf } from '../web/rover-pack/rainfall.mjs'
+import { TIRES } from '../web/rover-pack/upgrades.mjs'
 import { moment, still, weather } from '../web/rover-pack/weather.mjs'
 import { loudness } from '../web/rover-pack/weathersound.mjs'
 import { ROAD, weathered } from '../web/rover-pack/wetroad.mjs'
@@ -168,6 +169,11 @@ test('each tire has its weather', () => {
   // More than this and rovers on road tires do not get up the climbs of North Terrace.
   assert.ok(grip(RAIN, road) > grip(ROWS[0], road) * 1.12)
   assert.ok(grip(ROWS[0], road) > grip(SLICK, road) * 1.1)
+  const own = id => TIRES.find(t => t.id === id).grip
+  for (const c of [0, 1, 2, 8]) {
+    assert.ok(grip(own('rain'), road, c) > grip(own('winter'), road, c), 'rain asks for rain tires')
+    assert.ok(grip(own('winter'), road, c) > grip(own('road'), road, c), 'winter tires come second')
+  }
   assert.ok(feel(0, RAIN, road).more > 0, 'standing water brakes')
   assert.ok(grip(RAIN, road, 3) > grip(RAIN, dry, 3), 'wet sand is firm')
   const white = { ...dry, snow: 1 }
@@ -211,6 +217,7 @@ test('a forecast and a sign say what comes', () => {
       for (const q of w.turns) {
         const sign = w.sign(q.t - 5)
         assert.ok(sign && sign.in <= 5.001)
+        assert.match(sign.brief, /^in [45] s$/)
       }
     }
 })

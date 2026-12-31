@@ -60,6 +60,19 @@ export function tank(host, race, root, wrap) {
   }
 }
 
+const HORN =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="15" r="3.2"/><path d="M8 13.6 14 11l6.5-6v14L14 15l-5.8 1.4"/></svg>'
+
+/** On touch a horn that the player has chosen gets a button beside the camera. */
+export function hooter(host, pack) {
+  if (!host.settings().touch || pack.profile.looks.horn === 'stock') return
+  const camera = host.ui.querySelector('.hud .timer [data-act="camera"]')
+  camera?.insertAdjacentHTML(
+    'beforebegin',
+    `<button aria-label="Horn" data-act="horn">${HORN}</button>`,
+  )
+}
+
 /** One short word in the middle: "Perfect start". */
 export function caller(node) {
   let until = -1
