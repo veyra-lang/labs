@@ -68,7 +68,7 @@ fn drive(c: int) {
     var left = false
     var right_ = false
     for o in 0..fleet {
-        if o == c || ghost(o) {
+        if o == c || ghost(o) || apart_(o, c) {
             continue
         }
         let gap = apart(body[o].s - s)

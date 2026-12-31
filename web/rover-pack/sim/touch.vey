@@ -438,7 +438,9 @@ fn balls(a: int, b: int) {
     }
 }
 
-fn ghost(c: int) -> bool = body[c].out != 0 || body[c].finished > 0.0 || body[c].ghost > 0.0
+fn ghost(c: int) -> bool = body[c].out != 0 || body[c].ghost > 0.0
+// Who has finished does not stand in the way of those who still race.
+fn apart_(a: int, b: int) -> bool = (body[a].finished > 0.0) != (body[b].finished > 0.0)
 fn reach(c: int) -> real = shape[c].wide + shape[c].long * .85
 
 fn meet() {
@@ -447,7 +449,7 @@ fn meet() {
             continue
         }
         for b in a + 1..fleet {
-            if ghost(b) {
+            if ghost(b) || apart_(a, b) {
                 continue
             }
             let gap = sub(centre(a), centre(b))
