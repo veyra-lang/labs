@@ -230,18 +230,67 @@ const BODIES = {
 }
 
 // How a kind drives. mass in kg without parts, heavy = height of the centre of
-// mass, agile = factor on the turning speed, travel = factor on the springs.
+// mass, agile = factor on the turning speed, travel = factor on the springs,
+// air = factor on the drag of the air: how big the nose is and how round.
 const DRIVE = {
-  courier: { mass: 27.1, heavy: 0.205, agile: 1, travel: 1 },
-  rookie: { mass: 26.3, heavy: 0.185, agile: 1, travel: 0.95 },
-  loaf: { mass: 26.5, heavy: 0.2, agile: 1, travel: 1 },
-  pebble: { mass: 26, heavy: 0.195, agile: 1.02, travel: 0.95 },
-  cupid: { mass: 24.5, heavy: 0.23, agile: 1.05, travel: 1 },
-  goose: { mass: 26.5, heavy: 0.21, agile: 1.05, travel: 1.05 },
-  picnic: { mass: 25.5, heavy: 0.225, agile: 1.02, travel: 1.05 },
-  pip: { mass: 23, heavy: 0.22, agile: 1.08, travel: 1 },
-  barrow: { mass: 26.5, heavy: 0.22, agile: 1.02, travel: 1.15 },
+  courier: { mass: 27.1, heavy: 0.205, agile: 1, travel: 1, air: 1 },
+  rookie: { mass: 26.3, heavy: 0.185, agile: 0.98, travel: 0.9, air: 0.84 },
+  loaf: { mass: 26.5, heavy: 0.2, agile: 0.97, travel: 1, air: 0.8 },
+  pebble: { mass: 25.2, heavy: 0.19, agile: 1.02, travel: 0.9, air: 0.72 },
+  picnic: { mass: 25.5, heavy: 0.225, agile: 1.08, travel: 1.05, air: 1.2 },
+  pip: { mass: 23, heavy: 0.22, agile: 1.16, travel: 1.05, air: 1 },
+  barrow: { mass: 27.5, heavy: 0.22, agile: 0.94, travel: 1.25, air: 1.12 },
+  cupid: { mass: 23.8, heavy: 0.23, agile: 1.12, travel: 1, air: 0.94 },
+  goose: { mass: 29.5, heavy: 0.21, agile: 1.06, travel: 1.05, air: 1.04 },
 }
+
+// What the wheels and the motors of a kind do to the parts in it, as factors.
+//   firm    grip on asphalt, wet asphalt      rough  on brick, timber, stone
+//   loose   on sand, mud, snow                ice    on ice
+//   sink    how deep it sinks into soft ground
+//   torque  the push of the motor             free   its top speed
+//   roll    added to the drag of the tires    plate  added to the armour
+const PLAIN = {
+  firm: 1,
+  rough: 1,
+  loose: 1,
+  ice: 1,
+  sink: 1,
+  torque: 1,
+  free: 1,
+  roll: 0,
+  plate: 0,
+}
+const NATURE = {
+  // Low, on small wheels: they start well and hate holes.
+  rookie: { firm: 1.02, rough: 0.96, loose: 0.97, torque: 1.05, sink: 1.05 },
+  // Round, with long gears. It takes its time to get there.
+  loaf: { torque: 0.92, free: 1.012, rough: 0.99 },
+  // The smallest nose and hard, narrow tires.
+  pebble: { firm: 1.03, rough: 0.94, loose: 0.93, ice: 0.95, sink: 1.1, free: 1.01 },
+  // Thin wheels roll easily and cut through water to the road, but sink in sand.
+  picnic: { firm: 0.99, torque: 1.09, free: 0.997, loose: 0.97, sink: 1.1, roll: -0.004 },
+  // Wide knobbly wheels on a light body.
+  pip: { firm: 0.95, rough: 1.05, loose: 1.09, ice: 1.02, sink: 0.88, free: 0.985 },
+  // Big wheels roll over what others fall into. Big wheels are also slow to spin up.
+  barrow: { firm: 0.98, rough: 1.08, loose: 1.04, sink: 0.9, torque: 0.94, free: 1.007, plate: 0.35 },
+  // Light, on city tires.
+  cupid: { firm: 1.02, rough: 0.96, loose: 0.94, ice: 0.97, torque: 1.02, free: 0.99 },
+  // Belts: a big foot on soft ground, and a lot of rubber to turn round.
+  goose: {
+    firm: 0.95,
+    rough: 1.04,
+    loose: 1.16,
+    ice: 1.22,
+    sink: 0.72,
+    torque: 1.12,
+    free: 0.975,
+    roll: 0.008,
+    plate: 0.35,
+  },
+}
+/** What a kind does to the parts in it: see PLAIN. */
+export const natureOf = kind => ({ ...PLAIN, ...NATURE[kind] })
 
 const WORDS = {
   courier: ['Courier', 'Six wheels, a low box and a sensor turret. Steady everywhere.'],

@@ -2,7 +2,7 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { adopt, complete, empty, known, nearest, rovers } from './shop.mjs'
 import { rivals } from './rivals.mjs'
-import { DEFAULT, KINDS, livery, rivalKinds } from './kinds.mjs'
+import { DEFAULT, KINDS, kindOf, livery, rivalKinds } from './kinds.mjs'
 import { outfit } from './upgrades.mjs'
 import { pit } from './pit.mjs'
 import { bench } from './bench.mjs'
@@ -84,6 +84,7 @@ export function garage(host, pack) {
       ? outfit(
           race,
           players.map(p => p?.build ?? null),
+          players.map(kindOf),
         )
       : undefined
   /** Dress the rivals before a race starts. */

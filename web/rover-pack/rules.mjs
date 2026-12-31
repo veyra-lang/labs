@@ -39,6 +39,7 @@ LAYERS.push((race, track, { players }) => ({
   specs: outfit(
     race,
     players.map(p => p?.build ?? null),
+    players.map(kindOf),
   ),
 }))
 const good = once(author)

@@ -34,6 +34,7 @@
 // The first turbine is the one exception. It saves more than its price
 // says, but it opens the turbo, so everybody can buy it after one or two races.
 import { GAINS } from './gains.mjs'
+import { natureOf } from './kinds.mjs'
 
 const BUDGET = 13000 // every step of every line
 const RATE = [1.2, 2.2, 3.8, 6, 9]
@@ -65,6 +66,8 @@ const DRAG = [0.022, 0.033, 0.039, 0.159, 0.192, 0.118, 0.016, 0.045, 0.066]
 
 // Roads with bumps, where the springs count: brick, timber, sand, mud, stone.
 const BUMPY = new Set([1, 2, 3, 4, 8])
+// What a kind of rover calls each road, see natureOf in kinds.mjs.
+const GROUND = ['firm', 'rough', 'rough', 'loose', 'loose', 'loose', 'ice', 'firm', 'rough']
 
 // grip: one number per road. sink: how much of the drag of sand, mud and snow
 // a tire keeps. old: the part of the original game with the same or the
@@ -725,7 +728,7 @@ export function decode(text) {
 }
 
 /** The numbers of the simulation for a build. */
-export function spec(build) {
+export function spec(build, kind) {
   const b = tidy(build)
   const t = tire(b.tire)
   const e = engine(b.engine)
@@ -761,16 +764,28 @@ export function spec(build) {
       else at.turbo[key] = v
   at.turbo.thirst *= lean
   at.grip = at.grip.map((g, k) => g * e.hold[k] * (BUMPY.has(k) ? rough : 1))
+  if (kind) {
+    const n = natureOf(kind)
+    at.torque *= n.torque
+    at.free *= n.free
+    at.drag = Math.max(0, at.drag + n.roll)
+    at.plate += n.plate
+    at.grip = at.grip.map((g, k) => g * n[GROUND[k]])
+    at.road = at.road.map((d, k) => (GROUND[k] === 'loose' ? d * n.sink : d))
+  }
   return at
 }
 
 const KIT = ['mass', 'torque', 'free', 'range', 'springs', 'bias', 'drag', 'wing', 'plate', 'tread']
-/** Write the builds of a grid into a race. A rover without one stays as it is. */
-export function outfit(race, builds) {
+/**
+ * Write the builds of a grid into a race, each on its kind of rover. A rover
+ * without a build stays as it is.
+ */
+export function outfit(race, builds, kinds = []) {
   const { kit, rubber } = race.data
   return builds.map((build, i) => {
     if (!build || i >= race.cars.length) return null
-    const s = spec(build)
+    const s = spec(build, kinds[i])
     if (kit.mass) for (const key of KIT) kit[key][i] = s[key]
     if (rubber)
       for (let k = 0; k < 9; k++) {

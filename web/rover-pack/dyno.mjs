@@ -4,6 +4,7 @@ import { HZ, layout, tuned } from './race.mjs'
 import { outfit, plain, LINES, TIRES, ENGINES } from './upgrades.mjs'
 import { suited } from './rivals.mjs'
 import { figures } from './figures.mjs'
+import { DEFAULT, chassis } from './kinds.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -168,9 +169,9 @@ export function clear(track) {
 }
 
 /** A race of a build alone on a circuit: seconds per lap. */
-export function* drive(sim, track, build, { seed = 7, laps = 1, max = 120 } = {}) {
-  const base = sim(track, { players: [{}], laps, skill: 2, seed })
-  const specs = outfit(base, [build])
+export function* drive(sim, track, build, { seed = 7, laps = 1, max = 120, kind = DEFAULT } = {}) {
+  const base = sim(track, { players: [{ chassis: chassis({ kind }) }], laps, skill: 2, seed })
+  const specs = outfit(base, [build], [kind])
   const race = tuned(base, track, { skill: 2, specs, items: layout(track, { nuts: false }) })
   const go = tester(base, track)
   const car = race.cars[0]
@@ -267,7 +268,7 @@ export function homes(sim, tracks) {
 
 const KMH = 3.6
 /** What a build really does: top speed in km/h, seconds to 20 km/h, on a hill too. */
-export function truth(sim, build) {
+export function truth(sim, build, kind = DEFAULT) {
   const flat = yard(0, { straight: 120, radius: 10, rough: 0 })
   const { length } = flat
   const top = 45
@@ -282,8 +283,13 @@ export function truth(sim, build) {
     nodes: flat.nodes.map(n => ({ ...n, y: high(n.s) })),
   }
   const go = (road, seconds) => {
-    const base = sim(road, { players: [{}], laps: 9, skill: 2, seed: 7 })
-    const race = tuned(base, road, { skill: 2, specs: outfit(base, [build]) })
+    const base = sim(road, {
+      players: [{ chassis: chassis({ kind }) }],
+      laps: 9,
+      skill: 2,
+      seed: 7,
+    })
+    const race = tuned(base, road, { skill: 2, specs: outfit(base, [build], [kind]) })
     const [car] = race.cars
     let most = 0
     let start = 0
@@ -308,7 +314,7 @@ export const PROBES = [
   { gears: 4, wing: 4 },
 ].map(b => ({ ...plain(), ...b }))
 export function feel(sim) {
-  const list = PROBES.map(b => [truth(sim, b), figures(b, { top: 1, start: 0, climb: 0 })])
+  const list = PROBES.map(b => [truth(sim, b), figures(b, DEFAULT, { top: 1, start: 0, climb: 0 })])
   const round = v => Math.round(v * 1000) / 1000
   return {
     top: round(mean(list.map(([real, sum]) => real.top / sum.top))),

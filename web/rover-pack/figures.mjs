@@ -2,6 +2,7 @@
 // on, worked out from the same numbers that go into the simulation. The test
 // drives the simulation and checks that they are true.
 import { GAINS } from './gains.mjs'
+import { DEFAULT, MOUNTS, chassis } from './kinds.mjs'
 import { JET } from './jet.mjs'
 import { HZ, TURBO } from './race.mjs'
 import { spec } from './upgrades.mjs'
@@ -14,6 +15,7 @@ const PULL = 1.13
 const FREE = 1.16
 const RIMS = 8.7 // kg: what six wheels and their motors feel like when they speed up
 const PEDAL = 0.15 // seconds until the tires bite
+const LOCK = 1.97 // rad/s with the wheels hard over
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 
 /** How a rover holds the road for its weight: a light one better. */
@@ -27,7 +29,7 @@ function motor(s, v) {
   return 6 * s.torque * PULL * bend * clamp((s.free * FREE * (1 - 0.9 * s.road[0]) - v) * 0.6)
 }
 function drag(s, v, road) {
-  const air = Math.max(0.05, 0.158 + 0.022 * s.wing) * v * v
+  const air = Math.max(0.05, 0.158 * s.air + 0.022 * s.wing) * v * v
   return air + (s.road[road] + s.drag) * s.mass * G
 }
 
@@ -41,7 +43,7 @@ function start(s, road = 0, slope = 0) {
   let v = 0
   let t = 0
   // Uphill the front wheels carry less, so they pull less.
-  const most = holds(s, road) * G * (slope ? 0.77 : 1)
+  const most = holds(s, road) * G * (slope ? s.uphill : 1)
   while (v < 20 / KMH && t < 9) {
     const push = motor(s, v) - drag(s, v, road)
     v += (Math.min(most, push / (s.mass + RIMS)) - slope * G) * 0.01
@@ -64,6 +66,8 @@ export const FIGURES = {
   loose: { name: 'Grip on loose ground', unit: 'g', low: 0.15, high: 0.75, digits: 2 },
   bumps: { name: 'Grip on bumps', unit: 'g', low: 0.4, high: 0.85, digits: 2 },
   corner: { name: 'Grip at 30 km/h', unit: 'g', low: 0.55, high: 1.05, digits: 2 },
+  turn: { name: 'Turning at 30 km/h', unit: '°/s', low: 45, high: 76, digits: 0 },
+  air: { name: 'Air drag', unit: '%', low: 150, high: 55, digits: 0, less: true },
   mass: { name: 'Weight', unit: 'kg', low: 36, high: 19, digits: 1, less: true },
   range: { name: 'Full power for', unit: 's', low: 40, high: 480, digits: 0 },
   armour: { name: 'Hits softened by', unit: '%', low: 0, high: 30, digits: 0 },
@@ -73,11 +77,16 @@ export const FIGURES = {
   refill: { name: 'Fuel from the air', unit: '% a minute', low: 0, high: 440, digits: 0 },
 }
 
-/** All figures of a build. */
+/** All figures of a build on a kind of rover. */
 // feel: what measure.mjs found when it drove some builds: how far the sums here
 // are from the simulation. So the bars stay true when the simulation changes.
-export function figures(build, feel = GAINS.feel) {
-  const s = spec(build)
+export function figures(build, kind = DEFAULT, feel = GAINS.feel) {
+  const frame = chassis({ kind })
+  const s = spec(build, kind)
+  s.mass += frame.mass - 27.1
+  s.air = frame.air
+  // Four wheels, or belts, lose more of their hold when the weight goes back.
+  s.uphill = frame.wheels.length > 4 && !MOUNTS[kind].track ? 0.77 : 0.7
   const { on, cap, peak, thrust, thirst, trickle } = s.turbo
   const free = top(s)
   return {
@@ -87,6 +96,8 @@ export function figures(build, feel = GAINS.feel) {
     loose: mean(SOFT, k => holds(s, k)),
     bumps: mean(ROUGH, k => holds(s, k)),
     corner: holds(s, 0) * (1 + s.press * Math.min(1.6, (30 / KMH / 10) ** 2)),
+    turn: (frame.agile * LOCK * 180) / Math.PI / (1 + 0.012 * (30 / KMH) ** 2),
+    air: ((0.158 * s.air + 0.022 * s.wing) / 0.158) * 100,
     mass: s.mass,
     range: s.range,
     armour: Math.min(2, s.plate) * 13,
