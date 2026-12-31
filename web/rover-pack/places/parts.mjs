@@ -1,5 +1,5 @@
 // Places in the game for the parts one can see on the rover: turbines, kit, fire: [name, before, after].
-import { MADE, NORMAL, TURNED } from '../parts/shade.mjs'
+import { MADE, NORMAL, SKIN, TURNED } from '../parts/shade.mjs'
 
 export const places = [
   [
@@ -41,7 +41,9 @@ export const places = [
   [
     'parts: names in the shader',
     '  uniform vec4 arch[6];\n`,OM=',
-    '  uniform vec4 arch[6];\n  uniform vec4 rig, glow, flare, nest;\n`,TN=`' + NORMAL + '`,OM=',
+    '  uniform vec4 arch[6];\n  uniform vec4 rig, glow, flare, nest, crust, snout;\n`,TN=`' +
+      NORMAL +
+      '`,OM=',
   ],
   [
     'parts: things that turn, their light',
@@ -60,6 +62,11 @@ export const places = [
     '  int region = int(vFinish.w+0.5);\n  int made = region-20;\n  if(made>=0) region=8;\n  float layerRoughness = vFinish.x;\n  float layerMetal = vFinish.y;\n  if(made>=0) made3d(made,p,diffuseColor.rgb,layerRoughness);\n',
   ],
   ['parts: how carbon looks', '  float squared(float a) { return a*a; }\n', MADE],
+  [
+    'parts: what the body is made of',
+    '  vec3 soil = vec3(0.0);\n  if (incident.z>0.0) {\n',
+    SKIN + '  vec3 soil = vec3(0.0);\n  if (incident.z>0.0) {\n',
+  ],
   [
     'parts: hot metal',
     '  if(vFinish.z < -0.5) {\n',

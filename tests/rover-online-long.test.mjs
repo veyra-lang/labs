@@ -487,9 +487,16 @@ test('a real server: records survive a crash, health, a calm end', async t => {
   b.net.disconnect()
 })
 
-test('a menu in an online race: a calm driver keeps the rover on the road until the end', async () => {
+test('a menu in an online race: the rover rolls to a stop, the race goes on, and it drives on after', async () => {
   const e = evening({ seed: 4 })
-  const a = e.person({ name: 'Ana', drive: () => null })
+  let open = false
+  let car = null
+  const drive = (c, track, tick) => {
+    car = c
+    open = tick > 5 * 120 && tick < 17 * 120
+    return open ? null : follow(c, track)
+  }
+  const a = e.person({ name: 'Ana', drive })
   const b = e.person({ name: 'Bob' })
   await e.run(1)
   await a.wait(a.net.host({ track: 2, laps: 1, fill: true }))
@@ -497,13 +504,16 @@ test('a menu in an online race: a calm driver keeps the rover on the road until 
   b.room.ready(true)
   await e.run(0.3)
   a.room.start()
+  await e.until(() => open, 60)
+  const fast = Math.abs(car.speed)
+  await e.run(9)
+  assert.ok(open && fast > 2, `${fast}`)
+  const slow = Math.abs(car.speed)
+  assert.ok(slow < 0.4, `it still rolls with ${slow}`)
   await e.until(() => a.log.ends.length && b.log.ends.length, 400)
   const { results } = a.log.ends[0]
   assert.deepEqual(results, b.log.ends[0].results)
-  const me = a.log.starts[0].me
-  assert.ok(
-    results.find(r => r.index === me).finished,
-    'the rover of the player in the menu arrives',
-  )
+  assert.ok(results.find(r => r.index === a.log.starts[0].me).finished, 'and it still arrives')
   assert.deepEqual(a.log.errors, [])
+  assert.deepEqual(b.log.errors, [])
 })

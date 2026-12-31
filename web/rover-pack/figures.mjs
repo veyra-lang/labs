@@ -76,6 +76,8 @@ export const FIGURES = {
   peak: { name: 'Turbo speed', unit: 'km/h', low: 24, high: 66, digits: 0 },
   kick: { name: 'Turbo push', unit: 'g', low: 0, high: 2.1, digits: 2 },
   burn: { name: 'Turbo burns', unit: 's', low: 0, high: 6.8, digits: 1 },
+  light: { name: 'Light reaches', unit: 'm', low: 5, high: 38, digits: 0 },
+  sight: { name: 'Lidar watches', unit: 'm', low: 0, high: 45, digits: 0 },
   refill: { name: 'Fuel from the air', unit: '% a minute', low: 0, high: 440, digits: 0 },
 }
 
@@ -100,9 +102,11 @@ export function figures(build, kind = DEFAULT, feel = GAINS.feel) {
     bumps: mean(ROUGH, k => holds(s, k)),
     corner: holds(s, 0) * (1 + s.press * Math.min(1.6, (30 / KMH / 10) ** 2)),
     turn: (frame.agile * LOCK * 180) / Math.PI / (1 + 0.012 * (30 / KMH) ** 2),
-    air: ((0.158 * s.air + 0.022 * s.wing) / 0.158) * 100,
+    air: (Math.max(0.05, 0.158 * s.air + 0.022 * s.wing) / 0.158) * 100,
     mass: s.mass,
     range: s.range,
+    light: s.reach,
+    sight: s.sight,
     wheel: frame.radius * 200,
     clear: (m.floor + (m.up ?? 0)) * 100,
     armour: Math.min(2, s.plate) * 13,

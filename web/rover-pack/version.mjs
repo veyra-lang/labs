@@ -1,3 +1,3 @@
 // The number that players see in the menu and in the settings. Raise it with
 // every published change, also a small one.
-export const VERSION = '2.2.0'
+export const VERSION = '2.3.0'

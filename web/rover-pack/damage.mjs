@@ -103,6 +103,8 @@ export const SPARES = [
     ...pipes,
   },
 ]
+// The lidar of the garage, see parts/scope.mjs. It is lost like the one of the body.
+const CROWN = { name: 'lidar', part: 'scope', take: /^scope$/ }
 FLIERS.push(...SPARES)
 /** What of a build can come off, for the rules in wreck.mjs. */
 export const sparesOf = build => (build ? SPARES.filter(p => p.has(build)) : [])
@@ -727,7 +729,9 @@ export function dents(
 
   /** Cut a part out of the body, so that it can tilt and fly. */
   function split(name) {
-    if (pieces[name]) return pieces[name]
+    // Under a lidar from the garage the sensor of the body has another key.
+    const key = name === 'lidar' && crowned() ? 'puck' : name
+    if (pieces[key]) return pieces[key]
     if (!body) return null
     const g = body.geometry
     let inside
@@ -775,7 +779,7 @@ export function dents(
     mesh.castShadow = mesh.receiveShadow = true
     body.parent.add(mesh)
     const pivot = name === 'lidar' ? [0, places.mast.y - 0.02, places.mast.z] : [0.17, 0.25, 0.375]
-    return (pieces[name] = { mesh, home: body.parent, pivot })
+    return (pieces[key] = { mesh, home: body.parent, pivot })
   }
   /** The number plate is the end of the triangles of the lid. */
   function plate() {
@@ -809,8 +813,18 @@ export function dents(
   function strip({ take }, off) {
     for (const p of model.kit?.parts ?? []) if (take.test(p.name)) model.kit.hide(p.name, off)
   }
+  /** A lidar from the garage stands around the sensor of the body: it flies instead. */
+  const crowned = () => !!model.kit?.parts?.some(p => p.name === CROWN.part)
+  function crown() {
+    const level = model.kit.build?.lidar
+    if (pieces.lidar?.of === level || away.has('lidar')) return pieces.lidar
+    const p = spare(CROWN)
+    if (p) p.of = level
+    return p
+  }
   function piece(name) {
     if (name === 'plate') return plate()
+    if (name === 'lidar' && crowned()) return crown()
     if (pieces[name]) return pieces[name]
     if (name === 'pennant') return pennant()
     const own = SPARES.find(s => s.name === name)
@@ -874,7 +888,10 @@ export function dents(
         } else mast.quaternion.set(0, 0, 0, 1)
       }
     }
-    if (!off(2)) {
+    if (crowned()) {
+      const p = off(2) ? split('lidar') : pieces.puck
+      if (p) p.mesh.visible = !off(2)
+    } else if (!off(2)) {
       const bend = loose(stress(2))
       if (bend > 0) {
         const p = split('lidar')
@@ -952,7 +969,7 @@ export function dents(
       marks = now
       stress = how
       // The copy that flies is made before the part is hidden.
-      for (const s of SPARES) {
+      for (const s of crowned() ? [...SPARES, CROWN] : SPARES) {
         const off = lost.includes(s.name)
         if (off === gone.includes(s.name)) continue
         if (off) piece(s.name)
@@ -978,7 +995,7 @@ export function dents(
       const was = stress
       stress = k => (was(k) < 1 ? was(k) * still : 0)
       still = 1
-      for (const s of SPARES) if (gone.includes(s.name)) strip(s, false)
+      for (const s of [...SPARES, CROWN]) if (gone.includes(s.name)) strip(s, false)
       gone = []
       if (lid) lid.geometry.setDrawRange(0, lid.geometry.userData.all ?? Infinity)
       for (const p of Object.values(pieces)) p.mesh.visible = true

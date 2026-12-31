@@ -134,12 +134,16 @@ test('a turbine that comes off takes tank and intake along, and brings them back
   assert.deepEqual([g.build.turbine, g.build.tank], [3, 1])
 })
 
-test('everything weighs something, only the light frame saves weight', () => {
+test('everything weighs something, only a light frame or shell saves weight', () => {
   for (const l of U.LINES) {
     if (l.group === 'tires') continue
     const list = [0, ...l.steps.map(s => s.fx.mass ?? 0)]
     for (let k = 1; k < list.length; k++)
-      assert.equal(Math.sign(list[k] - list[k - 1]), l.id === 'frame' ? -1 : 1, `${l.id} ${k}`)
+      assert.equal(
+        Math.sign(list[k] - list[k - 1]),
+        ['frame', 'shell'].includes(l.id) ? -1 : 1,
+        `${l.id} ${k}`,
+      )
   }
   const [bare, all] = [U.spec(U.plain()).mass, U.spec(U.full()).mass]
   const heavy = U.spec({ ...U.full(), frame: 0 }).mass
@@ -196,7 +200,10 @@ test('prices follow the measured gain', () => {
   }
   // Credits for a thousandth of a second, at each level: nothing far off the others.
   for (let level = 0; level < 4; level++) {
-    const rates = [...U.LINES.map(l => l.steps[level]), ...U.ENGINES.map(e => e.steps[level + 1])]
+    const rates = [
+      ...U.LINES.filter(l => !l.steps[0].cost).map(l => l.steps[level]),
+      ...U.ENGINES.map(e => e.steps[level + 1]),
+    ]
       .filter(s => s && s !== U.line('turbine').steps[0])
       .map(s => s.price / s.gain)
       .sort((a, b) => a - b)

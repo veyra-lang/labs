@@ -5,10 +5,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
-import { RULES } from '../web/rover-pack/arena.mjs'
+import { RULES, loadout, trial } from '../web/rover-pack/arena.mjs'
+import { full } from '../web/rover-pack/upgrades.mjs'
 import { hashOf } from '../web/rover-server/hall.mjs'
+import { frames, streams } from '../web/rover-server/races.mjs'
 import { store } from '../web/rover-server/store.mjs'
-import { evening, lap } from './rover-online-kit.mjs'
+import { TUNED, evening, game, lap } from './rover-online-kit.mjs'
 
 const rows = p =>
   p.map(({ player, place }) => ({ player, place, time: 60 + place, rover: 'courier' }))
@@ -197,4 +199,42 @@ test('friends: a division, who added me, and a room only for those who may know 
   assert.equal((await seen()).room, undefined)
   assert.equal((await seen()).online, true)
   assert.deepEqual(e.failures, [])
+})
+
+test('the table after a race has the time of every bot, though people do not wait for them', () => {
+  for (const make of [streams, frames]) {
+    const own = loadout({ ...TUNED, build: full() })
+    const players = Array.from({ length: 6 }, (_, k) => (k === 3 ? own : loadout({})))
+    const desc = { ...trial({ track: 0, laps: 3, loadout: own, seed: 7, skill: 0.2 }), players }
+    const race = make({
+      sim: game.race({ ...desc, mode: 'race' }),
+      seats: players.map((_, k) => ({ bot: k !== 3, name: 'R' + k })),
+      round: 1,
+      send() {},
+    })
+    race.go(0)
+    let now = 0
+    let calls = 0
+    let ended = 0
+    while (!race.over && now < 200000) {
+      now += 7
+      const before = race.tick
+      race.step(now)
+      if (race.tick === before && now > 5000) calls++
+      ended = race.tick
+    }
+    const rows = race.results()
+    const first = rows.find(r => r.index === 3)
+    assert.ok(race.over)
+    assert.ok(first.finished > 0)
+    assert.ok(
+      rows.every(r => r.finished > 0 && !r.dnf),
+      JSON.stringify(rows.map(r => r.finished)),
+    )
+    for (let k = 1; k < 6; k++) assert.ok(rows[k].finished >= rows[k - 1].finished)
+    // The race on the pages ends soon after the person, not after the last bot.
+    assert.ok(ended / 120 < first.finished + 2, `${ended / 120} ${first.finished}`)
+    assert.ok(rows[5].finished > ended / 120, 'the last bot was still on the road')
+    assert.ok(race.welcome({}).length > 0)
+  }
 })

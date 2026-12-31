@@ -138,6 +138,9 @@ last one that holds it: the page after it already has the pack inside.
 | `figures.mjs`, `gains.mjs`              | The bars of the garage, and what each part saves, written by `measure.mjs`                                                       |
 | `measure.mjs`, `dyno.mjs`, `lab.mjs`    | `node web/rover-pack/measure.mjs` drives every part in the simulation and writes `gains.mjs` again                               |
 | `rivals.mjs`                            | What bots wear                                                                                                                   |
+| `scout.mjs`                             | What the lidar tells the driver: who is beside and behind, the next corner, the line. Hints only, each with a switch             |
+| `parts/front.mjs`, `parts/scope.mjs`    | The noses and lamps, and the lidar on top. The body shells are a shader: `SKIN` in `parts/shade.mjs`                             |
+| `light/heads.mjs`                       | The beams of the lamps. `barFor` turns the metres that the garage promises into a beam                                           |
 | `garage.mjs`, `bench.mjs`, `repair.mjs` | The garage of the player, its screens, what is broken                                                                            |
 | `pit.mjs`, `whip.mjs`, `tire-art.mjs`   | Camera and light of the garage, the mast that swings, small drawings of tires                                                    |
 | `flag.mjs`, `flag/`, `places/flag.mjs`  | The pennant: its data (shared with the server), beat, shapes, shader, glow, and the page Style > Flag                            |

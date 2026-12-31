@@ -150,6 +150,8 @@ export function smash(host, pack) {
       bench?.heal()
     },
   }
+  /** What rover i of the race has lost. */
+  api.lost = i => view?.harm?.lost(i) ?? []
   pack.smash = api
   /** The garage built a rover. */
   pack.bench = (model, loadout, quality) => {

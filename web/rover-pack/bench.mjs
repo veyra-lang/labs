@@ -26,6 +26,10 @@ const ABOUT = {
   wing: ['corner', 'top'],
   kit: ['top', 'armour'],
   frame: ['mass', 'start'],
+  nose: ['air', 'range', 'armour'],
+  shell: ['mass', 'armour'],
+  lights: ['light'],
+  lidar: ['sight', 'air'],
 }
 // What tells one kind of rover from another.
 const KIND = ['top', 'start', 'corner', 'turn', 'loose', 'bumps', 'clear', 'air', 'mass', 'armour']
