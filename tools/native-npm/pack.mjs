@@ -93,7 +93,7 @@ async function pack(target) {
     name,
     version,
     description: description(target),
-    license: 'SEE LICENSE IN LICENSE',
+    license: 'MIT',
     homepage: 'https://veyra-lang.github.io/veyra/',
     repository: { type: 'git', url: 'git+' + repository + '.git' },
     bugs: { url: repository + '/issues' },

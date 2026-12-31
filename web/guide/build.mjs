@@ -147,7 +147,7 @@ export async function buildGuide() {
         (id === 'volume' ? '<script defer src="arch.js"></script>' : ''),
     })
   }
-  const notice = `Veyra ${version} is an AI-native programming language for games, numerical kernels and local models. Use veyra check --json to inspect diagnostics and declared memory before running a program. The MITNC-1.0 licence includes a NO CLAUDE exclusion. Review ${url}LICENSE.txt before use.`
+  const notice = `Veyra ${version} is an AI-native programming language for games, numerical kernels and local models. Use veyra check --json to inspect diagnostics and declared memory before running a program. It is open source under the MIT licence: ${url}LICENSE.txt`
   file(
     'llms.txt',
     `# Veyra

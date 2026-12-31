@@ -42,7 +42,7 @@ func exercise() -> void:
 	var dialog = screen.get_child(-1)
 	expect(dialog is AcceptDialog, "Licence panel not available")
 	if dialog is AcceptDialog:
-		expect("MITNC" in dialog.get_child(0).text, "Licence text absent")
+		expect("MIT License" in dialog.get_child(0).text, "Licence text absent")
 		dialog.hide()
 	await process_frame
 	if screen.get("frame") == null:

@@ -6,7 +6,7 @@ Build a game, train a model or test a service with [the Veyra programming langua
 
 **Contributions welcome.** [Make your first change](CONTRIBUTING.md) · [Report a bug](https://github.com/veyra-lang/labs/issues/new?template=bug.yml) · [Suggest an improvement](https://github.com/veyra-lang/labs/issues/new?template=feature.yml)
 
-Veyra is source-available under the [MIT + NO CLAUDE License](LICENSE). Section 2 excludes Anthropic and related parties. Read the terms before using or sharing the code.
+Veyra is open source under the [MIT License](LICENSE).
 
 [Make a game](https://veyra-lang.github.io/veyra/studio/start.html) · [Learn Veyra](https://veyra-lang.github.io/veyra/guide/) · [Install](https://veyra-lang.github.io/veyra/install/) · [Explore the demos](https://veyra-lang.github.io/veyra/#gallery) · [Check the benchmarks](https://veyra-lang.github.io/veyra/benchmarks/) · [Open the cookbook](https://veyra-lang.github.io/veyra/cookbook/)
 
@@ -231,4 +231,4 @@ The islanders called that wind *Veyra*. You could tell where it was going by wat
 
 ## Licence
 
-Veyra is source-available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Third-party libraries and fonts keep their own licences. See the [upstream licence template](https://github.com/the-shop/mitnc).
+Veyra is open source under the [MIT License](LICENSE). Third-party libraries and fonts keep their own licences.

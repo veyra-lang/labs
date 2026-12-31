@@ -41,4 +41,4 @@ The plugin handles local `.ts`, `.mts` and `.tsx` modules before Vite removes th
 
 Use `onKernel(info)` to record compiled functions and `onSkip(info)` to collect skipped locations and reasons. `strictKernels: true` rejects unsupported markers during a build. Run `npx tsv check` separately for full TypeScript project checks.
 
-[Compiler guide](https://veyra-lang.github.io/veyra/guide/typescript.html) · [MITNC-1.0](https://github.com/veyra-lang/veyra/blob/main/LICENSE)
+[Compiler guide](https://veyra-lang.github.io/veyra/guide/typescript.html) · [MIT](https://github.com/veyra-lang/veyra/blob/main/LICENSE)

@@ -33,4 +33,4 @@ plan.manyToMany // 1 key has duplicates on both sides
 
 The `bytes` property, where present, counts reserved linear memory. It excludes JavaScript objects, strings, the WebAssembly engine and results copied out of the instance. Run large workloads in a worker. Capacities and examples are in the [workshop](https://veyra-lang.github.io/veyra/workshop/).
 
-Distributed under [MITNC-1.0](https://github.com/veyra-lang/veyra/blob/main/LICENSE).
+Distributed under [MIT](https://github.com/veyra-lang/veyra/blob/main/LICENSE).

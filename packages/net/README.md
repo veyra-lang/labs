@@ -55,4 +55,4 @@ const { status, replayed } = q.receive(confirmedFrame)
 
 A full queue returns null. Use `pendingAt` for retransmission and `resync` only for a trusted new baseline. Reject old-session replies before reusing sequence numbers. The guide describes the required packet and function signatures, the cumulative acknowledgement rule and the rollback boundary.
 
-[Protocol and constraints](https://veyra-lang.github.io/veyra/guide/network.html) · [MITNC-1.0](https://github.com/veyra-lang/veyra/blob/main/LICENSE)
+[Protocol and constraints](https://veyra-lang.github.io/veyra/guide/network.html) · [MIT](https://github.com/veyra-lang/veyra/blob/main/LICENSE)

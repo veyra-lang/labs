@@ -82,7 +82,7 @@ export function writeArcadeProject(root, out, html, inputs) {
     name: 'fizz-riot',
     private: true,
     type: 'module',
-    license: 'SEE LICENSE IN LICENSE',
+    license: 'MIT',
     engines: { node: '>=22.18' },
     scripts: {
       test: 'node check.mjs',

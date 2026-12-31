@@ -100,7 +100,7 @@ State and reducer dispatches in the independent renderer update the owning branc
 
 Pass new coordinate arrays to `PointCloud` when the data changes. For arrays mutated in place, pass a changing `version` prop on the next React render. The [DOM comparison](https://veyra-lang.github.io/veyra/benchmarks/dom.html) shows when keyed planning saves work and when it costs more than a direct update.
 
-[Live examples](https://veyra-lang.github.io/veyra/workshop/) · [MITNC-1.0](https://github.com/veyra-lang/veyra/blob/main/LICENSE)
+[Live examples](https://veyra-lang.github.io/veyra/workshop/) · [MIT](https://github.com/veyra-lang/veyra/blob/main/LICENSE)
 
 ## Keyed text rows
 

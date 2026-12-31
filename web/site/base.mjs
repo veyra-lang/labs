@@ -121,7 +121,7 @@ export function render(
 </div></header>
 <main id="content">${body}</main>
 <footer class="frame site-footer"><div><a class="wordmark" href="${home}"><!--MARK-->VEYRA</a><small>${version} · Preview</small></div>
-<nav aria-label="Project links"><a href="${link('cookbook/')}">Cookbook</a><a href="${link('install/')}">Install ${release.kit}</a><a href="${link('mark/')}">Motion</a><a href="https://github.com/veyra-lang/veyra/releases">Releases</a><a href="${prefix}llms.txt">llms.txt</a><a href="${prefix}LICENSE.txt">MITNC-1.0</a><a href="${prefix}assets/fonts.txt">Fonts</a>${github}</nav></footer>
+<nav aria-label="Project links"><a href="${link('cookbook/')}">Cookbook</a><a href="${link('install/')}">Install ${release.kit}</a><a href="${link('mark/')}">Motion</a><a href="https://github.com/veyra-lang/veyra/releases">Releases</a><a href="${prefix}llms.txt">llms.txt</a><a href="${prefix}LICENSE.txt">MIT</a><a href="${prefix}assets/fonts.txt">Fonts</a>${github}</nav></footer>
 <script src="${prefix}assets/site.js"></script>${js ? '<script>' + inline(js) + '</script>' : ''}</body></html>`
   return protect(withBrand(markup), { localFrames })
 }

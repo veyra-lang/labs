@@ -61,4 +61,4 @@ The first eligible call creates the Wasm instance. The wrapper copies required i
 
 `tsv run` and `tsv build` use esbuild. In a trusted ESM project, `node --import @veyra-lang/typescript/register app.tsx` supports local `.vey` imports, marked `.ts`, `.mts` and `.tsx` functions, and JSX through esbuild with the nearest `tsconfig.json`. Configure `"jsx": "react-jsx"` for the automatic React runtime. Ordinary `.ts` and `.mts` imports still follow Node's native TypeScript constraints.
 
-[Guide with a React example](https://veyra-lang.github.io/veyra/guide/typescript.html) · [MITNC-1.0](https://github.com/veyra-lang/veyra/blob/main/LICENSE)
+[Guide with a React example](https://veyra-lang.github.io/veyra/guide/typescript.html) · [MIT](https://github.com/veyra-lang/veyra/blob/main/LICENSE)

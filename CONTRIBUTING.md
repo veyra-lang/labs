@@ -11,7 +11,7 @@ The [language repository](https://github.com/veyra-lang/veyra) owns the compiler
 - [Propose an improvement](https://github.com/veyra-lang/labs/issues/new?template=feature.yml). For a language change, show the code you write today and the code you would like to write.
 - For a sensitive report, follow [the private reporting instructions](SECURITY.md). Public examples should contain no credentials, personal information or private code.
 
-The source is public under [MITNC-1.0](LICENSE). Read the terms, including the exclusions in Section 2. Submit only material you have the right to contribute under these terms.
+The source is open under the [MIT License](LICENSE). Submit only material you have the right to contribute under these terms.
 
 ## Your first pull request
 

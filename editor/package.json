@@ -4,7 +4,7 @@
   "publisher": "veyra-lang",
   "version": "0.4.0",
   "description": "Local Veyra diagnostics, navigation, test review, metered execution and offline trace replay.",
-  "license": "SEE LICENSE IN LICENSE.txt",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.90.0"
   },

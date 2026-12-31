@@ -50,7 +50,7 @@ export async function verify(root, packages, { offline = false, post = false } =
   for (const id of members) {
     const pkg = require('@veyra-lang/' + id + '/package.json')
     assert.equal(pkg.name, '@veyra-lang/' + id)
-    assert.equal(pkg.license, 'SEE LICENSE IN LICENSE')
+    assert.equal(pkg.license, 'MIT')
   }
   file('demo.vey', 'pub fn main(a:int=6)->int=a*7\ntest "default" {assert main()==42}\n')
   assert.equal(bin('veyra', 'run', 'demo.vey'), '42')

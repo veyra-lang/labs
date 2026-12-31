@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/veyra-lang/veyra",
-  "revision": "2f2831f0b756002222b8641218b8473c7656ded3",
+  "revision": "0fe29adc67fa8aec4198c929ec1044a3eec7b789",
   "wasmSha256": "89487d69f5e01d1050a6b4535563ad48d223bb9cc398ba882c3d9bd1083eee70",
   "files": {
-    "LICENSE": "8c8cb24eace357303c0a95086dcacc574c07ed73dc24cffdeb5a2e9f4dd8db0d",
+    "LICENSE": "2e6fd84eab58eb3d195a139aa7993cffa9bbfc9f707a1b74a3e55f4ebfa780ac",
     "build-windows.cmd": "fb7746bc05ca58301eed797d8739d27e9310c3ef007b6cf71d6ee969f98eab35",
     "compiler/UNICODE-LICENSE.txt": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
     "compiler/boot/compare.c": "60aed971e9b56845b0f0950bcf38e00560ec4ec91c7d945598a53959ff271105",

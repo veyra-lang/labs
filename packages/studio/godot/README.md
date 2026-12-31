@@ -4,7 +4,7 @@ Import `project.godot` in Godot 4.8 on the same OS and architecture used for the
 
 On a newly generated project, the builder has already listed the extension in `.godot/extension_list.cfg`. If your checkout excludes `.godot`, open the editor normally once and allow the initial scan to complete before using headless commands. Rapid editor shutdown during first discovery can interrupt extension documentation generation. Keep the extension list of an existing project intact.
 
-The `source` directory contains the project input, C11 emitted by Veyra, the generated method list in `api.json` and the C binding. The Godot header in this folder carries the Godot license. The other Veyra project files use the accompanying MITNC license. Project-specific artwork and code keep their original terms.
+The `source` directory contains the project input, C11 emitted by Veyra, the generated method list in `api.json` and the C binding. The Godot header in this folder carries the Godot license. The other Veyra project files use the accompanying MIT license. Project-specific artwork and code keep their original terms.
 
 ## Use a function
 

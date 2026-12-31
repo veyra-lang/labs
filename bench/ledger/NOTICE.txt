@@ -14,5 +14,5 @@ See QWEN-LICENSE.txt for the unmodified upstream license.
 
 The independent ten-layer model was trained by this project on generated
 order questions. The Veyra sources and project material are covered by
-the accompanying MITNC-1.0 license. Upstream material retains its original
+the accompanying MIT license. Upstream material retains its original
 terms. No endorsement by the Qwen team is implied.

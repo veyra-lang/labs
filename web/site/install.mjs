@@ -172,7 +172,7 @@ export async function buildInstall() {
         ${block('Preview an update', 'upgrade-command', 'npx --package=' + compiler.name + '@' + compiler.version + ' veyra upgrade --to ' + compiler.version)}
         <p>The preview leaves project files alone. Read <a href="../guide/upgrading.html">upgrading a project</a> before applying changes.</p>
       </details>
-      <nav class="row" aria-label="Release"><a class="text-link" href="https://www.npmjs.com/org/veyra-lang">Veyra on npm</a><a class="text-link" href="../LICENSE.txt">MITNC licence</a></nav>
+      <nav class="row" aria-label="Release"><a class="text-link" href="https://www.npmjs.com/org/veyra-lang">Veyra on npm</a><a class="text-link" href="../LICENSE.txt">MIT licence</a></nav>
     </section>
   </article>`
   page('install/index.html', {

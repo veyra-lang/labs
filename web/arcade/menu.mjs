@@ -589,7 +589,7 @@ export function modal(c, name) {
       (__RIOT_INSPECT__ || document.body.hasAttribute('data-kit')
         ? ''
         : '<a class="sourceKit" href="fizz-riot.zip" download="fizz-riot.zip">Full project · ZIP</a>') +
-      '<p>Veyra Engine · MITNC-1.0 · Manrope · Russo One · Press Start 2P · fflate</p><details><summary>' +
+      '<p>Veyra Engine · MIT · Manrope · Russo One · Press Start 2P · fflate</p><details><summary>' +
       'Licences' +
       '</summary><pre id="notices"></pre></details>'
   } else if (name === 'pause') {

@@ -110,4 +110,4 @@ node tools/arcade-preview.mjs
 
 ## Rights
 
-Veyra’s original work uses [MITNC-1.0](../../LICENSE). The supplier authorised distribution of the converted de_assault geometry. Its underlying rights remain separate. The original archive, video, textures and sky assets are excluded. The build includes the notices for fflate, Manrope, Press Start 2P and Russo One.
+Veyra’s original work uses [MIT](../../LICENSE). The supplier authorised distribution of the converted de_assault geometry. Its underlying rights remain separate. The original archive, video, textures and sky assets are excluded. The build includes the notices for fflate, Manrope, Press Start 2P and Russo One.

@@ -74,7 +74,7 @@ if (mode === 'build') {
       'https://veyra-lang.github.io/veyra/studio/play.html for tidepost, prism and sparks',
       '',
       'These apps were built for local use on Apple Silicon. They are not notarised.',
-      'The engine is distributed under MITNC. Read LICENSE.txt before redistribution.',
+      'The engine is distributed under the MIT License. See LICENSE.txt.',
       '',
       ...Object.entries(controls).map(([id, name]) => name + ' · Replays/' + id + '.json'),
     ].join('\n') + '\n',
