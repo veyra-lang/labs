@@ -7,7 +7,7 @@ import { DARK } from './skies.mjs'
 import { bends, boardSpots, signs } from './signs.mjs'
 import { reserve, startgate } from './startgate.mjs'
 import { motion } from './motion.mjs'
-import { crowd } from './crowd.mjs'
+import { birds } from './birds.mjs'
 import { quarters } from './quarters.mjs'
 import { blossom } from './blossom.mjs'
 import { boulder, cliffs } from './cliffs.mjs'
@@ -46,10 +46,10 @@ export function world(host, pack) {
   })
   let show = null // the moving parts of the fair while its scenery stands
   let lap = 0
-  // What every circuit has: a start gate, boards at bends, moving things, people.
+  // What every circuit has: a start gate, boards at bends, moving things, birds.
   let gate = null
   let moving = null
-  let people = null
+  let flocks = null
   let town = null
   let flowers = null
   let rocks = []
@@ -60,7 +60,7 @@ export function world(host, pack) {
     id: WINTER.id,
     /** The first step of the scenery: the places that must stay free. */
     begin(scene) {
-      gate = people = null
+      gate = flocks = null
       rocks = []
       houses = []
       flowers = blossom(host.T, host.W, scene)
@@ -115,7 +115,7 @@ export function world(host, pack) {
       town.finish()
       flowers.finish()
       moving.finish()
-      people = crowd(host.T, host.W, scene, { dark: !light })
+      flocks = birds(host.T, host.W, scene, { dark: !light })
     },
     wire: (...a) => moving.wire(...a),
     flag: (...a) => moving.flag(...a),
@@ -139,7 +139,7 @@ export function world(host, pack) {
     const car = cars[me]
     gate?.update(race, car, light)
     moving?.update(time, dt)
-    people?.update(cars, me, time, dt)
+    flocks?.update(cars, time)
     if (!show) return
     if (race?.results) {
       if (lap < 99) show.celebrate(30)

@@ -14,7 +14,6 @@ import { director, INTRO } from './director.mjs'
 import { ride } from './ride.mjs'
 import { beacon } from './beacon.mjs'
 import { lookBack } from './behind.mjs'
-import { lower } from './hull.mjs'
 import { hooter, hud as display } from './hud.mjs'
 import { teacher } from './teach.mjs'
 import { screens } from './screens.mjs'
@@ -146,7 +145,6 @@ export function create(host) {
   pack.palettes = PALETTES
 
   /** Wrap a simulation. Live races also count the moves of the player. */
-  pack.lower = lower
   pack.steady = ride()
   pack.blink = beacon()
   Object.assign(pack, lookBack())

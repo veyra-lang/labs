@@ -4,7 +4,6 @@
 // The frame of a rover: x right, y up, z back, in metres. y = 0 is the road and
 // z = 0 the middle between the first and the last axle. The models stand in
 // kinds/*.mjs and are built from the same numbers.
-import { bend } from './hull.mjs'
 
 const flat = (y, z) => [y, z]
 
@@ -72,14 +71,14 @@ const BODIES = {
     hull: { w: 0.235, y0: 0.186, y1: 0.548, z0: -0.393, z1: 0.39 },
     rear: { z: 0.389, y0: 0.18, y1: 0.49, w: 0.2 },
     nose: { z: -0.393, y0: 0.18, y1: 0.29, w: 0.2 },
-    lid: { z0: -0.152, z1: 0.389, y: 0.609, w: 0.2, bend },
+    lid: { z0: -0.152, z1: 0.389, y: 0.609, w: 0.2 },
     floor: 0.111,
     axles: [-0.286, 0, 0.286],
     wheel: { x: 0.235, y: 0.105, r: 0.103, w: 0.037 },
     arch: { x: 0.237, y: 0.255, half: 0.086 },
     leg: { y: 0.238 },
     mast: { y: 0.611, z: -0.248, r: 0.086 },
-    brake: { y0: 0.49, y1: 0.52, w: 0.176 },
+    brake: { y0: 0.534, y1: 0.564, w: 0.176 },
     number: { z0: -0.12, z1: 0.31, y0: 0.27, y1: 0.5 },
     pennant: [-0.25, 0.51, -0.076],
     lamps: [0.104, 0.406, -0.4, 0.05],
