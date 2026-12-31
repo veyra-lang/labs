@@ -472,7 +472,9 @@ fn finish(c: int) {
 
     // The way the camera looks: it does not jump when the rover rolls over.
     var ahead_ = body[c].yaw
-    if abs(turn(ahead_ - body[c].heading)) > 1.9 {
+    // Upside down its nose points backwards. On its wheels the nose is right, also when
+    // a blow has turned the rover round: else the camera would stay in front of it.
+    if over(c).y < .35 && abs(turn(ahead_ - body[c].heading)) > 1.9 {
         ahead_ += PI
     }
     body[c].heading = turn(body[c].heading + clamp(turn(ahead_ - body[c].heading), -.12, .12))

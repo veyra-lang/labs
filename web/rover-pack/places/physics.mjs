@@ -84,11 +84,6 @@ export const places = [
     'g(x.recover.firstElementChild,t?"Hold to recover":"Hold R to recover")',
     'g(x.recover.firstElementChild,RP.rescue(C,t))',
   ],
-  [
-    'the camera does not turn over with the rover',
-    'ae=mh(b.yaw,J.yaw,b.tipped?.92:.15)',
-    'ae=mh(b.heading??b.yaw,J.yaw,b.tipped?.92:.15)',
-  ],
 ]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
