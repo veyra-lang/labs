@@ -1,6 +1,6 @@
 # Voxel worlds
 
-[Skyloam](https://veyra-lang.github.io/veyra/d/islands/) starts with a declaration of 160 × 80 × 160 cells and a material palette. This chapter builds a smaller world and follows a single edit from the palette to a renderable face.
+[Skyloam](https://veyra-lang.github.io/veyra/games/skyloam/) starts with a declaration of 160 × 80 × 160 cells and a material palette. This chapter builds a smaller world and follows a single edit from the palette to a renderable face.
 
 ## Cut a tunnel
 
@@ -152,21 +152,21 @@ The triangles wind counterclockwise when seen from outside. Advance by two words
 
 ## A practical lookup table
 
-| Operation on `Land` | Use |
-| --- | --- |
-| `width`, `height`, `depth`, `side` | Read the world extents and chunk edge length |
-| `inside(x,y,z)`, `index(x,y,z)` | Check bounds and calculate a linear offset |
-| `get(x,y,z)`, `set(x,y,z,id)` | Read air outside the world. Change a valid cell and maintain dirty bits |
-| `fill`, `replace` | Edit a half-open box. Replace takes old and new material IDs |
-| `line`, `ball` | Carve, place ore or paint a brush stroke |
-| `count(id)`, `solid` | Count a material or read the maintained occupied-cell count |
-| `top(x,z)` | Highest occupied y or −1 |
-| `neighbors(x,y,z)` | Number of occupied face neighbours |
-| `overlaps(x0,y0,z0,x1,y1,z1)` | Test a box against occupied cells |
-| `noise(x,z,seed)` | Sample deterministic two-dimensional terrain noise |
-| `chunkId(x,y,z)`, `dirty`, `markAll()` | Find and invalidate mesh work |
-| `rebuild()` | Recompute occupancy and invalidate chunks after a bulk load |
-| `mesh(chunk)` | Return a quad count and populate `faces` |
+| Operation on `Land`                    | Use                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `width`, `height`, `depth`, `side`     | Read the world extents and chunk edge length                            |
+| `inside(x,y,z)`, `index(x,y,z)`        | Check bounds and calculate a linear offset                              |
+| `get(x,y,z)`, `set(x,y,z,id)`          | Read air outside the world. Change a valid cell and maintain dirty bits |
+| `fill`, `replace`                      | Edit a half-open box. Replace takes old and new material IDs            |
+| `line`, `ball`                         | Carve, place ore or paint a brush stroke                                |
+| `count(id)`, `solid`                   | Count a material or read the maintained occupied-cell count             |
+| `top(x,z)`                             | Highest occupied y or −1                                                |
+| `neighbors(x,y,z)`                     | Number of occupied face neighbours                                      |
+| `overlaps(x0,y0,z0,x1,y1,z1)`          | Test a box against occupied cells                                       |
+| `noise(x,z,seed)`                      | Sample deterministic two-dimensional terrain noise                      |
+| `chunkId(x,y,z)`, `dirty`, `markAll()` | Find and invalidate mesh work                                           |
+| `rebuild()`                            | Recompute occupancy and invalidate chunks after a bulk load             |
+| `mesh(chunk)`                          | Return a quad count and populate `faces`                                |
 
 ## Saving a world
 

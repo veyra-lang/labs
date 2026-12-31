@@ -1,6 +1,6 @@
 # Fizz Riot
 
-Play a match in [the warehouse](https://veyra-lang.github.io/veyra/arcade/?map=4&mode=7&play=1) or [the evening yard](https://veyra-lang.github.io/veyra/arcade/?map=5&mode=7&play=1). Reach the soda machine. Hold E to start it or stop the other team. Release the fire button while interacting. The yard has three red shipping containers outside the loading door. Inside, a stairway leads to the security desk. Crouch with C to explore the duct. On a touch screen use the movement control on the left and drag on the right to look around.
+Play a match in [the warehouse](https://veyra-lang.github.io/veyra/games/fizz-riot/?map=4&mode=7&play=1) or [the evening yard](https://veyra-lang.github.io/veyra/games/fizz-riot/?map=5&mode=7&play=1). Reach the soda machine. Hold E to start it or stop the other team. Release the fire button while interacting. The yard has three red shipping containers outside the loading door. Inside, a stairway leads to the security desk. Crouch with C to explore the duct. On a touch screen use the movement control on the left and drag on the right to look around.
 
 ## Change a rule once
 

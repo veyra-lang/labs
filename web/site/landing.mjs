@@ -54,8 +54,8 @@ export const independentApps = [
     genre: 'Balance and racing',
     pitch:
       'Roll through 50 islands, take a Night Shift, jump between moving piers and spend the coins you collect on 40 outfits and 40 sculpted wheels.',
-    url: 'https://veyra-lang.github.io/engine/wheel/',
-    launch: 'https://veyra-lang.github.io/engine/wheel/',
+    url: 'https://veyra-lang.github.io/veyra/games/mimo/',
+    launch: 'https://veyra-lang.github.io/veyra/games/mimo/',
     read: 'https://veyra-lang.github.io/engine/guide/wheel.html',
   },
   {

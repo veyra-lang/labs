@@ -4,13 +4,13 @@ This is a record of the 23 to 28 December 2026 runs on one Apple M3 Pro. A resul
 
 ## Try a claim
 
-| Question | How to check it |
-| --- | --- |
-| Can I use the language without a Wasm engine? | Build the [native example](native.md). Run the resulting executable from a clean shell. Inspect the emitted C with `--c`. |
-| Can I edit a world without rebuilding it all? | In [Skyloam](https://veyra-lang.github.io/veyra/d/islands/), build a bridge. In the [voxel chapter](voxels.md), inspect the dirty set after changing a cell on a chunk boundary. |
-| What happens when a prediction is wrong? | Open [The missing reply](https://veyra-lang.github.io/veyra/network/), send a gust and pause. Step until a server confirmation triggers a replay. |
-| Is the toolchain faster than Rust? | Filter [the measured tasks](https://veyra-lang.github.io/veyra/benchmarks/) by target and group. Both targets have wins and losses. |
-| Does the UI renderer replace React? | Compare [nine list operations](https://veyra-lang.github.io/veyra/benchmarks/dom.html). The independent renderer implements a smaller feature set, described in the [React guide](react.md). |
+| Question                                      | How to check it                                                                                                                                                                              |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Can I use the language without a Wasm engine? | Build the [native example](native.md). Run the resulting executable from a clean shell. Inspect the emitted C with `--c`.                                                                    |
+| Can I edit a world without rebuilding it all? | In [Skyloam](https://veyra-lang.github.io/veyra/games/skyloam/), build a bridge. In the [voxel chapter](voxels.md), inspect the dirty set after changing a cell on a chunk boundary.         |
+| What happens when a prediction is wrong?      | Open [The missing reply](https://veyra-lang.github.io/veyra/network/), send a gust and pause. Step until a server confirmation triggers a replay.                                            |
+| Is the toolchain faster than Rust?            | Filter [the measured tasks](https://veyra-lang.github.io/veyra/benchmarks/) by target and group. Both targets have wins and losses.                                                          |
+| Does the UI renderer replace React?           | Compare [nine list operations](https://veyra-lang.github.io/veyra/benchmarks/dom.html). The independent renderer implements a smaller feature set, described in the [React guide](react.md). |
 
 ## Compilation and execution
 

@@ -1,6 +1,6 @@
 # Can you still steer when the islands break apart?
 
-[Play the scene](https://veyra-lang.github.io/veyra/d/islands/?blast) · [Simulation](../../gallery/islands/sim.vey) · [Launch and drawing checks](../../tools/blast-memory.mjs) · [Frame measurements](../../tools/blast-frames.mjs)
+[Play the scene](https://veyra-lang.github.io/veyra/games/skyloam/?blast) · [Simulation](../../gallery/islands/sim.vey) · [Launch and drawing checks](../../tools/blast-memory.mjs) · [Frame measurements](../../tools/blast-frames.mjs)
 
 The world starts with 78,263 occupied cells on 27 islands. Empty cells also occupy space in its 160 × 80 × 160 grid. A successful replay must launch each block exactly once. Disabling part of the world to make a run faster would fail the check.
 

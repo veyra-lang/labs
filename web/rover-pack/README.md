@@ -1,6 +1,6 @@
 # Rally pack
 
-New rules, menus, light and sound for [Rover Rally](https://veyra-lang.github.io/veyra/rover/).
+New rules, menus, light and sound for [Rover Rally](https://veyra-lang.github.io/veyra/games/rover-rally/).
 The sources of the game are not in this repository, so the pack patches the
 published page. It does not change the Wasm simulation.
 
@@ -93,7 +93,7 @@ last one that holds it: the page after it already has the pack inside.
 | `blaze.mjs`, `fire.mjs`, `air.mjs`      | Turbines at work: the jet, smoke, sparks and the light on the road                                                               |
 | `exhaust.mjs`                           | Engines at work: shaking, hot pipes, gas and pops                                                                                |
 | `veil.mjs`                              | A rival between the chase camera and your rover dissolves into points                                                            |
-| `ride.mjs`                                 | The steady camera                                                                                                                |
+| `ride.mjs`                              | The steady camera                                                                                                                |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
 | `places.mjs`, `places/`                 | Every place in the game that changes, by name, one file per area                                                                 |
@@ -111,7 +111,7 @@ last one that holds it: the page after it already has the pack inside.
 | `radio.mjs`                             | Music and cues                                                                                                                   |
 | `director.mjs`                          | Opening flight, television and photo cameras                                                                                     |
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Display and menus                                                                                                                |
-| `ride.mjs`                                 | The steady camera                                                                                                                |
+| `ride.mjs`                              | The steady camera                                                                                                                |
 | `paint.mjs`, `paint/`                   | One texture per rover with all sides, the paint shop and the sticker maker. `paint/art.mjs` is the format, without browser code. |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
@@ -151,7 +151,7 @@ last one that holds it: the page after it already has the pack inside.
 | `director.mjs`                          | Opening flight, television and photo cameras                                                                                     |
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Race display and looks of the rover                                                                                              |
 | `survival.mjs`, `survival/`             | The survival rule: how a road closes, the rule, the barriers, the display. `survival/pick.mjs` writes its list of circuits       |
-| `ride.mjs`                                 | The steady camera                                                                                                                |
+| `ride.mjs`                              | The steady camera                                                                                                                |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
 | `places.mjs`, `places/`                 | Every place in the game that changes, by name, one file per area                                                                 |
@@ -170,7 +170,7 @@ last one that holds it: the page after it already has the pack inside.
 | `music.mjs`, `music/`                   | The songs and the band that follows the race, see below                                                                          |
 | `director.mjs`                          | Opening flight, television and photo cameras                                                                                     |
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Display and menus                                                                                                                |
-| `ride.mjs`                                 | The steady camera                                                                                                                |
+| `ride.mjs`                              | The steady camera                                                                                                                |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
 | `places.mjs`, `places/`                 | Every place in the game that changes, by name, one file per area                                                                 |

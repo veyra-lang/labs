@@ -1,6 +1,6 @@
 # Build a paper bridge
 
-[Paper Bridge](https://veyra-lang.github.io/veyra/d/bridge/) gives you a little mail train, a river and a limited supply of paper. Your job ends when the last wheel reaches the far bank. The five crossings use the same particle solver. The materials and failure limits are fictional.
+[Paper Bridge](https://veyra-lang.github.io/veyra/games/paper-bridge/) gives you a little mail train, a river and a limited supply of paper. Your job ends when the last wheel reaches the far bank. The five crossings use the same particle solver. The materials and failure limits are fictional.
 
 ## Find the first tear
 
@@ -14,17 +14,17 @@ A folded beam costs two sheets and resists both pushing and pulling. A one-sheet
 
 Square points are fixed. Round points move with the structure. Strips connect at shared endpoints. Two strips crossing in the drawing can move independently. Tap a strip to recover the paper. **Undo** restores the previous edit. **Hints** suggests one possible connection at a time. At Gull Sound the suggested design uses six ribbons, but five can be enough.
 
-| Input | Action |
-| --- | --- |
-| A through M | Pick a labelled point |
-| Arrow keys, Enter | Move through the points and select one |
-| 1 or 2 | Choose a fold or ribbon |
-| Z or Backspace | Undo the last edit |
-| Space | Launch, pause or resume the train |
-| B or T during a trial | Inspect the first bend or tear |
-| [ or ] | Move back or forward by one tick |
+| Input                 | Action                                     |
+| --------------------- | ------------------------------------------ |
+| A through M           | Pick a labelled point                      |
+| Arrow keys, Enter     | Move through the points and select one     |
+| 1 or 2                | Choose a fold or ribbon                    |
+| Z or Backspace        | Undo the last edit                         |
+| Space                 | Launch, pause or resume the train          |
+| B or T during a trial | Inspect the first bend or tear             |
+| [ or ]                | Move back or forward by one tick           |
 | R or N during a trial | Return to building or continue after a win |
-| P | Open the plan menu |
+| P                     | Open the plan menu                         |
 
 ## Save a construction
 
@@ -36,12 +36,12 @@ Square points are fixed. Round points move with the structure. Strips connect at
 veyra test paper-bridge-1.vey --both
 ```
 
-| Result | State |
-| --- | --- |
-| 0 | Building |
-| 1 | In the middle of a crossing |
-| 2 | Failed trial |
-| 3 | All wheels across |
+| Result | State                       |
+| ------ | --------------------------- |
+| 0      | Building                    |
+| 1      | In the middle of a crossing |
+| 2      | Failed trial                |
+| 3      | All wheels across           |
 
 ## Use the solver in another game
 
@@ -88,17 +88,17 @@ console.log(world.point(bob), world.link(rope))
 
 Positions use game units. Positive Y points up. Time is measured in seconds. By default the solver runs at 120 ticks per second with two substeps and eight constraint passes per substep. The default acceleration is −9.81 on Y and the drag coefficient is 0.08. Change them with `world.configure()`.
 
-| Operation | Effect |
-| --- | --- |
-| `force(id, x, y)` | Accumulate a force for all substeps of the next tick |
-| `impulse(id, x, y)` | Change velocity immediately according to mass |
-| `velocity(id, x, y)` | Set a moving point's velocity |
-| `move(id, x, y)` | Place a point, including a fixed anchor, and clear velocity and forces |
-| `joint(a, b, options)` | Return the index of a new bar, rope or strut |
-| `cut(id)` | Disable a joint explicitly |
-| `contacts()` | Get a copy of the contact reports for the latest tick |
-| `fractures()` | Get IDs of joints that broke during the latest tick |
-| `reset()` | Clear the world and restore the default clock and gravity |
+| Operation              | Effect                                                                 |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `force(id, x, y)`      | Accumulate a force for all substeps of the next tick                   |
+| `impulse(id, x, y)`    | Change velocity immediately according to mass                          |
+| `velocity(id, x, y)`   | Set a moving point's velocity                                          |
+| `move(id, x, y)`       | Place a point, including a fixed anchor, and clear velocity and forces |
+| `joint(a, b, options)` | Return the index of a new bar, rope or strut                           |
+| `cut(id)`              | Disable a joint explicitly                                             |
+| `contacts()`           | Get a copy of the contact reports for the latest tick                  |
+| `fractures()`          | Get IDs of joints that broke during the latest tick                    |
+| `reset()`              | Clear the world and restore the default clock and gravity              |
 
 A positive point radius enables a disc. A positive joint radius gives the segment rounded ends. A disc can touch another disc or a segment. Segments do not collide with each other. Each shape has a `layer` bit mask and an `accepts` mask. Both sides must accept the other's layer. The defaults are layer 1 and all 31 positive bits accepted. The default friction is 0.35 and restitution is zero.
 

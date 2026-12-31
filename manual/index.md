@@ -1,6 +1,6 @@
 # Start with a moving particle
 
-Veyra is an AI-native programming language for browser games and real-time applications. You can [race a pilot trained on your own flight](https://veyra-lang.github.io/veyra/#teach), [train an autopilot](https://veyra-lang.github.io/veyra/play/) or [build a voxel bridge](https://veyra-lang.github.io/veyra/d/islands/) before installing anything.
+Veyra is an AI-native programming language for browser games and real-time applications. You can [race a pilot trained on your own flight](https://veyra-lang.github.io/veyra/#teach), [train an autopilot](https://veyra-lang.github.io/veyra/games/skyline-rush/?campaign=0) or [build a voxel bridge](https://veyra-lang.github.io/veyra/games/skyloam/) before installing anything.
 
 A Veyra program describes the rules, storage and calculations. The host supplies the window, files and network connections. If you work with a coding agent, give it the [short reference](https://veyra-lang.github.io/veyra/primer.txt) and a test for the behaviour you want. The [assistant guide](assistants.md) explains how to check the code it returns.
 
@@ -66,23 +66,23 @@ Both runs print `2`. A call to `main` on the same live instance a second time re
 
 ## Choose a path
 
-| Goal | Start here | Try it |
-| --- | --- | --- |
-| Learn the language | [Expressions and functions](language.md) | [Small examples](https://veyra-lang.github.io/veyra/lab/) |
-| Embed a calculation | [WebAssembly](wasm.md) | [TypeScript](typescript.md) |
-| Build and replay a 2D game | [Play in Studio](game-editor.md) | [Build a desktop game](desktop.md) |
-| Ship a command-line tool | [Native code](native.md) | [Command reference](cli.md) |
-| Choose a game workflow | [Compare engines](https://veyra-lang.github.io/engine/compare/) | [Build a game for your platform](ports.md) |
-| Make a game | [Visual editor](studio.md) | [Time and state](games.md) |
-| Sculpt terrain | [Voxel grids](voxels.md) | [Rock surfaces](volume.md) |
-| Build a web project | [Dev server and production builds](builder.md) | [Hot updates](https://veyra-lang.github.io/veyra/builder/) |
-| Host a meeting | [Peer connections and RPC](relay.md) | [Join a room](https://veyra-lang.github.io/veyra/meet/) |
-| Check an assistant's change | [A first project](first-project.md) | [Visual traces](trace.md) |
-| Work with precise counts | [Exact integers](big.md) | [Number formats](numbers.md) |
-| Train a network | [Tensors](tensors.md) | [Learning from examples](learning.md) |
-| Update an interface | [React](react.md) | [Ten modules](tools.md) |
-| Investigate a failure | [Debugging](debugging.md) | [Editor and AI tools](assistants.md) |
-| Evaluate adoption | [Capabilities](capabilities.md) | [Performance](performance.md) and [security](security.md) |
+| Goal                        | Start here                                                      | Try it                                                     |
+| --------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------- |
+| Learn the language          | [Expressions and functions](language.md)                        | [Small examples](https://veyra-lang.github.io/veyra/lab/)  |
+| Embed a calculation         | [WebAssembly](wasm.md)                                          | [TypeScript](typescript.md)                                |
+| Build and replay a 2D game  | [Play in Studio](game-editor.md)                                | [Build a desktop game](desktop.md)                         |
+| Ship a command-line tool    | [Native code](native.md)                                        | [Command reference](cli.md)                                |
+| Choose a game workflow      | [Compare engines](https://veyra-lang.github.io/engine/compare/) | [Build a game for your platform](ports.md)                 |
+| Make a game                 | [Visual editor](studio.md)                                      | [Time and state](games.md)                                 |
+| Sculpt terrain              | [Voxel grids](voxels.md)                                        | [Rock surfaces](volume.md)                                 |
+| Build a web project         | [Dev server and production builds](builder.md)                  | [Hot updates](https://veyra-lang.github.io/veyra/builder/) |
+| Host a meeting              | [Peer connections and RPC](relay.md)                            | [Join a room](https://veyra-lang.github.io/veyra/meet/)    |
+| Check an assistant's change | [A first project](first-project.md)                             | [Visual traces](trace.md)                                  |
+| Work with precise counts    | [Exact integers](big.md)                                        | [Number formats](numbers.md)                               |
+| Train a network             | [Tensors](tensors.md)                                           | [Learning from examples](learning.md)                      |
+| Update an interface         | [React](react.md)                                               | [Ten modules](tools.md)                                    |
+| Investigate a failure       | [Debugging](debugging.md)                                       | [Editor and AI tools](assistants.md)                       |
+| Evaluate adoption           | [Capabilities](capabilities.md)                                 | [Performance](performance.md) and [security](security.md)  |
 
 ## Where it fits
 

@@ -139,7 +139,7 @@ The [SafeTensors](https://github.com/safetensors/safetensors) adapter writes F32
 
 ## What the pilot test covers
 
-[Skyline Rush](https://veyra-lang.github.io/veyra/play/) collects 20,832 demonstrations across twelve course seeds. Its controller has 97 learned parameters. After 49,152 updates, full and packed policies both passed 192 gates on eight held-out courses. The packed file occupies 244 bytes. A further 100 seeds from the same generator produced 2,400 successful passes in the recorded run.
+[Skyline Rush](https://veyra-lang.github.io/veyra/games/skyline-rush/?campaign=0) collects 20,832 demonstrations across twelve course seeds. Its controller has 97 learned parameters. After 49,152 updates, full and packed policies both passed 192 gates on eight held-out courses. The packed file occupies 244 bytes. A further 100 seeds from the same generator produced 2,400 successful passes in the recorded run.
 
 The [training report](https://github.com/veyra-lang/labs/blob/main/results/training.json) contains the loss history and evaluation counts. This experiment is imitation learning with a fixed teacher. It does not establish performance in an unrelated simulator.
 

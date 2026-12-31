@@ -1,6 +1,6 @@
 # Fizz Riot
 
-[Play](https://veyra-lang.github.io/veyra/arcade/) · [Warehouse](https://veyra-lang.github.io/veyra/arcade/?map=4&mode=7&play=1) · [Assault at dusk](https://veyra-lang.github.io/veyra/arcade/?map=5&mode=7&play=1)
+[Play](https://veyra-lang.github.io/veyra/games/fizz-riot/) · [Warehouse](https://veyra-lang.github.io/veyra/games/fizz-riot/?map=4&mode=7&play=1) · [Assault at dusk](https://veyra-lang.github.io/veyra/games/fizz-riot/?map=5&mode=7&play=1)
 
 Grab a soda blaster and race for the fountain. Play offline against bots, compete in two tabs or host a room on a local network. The browser needs WebGL 2 and WebAssembly. A single `docs/arcade/index.html` contains the game, its six maps, fonts, source file and licences.
 
@@ -27,15 +27,15 @@ The change starts in [modes.vey](modes.vey). [battle.vey](battle.vey) clears pro
 
 ## Controls
 
-| Action | Keyboard and mouse |
-| --- | --- |
-| Move, sprint, dash | W A S D, X, Shift |
-| Look | Mouse, drag or arrow keys |
-| Jump, crouch | Space, C or Ctrl |
-| Fire, aim | Left mouse or Z, right mouse |
-| Reload, switch blaster | R, 1–6 or scroll |
-| Throw a can, use the fountain | Q, hold E without firing |
-| Celebrate, toggle sound, score, pause | F, M, Tab, Esc or P |
+| Action                                | Keyboard and mouse           |
+| ------------------------------------- | ---------------------------- |
+| Move, sprint, dash                    | W A S D, X, Shift            |
+| Look                                  | Mouse, drag or arrow keys    |
+| Jump, crouch                          | Space, C or Ctrl             |
+| Fire, aim                             | Left mouse or Z, right mouse |
+| Reload, switch blaster                | R, 1–6 or scroll             |
+| Throw a can, use the fountain         | Q, hold E without firing     |
+| Celebrate, toggle sound, score, pause | F, M, Tab, Esc or P          |
 
 On touch screens, drag the left pad to move and swipe the right side to turn. Slide on the fire control to turn while firing. Walk towards a ladder to climb. Crouch to enter low vents. Settings include sensitivity, touch assist and reduced motion. Five of the ten characters start unlocked. Progress, best scores, eight challenges and preferences stay in your browser profile.
 
@@ -45,26 +45,26 @@ On touch screens, drag the left pad to move and swipe the right side to turn. Sl
 
 Share `?map=0&mode=6&play=1` to jump straight into a match. Omit `play` to open the lobby. Other options include `count` (2–12), `level` (0–2), `seconds` (60–480), `gun` (0–5), `quality` (0–2) and `touch=1`.
 
-| Map | Arena | Route |
-| ---: | --- | --- |
-| 0 | Cap Works | Bottling sheds, containers, pads and a bridge |
-| 1 | Lime Bay | A pier market and two upper routes |
-| 2 | Neon Noodles | Midnight stalls with rooftop exits |
-| 3 | Waffle Gulch | Layered cliffs and a timber bridge |
-| 4 | de_assault | Adapted warehouse geometry with new lighting and tiles |
-| 5 | Assault · Dusk | A separate freight terminal, loading dock and security office |
-| 6 | Shuffle | Pick one of the six layouts before each match |
+| Map | Arena          | Route                                                         |
+| --: | -------------- | ------------------------------------------------------------- |
+|   0 | Cap Works      | Bottling sheds, containers, pads and a bridge                 |
+|   1 | Lime Bay       | A pier market and two upper routes                            |
+|   2 | Neon Noodles   | Midnight stalls with rooftop exits                            |
+|   3 | Waffle Gulch   | Layered cliffs and a timber bridge                            |
+|   4 | de_assault     | Adapted warehouse geometry with new lighting and tiles        |
+|   5 | Assault · Dusk | A separate freight terminal, loading dock and security office |
+|   6 | Shuffle        | Pick one of the six layouts before each match                 |
 
-| Mode | How to win |
-| ---: | --- |
-| 0 | Score 26 team pops. |
-| 1 | Reach 13 individual pops. |
-| 2 | Capture three flags while your own flag is home. |
-| 3 | Control taps A, B and C. Contested taps stop scoring. |
-| 4 | Switch blaster after every pop. Complete two circuits. |
-| 5 | Survive five waves with a teammate or a bot. |
-| 6 | Carry a can through new milestones, deliver it for three more points and reach 12. Repeating a milestone earns nothing. |
-| 7 | Mint needs two seconds to start the fountain. Mango has 22 seconds to hold it for 2.5 seconds and shut it down. |
+| Mode | How to win                                                                                                              |
+| ---: | ----------------------------------------------------------------------------------------------------------------------- |
+|    0 | Score 26 team pops.                                                                                                     |
+|    1 | Reach 13 individual pops.                                                                                               |
+|    2 | Capture three flags while your own flag is home.                                                                        |
+|    3 | Control taps A, B and C. Contested taps stop scoring.                                                                   |
+|    4 | Switch blaster after every pop. Complete two circuits.                                                                  |
+|    5 | Survive five waves with a teammate or a bot.                                                                            |
+|    6 | Carry a can through new milestones, deliver it for three more points and reach 12. Repeating a milestone earns nothing. |
+|    7 | Mint needs two seconds to start the fountain. Mango has 22 seconds to hold it for 2.5 seconds and shut it down.         |
 
 **After dark** is a separate run for one player. It has no time limit and works on maps 0–3. Three neon signs stand in the street. Stand by one to fill it. Each lit sign multiplies the coins of a pop, burns for half a minute and heals whoever stands under it. A popped fizzler bursts and can pop the next one. A chomper eats signs behind a steel plate, a corker throws from afar, and a keg sends a wave you have to jump over. Pick one of three syrups between waves. `?rush=1` opens an endless night and `?daily=1` the four waves of the day, which are the same for everyone.
 
@@ -88,14 +88,14 @@ For a trusted local network, start the server with `--host=YOUR_LAN_IP --port=81
 
 [compile.mjs](compile.mjs) assembles the modules in dependency order. [build.mjs](build.mjs) runs the embedded tests and checks that the bundle resolves [Veyra Engine](../../packages/engine/render). The browser sends the renderer’s generated geometry, scene transforms and visibility data to WebGL 2. The [level importer](../goldsrc/README.md) explains the packed map, original materials and collision data.
 
-| Source | Responsibility |
-| --- | --- |
-| [state](state.vey), [terrain](terrain.vey), [maps](maps.vey) | Shared state, height intervals, ray queries and four procedural maps |
-| [move](move.vey), [battle](battle.vey), [pilot](pilot.vey) | Input, movement, damage, pathfinding and targeting |
-| [modes](modes.vey), [profile](profile.vey), [tests](tests.vey) | Objectives, progress, packets and regression tests |
-| [runtime](runtime.mjs), [room](room.mjs), [network](network.mjs), [server](server.mjs) | Hosts for local, tab and server play |
-| [view](view.mjs), [town](town.mjs), [cast](cast.mjs), [blocks](blocks.mjs) | Cameras, buildings, characters and mesh batches |
-| [app](app.mjs), [controls](controls.mjs), [hud](hud.mjs), [menu](menu.mjs), [audio](audio.mjs) | Browser input, game screens and sound effects |
+| Source                                                                                         | Responsibility                                                       |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| [state](state.vey), [terrain](terrain.vey), [maps](maps.vey)                                   | Shared state, height intervals, ray queries and four procedural maps |
+| [move](move.vey), [battle](battle.vey), [pilot](pilot.vey)                                     | Input, movement, damage, pathfinding and targeting                   |
+| [modes](modes.vey), [profile](profile.vey), [tests](tests.vey)                                 | Objectives, progress, packets and regression tests                   |
+| [runtime](runtime.mjs), [room](room.mjs), [network](network.mjs), [server](server.mjs)         | Hosts for local, tab and server play                                 |
+| [view](view.mjs), [town](town.mjs), [cast](cast.mjs), [blocks](blocks.mjs)                     | Cameras, buildings, characters and mesh batches                      |
+| [app](app.mjs), [controls](controls.mjs), [hud](hud.mjs), [menu](menu.mjs), [audio](audio.mjs) | Browser input, game screens and sound effects                        |
 
 ```sh
 node tools/arcade-replay.mjs run

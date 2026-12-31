@@ -1,6 +1,6 @@
 # From a warehouse to a playable arena
 
-[de_assault](https://veyra-lang.github.io/veyra/arcade/?map=4&mode=7&play=1) is an adaptation of supplied level geometry with new pixel art and lighting. [Assault · Dusk](https://veyra-lang.github.io/veyra/arcade/?map=5&mode=7&play=1) is a second layout built from the street and warehouse views in a supplied recording. The unseen alleys, objectives and routes in Dusk were designed for this game.
+[de_assault](https://veyra-lang.github.io/veyra/games/fizz-riot/?map=4&mode=7&play=1) is an adaptation of supplied level geometry with new pixel art and lighting. [Assault · Dusk](https://veyra-lang.github.io/veyra/games/fizz-riot/?map=5&mode=7&play=1) is a second layout built from the street and warehouse views in a supplied recording. The unseen alleys, objectives and routes in Dusk were designed for this game.
 
 The included de_assault level data has separate provenance. The supplier authorised distribution in the engine format. No claim is made to ownership or relicensing of the underlying third-party map. The original ZIP, BSP, texture libraries, promotional HTML and recording are absent from this repository. All tiles are drawn by [tiles.vey](tiles.vey).
 
