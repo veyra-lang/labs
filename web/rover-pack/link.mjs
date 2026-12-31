@@ -461,9 +461,14 @@ export function link({
         for (const [tick, word] of changes) s.set(tick, word)
         s.end = span
         if (j === r.me && !r.talk) {
-          // After a break the own inputs go on from what the server has.
+          // Rebase the wire on the last confirmed word. The page kept driving
+          // during reconnect: replay its unconfirmed ticks (at most REACH) or
+          // a released turn will last all the way to the next picture.
           r.sent = span
+          const pending = []
+          for (let t = span; t < field.ahead.tick; t++) pending.push(field.mine.at(t))
           field.mine.copy(s)
+          for (let k = 0; k < pending.length; k++) field.mine.set(span + k, pending[k])
         }
       }
       const tick = src.int()

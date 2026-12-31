@@ -25,8 +25,11 @@ import {
   writer,
 } from '../rover-pack/wire.mjs'
 
-export const WAIT = 0.5 * HZ // a late input still counts for its own tick
 export const QUIET = 1500 // ms without a word before a bot drives
+// A release can be behind a turn in the same stalled queue. Keep those ticks
+// open until takeover, within the two seconds the page can predict (play.mjs).
+// Inputs that do arrive are still shared immediately, even with one slow seat.
+export const WAIT = (QUIET * HZ) / 1000
 const EARLY = 1.5 * HZ // no honest page is further ahead than this
 const TAIL = 1.2 * HZ // the race runs on after the last player has finished
 const PATIENCE = 45 * HZ // for the others after the first player has finished
@@ -355,11 +358,18 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       if (home) return void (over = home.step())
       for (const i of humans) {
         const s = lines[i]
-        if (now - s.seen > QUIET && s.line.last !== BOT) {
+        const silent = now - s.seen > QUIET
+        if (silent && s.line.last !== BOT) {
           s.line.set(s.line.end, BOT)
           if (!sim.cars[i].finished) s.helped = true
         }
-        if (s.line.end < at - wait) s.line.end = at - wait
+        const end = silent ? at : at - wait
+        if (s.line.end < end) {
+          // A trickle of old packets can keep a seat alive beyond the deadline.
+          // Let go of the controls instead of committing an unconfirmed turn.
+          if (s.line.last !== BOT) s.line.set(s.line.end, REST)
+          s.line.end = end
+        }
       }
       drive(at)
       if (now < next && !home) return

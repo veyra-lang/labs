@@ -231,9 +231,13 @@ the file.
 
 ## How it works
 
-- The server drives every race itself, 120 ticks a second, and sends only
-  inputs. Pages send their inputs with the tick where they were pressed. Late
-  ones count from the moment of their arrival; a page cannot change the past.
+- The server drives every race at 120 ticks a second. In protocol 2 it forwards
+  each driver's inputs as they arrive. A slow connection can leave up to 1.5
+  seconds of that driver's inputs open. A page predicts up to two seconds past
+  its own last confirmation and at most three seconds past the slowest driver.
+  After a reconnect it resends unconfirmed inputs, including releases.
+  At the deadline the server lets go of missing controls. After 1.5 seconds of
+  silence a bot drives from the first open tick. Confirmed ticks never change.
 - A lap for the tables arrives as inputs. A separate thread drives them again:
   the time comes from there and never from the page. A challenge of the day is
   taken until 15 minutes after midnight UTC.
@@ -293,7 +297,8 @@ not a message of the game ends the connection.
   run in the file. A room with equal parts gives everybody the same.
 - Use a changed page that steers by itself or shows more in an online race. Times
   and places are still right, the driver is not.
-- Hold back inputs on purpose. It gains nothing: late inputs count late.
+- Hold back inputs on purpose. Only unconfirmed ticks from the last 1.5 seconds
+  can accept them. When a bot takes over, the time cannot enter the tables.
 - Make new players again and again to lose or to win against. Ratings between
   people move only in races with others, and an address gets 20 new players an hour.
 - Fill the server with connections from many addresses. Put a proxy with its own

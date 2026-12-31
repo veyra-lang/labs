@@ -13,7 +13,8 @@
 import { BOT, REST, HZ, coarse, stream, unpack } from './wire.mjs'
 
 const RING = 2048 // ticks for which the used inputs are remembered
-const REACH = 2 * HZ // the furthest that `ahead` may run from `sure`
+const REACH = 2 * HZ // ticks past the last confirmation of our own controls
+const REPLAY = 3 * HZ // at most one extra second of work when a peer falls behind
 const JUMP = 4 // metres: beyond this a rover is moved at once
 const POSE = ['x', 'y', 'z', 'yaw', 'pitch', 'roll']
 const RATE = ['vx', 'vy', 'vz', 'yawRate', 'pitchRate', 'rollRate']
@@ -205,9 +206,16 @@ export function play({
       wrong = Infinity
       keep()
     }
-    const goal = Math.min(Math.max(at, ahead.tick - 1, 0), sure.tick + REACH)
+    // A missing driver can hold back `sure` for 1.5 s plus the way back.
+    // As long as our own inputs are getting through, keep the controls live.
+    const confirmed = me < 0 ? sure.tick : known[me].end
+    const goal = Math.min(Math.max(at, ahead.tick - 1, 0), confirmed + REACH, sure.tick + REPLAY)
     const whole = Math.ceil(goal)
-    if (me >= 0) mine.set(Math.max(ahead.tick, mine.ticks[mine.ticks.length - 1]), coarse(word))
+    if (me >= 0) {
+      // On reconnect our confirmed line can be ahead of the snapshot, which
+      // waits for every driver. The first new input must reach the next packet.
+      mine.set(Math.max(ahead.tick, known[me].end, mine.ticks[mine.ticks.length - 1]), coarse(word))
+    }
     rest -= dt
     // Small errors may wait a little. That saves most of the work on a phone.
     late = wrong < Infinity ? late + dt : 0
