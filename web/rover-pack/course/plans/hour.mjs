@@ -291,7 +291,7 @@ hour[3] = {
   idea: 'Up the stairs, down the toboggan run.',
   hint: 'In the ice run let the walls steer. Every touch of the brake costs a metre.',
   path: [
-    [46, 38, 8],
+    [46, 38, 5],
     [44, -38, 9],
     [8, -42, 10],
     [-4, -20, 8],

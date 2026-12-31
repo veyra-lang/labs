@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import test from 'node:test'
 import { bake, COURIER, LONG, REACH, WIDE } from '../web/rover-pack/light/bake.mjs'
 import { stand, surface } from '../web/rover-pack/light/stand.mjs'
@@ -127,4 +128,26 @@ test('the mirror sees more than the camera', () => {
     (2 * Math.atan((1 / matrix.elements[5]) * 2 * Math.tan(Math.PI / 7.2)) * 180) / Math.PI
   assert.ok(fov > 60 && fov < 63, 'field ' + fov)
   assert.ok(Math.abs(matrix.elements[0] * 2 - matrix.elements[5]) < 1e-12)
+})
+
+test('every part of the light that a file calls is imported there', () => {
+  const root = new URL('../web/rover-pack/', import.meta.url)
+  const names = fs.readdirSync(new URL('light/', root)).map(name => 'light/' + name)
+  const text = Object.fromEntries(
+    ['light.mjs', 'post.mjs', ...names].map(name => [
+      name,
+      fs.readFileSync(new URL(name, root), 'utf8').replace(/`[^`]*`|\/\/.*|\/\*[^]*?\*\//g, ''),
+    ]),
+  )
+  const parts = names.flatMap(name =>
+    [...text[name].matchAll(/export (?:function|const) (\w+)/g)].map(m => m[1]),
+  )
+  for (const [name, code] of Object.entries(text))
+    for (const part of parts) {
+      if (!new RegExp(`(?<![.\\w])${part}\\(`).test(code)) continue
+      const known =
+        new RegExp(`import \\{[^}]*\\b${part}\\b[^}]*\\}`).test(code) ||
+        new RegExp(`(?:function|const|let) ${part}\\b|\\b${part}\\([^)]*\\) \\{`).test(code)
+      assert.ok(known, `${name} calls ${part}`)
+    }
 })

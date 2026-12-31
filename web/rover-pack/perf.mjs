@@ -1,12 +1,33 @@
 // Speed: frame time, draw calls, memory, loading.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
+import { coarse as shapes } from './coarse.mjs'
 import { pacer, FLOOR } from './pace.mjs'
 import { prepare } from './prepare.mjs'
+import { thin } from './thin.mjs'
 import { variants } from './variant.mjs'
 
 const KEY = 'rover-rally-speed-1'
 /** Screens that show a moving circuit. */
 const MOVING = new Set(['race', 'replay', 'award'])
+
+/**
+ * Still things are put together in square cells, one mesh for each kind. These
+ * kinds have few triangles in a cell, so their cells can be bigger (metres).
+ */
+const CELLS = [
+  {
+    groves: 60,
+    undergrowth: 40,
+    foliage: 45,
+    light: 45,
+    cable: 45,
+    glass: 45,
+    detail: 26,
+    scatter: 20,
+  },
+  { groves: 50, undergrowth: 26, foliage: 40, light: 40, cable: 40, glass: 40 },
+  { groves: 40, light: 40, cable: 40, glass: 40 },
+]
 
 /** Pictures of the road and the plants, for the lowest level or for the others. */
 export const roads = small => [
@@ -66,6 +87,33 @@ export function perf(host, pack) {
   // Set for the pages that have no access to the pack.
   host.view = view
 
+  // ---- rougher shapes for the shadow and the reflection ----
+  const rough = shapes(host.T)
+  const far = thin(host.T)
+  let canvas = null
+  let shaded = null
+  function shade(map) {
+    if (shaded === map) return
+    shaded = map
+    const draw = map.render
+    map.render = (lights, scene, camera) => {
+      // The reflection keeps the shadow of the picture before it.
+      if (!map.autoUpdate && !map.needsUpdate) return
+      rough.use('shade')
+      try {
+        draw.call(map, lights, scene, camera)
+      } finally {
+        rough.use(null)
+      }
+    }
+  }
+  const unmount = pack.unmount
+  pack.unmount = () => {
+    rough.clear()
+    far.clear()
+    unmount()
+  }
+
   pack.perf = {
     view,
     pacer: pace,
@@ -85,11 +133,21 @@ export function perf(host, pack) {
     wait,
     worked,
     variant: variants(),
-    prepare(renderer, scene, camera, quality) {
+    prepare(renderer, scene, camera, quality, models, players, me, low) {
       ahead.length = 0
       pack.parts?.ready(scene, quality)
-      prepare(host.T, renderer, scene, camera, direct(quality))
+      rough.clear()
+      rough.rovers(models, players, me, quality, low)
+      rough.others(scene)
+      canvas = renderer.domElement
+      far.take(scene, quality)
+      shade(renderer.shadowMap)
+      prepare(host.T, renderer, scene, camera, direct(quality), rough.shapes)
     },
+    rough,
+    cell: (kind, quality) => CELLS[quality]?.[kind],
+    /** What is far away takes fewer triangles in this picture. */
+    near: camera => canvas && far.step(camera, canvas.height),
     direct,
     warm,
     ear,

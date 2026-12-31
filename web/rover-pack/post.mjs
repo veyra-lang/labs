@@ -195,7 +195,7 @@ export function post(T, renderer, Depth) {
         pass(up, chain[k])
       }
       const u = final.uniforms
-      u.corners.value = half.length ? 0.85 : 0
+      u.corners.value = half.length ? 0.75 : 0
       u.corner.value = half[1]?.texture ?? null
       u.map.value = main.texture
       u.glow.value = chain[0].texture
