@@ -64,7 +64,7 @@ export function tails(T) {
             const c = Math.cos(car.yaw || 0)
             const s = Math.sin(car.yaw || 0)
             at.x = car.x - s * 0.44
-            at.y = car.y + 0.24
+            at.y = car.y + 0.42
             at.z = car.z + c * 0.44
           }
         }
