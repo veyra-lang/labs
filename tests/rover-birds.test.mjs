@@ -75,7 +75,7 @@ test('every kind of bird has a body of its own size, open and closed', () => {
       const shut = span(fold.array, 0)
       assert.ok(shut[1] - shut[0] < kind.long * 0.55, kind.name)
     }
-  assert.ok(SPECIES.sparrow.long < 0.2 && SPECIES.pigeon.long === 0.32)
+  assert.ok(SPECIES.sparrow.long < 0.2 && SPECIES.pigeon.long < 0.4)
   for (const name of ['swift', 'gull', 'buzzard'])
     assert.ok(farShape(engine, name).index.array.length / 3 < 110)
 })
@@ -130,6 +130,8 @@ test('birds stand on free ground, apart from each other, and some sit on the wal
       sitting.map(b => b.p.x),
     )
     assert.ok(flocks.length <= 4 && sitting.length >= flocks.length * 4, track.name)
+    // Behind the line there is room for the grid of 30 rovers.
+    for (const f of flocks) assert.ok(f.s >= 9 && f.s <= track.length - 26, track.name)
     for (const [k, b] of sitting.entries()) {
       walls += b.seat
       assert.ok([b.p.x, b.p.y, b.p.z, ...b.lay].every(Number.isFinite))
@@ -198,7 +200,7 @@ test('a flock leaves before a rover, comes back when nobody is near, and a film 
 
 test('no bird is hit: each one is in the air or beside the way when a rover arrives', () => {
   for (const kind of Object.values(SPECIES))
-    for (const speed of [2, 4, 6, 8, 10, 12]) {
+    for (const speed of [2, 4, 6, 8, 10, 12, 14, 16]) {
       const flock = one()
       const flight = new Array(16).fill(0)
       const update = watch([flock], flight, new Array(16).fill(0))

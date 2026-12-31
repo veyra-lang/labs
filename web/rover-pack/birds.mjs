@@ -12,6 +12,9 @@ const TAU = Math.PI * 2
 const mix = (a, b, t) => a + (b - a) * t
 /** At most so many flocks live on one circuit. */
 const FLOCKS = 4
+/** Metres from the camera: up to here birds have all their feathers, beyond FAR none are drawn. */
+const FINE = 20
+const FAR = 85
 
 // ---- shapes ----
 
@@ -271,43 +274,56 @@ export function birds(T, W, n, { dark = false, snow } = {}) {
     to.add(mesh)
     return mesh
   }
+  const drawn = []
+  let eye = null
   if (sitting.length) {
     const path = course(kind, FLOCKS)
-    const move = path + body(kind, joints(kind))
-    const g = plumage(T, kind, quality ? 1 : 0)
-    seat(list, g, sitting)
-    const mesh = many(
-      g,
-      lit(W, 'rally-bird-' + kind.name, move, 'bird', shared, {
-        paint: DOWN.replace('SHINE', kind.name === 'pigeon' ? '1.' : '.015').replace(
-          'KEEP',
-          kind.name === 'gull' || kind.name === 'magpie' ? '0.' : '1.',
-        ),
-        glow: RIM,
-      }),
-      sitting.length,
-      'Birds',
-      root,
-    )
-    mesh.receiveShadow = quality > 0
+    const anatomy = joints(kind)
+    const move = path + body(kind, anatomy)
+    const shade = path + body(kind, anatomy, true)
+    const looks = lit(W, 'rally-bird-' + kind.name, move, 'bird', shared, {
+      paint: DOWN.replace('SHINE', kind.name === 'pigeon' ? '1.' : '.015').replace(
+        'KEEP',
+        kind.name === 'gull' || kind.name === 'magpie' ? '0.' : '1.',
+      ),
+      glow: RIM,
+    })
     // The sun draws their real shadow, too. The game has the class for it here.
     const Depth = quality > 0 && n.materials?.branchDepth?.constructor
-    if (Depth) {
-      const depth = new Depth({ side: 2 })
+    const depth = Depth && new Depth({ side: 2 })
+    if (depth) {
       depth.customProgramCacheKey = () => 'rally-bird-shade-' + kind.name
       depth.onBeforeCompile = s => {
         Object.assign(s.uniforms, shared)
         s.vertexShader =
-          move +
+          shade +
           '\n' +
           s.vertexShader.replace(
             '#include <begin_vertex>',
             '#include <begin_vertex>\nvec3 bent=normal; transformed=bird(bent);',
           )
       }
-      mesh.customDepthMaterial = depth
-      mesh.castShadow = true
     }
+    // Each flock is drawn by itself: only the one beside the camera needs the fine shape.
+    const shapes = quality ? [plumage(T, kind, 1), plumage(T, kind, 0)] : [plumage(T, kind, 0)]
+    flocks.forEach((_, k) => {
+      const own_ = sitting.filter(b => b.flock === k)
+      drawn.push(
+        shapes.map((shape, q) => {
+          const g = new T.Geometry()
+          for (const name in shape.attributes) g.setAttribute(name, shape.attributes[name])
+          g.setIndex(shape.index)
+          seat(list, g, own_)
+          const mesh = many(g, looks, own_.length, q ? 'Birds afar' : 'Birds', root)
+          mesh.receiveShadow = quality > 0
+          if (depth) {
+            mesh.customDepthMaterial = depth
+            mesh.castShadow = true
+          }
+          return mesh
+        }),
+      )
+    })
 
     // Soft spots under them, and some feathers of each flock: one more mesh.
     const loose = new T.Group()
@@ -338,7 +354,7 @@ export function birds(T, W, n, { dark = false, snow } = {}) {
       2,
     )
     const sun = n.style?.sunDir ?? { x: 0, y: 1, z: 0 }
-    many(
+    const spots = many(
       c,
       lit(
         W,
@@ -358,6 +374,8 @@ export function birds(T, W, n, { dark = false, snow } = {}) {
       'Bird shadows and feathers',
       loose,
     )
+    // This one is always drawn, so it knows where the camera is.
+    spots.onBeforeRender = (_, __, camera) => (eye = camera.matrixWorld.elements)
     high(loose)
   }
 
@@ -403,8 +421,17 @@ export function birds(T, W, n, { dark = false, snow } = {}) {
     )
   }
 
+  const decide = watch(flocks, flight.value, heed.value)
   return {
     birds: sitting.length,
-    update: watch(flocks, flight.value, heed.value),
+    update(cars, time) {
+      decide(cars, time)
+      if (!eye) return
+      drawn.forEach((meshes, k) => {
+        const far = Math.hypot(eye[12] - flocks[k].x, eye[14] - flocks[k].z)
+        const best = far > FAR ? -1 : far > FINE ? meshes.length - 1 : 0
+        meshes.forEach((mesh, q) => (mesh.visible = q === best))
+      })
+    },
   }
 }

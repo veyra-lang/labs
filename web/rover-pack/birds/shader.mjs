@@ -197,8 +197,11 @@ Pose pose(){
 `
 }
 
-/** Bends one corner of the shape. `anatomy` are the joints of shape.mjs. */
-export const body = (kind, anatomy) => {
+/**
+ * Bends one corner of the shape. `anatomy` are the joints of shape.mjs. In the pass
+ * for the shadow the camera is the sun: there, birds far from every rover are left out.
+ */
+export const body = (kind, anatomy, shade = false) => {
   const l = kind.long
   const joint = list => vec(list.map(v => v * l))
   const { leg } = kind
@@ -213,8 +216,8 @@ void heel(inout vec3 p,float a){float c=cos(a),s=sin(a); p.xy=vec2(c*p.x+s*p.y,c
 void yawed(inout vec3 p,float a){float c=cos(a),s=sin(a); p.xz=vec2(c*p.x+s*p.z,c*p.z-s*p.x);}
 vec3 bird(inout vec3 n){
   vSkin=skin; float side=rig.w; vec3 p=position;
-  float away=distance(place.xz,cameraPosition.xz);
-  if(away>125.){vFar=1.; return vec3(0.,-900.,0.);}
+  float away=${shade ? 'distance(place.xz,heed[int(look.x)].xy)*2.' : 'distance(place.xz,cameraPosition.xz)'};
+  if(away>80.){vFar=1.; return vec3(0.,-900.,0.);}
   Pose o=pose(); vOpen=rig.x>.5&&rig.x<1.5?1.-o.fold:0.;
   bool hips=rig.x>2.5;
   if(rig.x<.5){
@@ -275,7 +278,7 @@ vec3 bird(inout vec3 n){
     }
   }
   yawed(p,o.yaw); yawed(n,o.yaw);
-  float small_=look.z*(1.-soft(90.,125.,away)); vFar=soft(9.,24.,away);
+  float small_=look.z*(1.-soft(60.,80.,away)); vFar=soft(9.,24.,away);
   return o.at+p*small_;
 }`
 }

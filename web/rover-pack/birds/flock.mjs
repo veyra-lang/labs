@@ -19,7 +19,10 @@ export function gather(n, kind, roll, snow = () => 0) {
   if (track.theme === 'tunnel') return { flocks, sitting }
   const busy = s =>
     n.covered(s) ||
-    around(s, 0, track.length) < 9 ||
+    // The start, with room behind the line for a grid of 30 rovers.
+    s < 9 ||
+    s > track.length - 26 ||
+    flocks.some(f => around(f.s, s, track.length) < 14) ||
     (track.features ?? []).some(f => around(f.s, s, track.length) < f.length / 2 + 3) ||
     // Jumps, steps, holes with water: only a road that splits is level.
     [...(track.shapes ?? []).filter(l => l.type !== 'split'), ...(track.pools ?? [])].some(
@@ -133,7 +136,8 @@ export function watch(flocks, flight, heed) {
 
       const down = !flock.gone || (flock.land && !flock.stop && time - flock.land > LANDING)
       if (down) {
-        if (speed > 0.8 && far < Math.min(10.5, 4 + 0.5 * speed)) {
+        // Late enough to be seen, but each bird needs 0.6 s to get above a fast rover.
+        if (speed > 0.8 && far < Math.min(16, Math.max(4 + 0.5 * speed, 0.95 * speed))) {
           flock.gone = Math.max(1e-3, time)
           flock.land = flock.stop = 0
           flight[at + 1] = who.x

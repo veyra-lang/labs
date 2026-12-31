@@ -1,6 +1,7 @@
 // The birds of the circuits: how each kind is built, painted and how it moves.
 //
-// All lengths are parts of the length of the bird from beak to tail. `paint` gives
+// All lengths are parts of the length of the bird from beak to tail, which is a little
+// more than in nature: one drives past them. `paint` gives
 // [colour, gloss] for a place on the bird; the shape asks it for every corner.
 
 const mix = (a, b, t) => a + (b - a) * t
@@ -20,20 +21,20 @@ export const blend = (a, b, t) => {
 
 const rock = {
   body({ z, low }) {
-    if (z > 0.315) return [blend(0x5b6b80, 0x6d7d90, low), 0.12]
+    if (z > 0.315) return [blend(0x686c71, 0x7a7e82, low), 0.12]
     if (z > 0.17) {
       const neck = ease(0.17, 0.225, z)
-      const plum = blend(0x8a93a3, 0x7e6f86, low)
+      const plum = blend(0x939598, 0x7e6f86, low)
       return [blend(plum, 0x50666a, neck * (1 - 0.35 * low)), neck]
     }
-    if (z < -0.09 && low < 0.45) return [blend(0x9aa6b2, 0xe3e7e9, ease(-0.09, -0.15, z)), 0]
-    return [blend(0x818d9b, 0x8b96a4, low), 0]
+    if (z < -0.09 && low < 0.45) return [blend(0xa4a6a8, 0xe7e7e5, ease(-0.09, -0.15, z)), 0]
+    return [blend(0x8b8d90, 0x95979a, low), 0]
   },
-  covert: ({ v, u }) => [v > 0.62 && v < 0.8 && u > 0.12 ? 0x2b2e35 : 0x98a4b0, 0],
-  primary: ({ i, t }) => [blend(0x8b95a0, 0x3c4149, ease(0.2, 0.75, t) * (1 - 0.35 * i)), 0],
-  secondary: ({ t, i }) => [t > 0.58 && t < 0.84 && i < 0.93 ? 0x2b2e35 : 0x929eaa, 0],
-  tail: ({ t }) => [t > 0.72 && t < 0.95 ? 0x2c3037 : 0x818d9b, 0],
-  under: 0xe3e8eb,
+  covert: ({ v, u }) => [v > 0.62 && v < 0.8 && u > 0.12 ? 0x302f2f : 0xa2a4a6, 0],
+  primary: ({ i, t }) => [blend(0x949597, 0x424242, ease(0.2, 0.75, t) * (1 - 0.35 * i)), 0],
+  secondary: ({ t, i }) => [t > 0.58 && t < 0.84 && i < 0.93 ? 0x302f2f : 0x9c9ea0, 0],
+  tail: ({ t }) => [t > 0.72 && t < 0.95 ? 0x313131 : 0x8b8d90, 0],
+  under: 0xe8e8e7,
 }
 
 const black = (tone, blue) => ({
@@ -46,7 +47,7 @@ const black = (tone, blue) => ({
 })
 
 const plain = {
-  long: 0.32,
+  long: 0.36,
   fat: 1.12,
   head: 1.06,
   neck: 0.88,
@@ -61,7 +62,7 @@ const plain = {
   walk: { reach: 0.24, stride: 0.13, pace: 2, hops: 0, bob: 1 },
   // Air: beats a second at the start and later, height of a beat, how much it sails, speed.
   fly: { first: 8.5, later: 5.6, high: 1.12, sail: 0.25, speed: 6.4, climb: 2.55 },
-  sheen: [0x2fae7c, 0xa050c8],
+  sheen: [0x3a9c78, 0x8c5ca0],
   size: 9,
   apart: 0.62,
 }
@@ -89,7 +90,7 @@ const crowLike = {
   apart: 0.85,
 }
 const small = {
-  long: 0.165,
+  long: 0.195,
   fat: 1.32,
   head: 1.42,
   neck: 0.7,
@@ -112,7 +113,7 @@ export const SPECIES = {
   }),
   // A collared dove, the colour of sand, for quarries and dry land.
   dove: kind('dove', {
-    long: 0.31,
+    long: 0.345,
     fat: 0.93,
     head: 0.94,
     eye: { iris: 0x8c2a22 },
@@ -122,10 +123,10 @@ export const SPECIES = {
     size: 8,
     paint: {
       body({ z, low }) {
-        if (z > 0.235 && z < 0.275 && low < 0.62) return [0x24211f, 0]
-        if (z > 0.17) return [blend(0xb09a8c, 0xbba39a, low), 0.12]
+        if (z > 0.235 && z < 0.275 && low < 0.8) return [0x24211f, 0]
+        if (z > 0.17) return [blend(0xa08a7c, 0xa58e84, low), 0.12]
         if (z < -0.1 && low < 0.5) return [0x94887c, 0]
-        return [blend(0x957f69, 0xb8a497, ease(0.3, 0.8, low)), 0]
+        return [blend(0x8d7762, 0xa4907f, ease(0.3, 0.8, low)), 0]
       },
       covert: ({ v }) => [blend(0x988069, 0x928d8a, v), 0],
       primary: ({ i }) => [blend(0x57493f, 0x8a7c70, i * 0.6), 0],
@@ -165,7 +166,7 @@ export const SPECIES = {
       under: 0xdfe3e5,
     },
   }),
-  crow: kind('crow', { ...crowLike, paint: black(0x1f1b17, 0x1b1916) }),
+  crow: kind('crow', { ...crowLike, paint: black(0x2b2826, 0x262526) }),
   // The grey crow of cold countries.
   hoodie: kind('hoodie', {
     ...crowLike,
@@ -225,7 +226,7 @@ export const SPECIES = {
   }),
   bullfinch: kind('bullfinch', {
     ...small,
-    long: 0.18,
+    long: 0.21,
     fat: 1.42,
     beak: { long: 0.05, deep: 0.042, hook: 0.35, tone: 0x1d1c1f, tip: 0x29282b },
     leg: { ...small.leg, tone: 0x5b4640 },

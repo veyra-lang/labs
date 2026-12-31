@@ -364,16 +364,20 @@ test('birds sit on the road, and nobody else lives on the island', () => {
   }
   birds(stage, { dice, Lambert: class {} }, lawn)
   const drawn = root.children[0].children
-  assert.deepEqual(drawn.map(m => m.name).sort(), ['Birds', 'Waiting rovers'])
+  const names = [...new Set(drawn.map(m => m.name))].sort()
+  assert.deepEqual(names, ['Birds', 'Birds afar', 'Waiting rovers'])
   // The shader adds the place itself, so the matrix must not move or scale anything.
-  const flock = drawn.find(m => m.name === 'Birds')
-  assert.equal(flock.places.length, flock.count)
-  for (const place of flock.places) assert.deepEqual(place, new Matrix().elements)
-  const at = flock.geometry.attributes.place.array
+  const flocks = drawn.filter(m => m.name !== 'Waiting rovers')
+  assert.equal(flocks.length % 2, 0, 'each flock has a fine and a simple shape')
   const road = Array.from({ length: Math.ceil(track.length * 4) }, (_, k) => track.sample(k / 4))
-  for (let k = 0; k < flock.count; k++) {
-    const far = p => Math.hypot(p.x - at[k * 4], p.z - at[k * 4 + 2]) - p.width
-    assert.ok(Math.min(...road.map(far)) < 0.1, `bird ${k} is on the road`)
+  for (const flock of flocks) {
+    assert.equal(flock.places.length, flock.count)
+    for (const place of flock.places) assert.deepEqual(place, new Matrix().elements)
+    const at = flock.geometry.attributes.place.array
+    for (let k = 0; k < flock.count; k++) {
+      const far = p => Math.hypot(p.x - at[k * 4], p.z - at[k * 4 + 2]) - p.width
+      assert.ok(Math.min(...road.map(far)) < 0.1, `bird ${k} is on the road`)
+    }
   }
 })
 
