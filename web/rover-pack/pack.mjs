@@ -113,7 +113,7 @@ export function create(host) {
       skill: 2,
       items: layout(track, { nuts: false }),
       rule,
-      specs: pack.outfit?.(base, [kit]),
+      specs: pack.builds?.(base, [kit]),
       weather: pack.weather?.trial?.(track, sky),
     })
     const line = []
@@ -151,7 +151,7 @@ export function create(host) {
   pack.wrap = (race, track, p, alive, skill, players, seed, laps) => {
     if (!p) return race
     race = pack.ruled?.(race, track, p, laps) ?? race
-    const specs = pack.outfit?.(race, players)
+    const specs = pack.builds?.(race, players)
     const goods = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
     const items = race.survival?.goods?.(goods) ?? goods
     const all = tuned(race, track, {

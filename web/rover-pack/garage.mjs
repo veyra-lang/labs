@@ -79,7 +79,7 @@ export function garage(host, pack) {
   }
 
   // ---- what everybody drives in a race ----
-  pack.outfit = (race, players) =>
+  pack.builds = (race, players) =>
     players
       ? outfit(
           race,

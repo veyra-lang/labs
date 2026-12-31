@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { TURBO, HZ, layout, tuned } from '../web/rover-pack/race.mjs'
 import {
@@ -324,4 +324,23 @@ test('looking back replaces a driving view only while the key is held', () => {
     [0, 5, 5, 0, 1].map(v => look.turned(v)),
     [false, true, false, true, false],
   )
+})
+
+test('no area of the pack throws away a function of another one', () => {
+  // Areas share one object. Whoever writes a name that another area has written
+  // must have read it before, to call it. Upgrades once did nothing in a race
+  // because the network used the name of the function that puts them on.
+  const dir = new URL('../web/rover-pack/', import.meta.url)
+  const makers = new Map()
+  for (const file of readdirSync(dir).filter(f => f.endsWith('.mjs') && f !== 'pack.mjs')) {
+    const text = readFileSync(new URL(file, dir), 'utf8')
+    const taken = [...text.matchAll(/const \{([^}]*)\} = pack\b/g)].flatMap(m => m[1].match(/\w+/g))
+    for (const [, name] of text.matchAll(/^ {2}pack\.(\w+) = /gm)) {
+      const reads =
+        new RegExp(`(= |\\()pack\\.${name}\\b(?! = )`).test(text) || taken.includes(name)
+      if (!reads) makers.set(name, [...new Set([...(makers.get(name) ?? []), file])])
+    }
+  }
+  const twice = [...makers].filter(([name, files]) => files.length > 1 && name !== 'belted')
+  assert.deepEqual(twice, [])
 })
