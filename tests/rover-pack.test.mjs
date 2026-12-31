@@ -2,7 +2,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { TURBO, HZ, layout, tuned } from '../web/rover-pack/race.mjs'
-import { GLOWS, HORNS, TRAILS, blank, levelOf, revive } from '../web/rover-pack/driver.mjs'
+import {
+  GLOWS,
+  HORNS,
+  PRIZE,
+  TRAILS,
+  blank,
+  coinPay,
+  levelOf,
+  revive,
+} from '../web/rover-pack/driver.mjs'
 import { decode, encode, line } from '../web/rover-pack/duel.mjs'
 import { places, skies } from '../web/rover-pack/places.mjs'
 import { ride } from '../web/rover-pack/ride.mjs'
@@ -138,6 +147,51 @@ test('turbo burns the charge, raises the speed and ends when the tank is empty',
   assert.equal(race.burning(0), false)
   assert.equal(race.tank(0), 0)
   assert.deepEqual(heard, ['launch', 'turbo'])
+})
+
+test('a row without a gap pays more, and every rover has coins of its own', () => {
+  const row = (d, up = 0) =>
+    Array.from({ length: 6 }, (_, k) => ({
+      kind: 'cell',
+      s: 20 + k * 1.35,
+      d: k === 5 ? d : 0.5,
+      up,
+      row: 0,
+      step: k,
+      size: 6,
+    }))
+  const go = (items, speeds = [8, 7.6], seconds = 8) => {
+    const race = tuned(road(speeds), track, { items, turbo: true, specs: [] })
+    const heard = []
+    race.hear(e => heard.push(e.kind))
+    drive(race, seconds, () => ({ steer: 0, throttle: 1, brake: 0 }))
+    return { race, heard, coins: heard.filter(k => k === 'cell').length }
+  }
+  const all = go(row(0.5), [8, 7.6], 4.4)
+  assert.equal(all.coins, 6)
+  assert.equal(all.heard.filter(k => k === 'perfect').length, 1)
+  // The second rover took them too.
+  assert.equal(all.race.takers(0), 0b11)
+  assert.equal(all.race.ready(0), false)
+  // One out of reach: no reward for the row.
+  const five = go(row(2))
+  assert.equal(five.coins, 5)
+  assert.ok(!five.heard.includes('perfect'))
+  // Coins in the air are for who jumps.
+  assert.equal(go(row(0.5, 1.2)).coins, 0)
+  // They lie there again on the next lap.
+  assert.equal(go(row(0.5), [8], 40).coins, 12)
+  // A row gives the same turbo however many coins it has.
+  const given = go(row(0.5), [8], 6).race.tank(0)
+  assert.ok(Math.abs(given - Math.min(1, TURBO.cell + TURBO.perfect)) < 1e-4, `${given}`)
+})
+
+test('coins and place together pay what the place alone paid before', () => {
+  const before = [70, 55, 45, 35, 30, 25]
+  for (const [k, prize] of PRIZE.entries())
+    assert.ok(Math.abs(prize + coinPay(60) - before[k]) <= 6)
+  assert.equal(coinPay(0), 0)
+  assert.equal(coinPay(9999), 20)
 })
 
 test('a snapshot repeats turbo, pickups and rules exactly', () => {

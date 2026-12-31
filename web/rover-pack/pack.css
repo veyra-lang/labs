@@ -215,16 +215,41 @@
   right: max(3vw, env(safe-area-inset-right));
   top: calc(var(--top-gap) + min(6.4vw, 12vh));
   display: flex;
+  align-items: center;
   gap: 0.35em;
   font-size: min(2vw, 3.5vh);
-  color: #fff5;
+}
+.nuts i {
+  line-height: 0;
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.55;
 }
 .nuts .had {
-  color: #ffc23a99;
+  filter: none;
+  opacity: 0.6;
 }
 .nuts .found {
-  color: #ffc23a;
-  filter: drop-shadow(0 0 0.35em #ffb12a);
+  filter: drop-shadow(0 0 0.35em #ff5a3c);
+  opacity: 1;
+}
+.nuts .purse {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  margin-right: 0.4em;
+  font-size: 1.3em;
+  color: #fff;
+}
+.nuts .purse i {
+  filter: none;
+  opacity: 1;
+}
+.nuts .purse b {
+  min-width: 1.2em;
+  font-variant-numeric: tabular-nums;
+}
+.icon.coin {
+  overflow: visible;
 }
 .call {
   position: absolute;

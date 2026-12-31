@@ -5,7 +5,7 @@ import { moves } from './moves.mjs'
 import { PALETTES, KIN, GRADES } from './skies.mjs'
 import { loan, today } from './calendar.mjs'
 import { FIRST_KIND } from './attack.mjs'
-import { KEY, revive, settle, TRAILS, GLOWS, HORNS, unlocked } from './driver.mjs'
+import { KEY, revive, settle, TRAILS, GLOWS, HORNS, PRIZE, coinPay, unlocked } from './driver.mjs'
 import { SAMPLE } from './duel.mjs'
 import { post } from './post.mjs'
 import { scenery } from './scenery.mjs'
@@ -196,9 +196,14 @@ export function create(host) {
     } else if (event.kind === 'cell') {
       music?.cue('cell', (react.run = now - (react.at ?? -9) < 1 ? (react.run || 0) + 1 : 0))
       react.at = now
+    } else if (event.kind === 'perfect') {
+      music?.cue('perfect')
+      display2?.call('Perfect row', 'gold', now, 1.1)
+      react.at = -9
+      if (car) fx?.shower(car)
     } else if (event.kind === 'nut') {
       music?.cue('nut')
-      display2?.call('Kefir', 'gold', now)
+      display2?.call('Big coin', 'gold', now, 1.3)
     } else if (event.kind === 'pass') {
       music?.cue('pass')
       if (event.place === 1) display2?.call('Into the lead', 'good', now)
@@ -264,6 +269,8 @@ export function create(host) {
     fx = scenery(host.T, host.W, {
       ...stage,
       items,
+      // Where the counter stands on the screen, for the coins that fly to it.
+      counter: () => pack.purse,
       me: stage.me,
       looks: {
         trail: TRAILS.find(x => x.id === profile.looks.trail),
@@ -315,10 +322,10 @@ export function create(host) {
       if (finish.party) fx?.confetti(cars[me].x, cars[me].y, cars[me].z)
     }
   }
-  /** Beside the results nothing lies between the camera and the rover: no goods, no broken things. */
+  /** Beside the results nothing lies between the camera and the rover: no coins, no broken things. */
   const tidyUp = scene => {
     const loose = scene.children.filter(o => o.userData.loose)
-    const all = [...(fx?.goods ?? []), ...loose].filter(o => o.visible)
+    const all = [...(fx?.coins ?? []), ...loose].filter(o => o.visible)
     for (const o of all) o.visible = false
     return all
   }
@@ -409,7 +416,8 @@ export function create(host) {
       comeback: race.laps > 1 && race.players.length > 3 && lastOnFinalLap(race),
     }
     if (mode === 'trial' || mode === 'daily') run.players = 0
-    else if (mode === 'bots') reward.credits = [70, 55, 45, 35, 30, 25][run.place - 1] ?? 20
+    else if (mode === 'bots')
+      reward.credits = (PRIZE[run.place - 1] ?? 15) + coinPay(run.count.cell)
     pack.finish?.(race, run, reward)
     race.run = run
     race.settled = settle(profile, run, pack.facts, today(host.now()))

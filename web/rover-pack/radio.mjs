@@ -1,4 +1,4 @@
-// The effects of the pack: bags, bells, horns, a switch, thunder. What they sound like
+// The effects of the pack: coins, bells, horns, a switch, thunder. What they sound like
 // is in sound/things.mjs, which event plays what in sound/cues.mjs. Songs are in music.mjs.
 import { play, warm } from './sound/cues.mjs'
 

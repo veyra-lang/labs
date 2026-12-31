@@ -300,10 +300,11 @@ function speeds(track, w, kit, feel, v = new Float64Array(w.count)) {
     for (const a of l.flights ?? [])
       for (let q = 0; q < 5; q += w.step)
         slowdown[Math.floor(around(l.s + a.q + q, track.length) / w.step) % w.count] = 0.8
-    if (l.item?.type === 'logs' || l.item?.type === 'steps' || l.item?.type === 'moguls')
+    const calm = { logs: 6.6, steps: 7.6, moguls: 7, rhythm: 7.5, pillar: 7.6 }[l.item?.type]
+    if (calm)
       for (let q = 0; q < l.length; q += w.step) {
         const r = Math.floor(around(l.s + q, track.length) / w.step) % w.count
-        v[r] = Math.min(v[r], l.item.type === 'moguls' ? 7 : 7.6)
+        v[r] = Math.min(v[r], calm)
       }
   }
   for (let k = 2 * w.count - 1; k >= 0; k--) {
@@ -521,6 +522,18 @@ export function pilots(track, race, options = {}) {
       break
     }
 
+    // Somebody stands in the lane: around them then, over the steps or the rough side.
+    let jam = false
+    for (let j = 0; j < n; j++) {
+      const gap = wrap(body.s[j] - s)
+      if (j === i || body.finished[j] || gap < 0.4 || gap > 4 || body.speed[j] > 0.7) continue
+      jam ||= Math.abs(body.d[j] - mine) < 0.9
+    }
+    if (jam && ![0, 1, 2, 3, 4].some(m => w.rows[row(m)].real.length)) {
+      hi = w.rows[r].w - ROOM
+      lo = -hi
+    }
+
     // Rovers in the way. On a plank nobody goes beside anybody, and who is not in line slows.
     const here = w.rows[r]
     const thin = hi - lo < 1.5 && w.room[r] < 1.5
@@ -529,6 +542,8 @@ export function pilots(track, race, options = {}) {
       const off = Math.max(lo - body.d[i], body.d[i] - hi) - (plank ? 0 : 0.08)
       if (off > -0.1) limit = Math.min(limit, 6.5 - 6 * clamp(off + 0.1, 0, 0.7))
     }
+    // A bridge that is wide enough for two still asks for care: wind and a late turn-in.
+    if (!brave && hi - lo < 2.2 && here.real.length) limit = Math.min(limit, 6.5)
     let push = 0
     for (let j = 0; j < n; j++) {
       if (j === i || body.finished[j]) continue
@@ -552,30 +567,39 @@ export function pilots(track, race, options = {}) {
       const way = Math.abs(beside) > 0.12 ? -Math.sign(beside) : right > left ? 1 : -1
       const room = way > 0 ? right : left
       if ((gap > 0.6 && room < 0.62) || (plank && gap > 0.2)) {
-        limit = Math.min(limit, Math.max(1, body.speed[j] + (gap - 1) * 1.4))
+        limit = Math.min(limit, Math.max(jam ? 0.2 : 1, body.speed[j] + (gap - 1) * 1.4))
         continue
       }
       push += way * (0.82 - Math.abs(beside)) * (gap > 0.6 ? 1 : 0.6)
     }
     d = clamp(d + (plank ? 0 : clamp(push, -0.9, 0.9)), lo, Math.max(lo, hi))
+    // The faster, the further from the walls: a wave or a jump takes the grip away.
+    const space = hi - lo > 4 ? 0.1 * clamp(speed - 6, 0, 6) : 0
+    d = clamp(d, lo + space, Math.max(lo, hi) - space)
 
     // Moving things: find the free side at the time of arrival, or arrive later.
     for (const l of waits) {
       const mid = l.wait ? l.wait.q : l.length / 2
       const gap = wrap(l.s + mid - s)
-      if (gap < 0.2 || gap > 16) continue
+      if (gap < 0.2 || gap > (l.least ? 16 + (speed * speed) / 7 : 16)) continue
       const half = w.rows[row(gap)].w - 0.34
       const soon = gap / Math.max(2.2, speed)
       if (l.least) {
         const must = l.least(time + soon)
-        const can = Math.min(kit.free[i], Math.sqrt(speed * speed + 2 * 3 * Math.max(0, gap - 1)))
-        if (must > can && gap > l.length / 2 + 0.4)
-          limit = Math.min(limit, Math.max(0, (gap - l.length / 2 - 0.8) * 1.1))
+        const can = Math.min(
+          kit.free[i],
+          Math.sqrt(speed * speed + 2 * 3 * Math.max(0, gap - l.length / 2)),
+        )
+        if (must > can && gap > l.length / 2 + 0.4) {
+          const left = Math.max(0, gap - l.length / 2 - 0.8)
+          limit = Math.min(limit, left * 1.1, Math.sqrt(5 * left))
+        }
         continue
       }
       if (gap < 1.1) continue
       const place = t => {
-        const shut = l.wait.at(t, half + 0.34)
+        // A little earlier and later as well: nobody arrives to the tenth of a second.
+        const shut = [t - 0.2, t, t + 0.2].flatMap(u => l.wait.at(u, half + 0.34))
         let best
         for (const v of [
           clamp(w.d[row(gap)], -half, half),
@@ -594,7 +618,11 @@ export function pilots(track, race, options = {}) {
         while (v === undefined && wait < soon + 6) v = place(time + (wait += 0.2))
         limit = Math.min(limit, gap > 1.6 ? Math.max(0.6, (gap - 0.9) / wait) : 0)
       }
-      if (v !== undefined && gap < 9) d = mix(v, d, clamp((gap - 5) / 4))
+      if (v === undefined) continue
+      d = mix(v, d, clamp((gap - 9) / 5))
+      // Too far to the side for this speed: slower.
+      const away = Math.abs(v - mine) - 0.3
+      if (away > 0) limit = Math.min(limit, Math.max(2.2, (gap - 0.8) / (0.25 + away / 2.4)))
     }
 
     // With a wall between here and there, keep to this side of it.
@@ -664,22 +692,33 @@ export function pilots(track, race, options = {}) {
     const soft = under > 2 && under < 7
     if (soft && Math.abs(aim) < 1.2) steer *= 0.25 + 0.45 * speed
     // Against a wall: back off, then try again. After three tries somebody helps.
-    const patience = soft ? 1.7 : Math.abs(aim) > 0.6 ? 1.3 : 0.6
+    // With the nose at a post there is nothing to wait for, and it takes a run-up to get by.
+    const post = w.rows[row(0.7)].real.some(([a, b]) => mine > a - 0.3 && mine < b + 0.3)
+    const patience = post ? 0.4 : soft ? 1.7 : Math.abs(aim) > 0.6 ? 1.3 : 0.6
     if (body.stuck[i] > patience && !memo(i, 0)) {
       const same = Math.abs(wrap(s - memo(i, 2))) < 3
       memo(i, 1, same ? memo(i, 1) + 1 : 1)
       memo(i, 2, s)
       // Every try backs off further, to have room for the turn.
       memo(i, 0, 55 + 45 * memo(i, 1))
-      if (memo(i, 1) > 3) {
+      if (memo(i, 1) > 2) {
         memo(i, 0, 0)
         memo(i, 1, 0)
         help(i)
       }
     }
+    // Who wants to go on and crawls for 2.5 seconds, knocked round or caught, gets help too.
+    const crawls = speed < 2 && limit > 2 && !body.tipped[i]
+    memo(i, 4, clamp(memo(i, 4) + (crawls ? 1 : -3), 0, 300))
+    if (memo(i, 4) >= 300) {
+      memo(i, 0, 0)
+      memo(i, 1, 0)
+      memo(i, 4, 0)
+      help(i)
+    }
     if (memo(i, 0)) {
       // Far enough, and the way looks free: go.
-      const clear = Math.abs(tilt) < 0.7 && Math.abs(wrap(s - memo(i, 2))) > 0.7
+      const clear = Math.abs(tilt) < 0.7 && Math.abs(wrap(s - memo(i, 2))) > (post ? 1.3 : 0.7)
       memo(i, 0, clear ? 0 : memo(i, 0) - 1)
       const back = Math.abs(tilt) > 1.05 ? Math.sign(tilt) : -steer
       return {

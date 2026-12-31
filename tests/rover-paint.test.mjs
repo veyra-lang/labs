@@ -61,7 +61,7 @@ test('every sticker has a number for the short text and a drawing', () => {
   }
   // Designs on the way hold numbers, so the list may only grow at its end.
   const first = createHash('sha256').update(NAMES.slice(0, 100).join()).digest('hex')
-  assert.equal(first.slice(0, 16), 'd8dbac2083158c5d')
+  assert.equal(first.slice(0, 16), '37169673d3a26a06')
 })
 
 test('a design survives the short text', () => {

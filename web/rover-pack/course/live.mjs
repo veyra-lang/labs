@@ -18,8 +18,8 @@ const DT = 1 / HZ
 const FALL = 84 // ticks in the water before a rover is put back
 // fallen since (ticks), element, number of falls, water at the wheels; of the driver: ticks
 // of backing off that are left, number of tries at one place, the place, ticks until it may
-// back off from a wall again
-const FIELDS = 8
+// back off from a wall again, ticks of crawling
+const FIELDS = 9
 const SOLIDS = 48
 const ROUND = 0.27 // a rover is two circles ...
 const HALF = 0.13 // ... this far before and behind its middle
@@ -83,8 +83,10 @@ export function live(race, track, options = {}) {
           falls,
           memo: (i, k, v) =>
             v === undefined ? state[i * FIELDS + 4 + k] : (state[i * FIELDS + 4 + k] = v),
-          help: i =>
-            race.aid ? race.aid(i) : place(i, body.s[i], guide(track, body.s[i], body.d[i])),
+          help(i) {
+            if (!race.aid) return place(i, body.s[i], guide(track, body.s[i], body.d[i]))
+            race.aid(i)
+          },
         })
   const rows = track.shapes.filter(l => l.moving)
   const shown = rows.map(() => '')
@@ -261,19 +263,28 @@ export function live(race, track, options = {}) {
   }
   const widthAt = s => track.nodes[Math.floor(s / track.step) % track.nodes.length].width
 
+  /** Whoever is put forward has passed the marks of the lap that lie between. */
+  function pass(i) {
+    if (!body.next) return
+    const lap = track.length * body.lap[i]
+    while (body.next[i] < 16 && body.progress[i] > lap + (track.length * body.next[i]) / 16)
+      body.next[i]++
+    // The finish line counts with the next metre that it drives.
+    const end = lap + track.length
+    if (body.next[i] === 16 && body.progress[i] > end) body.progress[i] = end - 0.01
+  }
+
   /** Put the rover i on the road at s, d: at rest and straight. */
   function place(i, s, d) {
     s = around(s, track.length)
     if (race.place) {
       const done = race.place(i, s, d)
-      // Whoever is put forward has passed the marks of the lap that lie between.
-      const lap = track.length * body.lap[i]
-      while (body.next[i] < 16 && body.progress[i] > lap + (track.length * body.next[i]) / 16)
-        body.next[i]++
+      pass(i)
       return done
     }
     const p = track.sample(s, d)
     body.progress[i] += wrap(s - body.s[i])
+    pass(i)
     body.s[i] = s
     body.d[i] = d
     body.x[i] = p.x

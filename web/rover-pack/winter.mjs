@@ -64,23 +64,24 @@ const POINTS = [
 const STEP = 0.215
 
 /**
- * Goods to pick up: mark, metres after it, metres right of the centre line and
- * how d changes from one bag to the next. A row has four bags. They pay for the
- * slower or braver line: the planks on the lake, the jump, the outside of a bend.
+ * Rows of coins: mark, metres after it, how many, metres right of the centre line and how
+ * d changes from one coin to the next. They pay for the slower or braver line: the planks
+ * on the lake, the jump, the outside of a bend, a slalom between the houses.
  */
-const BAGS = [
-  ['start', 11, -1.1, 0.25],
-  ['lake', 14, 1.6, -0.35],
-  ['lake', 50, 'planks', 0],
-  ['climb', 9, 0.9, -0.3],
-  ['run', 12.4, -1.15, 0],
-  ['wood', 8, -0.7, 0.35],
-  ['town', 31, 0.5, -0.25],
+const ROWS = [
+  ['start', 10, 7, -1.3, 0.3],
+  ['lake', 13, 7, 1.8, -0.35],
+  ['lake', 49, 8, 'planks', 0],
+  ['climb', 8, 7, 1.1, -0.3],
+  ['run', 6, 6, 'jump', 0],
+  ['wood', 7, 7, -1, 0.33],
+  ['town', 28, 7, 'weave', 0.75],
 ]
-/** Kefir: mark, metres after it, side, metres from the edge. */
-const KEFIR = [
+const GAP = 1.35
+/** The big coins: mark, metres after it, side, metres from the edge. The second hangs over the jump. */
+const BIG = [
   ['lake', 78, 1, 0.75],
-  ['top', 1.5, -1, 0.55],
+  ['run', 6 + 3 * 1.35, 0, 0],
   ['town', 18.5, 1, 0.42],
 ]
 
@@ -313,17 +314,35 @@ export function winter() {
   }
 
   const boosts = []
+  /** Where a rover flies that leaves the kicker at a good pace. */
+  function flight(s) {
+    const lip = jump.s + 0.1
+    const from = sample(lip, jump.d)
+    const x = s - lip
+    const at = sample(s, jump.d)
+    const y = from.y + 0.2 * x - 4.9 * (x / 8.6) ** 2
+    return { s, d: jump.d, up: x < 0 ? 0 : Math.max(0, y - at.y) }
+  }
   const goods = [
-    ...BAGS.flatMap(([mark, after, d, step]) =>
-      [0, 1, 2, 3].map(k => {
-        const s = around(marks[mark] + after + k * 1.35, length)
-        const lane = (planks.inner + planks.outer) / 2 - sample(s).width
-        return { kind: 'cell', s, d: d === 'planks' ? lane : d + step * k }
+    ...ROWS.flatMap(([mark, after, size, d, change], row) =>
+      Array.from({ length: size }, (_, step) => {
+        // In the arc over the jump the place in the middle is for a big one.
+        const hole = d === 'jump' && step > 2 ? GAP : 0
+        const s = around(marks[mark] + after + step * GAP + hole, length)
+        if (d === 'jump') return { kind: 'cell', ...flight(s), row, step, size }
+        const way =
+          d === 'planks'
+            ? (planks.inner + planks.outer) / 2 - sample(s).width
+            : d === 'weave'
+              ? change * Math.sin(step * 0.95)
+              : d + change * step
+        return { kind: 'cell', s, d: way, up: 0, row, step, size }
       }),
     ),
-    ...KEFIR.map(([mark, after, side, inset], index) => {
+    ...BIG.map(([mark, after, side, inset], index) => {
+      if (!side) return { kind: 'nut', index, ...flight(marks[mark] + after) }
       const s = around(marks[mark] + after, length)
-      return { kind: 'nut', index, s, d: side * (sample(s).width - inset) }
+      return { kind: 'nut', index, s, d: side * (sample(s).width - inset), up: 0 }
     }),
   ]
   const props = THINGS.map(([kind, mark, after, side, inset, turn, scale]) => {

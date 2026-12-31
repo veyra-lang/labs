@@ -62,16 +62,29 @@ const side = (
 /** The pennant of the rover on its mast. */
 const pennant = (x, y, s, fill, mast = INK) =>
   `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0h3.600l-8 56h-3.600z" fill="${mast}"/><path d="M4 2l34 7-6 9 3 9-34-3z" fill="${fill}"/></g>`
-/** A bottle of kefir, 60 high, its middle at x, y: milk white, a blue label, a green cap. */
-const BOTTLE = 'M-13-9C-13-17-6-19-6-26h12c0 7 7 9 7 17v35q0 4-4 4H-9q-4 0-4-4z'
-const kefir = (x, y, s, turn = 0) =>
-  `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${s})"><path d="${BOTTLE}" fill="${PAPER}" stroke="${INK}" stroke-width="3.400" stroke-linejoin="round"/><path d="M-11.500-4h23v23h-23z" fill="#1f63ff"/><path d="M-5-1h4.500l-3 17H-8zM3.500-1H8L5 16H.500z" fill="${PAPER}"/><path d="M-8-32h16v7.500H-8z" fill="#1fa565" stroke="${INK}" stroke-width="3.400" stroke-linejoin="round"/></g>`
+const SPARK = 'M3-11L-7 2H-1L-3.500 11 7-2.500H1z'
+const STAR =
+  'M0-11.500L3.200-4.200 11-3.600 5.100 1.600 6.900 9.300 0 5.200-6.900 9.300-5.100 1.600-11-3.600-3.200-4.200z'
+/** Gold and red gold: the face, the shade, the light, the art on it. */
+const YELLOW = ['#ffbe1a', '#c47a00', '#fff0a6', '#8f5200']
+const ROSE = ['#ff6a4d', '#a3203f', '#ffd0b0', '#7c0f35']
+/** A coin with its middle at x, y, 40 wide: the big one has a star instead of the bolt. */
+const coin = (x, y, s, big = false, turn = 0) => {
+  const [main, dark, light, ink] = big ? ROSE : YELLOW
+  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${s})"><circle cx="1.600" cy="1.800" r="20" fill="${dark}"/><circle r="20" fill="${main}"/><path d="M-14.200-14.200A20 20 0 0 1 14.200-14.200L11-11A15.500 15.500 0 0 0-11-11z" fill="${light}"/><circle r="15" fill="none" stroke="${ink}" stroke-width="1.800"/><path d="${big ? STAR : SPARK}" fill="${ink}"/></g>`
+}
 /** The fire of a turbine, blowing to the left. */
 const flame = (x, y, s) =>
   `<g transform="translate(${x} ${y}) scale(${s})"><path d="M14-9L-2-12 3-6-14-3-4 1-12 7 4 6 1 11 14 8z" fill="#ff4327"/><path d="M14-5L4-6 7-2-3 0 7 3 4 6 14 5z" fill="#ffe45c"/></g>`
-/** The same bottle in one colour, for the display and the menus. */
-export const bottleIcon =
-  '<svg class="icon" viewBox="-20 -34 40 66" aria-hidden="true"><path d="M-13-9C-13-17-6-19-6-26h12c0 7 7 9 7 17v35q0 4-4 4H-9q-4 0-4-4zM-9-33H9v5H-9z" fill="currentColor"/></svg>'
+/** The coin of the game: the counter, the money and the big ones of a circuit. */
+export const coinIcon = `<svg class="icon coin" viewBox="-21.500 -21.500 45 45" aria-hidden="true">${coin(0, 0, 1)}</svg>`
+export const bigCoinIcon = `<svg class="icon coin" viewBox="-21.500 -21.500 45 45" aria-hidden="true">${coin(0, 0, 1, true)}</svg>`
+
+/** Credits as the page shows them: the coin and a number. */
+export const money = n => {
+  const text = Math.round(n).toLocaleString('en-US')
+  return `<span class="money" role="text" aria-label="${text} credits">${coinIcon}${text}</span>`
+}
 
 // ---- medals: the wheel of the rover with its six bolts ----
 export const METAL = {
@@ -329,13 +342,13 @@ const ART = {
       `<path d="M96 38l5 13 13-7-6 13 14 4-14 4 3 14-11-9-9 11-1-14-15 2 12-8-9-11 14 2z" fill="#ffe600" stroke="${INK}" stroke-width="2.600" stroke-linejoin="round"/>`,
   ],
   first: ['sign', () => checker(24, 79, 11, 2, 10) + face(82, 52, 1.1)],
-  nut30: ['sign', () => kefir(50, 62, 1.18, -10) + text('30', 78, 81, 54)],
+  nut30: ['sign', () => coin(46, 62, 1.25, true, -10) + text('30', 78, 81, 54)],
   nut150: [
     'sign',
     () =>
-      kefir(42, 64, 0.98, -12) +
-      kefir(68, 57, 0.98) +
-      kefir(94, 64, 0.98, 12) +
+      coin(40, 58, 1.02, true, -12) +
+      coin(100, 58, 1.02, true, 12) +
+      coin(70, 50, 1.12, true) +
       box(66, 76, 74, 32, INK) +
       text('All', 78, 102, 32, PAPER),
   ],

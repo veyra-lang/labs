@@ -1,8 +1,8 @@
-// Things the pack adds to a circuit: goods to pick up, trails, lights,
+// Things the pack adds to a circuit: coins, trails, lights,
 // sparks, fireflies and the night sky. One object per race.
 import { DARK, lightning } from './skies.mjs'
 import { dice } from './race.mjs'
-import { goods } from './goods.mjs'
+import { coins } from './coins.mjs'
 
 const ADD = 2
 const TAU = Math.PI * 2
@@ -119,7 +119,7 @@ const POINTS = 46
 export function scenery(
   T,
   W,
-  { scene, camera, track, quality, players, me, looks, sky, items, sunDir, hemi, weather },
+  { scene, camera, track, quality, players, me, looks, sky, items, counter, sunDir, hemi, weather },
 ) {
   const root = new T.Group()
   root.name = 'Rally pack'
@@ -162,9 +162,9 @@ export function scenery(
   /** One geometry can carry different instance attributes only once. */
   const own = () => keep(new T.Plane(1, 1))
 
-  // ---- pickups ----
-  const shelf = items.length
-    ? goods(T, W, {
+  // ---- coins ----
+  const purse = items.length
+    ? coins(T, W, {
         root,
         items: items.map(item => ({
           ...item,
@@ -173,6 +173,8 @@ export function scenery(
         camera,
         dark,
         quality,
+        sun: sunDir,
+        counter,
         roll: dice(track.id + 505),
       })
     : null
@@ -382,14 +384,16 @@ export function scenery(
     /** The coloured light under your own rover: the shader of the road adds it. */
     glow,
     root,
-    goods: shelf?.meshes ?? [],
+    coins: purse?.meshes ?? [],
+    /** Coins rain out of a rover: a row without a gap. */
+    shower: car => purse?.shower(car),
     burst,
     confetti,
     update(cars, time, dt, state) {
       clock += dt
       seconds.value = time
       now.value = clock
-      shelf?.update(cars, time, dt, state.ready)
+      if (me >= 0) purse?.update(cars[me], dt, state.ready)
 
       for (let i = 0; i < n; i++) {
         const car = cars[i]
@@ -488,7 +492,7 @@ export function scenery(
     },
     dispose() {
       root.removeFromParent()
-      shelf?.dispose()
+      purse?.dispose()
       if (hemi) hemi.intensity = power0
       for (const x of trash) x.dispose?.()
     },

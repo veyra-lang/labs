@@ -71,7 +71,7 @@ test('the program that ships is the one in the source', () => {
   assert.ok(worklet.includes(`registerProcessor`))
   for (const [key, value] of Object.entries(MAP)) assert.match(worklet, RegExp(`${key}: ${value}`))
   assert.deepEqual(shipped.ORDER, things.ORDER)
-  for (const name of ['bag', 'stock', 'laser'])
+  for (const name of ['coin', 'stock', 'laser'])
     assert.deepEqual(shipped.thing(name).data, things.thing(name).data)
 })
 
@@ -406,7 +406,7 @@ test('short sounds are clean, short and end in silence', () => {
 })
 
 test('two versions of a sound differ', () => {
-  for (const name of ['bag', 'kefir', 'knock', 'crate']) {
+  for (const name of ['coins', 'knock', 'crate']) {
     const a = things.thing(name, 0).data
     const b = things.thing(name, 1).data
     let same = 0

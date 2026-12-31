@@ -5,14 +5,18 @@ const EVENTS = {
   // Only where the motors cannot run: else the turbine itself is heard.
   burner: [['burner', 0, 1]],
   launch: [['grip', 0, 1]],
-  cell: n =>
-    n
-      ? [
-          ['bag', 0, 0.8],
-          ['jar', 0.05, 1.2, Math.min(3, n - 1)],
-        ]
-      : [['bag', 0, 0.9]],
-  nut: [['kefir', 0, 1.1]],
+  // Each coin of a row rings one note higher.
+  cell: (n = 0) => [['coin', 0, 0.85, Math.min(7, n)]],
+  perfect: [
+    ['coin', 0.09, 0.8, 5],
+    ['coin', 0.17, 0.85, 6],
+    ['coin', 0.25, 0.9, 7],
+    ['coins', 0.3, 0.9],
+  ],
+  nut: [
+    ['gong', 0, 1.1],
+    ['coin', 0.02, 0.6, 7],
+  ],
   bank: (n = 1) => {
     const list = []
     for (let k = 0; k <= Math.min(5, n); k++) list.push(['flap', k * 0.052, 1.4 + 0.1 * k, k % 4])
@@ -64,7 +68,7 @@ const ROOM = {
   split: [0.7, 0.06],
   good: [0.7, 0.35],
   bad: [0.7, 0.2],
-  nut: [0.75, 0.3],
+  nut: [0.6, 0.6],
 }
 // The recorded sounds of the game that stay under some of them: [sample, later, loudness, speed, seconds].
 const RECORDED = {

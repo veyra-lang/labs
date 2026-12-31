@@ -704,10 +704,35 @@
   display: flex;
   gap: 0.35em;
   font-size: clamp(18px, 3vh, 34px);
-  color: #fff4;
+}
+.nuts-had i {
+  filter: grayscale(1) brightness(0.5);
+  opacity: 0.6;
 }
 .nuts-had .had {
-  color: var(--paper);
+  filter: none;
+  opacity: 1;
+}
+.money {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+}
+.money .icon,
+.loot .icon {
+  width: 1em;
+  height: 1em;
+}
+.loot {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+}
+.loot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: inherit;
 }
 .big-time {
   margin: 0.6vh 0 1.8vh;

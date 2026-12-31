@@ -18,8 +18,9 @@ export const TURBO = {
   drift: 0.34, // per second of a real slide
   air: 0.6, // per second with six wheels off the ground
   pass: 0.12, // for each rover overtaken
-  cell: 0.22, // for a bag of food
-  nut: 0.5, // for a bottle of kefir
+  cell: 0.135, // for all coins of a row together
+  perfect: 0.04, // on top of that for a row without a gap
+  nut: 0.15, // for a big coin
   launch: 0.3, // for throttle on the green light
   drain: 0.36, // per second while it burns
   arm: 0.14, // the smallest charge that starts a burn
@@ -30,9 +31,16 @@ export const TURBO = {
   lit: 14, // ticks the kick lasts
 }
 
-// Bags stand in arcs of four. Three bottles of kefir per circuit stand near the
-// edge. In the data a bag is a 'cell' and a kefir is a 'nut': the names are older.
-const BACK = { cell: 6 * HZ, nut: 14 * HZ }
+// Coins lie in rows, and three big ones per circuit where it takes courage. In the data
+// a coin is a 'cell' and a big one is a 'nut': the names are older. Every rover has coins
+// of its own: what one takes is still there for the others, and lies there again for
+// itself once it is BACK metres away.
+const BACK = 32
+// How near a rover must pass: metres to the side. Coins are pulled in.
+const REACH = { cell: 0.95, nut: 0.5 }
+const ALONG = 0.42 // and metres along the road
+const HIGH = 0.8 // a coin in the air is only for who jumps
+const ROW = 3 * HZ // the coins of a row belong together for so many ticks
 
 // The turbo of a rover that nobody described. The garage says what each rover
 // has: see upgrades.mjs. Without a turbine `on` is false and nothing burns.
@@ -65,11 +73,12 @@ export function dice(seed) {
   }
 }
 
-/** Bags in short arcs and three bottles of kefir per circuit. */
+/** Rows of coins and three big coins per circuit: see course/goods.mjs for the items. */
 export function layout(track, { cells = true, nuts = true } = {}) {
   // A circuit may say itself where they stand.
   if (track.goods) return track.goods.filter(i => (i.kind === 'nut' ? nuts : cells))
   const items = []
+  let rows = 0
   // Circuits of players have a new number after every change: their plan brings the seed.
   const roll = dice((track.plan?.seed ?? track.id) * 7919 + 17)
   const busy = [
@@ -89,13 +98,15 @@ export function layout(track, { cells = true, nuts = true } = {}) {
       const width = track.sample(s).width
       const side = roll() < 0.5 ? -1 : 1
       const bend = (roll() - 0.5) * 0.7
-      for (let k = 0; k < 4; k++) {
-        const at = (s + (k - 1.5) * 1.35 + track.length) % track.length
-        const d = side * width * 0.36 + bend * (k - 1.5) * 0.42
+      for (let k = 0; k < 6; k++) {
+        const at = (s + (k - 2.5) * 1.35 + track.length) % track.length
+        const d = side * width * 0.36 + bend * (k - 2.5) * 0.42
         const edge = track.sample(at).width - 0.42
-        items.push({ kind: 'cell', s: at, d: Math.max(-edge, Math.min(edge, d)) })
+        const lane = Math.max(-edge, Math.min(edge, d))
+        items.push({ kind: 'cell', s: at, d: lane, up: 0, row: rows, step: k, size: 6 })
       }
-      busy.push({ s, r: 4 })
+      rows++
+      busy.push({ s, r: 5.4 })
     }
   }
   if (nuts)
@@ -104,7 +115,7 @@ export function layout(track, { cells = true, nuts = true } = {}) {
       for (let q = 0; q < 14 && !free(s, 1); q++) s += 1.9
       s %= track.length
       const edge = track.sample(s).width - 0.36
-      items.push({ kind: 'nut', index: k, s, d: (roll() < 0.5 ? -1 : 1) * edge })
+      items.push({ kind: 'nut', index: k, s, d: (roll() < 0.5 ? -1 : 1) * edge, up: 0 })
     }
   return items
 }
@@ -139,13 +150,13 @@ export function tuned(race, track, options = {}) {
   const torque = Float32Array.from(kit.torque)
   const n = race.cars.length
   const total = track.length
-  // For each rover: 0 tank, 1 burning, 2 place on the last tick
-  const FIELD = 3
-  const taken = n * FIELD // when each thing on the road was taken
-  const found = taken + items.length // one bit for each kefir that the player took
+  // For each rover: 0 tank, 1 burning, 2 place on the last tick, 3 the row of its last
+  // coin, 4 the coins it has of that row, a bit for each, 5 the tick of the last one
+  const FIELD = 6
+  const taken = n * FIELD // for each thing on the road one bit for each rover that took it
+  const found = taken + items.length // one bit for each big coin that the player took
   const state = new Float32Array(found + 1)
   for (let i = 0; i < n; i++) state[i * FIELD + 2] = i + 1
-  for (let k = 0; k < items.length; k++) state[taken + k] = -1e6
   // Every turbine starts with half a tank.
   for (let i = 0; i < n; i++) if (specs[i]) state[i * FIELD] = engine[i].on ? engine[i].cap / 2 : 0
   // Things on the road, dents and lost parts: see wreck.mjs.
@@ -202,18 +213,41 @@ export function tuned(race, track, options = {}) {
     return tank > least && turn < 0.085
   }
 
+  // Coins in the air hang over a jump: their height in the world.
+  const level = items.map(o => (o.up > 0.3 ? track.sample(o.s, o.d).y + o.up : 0))
+  const away = Math.min(BACK, total * 0.4)
+
   function pickup(i, tick) {
     const s = body.s[i]
     const d = body.d[i]
+    const bit = 1 << i
     for (let k = 0; k < items.length; k++) {
       const item = items[k]
-      if (Math.abs(d - item.d) > 0.46 || Math.abs(wrap(s, item.s, total)) > 0.42) continue
-      if (tick - state[taken + k] < BACK[item.kind]) continue
-      state[taken + k] = tick
-      give(i, TURBO[item.kind])
-      if (i !== me) continue
-      if (item.kind === 'nut') state[found] |= 1 << item.index
-      say(item.kind, { index: item.index })
+      const far = Math.abs(wrap(s, item.s, total))
+      if (state[taken + k] & bit) {
+        if (far > away) state[taken + k] &= ~bit
+        continue
+      }
+      if (far > ALONG || Math.abs(d - item.d) > REACH[item.kind]) continue
+      if (item.up > 0.3 && Math.abs(body.y[i] - level[k]) > HIGH) continue
+      state[taken + k] |= bit
+      if (item.kind === 'nut') {
+        give(i, TURBO.nut)
+        if (i === me) state[found] |= 1 << item.index
+        if (i === me) say('nut', { index: item.index })
+        continue
+      }
+      give(i, TURBO.cell / item.size)
+      if (i === me) say('cell', { step: item.step, size: item.size })
+      const [row, had, last] = [field(i, 3), field(i, 4), field(i, 5)]
+      if (state[row] !== item.row + 1 || tick - state[last] > ROW) state[had] = 0
+      state[row] = item.row + 1
+      state[last] = tick
+      state[had] |= 1 << item.step
+      if (state[had] !== (1 << item.size) - 1) continue
+      state[had] = 0
+      give(i, TURBO.perfect)
+      if (i === me) say('perfect', { size: item.size })
     }
   }
 
@@ -394,8 +428,11 @@ export function tuned(race, track, options = {}) {
     sliding: slides,
     /** Put turbo into a tank: test drives, tutorials, benches. */
     fill: give,
-    ready: k => race.tick - state[taken + k] >= BACK[items[k].kind],
-    /** Which bottles of kefir the player took. */
+    /** Is thing k still there for the player? */
+    ready: k => !(state[taken + k] & (1 << me)),
+    /** Who took thing k: one bit for each rover. */
+    takers: k => state[taken + k],
+    /** Which big coins the player took. */
     found: () =>
       items.flatMap(i => (i.kind === 'nut' && state[found] & (1 << i.index) ? [i.index] : [])),
     /** Hear what happened to the player on the live race. */

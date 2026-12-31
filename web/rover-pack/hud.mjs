@@ -1,6 +1,6 @@
 // Race display: turbo, gaps and names over the rovers.
 // Writes to the page only when something changed.
-import { bottleIcon } from './decals.mjs'
+import { bigCoinIcon, coinIcon } from './decals.mjs'
 import { TURBO, HZ } from './race.mjs'
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
@@ -73,6 +73,8 @@ export function hooter(host, pack) {
   )
 }
 
+const LANDING = 0.5 // seconds a coin flies: see coins.mjs
+
 /** One short word in the middle: "Perfect start". */
 export function caller(node) {
   let until = -1
@@ -105,7 +107,7 @@ export function hud(host, race, pack) {
   wrap.innerHTML = `
   <div class="tags" aria-hidden="true">${race.players.map((p, i) => (i === me ? '' : `<span data-tag="${i}" style="--paint:${host.paint[p.loadout.skin]}">${esc(p.name)}</span>`)).join('')}</div>
   <div class="gaps"></div>
-  ${plan.items?.nuts ? `<div class="nuts">${[0, 1, 2].map(k => `<i data-nut="${k}">${bottleIcon}</i>`).join('')}</div>` : ''}
+  ${plan.items?.nuts ? `<div class="nuts"><span class="purse"><i>${coinIcon}</i><b>0</b></span>${[0, 1, 2].map(k => `<i data-nut="${k}">${bigCoinIcon}</i>`).join('')}</div>` : ''}
   ${plan.note ? `<div class="race-note">${esc(plan.note)}</div>` : ''}
   <div class="call" hidden></div>
   <div class="flash"></div>`
@@ -116,6 +118,47 @@ export function hud(host, race, pack) {
   const tags = [...wrap.querySelectorAll('[data-tag]')]
   const nuts = [...wrap.querySelectorAll('[data-nut]')]
   const word = caller($('.call'))
+  const purse = $('.purse')
+  const bounce = (node, much) =>
+    host.settings().reduced ||
+    node?.animate?.(
+      [
+        { transform: 'none' },
+        { transform: `scale(${1 + much}) translateY(-8%)`, offset: 0.35 },
+        { transform: 'none' },
+      ],
+      { duration: 240, easing: 'ease-out' },
+    )
+  // A coin counts when it lands here: half a second after the rover took it.
+  const due = []
+  let sent = 0
+  let landed = 0
+  let sized = ''
+  function pay(now) {
+    const n = actual.moves?.count.cell ?? 0
+    if (n < sent) sent = landed = due.length = 0
+    for (; sent < n; sent++) due.push(now + LANDING)
+    const before = landed
+    while (due.length && due[0] <= now) {
+      due.shift()
+      landed++
+    }
+    if (landed === before) return
+    purse.lastChild.textContent = landed
+    bounce(purse.firstChild, 0.4)
+  }
+  /** Where the counter stands, from -1 to 1: read once and after a change of the window. */
+  function find({ w, h }) {
+    if (sized === w + 'x' + h) return
+    sized = w + 'x' + h
+    const at = purse.firstChild.getBoundingClientRect()
+    if (at.width)
+      pack.purse = {
+        x: ((at.x + at.width / 2) / w) * 2 - 1,
+        y: 1 - ((at.y + at.height / 2) / h) * 2,
+      }
+    else sized = ''
+  }
   let before = ''
   let gapAt = -1
   // Reading the size on every frame would force a layout. perf.mjs keeps it up to date.
@@ -150,12 +193,19 @@ export function hud(host, race, pack) {
           if (before !== html) gaps.innerHTML = before = html
         }
         for (const [k, node] of nuts.entries())
-          node.className = had(k) ? 'had' : actual.found?.().includes(k) ? 'found' : ''
+          if (!node.classList.contains('found') && actual.found?.().includes(k)) {
+            node.className = 'found'
+            bounce(node, 0.9)
+          } else if (!node.className && had(k)) node.className = 'had'
       }
 
       // Names stand over the rovers ahead.
       const camera = host.stage().camera
       const { w, h } = host.view ?? pack.perf?.view ?? page
+      if (purse && countdown < 3) {
+        find({ w, h })
+        pay(now)
+      }
       for (const node of tags) {
         const other = race.race.cars[+node.dataset.tag]
         const d = Math.hypot(other.x - camera.position.x, other.z - camera.position.z)

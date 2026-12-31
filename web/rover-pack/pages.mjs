@@ -14,7 +14,7 @@ import {
   worth,
 } from './attack.mjs'
 import { CLOSING, RACES, ruleOf } from './calendar.mjs'
-import { bottleIcon, decal, medalArt } from './decals.mjs'
+import { bigCoinIcon, coinIcon, decal, medalArt, money } from './decals.mjs'
 import { DAILY_PAY, MEDAL_PAY, levelOf, nutsOf } from './driver.mjs'
 import { esc } from './hud.mjs'
 import { since } from './rooms.mjs'
@@ -33,7 +33,7 @@ export function pages(host, pack) {
   const main = (act, html, more = '') =>
     button(act, html + icon('arrow'), 'action', 'data-first ' + more)
   const top = (act, label) =>
-    `<header class="top">${button(act, icon('back') + label, 'return')}<div class="funds">${host.profile().credits.toLocaleString('en-US')} CR</div></header>`
+    `<header class="top">${button(act, icon('back') + label, 'return')}<div class="funds">${money(host.profile().credits)}</div></header>`
   const foot = (left, right) =>
     `<div class="footer"><div class="footer-group">${left}</div><div class="footer-group">${right}</div></div>`
   const paint = skin => `style="--paint:${host.paint[skin] ?? '#fffdf2'}"`
@@ -76,7 +76,7 @@ export function pages(host, pack) {
         ? '<i></i>'
         : m === next && best
           ? `<em>${signed(at[m] - best)}</em>`
-          : `<small>${pay[worth(m)] - had} CR</small>`
+          : `<small>${money(pay[worth(m)] - had)}</small>`
       return `<li class="${has ? 'has' : ''} ${m === next ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${extra}<span>${reference ? time(at[m]) : '—'}</span></li>`
     }).join('')}</ol>`
   }
@@ -86,7 +86,7 @@ export function pages(host, pack) {
       .map((m, k) => {
         const got = p.dailyMedal[day] || 0
         const has = got >= worth(m)
-        return `<li class="${has ? 'has' : ''} ${got === worth(m) - 1 ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${has ? '<i></i>' : `<small>${DAILY_PAY[worth(m)] - DAILY_PAY[got]} CR</small>`}<span>${nth(k + 1)}</span></li>`
+        return `<li class="${has ? 'has' : ''} ${got === worth(m) - 1 ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${has ? '<i></i>' : `<small>${money(DAILY_PAY[worth(m)] - DAILY_PAY[got])}</small>`}<span>${nth(k + 1)}</span></li>`
       })
       .join('')}</ol>`
   /** The last seven days of the challenge: a medal, a finish or an empty place. */
@@ -161,7 +161,7 @@ export function pages(host, pack) {
       const { level, rest, need } = levelOf(p.xp)
       const medalled = Object.keys(p.tops).length
       return `<header class="top"><button class="me" data-act="player" aria-label="Player: ${esc(host.profile().name)}, level ${level}, ${won()} of ${all().length} achievements"><b class="lvl">${level}</b><span><strong>${esc(host.profile().name)}</strong>${bar(rest / need)}</span><span class="count">${icon('star')}${won()} / ${all().length}</span></button>
-      <div class="funds">${host.profile().credits.toLocaleString('en-US')} CR</div></header>
+      <div class="funds">${money(host.profile().credits)}</div></header>
       <h1 class="wordmark">${host.wordmark}</h1>
       <nav class="doors">
         <button class="door acid" data-act="online" data-first><b>Online</b><small>${link === 'off' ? 'Bots, no connection' : people > 1 ? plural(people, 'player') + ' online' : 'Race up to 5 rivals'}</small>${icon('arrow')}</button>
@@ -286,7 +286,7 @@ export function pages(host, pack) {
           ${day ? `<p class="terms"><b>${ruleOf(course.rule).name}</b><b>${esc(course.rover)}</b></p>` : ''}
           ${advice(c)}<p class="facts">${fact}</p>
           <div class="course-map">${host.map(track)}</div>
-          ${day ? '' : `<p class="nuts-had" aria-label="Kefir: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${bottleIcon}</i>`).join('')}</p>`}</section>
+          ${day ? '' : `<p class="nuts-had" aria-label="Big coins: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${bigCoinIcon}</i>`).join('')}</p>`}</section>
         <section class="target"><h2 class="subhead">${course.field ? 'Your best win' : 'Your best'}</h2><strong class="big-time ${best ? '' : 'none'}">${best ? time(best) : course.field ? 'No win' : 'No lap'}</strong><div id="ladder">${course.field ? steps(day) : ladder(course.reference, best, day)}</div>${day ? days(day, streak) : ''}</section>
         <section class="table"><div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button role="tab" aria-selected="${id === tab}" class="tab ${id === tab ? 'on' : ''}" data-act="board:${id}">${name}</button>`).join('')}</div><div id="board" class="scroll"></div></section></div>
         ${foot(
@@ -350,10 +350,20 @@ export function pages(host, pack) {
         ${lost >= 0.5 ? advice(list[race.track.id]) : ''}
         ${next && t ? `<p class="next-medal">${medal(next)}<span>${MEDAL_NAMES[next]}</span><b>${time(at[next])}</b><em>${signed(at[next] - best)}</em></p>` : ''}
         <p id="rank" class="rank-line">${race.rank ?? ''}</p>
-        <div class="gains">${levelLine(settled)}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
-        ${entry?.pay && p.days.streak > 1 ? `<p class="rank-line">${p.days.streak} days in a row <b>+${entry.pay} CR</b></p>` : ''}
+        <div class="gains">${levelLine(settled)}${reward?.credits ? `<span class="prize">+${money(reward.credits)}</span>` : ''}</div>
+        ${entry?.pay && p.days.streak > 1 ? `<p class="rank-line">${p.days.streak} days in a row <b>+${money(entry.pay)}</b></p>` : ''}
         ${fresh(settled?.stickers)}</div>
         ${foot(button('leave', course.day ? 'Challenge' : 'Circuit') + button('replay', 'Replay') + (race.link ? button('share', 'Send lap') : '') + repair(), main('restart', icon('rematch') + 'Again', '').replace(icon('arrow'), host.settings().touch ? '' : '<kbd>R</kbd>'))}`
+    },
+
+    /** What the player picked up on the way: coins, rows without a gap, the big ones. */
+    loot({ count = {}, nuts = [] }) {
+      if (!count.cell && !nuts.length) return ''
+      const rows = count.perfect ? `<span>${plural(count.perfect, 'perfect row')}</span>` : ''
+      const big = [0, 1, 2].map(
+        k => `<i class="${nuts.includes(k) ? 'had' : ''}">${bigCoinIcon}</i>`,
+      )
+      return `<p class="loot"><span aria-label="Coins">${coinIcon}<b>${count.cell || 0}</b></span><span class="nuts-had" aria-label="Big coins: ${nuts.length} of 3">${big.join('')}</span>${rows}</p>`
     },
 
     /** The end of a race with others. */
@@ -374,10 +384,11 @@ export function pages(host, pack) {
           })
           .join('')}</ol>
         ${mine?.bestLap && race.laps > 1 ? `<p class="quiet">Best lap ${time(mine.bestLap)}</p>` : ''}
-        ${race.close ? `<p class="rank-line close-one">${esc(race.close.title)}${race.close.credits ? ` <b>+${race.close.credits} CR</b>` : ''}</p>` : ''}
+        ${race.close ? `<p class="rank-line close-one">${esc(race.close.title)}${race.close.credits ? ` <b>+${money(race.close.credits)}</b>` : ''}</p>` : ''}
         ${course ? `<p id="rank" class="rank-line">${race.rank ?? ''}</p>` : ''}
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
-        <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${reward.credits} CR</span>` : ''}</div>
+        ${run ? page.loot(run) : ''}
+        <div class="gains">${run ? levelLine(settled) : ''}${reward?.credits ? `<span class="prize">+${money(reward.credits)}</span>` : ''}</div>
         ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}
         ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', 'Next race'))}`
     },
@@ -393,7 +404,7 @@ export function pages(host, pack) {
         <section class="who"><label for="call-sign" class="subhead">Name</label><div><input id="call-sign" maxlength="16" autocomplete="nickname" spellcheck="false" value="${esc(host.profile().name)}">${me?.tag ? `<span class="tag">#${esc(me.tag)}</span>` : ''}</div>
           <div class="level-now"><b class="lvl">${level}</b><span>${bar(rest / need)}<small>${(need - rest).toLocaleString('en-US')} XP to level ${level + 1}</small></span></div>
           ${card?.rating ? `<p class="rank-line">${esc(card.division ?? 'Rating')} <b>${card.rating}</b></p>` : ''}
-          <dl class="stats">${stat('Races', s.races)}${stat('Wins', s.wins)}${stat('Distance', (s.metres / 1000).toFixed(1) + ' km')}${stat('Kefir', `${nutsOf(p)} / ${list.length * 3}`)}</dl>
+          <dl class="stats">${stat('Races', s.races)}${stat('Wins', s.wins)}${stat('Distance', (s.metres / 1000).toFixed(1) + ' km')}${stat('Big coins', `${nutsOf(p)} / ${list.length * 3}`)}</dl>
           <div class="tally">${tally()
             .map(([m, n]) => `<span title="${MEDAL_NAMES[m]}">${medal(m)}<b>${n}</b></span>`)
             .join(

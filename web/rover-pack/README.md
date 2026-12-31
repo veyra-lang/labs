@@ -34,7 +34,7 @@ last one that holds it: the page after it already has the pack inside.
   with every lap of the leader and the last rover of each lap is out, until one is left.
 - **Tables.** Fastest laps per circuit and per day, when the server has them. Else the
   pages show the own laps and say so.
-- **Turbo.** Slipstream, slides, jumps, overtakes, bags of food and kefir fill a tank.
+- **Turbo.** Slipstream, slides, jumps, overtakes and coins fill a tank.
   Shift, RB or the orange pedal burns it. Rivals use it too. Throttle on the
   green light gives a perfect start.
 - **Garage.** A rover starts without a turbo. Turbines, engines, tires, springs, wings
@@ -53,7 +53,7 @@ last one that holds it: the page after it already has the pack inside.
 - **Motors.** Every engine of the garage has its own sound, computed on the audio thread:
   cylinders in their firing order, pipes, muffler, intake, block. Revs follow the wheels,
   gears and jumps. The electric motor and the turbines are made the same way.
-- **Effects.** Bags, bottles, bells and horns are worked out from how such things ring.
+- **Effects.** Coins, a gong, bells and horns are worked out from how such things ring.
 - **Sound.** One song per island, made in the browser. It follows the race.
 - **Replay.** Television cameras and a photo mode.
 - **Ride.** The camera follows hills and ignores bumps.

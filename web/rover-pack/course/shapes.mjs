@@ -607,7 +607,14 @@ const shapes = {
           inside: () => true,
         },
       ],
-      least: t => (up(t) > 0.15 ? needed(e.hole * up(t), 0, most * up(t)) + 0.8 : 0),
+      least(t) {
+        const a = up(t)
+        // While it opens, the far leaf comes up in front of whoever flies.
+        if (a < 0.97 && up(t + 0.1) > a + 0.01) return 99
+        if (a < 0.15) return 0
+        // The speed at the foot of the leaf: some of it is lost on the climb.
+        return Math.hypot(needed(e.hole * a, 0, most * a) + 0.8, Math.sqrt(5.5 * leaf * most * a))
+      },
       clock: t => ({ leaf: up(t) }),
       marks: [{ kind: 'draw', q: 0, long: e.length }],
       flights: [{ q: leaf, slope: most, rise: leaf * most, d: 0, wide: 99 }],
