@@ -11,6 +11,8 @@ import { network } from './net.mjs'
 const SECRET = 'rover-rally-key'
 const WAITING = 'rover-rally-laps'
 const LOOK = 10 * 60e3
+// build.mjs puts the fingerprint of the simulation here: see web/rover-server/print.mjs.
+const PRINT = typeof ROVER_PRINT === 'string' ? ROVER_PRINT : ''
 
 /** A place in the browser that may be closed (private window, full disk). */
 function drawer(name) {
@@ -65,6 +67,7 @@ export function online(host, pack) {
   let paint = null
   const net = network({
     url: host.server,
+    print: PRINT,
     game: host.copies,
     arena: field,
     keys: { get: () => secret.get() ?? renew(), renew },
@@ -94,12 +97,17 @@ export function online(host, pack) {
   pack.net = net
   pack.client = options => net.client(options)
 
-  // The picture on the body is made slowly, so it is ready before it is needed.
-  const redraw = () =>
-    void Promise.resolve(pack.paint3d?.share?.())
-      .then(value => (paint = value ?? null))
-      .catch(() => (paint = null))
-  net.on(event => event.type === 'link' && net.state.link === 'on' && redraw())
+  /**
+   * What others see on the rover, made anew on the way into every room. Stickers of
+   * the game belong to the look like the livery does. Own pictures go along only
+   * when the player wants that. Returns the still picture for the first server.
+   */
+  pack.outfit = async (art, share) => {
+    const all = await Promise.resolve(pack.paint3d?.share?.()).catch(() => null)
+    paint = all && { code: all.code, pics: share ? all.pics : [] }
+    if (!share) return null
+    return net.state.server === 2 ? {} : await pack.paint3d.forRoom(art)
+  }
 
   if (host.offline()) return // opened as a file
   // First the game, then the network.

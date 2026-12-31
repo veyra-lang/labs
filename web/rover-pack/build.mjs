@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url'
 import { build, transform } from 'esbuild'
 import { SERVER } from './address.mjs'
 import { extras, places, skies } from './places.mjs'
+import { module } from '../rover-server/extract.mjs'
+import { fingerprint } from '../rover-server/print.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
@@ -32,6 +34,7 @@ if (!from || !fs.existsSync(path.join(from, 'rover/index.html'))) {
   process.exit(1)
 }
 
+const MARK = '@rover-print@'
 const host = `
 RP=RoverPack.create({${extras}
   T:{Mesh:lt,Instanced:an,Geometry:Vt,Attribute:vn,InstancedAttribute:Ys,Shader:Xt,Target:rn,Scene:Di,Camera:xn,Group:xi,Plane:yi,Sphere:ia,Color:Ie,Matrix:Ye,Quat:qt,Light:ha,V2:Xe,V3:F,V4:st},
@@ -58,12 +61,13 @@ async function main() {
     target: 'es2022',
     write: false,
     charset: 'utf8',
+    define: { ROVER_PRINT: JSON.stringify(MARK) },
   })
   // Every area hands parts of the game to the pack in one object. The same name
   // twice would quietly replace the part of another area.
   const { warnings } = await transform(host, { logLevel: 'silent' })
   if (warnings.length) throw Error('Parts of the game for the pack: ' + warnings[0].text)
-  const code = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script')
+  let code = bundle.outputFiles[0].text.replaceAll('</script', '<\\/script')
   const sheets = ['pack.css', ...fs.readdirSync(path.join(here, 'styles')).map(f => 'styles/' + f)]
   let css = ''
   for (const sheet of sheets)
@@ -100,6 +104,10 @@ async function main() {
     )
   }
   swap('style', '</style></head>', css + '</style></head>')
+  // The page and the server race together only with the same simulation.
+  const print = await fingerprint(await module(html))
+  if (count(code, MARK) !== 1) throw Error('The pack has no place for its fingerprint.')
+  code = code.replace(MARK, print)
   const open = '<script>(()=>{'
   const start = html.indexOf(open)
   if (start < 0) throw Error('The game changed: cannot find its script.')
@@ -116,7 +124,12 @@ async function main() {
   fs.rmSync(path.join(out, 'pack'), { recursive: true, force: true })
   fs.cpSync(path.join(here, 'files'), path.join(out, 'pack'), { recursive: true })
   console.log(
-    `rover-pack: ${places.length + skies.length + 1} places, ${(code.length / 1024).toFixed(0)} KB of code, ${(html.length / 1024).toFixed(0)} KB page -> ${out}`,
+    `rover-pack: ${places.length + skies.length + 1} places, ${(code.length / 1024).toFixed(0)} KB of code, ${(html.length / 1024).toFixed(0)} KB page, fingerprint ${print} -> ${out}`,
   )
+  const mate = path.join(here, '../rover-server/game/print.mjs')
+  if (fs.existsSync(mate) && !fs.readFileSync(mate, 'utf8').includes(print))
+    console.log(
+      'web/rover-server has another simulation. Run extract.mjs, and put page and server online together.',
+    )
 }
 await main()

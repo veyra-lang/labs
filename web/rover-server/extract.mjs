@@ -2,6 +2,7 @@
 // Take the simulation out of the game page.
 //
 //   node web/rover-server/extract.mjs --from=docs/rover
+//   node web/rover-server/extract.mjs --print     only the fingerprint, no page needed
 //
 // The server must drive exactly the race that the page drives, and the sources
 // of the game are not here. So its circuits, parts and the glue around
@@ -12,6 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { format } from 'prettier'
+import { fingerprint } from './print.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
@@ -91,6 +93,16 @@ async function main() {
     process.argv.find(a => a.startsWith('--' + name + '='))?.slice(name.length + 3)
   const from = flag('from')
   const out = path.resolve(flag('out') ?? path.join(here, 'game'))
+  const seal = async code => {
+    const print = await fingerprint(code)
+    fs.writeFileSync(
+      path.join(out, 'print.mjs'),
+      `// Written by extract.mjs: the fingerprint of the simulation, see ../print.mjs.\nexport const PRINT = '${print}'\n`,
+    )
+    console.log('Fingerprint ' + print)
+  }
+  if (process.argv.includes('--print'))
+    return await seal(fs.readFileSync(path.join(out, 'sim.mjs'), 'utf8'))
   if (!from || !fs.existsSync(path.join(from, 'index.html'))) {
     console.error('Pass --from=<folder with index.html and rally.wasm>.')
     process.exit(1)
@@ -100,6 +112,7 @@ async function main() {
   fs.writeFileSync(path.join(out, 'sim.mjs'), code)
   const wasm = fs.readFileSync(path.join(from, 'rally.wasm'))
   fs.writeFileSync(path.join(out, 'rally.wasm'), wasm)
+  await seal(code)
   const used = calls(code)
   if (used.length) console.log('The simulation calls the pack: ' + used.join(', '))
   console.log(

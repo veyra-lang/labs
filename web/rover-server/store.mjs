@@ -87,13 +87,21 @@ export function rate(field) {
   })
 }
 
-export function store(file, { now = Date.now, rules }) {
+// What came after the first version of the file. Each step runs once.
+const STEPS = [
+  // With which simulation a time was driven.
+  `ALTER TABLE runs ADD COLUMN print TEXT NOT NULL DEFAULT '';
+   ALTER TABLE best ADD COLUMN print TEXT NOT NULL DEFAULT '';`,
+]
+
+export function store(file, { now = Date.now, rules, print = '' }) {
   const db = new DatabaseSync(file)
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;')
   db.exec('PRAGMA busy_timeout=2000; PRAGMA cache_size=-32000; PRAGMA secure_delete=ON;')
   const { user_version: version } = db.prepare('PRAGMA user_version').get()
-  if (version > 1) throw Error('This file was written by a newer server.')
-  if (!version) db.exec('BEGIN;' + SCHEMA + 'PRAGMA user_version=1; COMMIT;')
+  if (version > STEPS.length + 1) throw Error('This file was written by a newer server.')
+  for (let v = version; v <= STEPS.length; v++)
+    db.exec(`BEGIN; ${v ? STEPS[v - 1] : SCHEMA} PRAGMA user_version=${v + 1}; COMMIT;`)
 
   const known = new Map()
   const sql = text => {
@@ -192,7 +200,7 @@ export function store(file, { now = Date.now, rules }) {
       if (old?.id === p.id) return byId(p.id)
       if (old) {
         for (const b of all('SELECT * FROM best WHERE player = ?', old.id))
-          put(b.track, b.kind, b.rules, b.span, p.id, b.time, b.made, b.run, b.rover)
+          put(b.track, b.kind, b.rules, b.span, p.id, b.time, b.made, b.run, b.rover, b.print)
         run('UPDATE runs SET player = ? WHERE player = ?', p.id, old.id)
         run('UPDATE circuits SET player = ? WHERE player = ?', p.id, old.id)
         for (const d of all('SELECT * FROM drives WHERE player = ?', old.id))
@@ -240,12 +248,12 @@ export function store(file, { now = Date.now, rules }) {
     if (track > 999) run('UPDATE circuits SET drives = drives + ? WHERE id = ?', count, track)
   }
   /** Keep a time if it is the best of this player here. Returns true when it is. */
-  const put = (track, kind, rule, span, player, time, made, id, rover = null) =>
+  const put = (track, kind, rule, span, player, time, made, id, rover = null, by = print) =>
     run(
-      `INSERT INTO best(track, kind, rules, span, player, time, made, run, rover)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO best(track, kind, rules, span, player, time, made, run, rover, print)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT DO UPDATE SET time = excluded.time, made = excluded.made, run = excluded.run,
-       rover = excluded.rover
+       rover = excluded.rover, print = excluded.print
        WHERE excluded.time < time`,
       track,
       kind,
@@ -256,6 +264,7 @@ export function store(file, { now = Date.now, rules }) {
       made,
       id,
       rover,
+      by,
     ).changes > 0
   // Inputs that no table needs any more.
   const sweep = () =>
@@ -321,8 +330,8 @@ export function store(file, { now = Date.now, rules }) {
       drove(player, real)
       const id = Number(
         run(
-          `INSERT INTO runs(player, track, laps, rule, rules, time, loadout, inputs, made, how)
-           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO runs(player, track, laps, rule, rules, time, loadout, inputs, made, how, print)
+           VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           player,
           real,
           laps,
@@ -333,6 +342,7 @@ export function store(file, { now = Date.now, rules }) {
           inputs,
           at,
           mode ? JSON.stringify({ mode, count, seed, skill, sky }) : null,
+          print,
         ).lastInsertRowid,
       )
       const spans = kind === 'daily' ? ['a'] : spansOf(at)
