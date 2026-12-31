@@ -155,7 +155,7 @@ test('barriers stand where the simulation has the edge', () => {
 })
 
 test('a barrier between the camera and the rover is left out', () => {
-  const track = circuit(0)
+  const track = road(0)
   const laps = 7
   const { poses, more } = rows(track, closing(track, laps - 1))
   const i = more[1].findIndex((v, k) => k % REST === 7 && v) >> 3
