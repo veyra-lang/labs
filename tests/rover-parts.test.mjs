@@ -204,6 +204,7 @@ const TOUCH = 75
 const ON = [
   [/ × carbon-lid$/, Infinity], // everything stands on it
   [/ × rails$/, 260],
+  [/^coils × lips$/, 130], // side by side on a narrow lid
   [/^cradle × |^(rails|carbon-lid) × lips$/, 700], // it carries them all, through the lips
   [/ × corner$/, 130],
   [/ × panel$/, 900],

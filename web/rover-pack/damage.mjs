@@ -779,7 +779,10 @@ export function dents(
   }
   /** The number plate is the end of the triangles of the lid. */
   function plate() {
-    if (pieces.plate) return pieces.plate
+    const old = pieces.plate
+    // Another build has another lid, and its plate elsewhere.
+    if (old && (away.has('plate') || old.of === lid.geometry)) return old
+    old?.mesh.geometry.dispose()
     const from = lid?.geometry.userData.badgeStart
     if (from === undefined) return null
     const g = lid.geometry
@@ -788,7 +791,7 @@ export function dents(
     mesh.geometry.boundingSphere = null
     mesh.name = 'Loose plate'
     mesh.castShadow = mesh.receiveShadow = true
-    return (pieces.plate = { mesh, home: null })
+    return (pieces.plate = { mesh, home: null, of: lid.geometry })
   }
   function pennant() {
     if (!mast) return null
@@ -807,9 +810,9 @@ export function dents(
     for (const p of model.kit?.parts ?? []) if (take.test(p.name)) model.kit.hide(p.name, off)
   }
   function piece(name) {
+    if (name === 'plate') return plate()
     if (pieces[name]) return pieces[name]
     if (name === 'pennant') return pennant()
-    if (name === 'plate') return plate()
     const own = SPARES.find(s => s.name === name)
     return own ? spare(own) : split(name)
   }

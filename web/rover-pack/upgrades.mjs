@@ -728,6 +728,8 @@ for (const l of LINES) {
     step.level = k + 1
     step.gain = steps[k]
     step.price = l.id === 'turbine' && !k ? FIRST : price(fair[k], RATE[k])
+    // Two steps at the lowest price: the second still costs a little more.
+    if (k) step.price = Math.max(step.price, l.steps[k - 1].price + 5)
   })
 }
 
