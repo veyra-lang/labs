@@ -300,7 +300,7 @@ function speeds(track, w, kit, feel, v = new Float64Array(w.count)) {
     for (const a of l.flights ?? [])
       for (let q = 0; q < 5; q += w.step)
         slowdown[Math.floor(around(l.s + a.q + q, track.length) / w.step) % w.count] = 0.8
-    const calm = { logs: 7.6, steps: 7.6, moguls: 7, rhythm: 7.5, pillar: 7.6 }[l.item?.type]
+    const calm = { logs: 6.6, steps: 7.6, moguls: 7, rhythm: 7.5, pillar: 7.6 }[l.item?.type]
     if (calm)
       for (let q = 0; q < l.length; q += w.step) {
         const r = Math.floor(around(l.s + q, track.length) / w.step) % w.count
@@ -581,14 +581,19 @@ export function pilots(track, race, options = {}) {
     for (const l of waits) {
       const mid = l.wait ? l.wait.q : l.length / 2
       const gap = wrap(l.s + mid - s)
-      if (gap < 0.2 || gap > 16) continue
+      if (gap < 0.2 || gap > (l.least ? 16 + (speed * speed) / 7 : 16)) continue
       const half = w.rows[row(gap)].w - 0.34
       const soon = gap / Math.max(2.2, speed)
       if (l.least) {
         const must = l.least(time + soon)
-        const can = Math.min(kit.free[i], Math.sqrt(speed * speed + 2 * 3 * Math.max(0, gap - 1)))
-        if (must > can && gap > l.length / 2 + 0.4)
-          limit = Math.min(limit, Math.max(0, (gap - l.length / 2 - 0.8) * 1.1))
+        const can = Math.min(
+          kit.free[i],
+          Math.sqrt(speed * speed + 2 * 3 * Math.max(0, gap - l.length / 2)),
+        )
+        if (must > can && gap > l.length / 2 + 0.4) {
+          const left = Math.max(0, gap - l.length / 2 - 0.8)
+          limit = Math.min(limit, left * 1.1, Math.sqrt(5 * left))
+        }
         continue
       }
       if (gap < 1.1) continue
