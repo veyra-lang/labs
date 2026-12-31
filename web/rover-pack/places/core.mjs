@@ -88,6 +88,31 @@ export const places = [
     'else if(Mt==="replay")Vh(e);else if(!ye){',
     'else if(Mt==="replay")Vh(e);else if(ye)RP.idle(ye,e);else{',
   ],
+  [
+    'the line: the replay can go on',
+    'let S=Math.min($f,c.tick+Zf*85);',
+    'let EN=c.tick,S=Math.min($f,c.tick+Zf*85);',
+  ],
+  [
+    'the line: from where it goes on',
+    'let V={tick:w,photoStart:',
+    'let V={tick:w,shown:EN,photoStart:',
+  ],
+  [
+    'the line: beyond the last tick',
+    'seek(k){let G=rt(k,0,w),B=Math.floor(G),q=Math.floor(B/Rh)*Rh;',
+    'seek(k,on){let G=rt(k,0,on?1e7:w),B=Math.floor(G),q=Math.floor(Math.min(B,w)/Rh)*Rh;',
+  ],
+  [
+    'the line: television shows the rover',
+    'c=Zt.frame(a,t.me,t.cam,t.race.tick/120,e)',
+    'c=Zt.frame(a,t.me,RP.lens(t),t.race.tick/120,e)',
+  ],
+  [
+    'the line: the first picture of the results',
+    'Zt.frame(ye.race.cars,ye.me,4,ye.race.tick/120,0,!0))}function Sd',
+    'RP.still(ye))}function Sd',
+  ],
   ['replay cameras', 'ye&&(ye.cam=(ye.cam+1)%3)', 'ye&&(ye.cam=RP.nextCam(ye.cam,Mt))'],
   ['the first replay camera', 'e.cam=e.photo?3:0,', 'e.cam=e.photo?3:5,'],
   ['photo button', 'Ci("replay",n1(e,e.photo))', 'Ci("replay",RP.reel(n1(e,e.photo)))'],

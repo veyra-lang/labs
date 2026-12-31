@@ -6,6 +6,7 @@ import { KINDS, SHAPES } from './props.mjs'
 import { spin, times } from './yard.mjs'
 
 const TAU = Math.PI * 2
+const smooth = t => ((t = Math.max(0, Math.min(1, t))), t * t * (3 - 2 * t))
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const mix = (a, b, t) => a + (b - a) * t
 
@@ -654,6 +655,78 @@ function gift(m, h) {
   m.box([0.011, 0.01, 0.012], CLOTH, gold, { ...satin, at: [0, h[1] + 0.01, 0] })
 }
 
+/**
+ * A heap that the wind and a shovel made: steep above, and running out flat, so that it
+ * grows out of the ground. The rim lies under the ground, also where that is not level.
+ */
+function drift(m, { wide, high, seed, rough = 1 }) {
+  const look = [0.75, 0]
+  const roll = dice(seed)
+  const waves = Array.from({ length: 5 }, (_, k) => [k + 2, roll() * TAU, 0.075 / (1 + k * 0.45)])
+  const bumps = Array.from({ length: 7 }, () => {
+    const a = roll() * TAU
+    const r = (0.1 + roll() * 0.36) * wide
+    return [Math.sin(a) * r, Math.cos(a) * r, 0.08 + roll() * 0.1, roll() - 0.3]
+  })
+  const reach = a => wide * waves.reduce((s, [n, w, h]) => s + h * Math.sin(a * n + w), 1.12)
+  const height = (x, z) => {
+    const t = Math.hypot(x, z) / reach(Math.atan2(x, z))
+    const body = t < 1 ? 0.93 * (1 - t * t) ** 3.4 + 0.07 * (1 - t) : 0
+    let y = high * body
+    for (const [bx, bz, r, h] of bumps) {
+      const d = ((x - bx) ** 2 + (z - bz) ** 2) / (r * r)
+      y += high * 0.2 * rough * h * Math.exp(-d * 1.6) * Math.min(1, body * 4)
+    }
+    return y - 0.075 * smooth((t - 0.8) / 0.3)
+  }
+  const sides = m.fine ? 30 : 14
+  const rings = m.fine ? [0.16, 0.32, 0.47, 0.61, 0.74, 0.86, 0.97, 1.1] : [0.35, 0.68, 0.92, 1.1]
+  const point = (x, z) => {
+    const e = 0.012
+    const dx = (height(x + e, z) - height(x - e, z)) / (2 * e)
+    const dz = (height(x, z + e) - height(x, z - e)) / (2 * e)
+    const l = Math.hypot(dx, 1, dz)
+    const [u, v] = [0.5 + x / wide / 2.8, 0.5 + z / wide / 2.8]
+    // Towards the rim it takes the grey of the snow around it.
+    const pale = 1 - 0.13 * smooth((Math.hypot(x, z) / wide - 0.35) / 0.6)
+    const n = [-dx / l, 1 / l, -dz / l]
+    return m.vertex([x, height(x, z), z], n, SNOW, u, v, 0xffffff, pale, look)
+  }
+  const top = point(0, 0)
+  const ids = rings.map(r =>
+    Array.from({ length: sides }, (_, k) => {
+      const a = (k * TAU) / sides
+      const to = r * reach(a)
+      return point(Math.sin(a) * to, Math.cos(a) * to)
+    }),
+  )
+  for (let k = 0; k < sides; k++) {
+    const q = (k + 1) % sides
+    m.index.push(top, ids[0][k], ids[0][q])
+    for (let r = 1; r < rings.length; r++)
+      m.quad(ids[r - 1][k], ids[r][k], ids[r][q], ids[r - 1][q])
+  }
+}
+/** Lumps that rolled down and lie half in the snow. */
+function clods(m, many, from, more, size) {
+  const roll = dice(many)
+  for (let k = 0; k < many; k++) {
+    const a = k * 2.4 + roll()
+    const r = from + roll() * more
+    const s = size * (0.6 + roll() * 0.8)
+    m.put(HERE, [Math.sin(a) * r, s * 0.1, Math.cos(a) * r], () =>
+      m.ball(s, SNOW, 0xffffff, {
+        flat: 0.8,
+        lump: 0.14,
+        seed: k,
+        sides: 8,
+        rows: 6,
+        look: [0.75, 0],
+      }),
+    )
+  }
+}
+
 const MODELS = {
   cone(m) {
     // The centre of mass is at 0, the foot at -0.09.
@@ -1147,27 +1220,12 @@ const MODELS = {
   leaves: m => pile(m, 0.38, 0.17, 230),
   leavesFlat: m => pile(m, 0.72, 0.012, 110),
   snow(m) {
-    const look = [0.75, 0]
-    m.ball(0.4, SNOW, 0xffffff, { flat: 0.62, lump: 0.07, look, sides: 20, rows: 12 })
-    m.put(HERE, [0.2, 0, 0.12], () =>
-      m.ball(0.22, SNOW, 0xffffff, { flat: 0.6, lump: 0.1, seed: 5, look }),
-    )
-    m.put(HERE, [-0.24, 0, -0.06], () =>
-      m.ball(0.19, SNOW, 0xffffff, { flat: 0.6, lump: 0.1, seed: 8, look }),
-    )
+    drift(m, { wide: 0.86, high: 0.3, seed: 3, rough: 1.5 })
+    clods(m, 9, 0.5, 0.25, 0.022)
   },
   snowFlat(m) {
-    const look = [0.75, 0]
-    m.ball(0.5, SNOW, 0xffffff, { flat: 0.07, lump: 0.12, look, sides: 20 })
-    const roll = dice(5)
-    for (let k = 0; k < 11; k++) {
-      const a = k * 2.4
-      const r = 0.25 + roll() * 0.45
-      const size = 0.04 + roll() * 0.055
-      m.put(HERE, [Math.sin(a) * r, 0.01, Math.cos(a) * r], () =>
-        m.ball(size, SNOW, 0xffffff, { flat: 0.7, lump: 0.14, seed: k, sides: 8, rows: 6, look }),
-      )
-    }
+    drift(m, { wide: 0.62, high: 0.055, seed: 7, rough: 2.4 })
+    clods(m, 13, 0.2, 0.5, 0.04)
   },
 }
 

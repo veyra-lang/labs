@@ -337,6 +337,7 @@ fn lap(c: int, was: real) {
             }
             if body[c].lap >= laps {
                 body[c].finished = when
+                body[c].ghost = .3
                 body[c].lapTime = took
                 return
             }
@@ -389,7 +390,7 @@ fn gone_(c: int) -> bool = body[c].out != 0 || body[c].finished > 0.0
 // Is somebody in the same place?
 fn crowded(c: int) -> bool {
     for o in 0..fleet {
-        if o == c || gone_(o) {
+        if o == c || body[o].out != 0 || apart_(c, o) {
             continue
         }
         let gap = sub(centre(c), centre(o))
@@ -535,6 +536,9 @@ fn finish(c: int) {
     }
     if !gone_(c) {
         lap(c, was)
+    }
+    // Who has finished drives on, so it may need help as well.
+    if body[c].out == 0 {
         help(c, floor_)
     }
 }
@@ -629,7 +633,7 @@ pub fn main() -> int {
         frame[c].hit = 0.0
         frame[c].side = 0.0
         body[c].bump = max(0.0, body[c].bump - .0126)
-        if gone_(c) || body[c].rest > 0.0 {
+        if body[c].out != 0 || body[c].rest > 0.0 {
             idle(c)
         } else if control[c].bot != 0 {
             drive(c)
