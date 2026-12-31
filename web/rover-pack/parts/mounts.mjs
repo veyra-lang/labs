@@ -1,7 +1,6 @@
 // Where parts sit on a rover. Every kind of rover has a body and wheels of its
 // own size, so no model uses fixed places: it asks for a named one here.
 // Metres, in the frame of the rover: x right, y up, z back, 0 = the road.
-import { bend } from '../hull.mjs'
 
 export const COURIER = {
   id: 'courier',
@@ -10,15 +9,15 @@ export const COURIER = {
   // The free plate at the back, below the brake strip.
   rear: { z: 0.389, y0: 0.18, y1: 0.49, w: 0.2 },
   nose: { z: -0.393, y0: 0.18, y1: 0.29, w: 0.2 },
-  // The flat top of the lid before it is bent.
-  lid: { z0: -0.152, z1: 0.389, y: 0.609, w: 0.2, bend },
+  // The flat top of the lid; bend(y, z) -> [y, z] if it is not level.
+  lid: { z0: -0.152, z1: 0.389, y: 0.609, w: 0.2 },
   floor: 0.111,
   axles: [-0.286, 0, 0.286],
   wheel: { x: 0.235, y: 0.105, r: 0.103, w: 0.037 },
   arch: { x: 0.237, y: 0.255, half: 0.086 },
   leg: { y: 0.238 },
   mast: { y: 0.611, z: -0.248, r: 0.086 },
-  brake: { y0: 0.49, y1: 0.52, w: 0.176 },
+  brake: { y0: 0.534, y1: 0.564, w: 0.176 },
   number: { z0: -0.12, z1: 0.31, y0: 0.27, y1: 0.5 },
 }
 

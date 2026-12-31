@@ -4,10 +4,9 @@ import test from 'node:test'
 import { braking, jumps } from '../web/rover-pack/course/bends.mjs'
 import { circuit } from '../web/rover-pack/course/index.mjs'
 import { prepare } from '../web/rover-pack/course/pilot.mjs'
-import { birdShape, crowd, parkedShape, places } from '../web/rover-pack/crowd.mjs'
+import { birdShape, birds, parkedShape } from '../web/rover-pack/birds.mjs'
 import { bagShape, kefirShape } from '../web/rover-pack/goods.mjs'
 import { ferry } from '../web/rover-pack/motion.mjs'
-import { WEAR, dogShape, dressed, personShape } from '../web/rover-pack/people.mjs'
 import { dress } from '../web/rover-pack/walls.mjs'
 import { KINDS, arrows } from '../web/rover-pack/props.mjs'
 import { layout } from '../web/rover-pack/race.mjs'
@@ -146,7 +145,7 @@ test('the scout picture of circuit 51 exists and is small', t => {
   assert.ok(statSync(file).size < 240e3)
 })
 
-/** What must be true of the boards and the people of any circuit. */
+/** What must be true of the boards of any circuit. */
 function checkBoards(t) {
   const boards = bends(t)
   assert.ok(boards.length <= 4, `${t.name}: ${boards.length} boards`)
@@ -157,17 +156,9 @@ function checkBoards(t) {
     // It stands outside: a rover that goes straight on meets it.
     assert.equal(b.side, -b.way)
   })
-  const spots = places(t)
-  assert.equal(spots.length, 3, `${t.name}: people at three places`)
-  for (const a of spots)
-    for (const b of spots) {
-      const d = Math.abs(a.s - b.s) % t.length
-      if (a !== b) assert.ok(Math.min(d, t.length - d) > 15, `${t.name}: places are apart`)
-    }
 }
 
-test('circuit 51 has few boards, only at hard bends, and people at three places', () =>
-  checkBoards(track))
+test('circuit 51 has few boards, only at hard bends', () => checkBoards(track))
 
 test('every circuit has boards at the bends that ask for the hardest brake', () => {
   for (let id = 0; id < 50; id++) {
@@ -209,23 +200,6 @@ test('small arrows stand at the edge, away from the lines, the elements and the 
   assert.deepEqual(arrows({ ...circuit(3), id: 1000 }), [], 'none on the circuit of a player')
 })
 
-test('people watch the best jump from the side of the run, never from where one lands', () => {
-  let seen = 0
-  for (let id = 0; id < 50; id++) {
-    const t = circuit(id)
-    const list = jumps(t)
-    const spots = places(t)
-    const at = list.filter(j => spots.some(p => Math.abs(j.s - p.s - 4) < 1e-6))
-    if (list.some(j => j.s > 30 && j.s < t.length - 30)) assert.ok(at.length, `${t.name}: nobody`)
-    seen += at.length
-    // From the middle of the group nobody stands further than this along the road.
-    for (const j of at) assert.ok(spots.find(p => p.s === j.s - 4).reach + 1 < 4)
-    // Without ground to stand on the next jump is taken, or none.
-    assert.ok(places(t, () => false).every(p => !list.some(j => j.s - 4 === p.s)))
-  }
-  assert.ok(seen >= 40, `people at ${seen} jumps`)
-})
-
 test('a cable car goes there and back, rests at both ends and never jumps', () => {
   let last = ferry(0, 34, 0.12)
   let low = 1
@@ -239,24 +213,6 @@ test('a cable car goes there and back, rests at both ends and never jumps', () =
   }
   assert.ok(low < -0.999 && high > 0.999)
   assert.equal(ferry(17, 34, 0.12), ferry(17.5, 34, 0.12))
-})
-
-test('people wear one kind of hair, one hat at most, and hold what their pose needs', () => {
-  let state = 9
-  const roll = () => (state = (state * 16807) % 2147483647) / 2147483647
-  const seen = new Set()
-  for (let k = 0; k < 600; k++) {
-    const { look, style, dyeA, dyeB } = dressed(roll, k % 6, { child: k % 7 === 0 })
-    const on = part => Math.floor(style[0] / 2 ** (part - 8)) % 2
-    assert.equal(on(WEAR.short) + on(WEAR.long), 1)
-    assert.ok(on(WEAR.beanie) + on(WEAR.cap) < 2)
-    assert.equal(on(WEAR.phone), style[1] === 2 ? 1 : 0)
-    assert.equal(on(WEAR.cup), style[1] === 3 ? 1 : 0)
-    assert.ok(look[2] > 0.55 && look[2] < 1.15)
-    for (const c of [...dyeA, ...dyeB]) assert.ok(Number.isInteger(c) && c >= 0 && c < 2 ** 24)
-    seen.add([...style.slice(0, 3), ...dyeA, ...dyeB].join())
-  }
-  assert.ok(seen.size > 560, 'people are different')
 })
 
 test('a wall without a front has windows inside its edges, and no two are the same', () => {
@@ -274,18 +230,7 @@ test('a wall without a front has windows inside its edges, and no two are the sa
   assert.notDeepEqual(one, two)
 })
 
-test('a person and a bird are small shapes', () => {
-  const count = shape => shape.index.array.length / 3
-  for (const [level, most] of [
-    [0, 1550],
-    [1, 1950],
-    [2, 2500],
-  ]) {
-    assert.ok(count(personShape(engine, level)) < most, `level ${level}`)
-    assert.ok(count(dogShape(engine, level)) < 500)
-  }
-  const y = personShape(engine, 2).attributes.position.array.filter((_, k) => k % 3 === 1)
-  assert.ok(Math.min(...y) >= 0 && Math.max(...y) < 1.9)
+test('a bird and a waiting rover are small shapes', () => {
   assert.ok(birdShape(engine).index.array.length / 3 < 110)
   assert.ok(parkedShape(engine).index.array.length / 3 < 900)
 })
@@ -351,7 +296,7 @@ const stage = {
   V3: Point,
 }
 
-test('people and dogs are drawn where they stand', () => {
+test('birds sit on the road, and nobody else lives on the island', () => {
   const track = circuit(1)
   let seed = 7
   const dice = () => () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -371,26 +316,18 @@ test('people and dogs are drawn where they stand', () => {
       return { x: p.x, y: 0, z: p.z, yaw: p.yaw }
     },
   }
-  crowd(stage, { dice, Lambert: class {} }, lawn)
+  birds(stage, { dice, Lambert: class {} }, lawn)
   const drawn = root.children[0].children
-  const own = drawn.filter(m => m.name === 'People' || m.name === 'Dogs')
-  assert.ok(own.some(m => m.name === 'Dogs'))
+  assert.deepEqual(drawn.map(m => m.name).sort(), ['Birds', 'Waiting rovers'])
   // The shader adds the place itself, so the matrix must not move or scale anything.
-  for (const m of own) {
-    assert.equal(m.places.length, m.count)
-    for (const place of m.places) assert.deepEqual(place, new Matrix().elements, m.name)
-  }
-  // Every foot has its shade.
-  const shades = drawn.find(m => m.name === 'Shade of people').places
-  for (const m of own) {
-    const at = m.geometry.attributes.place.array
-    for (let k = 0; k < m.count; k++) {
-      const [x, z] = [at[k * 4], at[k * 4 + 2]]
-      assert.ok(
-        shades.some(e => Math.hypot(e[12] - x, e[14] - z) < 0.01),
-        `${m.name} ${k}`,
-      )
-    }
+  const flock = drawn.find(m => m.name === 'Birds')
+  assert.equal(flock.places.length, flock.count)
+  for (const place of flock.places) assert.deepEqual(place, new Matrix().elements)
+  const at = flock.geometry.attributes.place.array
+  const road = Array.from({ length: Math.ceil(track.length * 4) }, (_, k) => track.sample(k / 4))
+  for (let k = 0; k < flock.count; k++) {
+    const far = p => Math.hypot(p.x - at[k * 4], p.z - at[k * 4 + 2]) - p.width
+    assert.ok(Math.min(...road.map(far)) < 0.1, `bird ${k} is on the road`)
   }
 })
 
