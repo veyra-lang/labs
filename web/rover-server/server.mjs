@@ -75,6 +75,7 @@ export async function serve(options = {}) {
     ok: !lobby.closing,
     rules: RULES,
     print: PRINT,
+    revision: o.revision,
     seconds: Math.round((Date.now() - started) / 1000),
     online: lobby.online,
     rooms: lobby.rooms.size,
@@ -213,6 +214,7 @@ async function main() {
   const wait = number('ROVER_DRAIN', 240) * 1000
   const server = await serve({
     port: number('PORT', 8080),
+    revision: /^[a-f0-9]{40}$/.test(env.ROVER_REVISION ?? '') ? env.ROVER_REVISION : undefined,
     host: env.ROVER_HOST ?? '0.0.0.0',
     path: env.ROVER_PATH ?? '/rally/ws',
     data: env.ROVER_DATA ?? path.join(here, 'data'),
