@@ -1,5 +1,5 @@
-// Bends where a driver has to brake, and jumps worth to watch. Plain numbers from
-// the circuit, so that the race, the server and the scenery find the same places.
+// Bends where a driver has to brake. Plain numbers from the circuit, so that the
+// race, the server and the scenery find the same places.
 import { FEEL, prepare } from './pilot.mjs'
 import { around } from './math.mjs'
 
@@ -89,24 +89,4 @@ export function marked(track) {
   for (const b of braking(track))
     if (list.length < MOST && list.every(o => apart(o.from, b.from) > APART)) list.push(b)
   return list.sort((a, b) => a.s - b.s)
-}
-
-// What a jump is worth to those who watch, beside its height.
-const SHOW = { gap: 2, kicker: 1.2, table: 1, ledge: 0.4, jump: 1 }
-
-/** The jumps of a circuit, the best to watch first: { s, type }. `s` is where the wheels leave the road. */
-export function jumps(track) {
-  const list = []
-  for (const l of track.shapes ?? []) {
-    const lip = SHOW[l.type] && l.marks?.find(m => m.kind === 'lip')
-    if (lip)
-      list.push({
-        s: around(l.s + lip.q, track.length),
-        type: l.type,
-        show: SHOW[l.type] + (l.flights?.[0]?.rise ?? l.item?.height ?? 0),
-      })
-  }
-  for (const f of track.features ?? [])
-    if (f.type === 'jump') list.push({ s: f.s, type: 'jump', show: SHOW.jump })
-  return list.sort((a, b) => b.show - a.show || a.s - b.s)
 }

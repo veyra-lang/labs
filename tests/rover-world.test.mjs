@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, statSync } from 'node:fs'
 import test from 'node:test'
-import { braking, jumps } from '../web/rover-pack/course/bends.mjs'
+import { braking } from '../web/rover-pack/course/bends.mjs'
 import { circuit } from '../web/rover-pack/course/index.mjs'
 import { prepare } from '../web/rover-pack/course/pilot.mjs'
 import { birdShape, birds, parkedShape } from '../web/rover-pack/birds.mjs'
@@ -354,11 +354,7 @@ test('bots of all skills finish circuit 51 without getting stuck', { skip: !kit 
     }
 })
 
-test(
-  'all circuits have at most four boards and people at three places',
-  { skip: !kit },
-  async () => {
-    const { sim } = await import(kit)
-    for (let id = 0; id < 50; id++) checkBoards(sim.So(id))
-  },
-)
+test('all circuits have at most four boards', { skip: !kit }, async () => {
+  const { sim } = await import(kit)
+  for (let id = 0; id < 50; id++) checkBoards(sim.So(id))
+})
