@@ -14,6 +14,7 @@
 import { FIELDS, LAYERS, PLAYERS, RIVALS, ROADS, SAME, WRAPS } from './arena.mjs'
 import { live } from './course/live.mjs'
 import { FLIERS, fitOf, sparesOf } from './damage.mjs'
+import { rival as pennant, tidy as flag } from './flag.mjs'
 import { weatherOf } from './forecast.mjs'
 import { chassis, kindOf, mounts, rivalKinds } from './kinds.mjs'
 import { KINDS, yardOf } from './props.mjs'
@@ -53,6 +54,10 @@ RIVALS.push((loadout, { skill, k, seed, track, mine }) => {
 // ---- kinds of rovers ----
 FIELDS.kind = { tidy: kind => kindOf({ kind }) }
 PLAYERS.push(p => ({ chassis: chassis(p) }))
+
+// ---- the pennant: only a look ----
+FIELDS.flag = { tidy: flag }
+RIVALS.push((loadout, { k, seed }) => ({ ...loadout, flag: pennant(k, seed) }))
 
 // ---- things on the road, dents and lost parts ----
 FIELDS.damage = { tidy: marks }

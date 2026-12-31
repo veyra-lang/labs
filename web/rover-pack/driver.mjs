@@ -68,6 +68,7 @@ export function blank() {
     stickers: {}, // achievements by id, with the day
     tours: 0,
     looks: { trail: 'none', glow: 'none', horn: 'stock' },
+    flags: {}, // pennants that were bought: 'shape:duck'
     today: { day: 0, tries: 0, medal: 0 }, // the challenge of the day
     tries: [], // its five best times
     triedBy: [], // and the rovers

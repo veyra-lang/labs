@@ -13,7 +13,7 @@ import { radio } from './radio.mjs'
 import { director, INTRO } from './director.mjs'
 import { encore } from './encore.mjs'
 import { ride } from './ride.mjs'
-import { beacon } from './beacon.mjs'
+import { flags } from './flag/hang.mjs'
 import { lookBack } from './behind.mjs'
 import { hooter, hud as display } from './hud.mjs'
 import { teacher } from './teach.mjs'
@@ -149,7 +149,7 @@ export function create(host) {
     const race = host.race()
     return pack.types?.mounts?.(race?.players?.[race.me ?? 0]?.loadout)?.up ?? 0
   })
-  pack.blink = beacon()
+  pack.flag = flags(host, pack)
   Object.assign(pack, lookBack())
   pack.wrap = (race, track, p, alive, skill, players, seed, laps) => {
     if (!p) return race

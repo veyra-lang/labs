@@ -424,10 +424,9 @@ export function smash(host, pack) {
     }
   }
 
-  // A pennant that came off blinks no more, and its light on the road goes out.
+  // A pennant that came off is dark, and so is its light on the road (area `flag`).
   const dark = new Set()
-  const blink = pack.blink
-  pack.blink = car => (dark.has(car) ? 0 : blink(car))
+  pack.torn = car => dark.has(car)
 
   const effects = pack.effects
   pack.effects = (cars, me, time, dt) => {
