@@ -20,7 +20,7 @@ export const HOURS = {
   17: [3.9, 6.9], // Breaker Point: night into dawn
   18: [11.2, 14.6], // Lime Quarry: the shadows cross at noon
   // Fern Hollow
-  20: [6.2, 9.0], // Pine Ford: morning sun between the trunks
+  20: [7.4, 10], // Pine Ford: morning sun between the trunks
   22: [16.8, 20.0], // Birch Lane: the light leaves the forest from below
   25: [18.4, 21.5], // Muddy Boots: mud by headlight
   27: [20.4, 23.4], // Moss Tunnel: night outside, lamps inside

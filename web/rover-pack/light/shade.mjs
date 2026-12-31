@@ -124,8 +124,10 @@ export function ground(material, stand, world) {
       `vec3 glowing=vec3(0.);
       if(tailOn>.002){
         vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
-        outgoingLight+=diffuseColor.rgb*tails(vLtAt,face,glowing)*9.;
+        outgoingLight+=diffuseColor.rgb*tails(vLtAt,face,glowing)*14.;
       }
+      // Wet mud is nearly black. In the shade it still shows its form.
+      outgoingLight+=max(vec3(0.),vec3(.085,.075,.062)-diffuseColor.rgb)*lightSky*.42;
       outgoingLight*=shade*(1.-.8*smoothstep(.15,.8,stood.y));
       outgoingLight+=glowing*(.12+diffuseColor.rgb*2.);
       #include <opaque_fragment>`,
