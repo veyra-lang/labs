@@ -7,7 +7,7 @@ import { GAINS } from './gains.mjs'
 import { KINDS, livery, mounts } from './kinds.mjs'
 import { mend, wounds } from './repair.mjs'
 import { buy, count, equip, item, next, offer, payday, shelf, spoken } from './shop.mjs'
-import { tread } from './tire-art.mjs'
+import { rimArt, tread } from './tire-art.mjs'
 import { ENGINES, GROUPS, LINES, ROADS, line, plain, tire } from './upgrades.mjs'
 
 const num = n => Math.round(n).toLocaleString('en-US')
@@ -224,7 +224,8 @@ export function bench(host, pack) {
         : (o.act === 'first' ? icon('lock') : '') +
           (it.half ? `<s>${num(it.full)}</s> ` : '') +
           num(it.price)
-    const art = it.group === 'tires' ? tread(key.slice(6)) : ''
+    const [line, step] = key.split(':')
+    const art = line === 'tires' ? tread(step) : line === 'wheels' ? rimArt(+step) : ''
     return button(
       'bench-pick:' + key,
       `${art}<b>${esc(it.name)}</b><small>${foot}</small>`,

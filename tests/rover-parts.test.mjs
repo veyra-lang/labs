@@ -472,7 +472,6 @@ function stand(build, { kind, hero = true, quality = 1, looks } = {}) {
     struts: new T.Mesh(pack.leg(1, loadout) ?? new T.Geometry()),
   }
   root.add(lid, wheels.wheels, wheels.struts)
-  root.userData = {}
   scene.add(root)
   const material = new Paint()
   material.userData.rig = pack.rig()
