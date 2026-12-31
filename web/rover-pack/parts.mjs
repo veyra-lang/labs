@@ -132,6 +132,8 @@ export function parts(host, pack) {
     if (!made) {
       made = air(T, Data, scene, { room: quality ? 260 : 130 })
       made.time = null
+      // The road itself shows the light of the flames.
+      if (pack.light?.flame) made.road = pack.light.flame
       skies.set(scene, made)
       pack.perf?.warm?.(made.mesh)
     }

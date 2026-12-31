@@ -29,6 +29,10 @@ export function rooms(host, pack) {
     get first() {
       return net()?.state?.server === 1
     },
+    /** The server has another version of the game than this page. */
+    get other() {
+      return net()?.state?.other ?? null
+    },
     /** How many circuits the server knows. The one of today knows the first fifty. */
     get circuits() {
       return can('winter') ? host.list.length : 50

@@ -596,13 +596,38 @@ export function menus(host, pack) {
 
   // ---- online ----
   let seeking = null
+  // The server has another version of the game than this page: until both are the
+  // same, online races have the classic rules. A reload helps when the page is the
+  // older one. When it did not help, the server is, and asking again would be a loop.
+  const RELOADED = 'rover-rally-reloaded'
+  const stale = () => {
+    try {
+      return !!net.other && sessionStorage.getItem(RELOADED) !== net.other
+    } catch {
+      return false
+    }
+  }
+  acts['new-version'] = () => {
+    sessionStorage.setItem(RELOADED, net.other)
+    location.reload()
+  }
+  // Stickers of the game are always seen, like the livery. Own pictures only when wanted.
+  const pictures = () =>
+    net.first ? host.custom() : !!pack.paint3d?.design?.()?.items.some(i => i.id[0] === '#')
+  let drawn = ''
+  const loungeKey = () => [net.link === 'off', net.first, stale(), pictures()].join()
   pack.lounge = mode => {
     // The search ended without a room: race bots instead and say so.
     if (seeking?.kind === 'queue' && !seeking.met) return bots()
     const code =
       mode === 'code' && !seeking ? (new URLSearchParams(location.search).get('room') ?? '') : ''
     seeking = null
-    host.menu(page.online({ link: net.link, first: net.first }), 'online', shotOf(40))
+    drawn = loungeKey()
+    host.menu(
+      page.online({ link: net.link, first: net.first, reload: stale(), pictures: pictures() }),
+      'online',
+      shotOf(40),
+    )
     if (code) $('#ticket').value = code.toUpperCase()
     if (net.can('friends'))
       net.ask('friends', []).then(friends => {
@@ -904,9 +929,11 @@ export function menus(host, pack) {
       race.rating = { before: mine.before, after: mine.after }
       const node = $('#rating')
       if (node) node.innerHTML = page.rating(race.rating)
-    } else if (event?.type === 'link' && ['home', 'online'].includes(host.screen())) {
+    } else if (event?.type === 'link' && host.screen() === 'online') {
+      if (!seeking && !$('#ticket')?.value && drawn !== loungeKey()) screens.online()
+    } else if (event?.type === 'link' && host.screen() === 'home') {
       const node = $('.door.acid small')
-      if (node && host.screen() === 'home')
+      if (node)
         node.textContent =
           net.link === 'off'
             ? 'Bots, no connection'

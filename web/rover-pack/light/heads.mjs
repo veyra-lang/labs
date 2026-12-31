@@ -34,10 +34,12 @@ vec3 headlights(vec3 at,vec3 n,vec3 eye,float sharp,out vec3 shine){
     float down=1./(1.+v*v*5.);
     float reach=mix(.085,.03,bar);
     float fade=1.-far/620.;
-    float light=power*(wide.x+wide.y)*cut*down*fade*fade/(1.+far*reach);
+    // Close to the rover the road is not brighter than two metres ahead.
+    float close=.35+.65*smoothstep(0.,1.9,z);
+    float light=power*(wide.x+wide.y)*cut*down*close*fade*fade/(1.+far*reach);
     vec3 l=-d*inversesqrt(max(far,1e-4));
     float facing=dot(n,l);
-    vec3 tone=mix(vec3(1.,.90,.74),vec3(.86,.94,1.),bar);
+    vec3 tone=mix(vec3(1.,.87,.66),vec3(.86,.94,1.),bar);
     sum+=tone*light*sqrt(max(0.,facing));
     if(sharp>0.){
       // The lamp itself in water or lacquer: a streak towards the eye.
@@ -70,9 +72,9 @@ export function heads(T, quality) {
     count,
     /**
      * `level` 0..1 how dark it is, `lampOf(i)` gives [x, y, z] of the right lamp
-     * of a rover, `bar(i)` 0..1 the light bar on its roof.
+     * of a rover, `bar(i)` 0..1 the light bar on its roof, `left(i)` how much of it is seen.
      */
-    update(cars, me, eye, level, dt, lampOf, bar) {
+    update(cars, me, eye, level, dt, lampOf, bar, left) {
       uniforms.headGlow.value = level
       const { headAt, headTo, headMore } = uniforms
       if (level < 0.01) {
@@ -140,7 +142,7 @@ export function heads(T, quality) {
         headTo.value[k].set(cp * sy, sp, -cp * cy, x)
         const b = bar(s.car)
         headMore.value[k].set(b, 0, 0, 0)
-        at.w = level * s.on * (1.5 + 0.9 * b)
+        at.w = level * s.on * (1.5 + 0.9 * b) * left(s.car)
       }
     },
   }

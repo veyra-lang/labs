@@ -13,12 +13,17 @@ protocol 1. This one speaks 1 and 2, so it can take its place: pages of version
 The page can be published first. It asks the server at each connection what it
 speaks, so nothing has to be released again when the server changes.
 
-| The server at the address                       | What the page does                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| speaks protocol 1 (the one of version 1.0)      | Online races work, together with players of version 1.0. Both sides drive the old simulation on the old roads with the old parts: no upgrades, kinds, turbo, weather or damage in these races, and the page calls them "classic rules". Tables, friends, circuits of players and quick messages are hidden. Best laps stay in the browser, and up to 60 of them wait for the new server. |
-| speaks protocol 2 and the same rules (this one) | Everything. The waiting laps are handed in; the server drives each of them again. A page that is open finds the new server at its next search, or by itself within ten minutes.                                                                                                                                                                                                          |
-| speaks protocol 2 with other rules              | No races and tables until the page is reloaded; the page says so.                                                                                                                                                                                                                                                                                                                        |
-| does not answer                                 | Races against bots at once.                                                                                                                                                                                                                                                                                                                                                              |
+| The server at the address                  | What the page does                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| speaks protocol 1 (the one of version 1.0) | Online races work, together with players of version 1.0. Both sides drive the old simulation on the old roads with the old parts: no upgrades, kinds, turbo, weather or damage in these races, and the page calls them "classic rules". Tables, friends, circuits of players and quick messages are hidden. Best laps stay in the browser, and up to 60 of them wait for the new server. |
+| speaks protocol 2, same fingerprint        | Everything. The waiting laps are handed in; the server drives each of them again. A page that is open finds the new server at its next search, or by itself within ten minutes.                                                                                                                                                                                                          |
+| speaks protocol 2, another fingerprint     | One of the two is older. Races have the "classic rules" of the first line, which are the same in all versions, so no race is ever driven by two different simulations. The online screen shows one button, "Reload for the new version". Laps wait in the browser.                                                                                                                       |
+| does not answer                            | Races against bots at once.                                                                                                                                                                                                                                                                                                                                                              |
+
+The fingerprint stands for everything that moves a rover or a bot: circuits,
+pilots, upgrades, damage, weather, the challenge of the day and `rover.wasm`. The
+build of the page prints its own, `/health` of the server says `print`. Comments,
+menus and pictures do not change it, so most releases of the page need no new server.
 
 A search ends after 25 seconds, or ten seconds after the time that the server
 names, when no race has started. Then the page starts a race against bots.
@@ -44,7 +49,105 @@ A page that talks to it:
 node web/rover-pack/build.mjs --from=<site> --out=<folder> --server=ws://localhost:8080/rally/ws
 ```
 
-## Put it on the internet
+## Take over mp.leonida-drive.io, step by step
+
+The name points to a virtual machine in Yandex Cloud. We expect nginx with TLS and an
+older game server answers at `/rally/ws`. It stays installed and running: only one
+place in nginx changes, and changing it back is the way back. No firewall rule and no
+certificate changes, and no page has to be published again.
+
+You need `git`, `docker` and `curl` on the machine, and about 500 MB of free memory.
+Nothing here was tried on that machine; steps 1 to 3 do not touch what runs there.
+
+**1. Get the code and start the new server beside the old one.** It listens only
+inside the machine, on port 8091. When `ss` prints a line, that port is taken: use
+another number in all steps.
+
+```
+sudo ss -ltnp | grep ':8091 '
+git clone --depth 1 https://github.com/veyra-lang/labs.git ~/labs
+cd ~/labs
+sudo docker build -f web/rover-server/Dockerfile -t rover-rally web
+sudo docker run -d --name rover --restart unless-stopped \
+  -p 127.0.0.1:8091:8080 -v rover-data:/data \
+  -e ROVER_PROXIES=1 -e ROVER_ORIGINS=https://veyra-lang.github.io \
+  --stop-timeout 260 rover-rally
+```
+
+**2. Check it.** The first command must show `"ok":true`, and its `print` must be
+the fingerprint in the file that the second one shows. The third must begin with
+`HTTP/1.1 101` (it ends by itself after three seconds).
+
+```
+curl -s http://127.0.0.1:8091/rally/health; echo
+grep PRINT web/rover-server/game/print.mjs
+curl -sNi --http1.1 -m 3 -H 'Origin: https://veyra-lang.github.io' \
+  -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' http://127.0.0.1:8091/rally/ws | head -1
+```
+
+**3. Find the place in nginx and keep a copy.** The first command names the file.
+Put that name into the second line.
+
+```
+sudo grep -Rn 'rally' /etc/nginx/
+CONF=/etc/nginx/sites-available/the-file-from-above
+sudo cp "$CONF" ~/nginx-before-rover.conf
+```
+
+When nothing is found, nginx is not what stands in front (perhaps Caddy, or nginx in
+a container: `sudo docker ps`). Then stop here; the target to change is there.
+
+**4. Change the target.** `sudo nano "$CONF"`: replace the block of `/rally/ws` (or
+of `/rally/`, when that is the one) by these two. Leave everything else as it is.
+
+```
+location = /rally/ws {
+  proxy_pass http://127.0.0.1:8091;
+  proxy_http_version 1.1;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection "upgrade";
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_read_timeout 90s;
+}
+location = /rally/health {
+  proxy_pass http://127.0.0.1:8091;
+}
+```
+
+When the old block was `/rally/` and served more than the game, keep it and add the
+two: nginx prefers an exact `=`. Then:
+
+```
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+**5. Check from outside**, on any computer:
+
+```
+curl -s https://mp.leonida-drive.io/rally/health
+```
+
+It must show the same `print` as in step 2. Then open the game, "Online". When the
+button "Find a race" no longer says "classic rules", page and server fit. When it
+still does after a reload, the published page is of another version: see "A release".
+Pages that were open find the new server within ten minutes.
+
+**To go back**, at any time. The old server has never stopped:
+
+```
+sudo cp ~/nginx-before-rover.conf "$CONF"
+sudo nginx -t && sudo systemctl reload nginx
+sudo docker stop rover
+```
+
+`CONF` is the file from step 3; set it again in a new terminal. Pages then race with
+the classic rules as before, and new laps wait in the browser. Records stay in the
+volume `rover-data`; `sudo docker start rover` and the change of step 4 bring them back.
+
+What the server does and any fault: `sudo docker logs --tail 50 rover`.
+
+## Put it on another machine
 
 You need a machine with Docker, a name that points to it, and TLS in front,
 because a page on https may only open `wss://`.
@@ -87,18 +190,6 @@ Port 8080 inside, path `/rally/ws`, health at `/rally/health`. All data is one f
 3. Check: `curl https://rally.example.org/rally/health` answers `"ok":true`.
 4. Put the address into `web/rover-pack/address.mjs`, build the page and publish
    it. The page and its security policy take the address from there.
-
-To take over the present address, leave step 4 out: run it beside the old server and
-change only the target of `/rally/ws` in the proxy to `127.0.0.1:8080`, then reload
-the proxy. No page has to change, open pages reconnect by themselves. Leave the old
-server installed and running for a while.
-
-To go back, point `/rally/ws` at the old server again and reload the proxy. Pages
-notice it at their next connection and race with the old rules as before. Then
-`docker stop rover`; the records stay in the volume `rover-data` and are there again
-when the server comes back. To go back to an older build of this server, keep its
-image (`docker tag rover-rally rover-rally:before` before you build) and make a copy
-of `rally.db` first.
 
 Without Docker: `npm ci --omit=dev` in `web/rover-server` and a service that runs
 `npm start` with the settings below. It needs only `web/rover-server` and
@@ -155,10 +246,65 @@ node web/rover-server/extract.mjs --from=<folder with the built page>
 
 `classic/` is the simulation of version 1.0, for protocol 1. Never change it.
 
-Page and server must have the same rules. Raise `RULES` in
-`web/rover-pack/arena.mjs` whenever the same inputs would give another race.
-Then the tables start anew (the old ones stay in the file), and pages of older
-rules are asked to reload. Put the server up first, then the page.
+That also writes `game/print.mjs`, the fingerprint. A test fails when it was forgotten.
+
+### After every merge that touches the simulation
+
+Two branches that both changed it meet in `game/print.mjs`. Take either side, then:
+
+```
+node web/rover-pack/build.mjs --from=<checkout of the published site>
+node web/rover-server/extract.mjs --from=docs/rover
+node --test tests/rover-online.test.mjs
+git add web/rover-server/game && git commit
+```
+
+When the page cannot be built where you are and only files of `web/rover-pack`
+changed, `node web/rover-server/extract.mjs --print` writes the fingerprint alone.
+
+### A release: first the page, right after it the server, both from one commit
+
+1. Build the page and look at the last line: it names the fingerprint, and it says
+   so when the server folder does not fit.
+
+   ```
+   node web/rover-pack/build.mjs --from=<checkout of the published site>
+   ```
+
+2. Does `curl https://<server>/rally/health` say the same `print`? Then the
+   simulation is the same: publish the page, and leave the server alone.
+3. Publish `docs/rover` as the folder `rover` of the site.
+4. On the machine of the server, with the same commit checked out:
+
+   ```
+   docker tag rover-rally rover-rally:before
+   docker build -f web/rover-server/Dockerfile -t rover-rally web
+   docker exec rover node -e "new (require('node:sqlite').DatabaseSync)('/data/rally.db').prepare('VACUUM INTO ?').run('/data/before-'+Date.now()+'.db')"
+   docker stop rover && docker rm rover
+   ```
+
+   Then the same `docker run` as at the first start. `docker stop` waits
+   until running races have ended, four minutes at most.
+
+5. `curl https://<server>/rally/health` must now say the fingerprint of step 1.
+
+What players see between step 3 and step 5: online races go on, with the classic
+rules for everybody whose page is new. Tables and friends are hidden for them. No
+time is lost: laps wait in the browser and are handed in when the server fits. In
+the minutes of `docker stop` races are against bots. After step 5 pages that were
+open all the time show "Reload for the new version", and one reload brings
+everything back. Do not turn the order round: with the server first, that button
+would bring the old page once more.
+
+If something is wrong, start `rover-rally:before` instead of `rover-rally`. It
+refuses a data file that a newer version has changed; then put the copy from step 4
+in its place. Times driven since the copy are lost in that case.
+
+Times keep the fingerprint they were driven with (column `print` of `runs` and `best`)
+and stay in the tables. A ghost of an earlier version is shown only when its inputs
+still give the same time. Raise `RULES` in `web/rover-pack/arena.mjs` when laps got
+faster or slower for everybody: then the tables start anew, and the old ones stay in
+the file.
 
 ## How it works
 

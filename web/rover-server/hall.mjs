@@ -51,6 +51,7 @@ export function hall({
   paint = null, // checkPaint() of the pack
   random = Math.random,
   features = {},
+  print = '', // fingerprint of the simulation: only pages with the same one race by its rules
   protocol = 2, // 1: like the server of version 1.0, which knows nothing of the rest
 }) {
   const rooms = new Map() // by code
@@ -87,7 +88,7 @@ export function hall({
       c,
       protocol < 2
         ? { op: 'hello', protocol: 1 }
-        : { op: 'hello', protocol: 1, upto: 2, online: lines.size },
+        : { op: 'hello', protocol: 1, upto: 2, print, online: lines.size },
     )
     return {
       line: c,
@@ -195,6 +196,8 @@ export function hall({
         return say(c, { op: 'pong', stamp: m.stamp, now: time, online: lines.size })
       case 'speak':
         return speak(c, m)
+      case 'paint':
+        return hand(c, m.id)
       case 'ask':
         return void question(c, m)
       case 'resume':
@@ -230,7 +233,7 @@ export function hall({
   function speak(c, m) {
     if (m.protocol !== 2 || protocol < 2) return
     c.version = 2
-    c.rules = m.rules
+    c.same = m.rules === RULES && (m.print ?? '') === print
     c.hint = { name: m.name, skin: whole(m.skin, 0, 7, 0) }
     if (isKey(m.key)) {
       c.key = hashOf(m.key)
@@ -238,7 +241,7 @@ export function hall({
     }
     say(c, {
       op: 'ready',
-      features: m.rules === RULES ? features : {},
+      features: c.same ? features : {},
       rules: RULES,
       online: lines.size,
       me: me(c.player),
@@ -277,12 +280,23 @@ export function hall({
       rtt: c.rtt,
       loadout: parts,
       decal: from.shareDecal ? decal(from.decal) : null,
-      paint: fresh && paint && from.paint ? paint(from.paint) : null,
+      ...dressed(fresh && paint && from.paint ? paint(from.paint) : null),
       token: randomBytes(18).toString('base64url'),
       since: now(),
       ready: false,
       away: 0,
     }
+  }
+  // The paint of a rover can be large, so states and races carry only its number.
+  // A page asks once for each number that it has not seen, one after the other.
+  let sheets = 0
+  const dressed = design => ({ paint: design, sheet: design ? ++sheets : undefined })
+  function hand(c, id) {
+    const seat = c.room && list(c.room).find(s => s.sheet === id && s.paint)
+    const minute = Math.floor(now() / 60000)
+    if (c.sheets?.minute !== minute) c.sheets = { minute, n: 0 }
+    const fine = seat && c.version === 2 && ++c.sheets.n <= 40
+    say(c, { op: 'paint', id: whole(id, 1, 1e12, 0), paint: fine ? seat.paint : null })
   }
   function sit(room, seat) {
     const c = seat.line
@@ -372,6 +386,7 @@ export function hall({
         tag: s.tag,
         level: s.level,
         loadout: s.loadout,
+        paint: s.sheet,
         bot: !!s.bot,
         ready: s.bot || (s.ready && s.back !== false),
         connected: s.bot || (!!s.line && s.back !== false),
@@ -416,7 +431,7 @@ export function hall({
   }
   function ready(c) {
     if (closing) return void refuse(c, 'The server starts again in a moment. Try again soon.')
-    if (c.version === 2 && c.rules !== RULES)
+    if (c.version === 2 && !c.same)
       return void refuse(c, 'The game has a new version. Reload the page.')
     return true
   }
@@ -711,7 +726,6 @@ export function hall({
     room.field.forEach((s, k) => {
       m.players[k].loadout = s.drives ?? s.loadout
       if (s.decal) m.players[k].decal = s.decal
-      if (s.paint && c.version === 2) m.players[k].paint = s.paint
     })
     say(c, m)
   }

@@ -1,5 +1,9 @@
 // A whole online evening in one process and in virtual time: the lobby, the
 // races, the file with the records, and pages with the real client code.
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { PRINT } from '../web/rover-server/game/print.mjs'
+import { checkPaint } from '../web/rover-pack/paint/art.mjs'
 import { guide } from '../web/rover-pack/course/pilot.mjs'
 import { RULES, loadout as tidy, trial } from '../web/rover-pack/arena.mjs'
 import { link } from '../web/rover-pack/link.mjs'
@@ -61,24 +65,27 @@ export function evening({
   from = MORNING,
   look = {},
   first = false,
+  print = PRINT, // of the server
 } = {}) {
   const w = clockwork()
   const date = () => from + w.now
   const here = { ...game, ...look }
-  const records = store(file, { now: date, rules: RULES })
+  const records = store(file, { now: date, rules: RULES, print })
   const races = inline(racer, { now: () => w.now, world: here })
-  const questions = asks({ store: records, races, world: here, clock: date })
+  const questions = asks({ store: records, races, world: here, clock: date, print })
   const failures = []
   questions.log = error => failures.push(error)
   const open = protocol =>
     hall({
       protocol,
+      print,
       races,
       world: here,
       store: records,
       asks: questions,
       now: () => w.now,
       random: dice(seed),
+      paint: checkPaint,
       features: { ...FEATURES, circuits: !!here.build, survival: !!here.survival },
     })
   let lobby = open(first ? 1 : 2)
@@ -160,6 +167,7 @@ export function evening({
       url: 'ws://evening',
       game: game.sim,
       arena: here,
+      print: PRINT,
       key,
       hold: !old,
       player: { name, loadout, ...player },
@@ -197,7 +205,15 @@ export function evening({
    * connection is here: see `bd` in the published game.
    */
   let faces = 0
-  function person({ name = 'Ana', delay = 40, loadout = {}, drive = follow, address } = {}) {
+  function person({
+    name = 'Ana',
+    delay = 40,
+    loadout = {},
+    paint = null,
+    drive = follow,
+    address,
+    print = PRINT, // of this page
+  } = {}) {
     const face = ++faces
     const heard = []
     const log = { errors: [], ends: [], starts: [], states: [] }
@@ -216,12 +232,13 @@ export function evening({
       url: 'ws://evening',
       game: game.sim,
       arena: here,
+      print,
       keys: {
         get: () => String(face * 1000 + secret).padStart(40, 'k'),
         renew: () => secret++,
       },
       shelf: { read: () => structuredClone(shelf), write: v => (shelf = structuredClone(v)) },
-      driver: () => ({ name, loadout }),
+      driver: () => ({ name, loadout, paint }),
       timers: w.timers,
       now: () => w.now,
       tune: { timer: () => 0 },
@@ -229,7 +246,7 @@ export function evening({
       enter(kind, o) {
         quit()
         const mine = net.client({
-          player: { name, loadout },
+          player: { name, loadout, paint },
           onState: s => {
             if (mine !== room) return
             log.states.push(s)
@@ -270,6 +287,7 @@ export function evening({
       net,
       log,
       heard,
+      sockets,
       get room() {
         return room
       },
@@ -307,7 +325,8 @@ export function evening({
       return lobby
     },
     /** The new server takes the place of the first one, at the same address. */
-    upgrade() {
+    upgrade(next = print) {
+      print = next
       lobby.cutAll()
       first = false
       lobby = open(2)
@@ -383,3 +402,19 @@ export function follow(car, track) {
     recover: car.stuck > 1.2 || !!car.tipped,
   }
 }
+
+/** A rover with everything that the first version of the game did not have. */
+export const TUNED = {
+  skin: 3,
+  kind: 'pebble',
+  build: { tire: 'mud', engine: 'diesel', stage: 2, turbine: 3, tank: 1, springs: 2 },
+  damage: { v: 1, hits: [[10, 40, -50, 10, 60, 0]], lost: ['lid'], bent: [0, 20, 0, 0] },
+}
+
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+export const humans = players => players.filter(p => !p.bot).length
+export const never = promise =>
+  promise.then(
+    () => Promise.reject(Error('It should say no.')),
+    e => e,
+  )

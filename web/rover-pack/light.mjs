@@ -8,15 +8,28 @@ import { evening, wordsOf } from './light/day.mjs'
 import { glow } from './light/glow.mjs'
 import { heads } from './light/heads.mjs'
 import { hours } from './light/hours.mjs'
+import { tails } from './light/tails.mjs'
 import { pool, widen } from './light/pool.mjs'
 import { plate } from './light/plate.mjs'
 
 export function light(host, pack) {
   const standing = stand(host.T, host.light3d.Data)
   const api = (pack.light = { standing })
+  const behind = tails(host.T)
+  Object.assign(standing.uniforms, behind.uniforms)
+  /** Area parts: the light of a flame on the road, `flame(i, middle, along, wide, long, colour, strength)`. */
+  api.flame = behind.flame
   const inGarage = () => document.documentElement.dataset.scene === 'pit'
   let track = null
   let height = null
+
+  /**
+   * A lamp of another area, given while the scenery is built: it lights road, walls and
+   * rovers around it. Any number costs the same. `always`: also by day, as in a pipe.
+   */
+  const extra = []
+  api.lamp = (x, y, z, colour, size = 0.6, always = false) =>
+    extra.push({ at: [x, y, z], colour, size, always })
 
   /** The darkness under a rover. On a circuit the shader of the road makes it. */
   pack.contact = root =>
@@ -42,8 +55,8 @@ export function light(host, pack) {
       uniforms: {
         ...beam.uniforms,
         ...bulbs.uniforms,
-        lampsOn: { value: 1 },
-        lampsAll: { value: 1 },
+        ltLampsOn: { value: 1 },
+        ltLampsAll: { value: 1 },
         beamGlow: { value: new host.T.V3(0.68, 0.32, 0.13) },
         // Cool light without a direction: at night one still reads the road far ahead.
         moonFill: { value: new host.T.V3() },
@@ -61,6 +74,7 @@ export function light(host, pack) {
     mist?.dispose()
     api.day = day = mist = track = height = null
     bulbs?.clear()
+    behind.uniforms.tailOn.value = 0
     if (!beam) return
     beam.uniforms.headGlow.value = 0
     for (const v of beam.uniforms.headAt.value) v.w = 0
@@ -83,7 +97,11 @@ export function light(host, pack) {
     mist?.dispose()
     mist = cone(host.T, w)
     n.root.add(mist.mesh)
-    bulbs.take(n.root.getObjectByName('Lens scatter around bulbs'), track.nodes)
+    // The fair of circuit 50 makes a finer picture of its lamps itself (fair.mjs).
+    if (!n.maps?.lamps)
+      bulbs.take(n.root.getObjectByName('Lens scatter around bulbs'), track.nodes, extra)
+    day.always = extra.some(l => l.always)
+    extra.length = 0
     const air = n.air
     n.air = () => {
       air()
@@ -122,6 +140,8 @@ export function light(host, pack) {
   /** The boxes of a kind of rover that darken the ground (area `types`). */
   const shapeOf = kind => pack.types?.SHADES?.[kind || 'courier'] ?? COURIER
   const kindOf = loadout => (loadout && pack.types?.kindOf?.(loadout)) || 'courier'
+  /** A rival in front of the camera dissolves (area parts), and its light with it. */
+  const left = i => pack.veil?.left?.(i) ?? 1
   let last = 0
   /** Before the rovers of a frame are placed. */
   pack.stand = (cars, me, cam) => {
@@ -130,7 +150,9 @@ export function light(host, pack) {
       const dt = Math.min(1, time - last)
       last = time
       const level = day?.heads ?? 0
-      beam.update(cars, me, host.stage().camera.position, level, dt, api.lampOf, api.bar)
+      const power = level * (0.35 + 0.65 * (day?.dark ?? 1))
+      beam.update(cars, me, host.stage().camera.position, power, dt, api.lampOf, api.bar, left)
+      beam.uniforms.headGlow.value = level
       if (cars[me]) mist?.update(cars[me], weak() ? 0 : (day?.mist ?? 0), cam === 0 || cam === 1)
     }
     if (api.count !== cars.length) {
@@ -140,7 +162,10 @@ export function light(host, pack) {
       for (let i = 0; i < cars.length; i++)
         lampsOf[i] = pack.types?.mounts?.(players[i]?.loadout ?? {}).lamps ?? LAMP
     }
-    standing.place(cars, cam === 4 ? me : -1, track, height)
+    const only = cam === 4 ? me : -1
+    standing.place(cars, only, track, height)
+    const seconds = (host.race()?.race?.tick ?? 0) / 120
+    behind.update(cars, me, only, host.stage().fx?.glow, day?.light.lamps ?? 0, seconds, left)
   }
 
   const x = new host.T.V3()

@@ -32,20 +32,23 @@ const SOFT = stuff('#2d2d31', 0.44)
 /**
  * A block of rubber that follows a line across the tread.
  * path: [y, along, depth] with `along` and `depth` in metres around the wheel.
+ * `r0` is where the block starts; a function of y follows the shoulder of the
+ * casing, so that nobody looks under the block from the side.
  */
 function lug(f, a, path, r0, h, s = TREAD, { slim = 0.86, side = RUBBER } = {}) {
   const spot = (along, r, y) => {
     const q = a + along / TOP
     return [r * Math.sin(q), y, r * Math.cos(q)]
   }
+  const foot = typeof r0 === 'number' ? () => r0 : r0
   const rows = path.map(([y, along, d, up = 1]) => {
-    const r = r0 + h * up
+    const r = foot(0) + h * up
     const k = (d * slim) / 2
     return [
-      spot(along - d / 2, r0, y),
+      spot(along - d / 2, foot(y), y),
       spot(along - k, r, y),
       spot(along + k, r, y),
-      spot(along + d / 2, r0, y),
+      spot(along + d / 2, foot(y), y),
     ]
   })
   for (let k = 0; k + 1 < rows.length; k++) {
@@ -58,6 +61,21 @@ function lug(f, a, path, r0, h, s = TREAD, { slim = 0.86, side = RUBBER } = {}) 
   f.face([p[3], p[2], p[1], p[0]], side, 0.85)
   f.face([q[0], q[1], q[2], q[3]], side, 0.95)
 }
+/** The start of a block on a casing of these sizes: `r0` in the middle, inside the rubber at the edge. */
+const root =
+  (r0, { r = 0.092, w = 0.036, belly = 0.084 } = {}) =>
+  y => {
+    const at = Math.abs(y) / w
+    const top =
+      at < 0.68
+        ? r
+        : at < 0.86
+          ? r - (0.0035 * (at - 0.68)) / 0.18
+          : at < 1
+            ? r - 0.0035 + ((belly - r + 0.0035) * (at - 0.86)) / 0.14
+            : belly
+    return Math.min(r0, top - 0.0015)
+  }
 /** The casing: rows of [y, radius] from the inner bead to the outer one. */
 function casing(
   f,
@@ -185,21 +203,30 @@ const MODELS = {
     if (!f.detail) return casing(f, { r: t - 0.001, belly: 0.086 })
     casing(f, { r: g, belly: 0.086, tread: GROOVE })
     for (const [k, [a, b]] of lands.entries()) {
-      const edge = k === 0 ? 0.004 : 0.0008
-      const last = k === 3 ? 0.004 : 0.0008
-      f.lathe(
-        [
-          [a, g - 0.001],
-          [a, t - edge],
-          [a + 0.002, t],
-          [b - 0.002, t],
-          [b, t - last],
-          [b, g - 0.001],
-        ],
-        TREAD,
-        60,
-        { open: true, sharp: f.detail > 2 },
-      )
+      // The outer ones go round the shoulder and end in the side of the casing.
+      const inner = [
+        [a, g - 0.001],
+        [a, t - 0.0008],
+        [a + 0.002, t],
+      ]
+      const outer = [
+        [b - 0.002, t],
+        [b, t - 0.0008],
+        [b, g - 0.001],
+      ]
+      const e = 0.0335
+      const shoulder = [
+        [e - 0.004, t],
+        [e - 0.0004, t - 0.0022],
+        [e + 0.0016, t - 0.0075],
+        [e + 0.0026, 0.0905],
+        [e + 0.0016, 0.0845],
+      ]
+      const over = shoulder.map(([y, r]) => [-y, r]).reverse()
+      f.lathe([...(k === 0 ? over : inner), ...(k === 3 ? shoulder : outer)], TREAD, 60, {
+        open: true,
+        sharp: f.detail > 2,
+      })
     }
     if (f.detail > 1)
       around(26, a =>
@@ -209,7 +236,8 @@ const MODELS = {
             a,
             [
               [s * 0.0215, 0, 0.0016],
-              [s * 0.034, s * 0.004, 0.0022],
+              [s * 0.0302, s * 0.003, 0.002],
+              [s * 0.0344, s * 0.0044, 0.0022, 0.35],
             ].sort((p, q) => p[0] - q[0]),
             t - 0.004,
             0.0043,
@@ -222,6 +250,7 @@ const MODELS = {
   // Tall open lugs in a V.
   mud(f) {
     casing(f, { r: 0.0885, side: BROWN, belly: 0.082 })
+    const mud = root(0.0875, { r: 0.0885, belly: 0.082 })
     around(some(f, 11), a => {
       const half = Math.PI / some(f, 11)
       f.both(s => {
@@ -230,7 +259,7 @@ const MODELS = {
           [s * 0.02, 0.008, 0.0165],
           [s * 0.0365, 0.013, 0.021, 0.86],
         ]
-        lug(f, a + (s > 0 ? half : 0), s > 0 ? path : path.reverse(), 0.0875, 0.0175)
+        lug(f, a + (s > 0 ? half : 0), s > 0 ? path : path.reverse(), mud, 0.0175)
         // The end of the lug hangs over the shoulder.
         if (f.detail)
           lug(
@@ -254,6 +283,7 @@ const MODELS = {
   // Curved channels from the middle to the edges, a blue ring.
   rain(f) {
     casing(f, { r: 0.0965, belly: 0.085, tread: GROOVE })
+    const foot = root(0.0958, { r: 0.0965, belly: 0.085 })
     f.lathe(
       [
         [-0.0045, 0.096],
@@ -273,7 +303,7 @@ const MODELS = {
           [s * 0.027, 0.0195, 0.0285, 0.94],
           [s * 0.0355, 0.036, 0.0285, 0.55],
         ]
-        lug(f, a + s * 0.09, s > 0 ? path : path.reverse(), 0.0958, 0.0092, TREAD, { slim: 0.95 })
+        lug(f, a + s * 0.09, s > 0 ? path : path.reverse(), foot, 0.0092, TREAD, { slim: 0.95 })
       }),
     )
     ring(f, 0.0374, 0.0805, 0.0055, BLUE)
@@ -299,7 +329,7 @@ const MODELS = {
             [y - w / 2, -0.002, 0.022, q === 0 ? 0.85 : 1],
             [y + w / 2, 0.002, 0.022, q === 3 ? 0.85 : 1],
           ],
-          0.0915,
+          root(0.0915, { r: 0.0925 }),
           0.0125,
         )
         if (f.detail && (k + q) % 2 === 0)
@@ -332,7 +362,7 @@ const MODELS = {
             ...(up[1] < 1 ? [[y + w / 2 - 0.005, 0, 0.0245, 1]] : []),
             [y + w / 2, 0, 0.0245, up[1]],
           ],
-          0.0945,
+          root(0.0945, { r: 0.0955, w: 0.037 }),
           0.0105,
           TREAD,
           { slim: 0.93 },
@@ -341,7 +371,8 @@ const MODELS = {
   },
   // Chunky blocks that climb over the shoulder, white letters.
   terrain(f) {
-    casing(f, { r: 0.0905, belly: 0.084 })
+    const sizes = { r: 0.0905 }
+    casing(f, sizes)
     const n = some(f, 15)
     around(n, (a, k) => {
       const half = Math.PI / n
@@ -350,14 +381,14 @@ const MODELS = {
           [s * 0.0015, 0.004 * s, 0.017],
           [s * 0.0165, 0.007 * s, 0.021],
         ]
-        lug(f, a + (s > 0 ? half * 0.8 : 0), s > 0 ? p : p.reverse(), 0.0895, 0.015)
+        lug(f, a + (s > 0 ? half * 0.8 : 0), s > 0 ? p : p.reverse(), root(0.0895, sizes), 0.015)
         const long = k % 2 ? 0.0405 : 0.0385
         const q = [
           [s * 0.0195, 0, 0.024],
           [s * 0.0345, 0, 0.0245],
           [s * long, 0, 0.023, 0.2],
         ]
-        lug(f, a + (s > 0 ? 0 : half), s > 0 ? q : q.reverse(), 0.0865, 0.018)
+        lug(f, a + (s > 0 ? 0 : half), s > 0 ? q : q.reverse(), root(0.0865, sizes), 0.018)
       })
     })
     if (f.detail > 1)
@@ -407,7 +438,7 @@ const MODELS = {
             [y - w / 2, -0.0035, 0.0205, q === 0 ? 0.72 : 1],
             [y + w / 2, 0.0035, 0.0205, q === 3 ? 0.72 : 1],
           ],
-          0.095,
+          root(0.095, { r: 0.0955 }),
           0.01,
           TREAD,
           { slim: 0.94 },
@@ -506,6 +537,7 @@ const MODELS = {
   // Tall scoops across a smooth tire.
   paddle(f) {
     casing(f, { r: 0.0835, belly: 0.08, w: 0.036 })
+    const foot = root(0.0825, { r: 0.0835, belly: 0.08 })
     const n = f.detail ? 10 : 8
     around(n, a => {
       // Each scoop is a curved wall: the ends run ahead, so it holds the sand.
@@ -513,7 +545,7 @@ const MODELS = {
         const u = Math.abs(y) / 0.039
         return [y, -0.013 * u * u, 0.0085, 1 - 0.1 * u * u]
       })
-      lug(f, a, f.detail ? rows : [rows[0], rows[2], rows[4]], 0.0825, 0.023, TREAD, { slim: 0.55 })
+      lug(f, a, f.detail ? rows : [rows[0], rows[2], rows[4]], foot, 0.023, TREAD, { slim: 0.55 })
       if (f.detail)
         // A rib behind it.
         lug(
@@ -581,6 +613,29 @@ function barrel(f, lip, narrow = 0) {
     { open: true },
   )
 }
+/** The side that looks at the body: a brake disc in a dark bowl. */
+function inside(f, narrow = 0) {
+  const i = -0.0345 + narrow
+  f.lathe(
+    f.detail
+      ? [
+          [-0.0265, 0.0005, IRON],
+          [-0.0265, 0.0165, IRON],
+          [-0.0185, 0.0215, IRON],
+          [-0.0185, 0.024, STEEL],
+          [-0.019, 0.047, STEEL],
+          [-0.0125, 0.0495, SOOT],
+          [i, 0.0625, DARK],
+        ]
+      : [
+          [-0.02, 0.0005, IRON],
+          [i, 0.0625, DARK],
+        ],
+    DARK,
+    [30, 40, 50, 46][f.detail],
+    { open: true, sharp: f.detail > 2 },
+  )
+}
 /** A spoke from the hub to the lip; it falls towards the lip. */
 function spoke(f, a, { w0, w1, y0 = 0.032, y1 = 0.0275, r0 = 0.012, r1 = 0.0588, d = 0.007, s }) {
   f.at(0, 0, 0, 0, a, 0, () => {
@@ -596,7 +651,7 @@ function spoke(f, a, { w0, w1, y0 = 0.032, y1 = 0.0275, r0 = 0.012, r1 = 0.0588,
       [3, 0],
     ]) {
       const low = [top[i], top[j]].map(([x, y, z]) => [x * 1.15, y - d, z])
-      f.face([top[j], low[1], low[0], top[i]].reverse(), s, 0.6)
+      f.face([top[j], low[1], low[0], top[i]], s, 0.6)
     }
   })
 }
@@ -702,24 +757,24 @@ const RIMS = {
   },
 }
 const GOLDEN = stuff('#b98b3a', 0.32, 0.8)
-/** A stripe of the colour of the rover, so that one sees the wheel turn. */
+/** Three stripes in the colour of the rover, so that one sees the wheel turn. */
 function mark(f, accent) {
   if (!accent) return
-  const n = f.detail > 1 ? 7 : 4
-  const [a0, a1] = [-0.42, 0.42]
+  const n = f.detail > 1 ? 5 : 3
   const at = (a, r, y) => [r * Math.sin(a), y, r * Math.cos(a)]
-  for (let k = 0; k < n; k++) {
-    const [a, b] = [a0 + ((a1 - a0) * k) / n, a0 + ((a1 - a0) * (k + 1)) / n]
-    f.face(
-      [
-        at(a, LIP + 0.0012, 0.0381),
-        at(b, LIP + 0.0012, 0.0381),
-        at(b, LIP - 0.0035, 0.0379),
-        at(a, LIP - 0.0035, 0.0379),
-      ],
-      accent,
-    )
-  }
+  for (let q = 0; q < 3; q++)
+    for (let k = 0; k < n; k++) {
+      const [a, b] = [k, k + 1].map(v => (q * TAU) / 3 + 0.6 * (v / n - 0.5))
+      f.face(
+        [
+          at(a, LIP + 0.0012, 0.0381),
+          at(b, LIP + 0.0012, 0.0381),
+          at(b, LIP - 0.0035, 0.0379),
+          at(a, LIP - 0.0035, 0.0379),
+        ],
+        accent,
+      )
+    }
 }
 const RIM = {
   road: 'sport',
@@ -901,6 +956,7 @@ export function wheel(
   const f = new Forge(detail)
   f.region = 4
   ;(MODELS[tire] ?? MODELS.road)(f)
+  inside(f, tire === 'spikes' ? 0.0105 : 0)
   // The thin tire has its rim farther in.
   if (rim)
     f.at(0, tire === 'spikes' ? -0.0105 : 0, 0, 0, 0, 0, () =>
