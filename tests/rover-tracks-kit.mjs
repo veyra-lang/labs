@@ -16,10 +16,14 @@ export function plain(id, top) {
   const road = game.track({ track: id })
   const [car] = race.cars
   let [presses, falls, held, best, since] = [0, 0, false, 0, 0]
+  const where = [] // metres at which Recover was pressed
   while (!car.finished && race.tick < 170 * HZ && race.tick - since < 25 * HZ) {
     const input = follow(car, road)
     if (car.speed > top) input.throttle = 0
-    if (input.recover && !held) presses++
+    if (input.recover && !held) {
+      presses++
+      where.push(Math.round(car.s))
+    }
     held = input.recover
     const { x, z } = car
     race.step([unpack(pack(input))])
@@ -28,7 +32,7 @@ export function plain(id, top) {
     best = car.progress
     since = race.tick
   }
-  return { done: !!car.finished, at: best, presses, falls }
+  return { done: !!car.finished, at: best, presses, falls, where }
 }
 
 const binary = new WebAssembly.Module(

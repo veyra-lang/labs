@@ -201,7 +201,7 @@ hollow[2] = {
     ['7', 7],
   ],
   items: [
-    ['pillar', '1>+5', 14, { count: 3, d: 0.9, width: 0.5 }],
+    ['pillar', '1>+7', 14, { count: 3, d: 0.9, width: 0.5 }],
     ['pillar', '2>+4', 18, { count: 4, d: 1, width: 0.5 }],
     ['bowl', '4<-1', 25, { height: 1.3, side: 1 }],
     ['table', '5>+3', 11, { height: 0.7, top: 3.5 }],
@@ -289,7 +289,7 @@ hollow[3] = {
   ],
   items: [
     ['ford', '1>+8', 11, { depth: 0.35, bridge: 0 }],
-    ['logs', '3>+3', 9, { count: 5, height: 0.12 }],
+    ['logs', '3>+3', 9, { count: 5, height: 0.09 }],
     ['narrow', '5>+9', 10, { bridge: 2.4, d: 0.1, lane: 1.4, side: 1, by: 4 }],
     ['gap', '7>+8', 11, { height: 0.6, hole: 3, lane: 1.4, side: -1, by: 4 }],
     ['ford', '9>+5', 11, { depth: 0.45, bridge: 1.7, d: 1.2, ground: 2 }],
