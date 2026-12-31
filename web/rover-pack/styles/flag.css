@@ -1,0 +1,78 @@
+/* Style > Flag: small pennants on buttons, colours, beats. */
+.pennant {
+  display: block;
+  height: 6.4vh;
+  min-height: 34px;
+  overflow: visible;
+  fill: currentColor;
+}
+.pennant .mast,
+.pennant .tail {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+.pennant .mast {
+  opacity: 0.55;
+}
+.pennant .ground {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.7;
+}
+.pennant .eye {
+  fill: #0b0e0c;
+}
+[aria-pressed='true'] .pennant .eye {
+  fill: var(--acid);
+}
+.flag-ink,
+.flag-glow {
+  display: block;
+  width: 100%;
+  height: 3.4vh;
+  min-height: 20px;
+  transform: skewX(-25deg);
+  background: var(--a);
+}
+/* A lamp: hot in the middle, its colour around it. */
+.flag-glow {
+  background: radial-gradient(
+    ellipse 62% 78% at 50% 50%,
+    #fffdf2 0,
+    #fffdf2 14%,
+    var(--a) 48%,
+    transparent 100%
+  );
+}
+[aria-pressed='true'] :is(.flag-ink, .flag-glow) {
+  outline: 2px solid var(--ink);
+}
+[aria-pressed='true'] .flag-glow {
+  background-color: var(--ink);
+}
+.pennant-beat {
+  display: block;
+  height: 5vh;
+  min-height: 26px;
+  overflow: visible;
+}
+.pennant-beat path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+[data-look='flag'] .bench-steps {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.8vh 0.5vw;
+}
+[data-look='flag'] .gear {
+  min-height: max(56px, 11vh);
+  grid-template: 1fr auto auto / minmax(0, 1fr);
+  gap: 0.55vh;
+  padding: 1vh 1.4vh 1vh 2.1vh;
+  font-size: clamp(13px, 2.2vh, 30px);
+}

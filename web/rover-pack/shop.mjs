@@ -6,6 +6,7 @@
 // second rover is a new goal and not the same long way again.
 //
 // One thing of the shop has a key: 'tires:mud', 'engine:v8:2', 'turbine:3'.
+import { tidy as pennant } from './flag.mjs'
 import { ENGINES, LINES, TIRES, engine, line, plain, spec, tidy, tire } from './upgrades.mjs'
 
 /** A garage without any part. */
@@ -142,6 +143,8 @@ export function rovers(raw, usual, first) {
     if (Number.isInteger(g?.skin) && g.skin >= 0 && g.skin < 8) fleet[kind].skin = g.skin
     if (g?.damage && typeof g.damage === 'object') fleet[kind].damage = g.damage
     if (typeof g?.art === 'string' && g.art) fleet[kind].art = g.art.slice(0, 80)
+    const flag = pennant(g?.flag)
+    if (flag) fleet[kind].flag = flag
     const wear = dirt(g?.wear)
     if (wear) fleet[kind].wear = wear
   }

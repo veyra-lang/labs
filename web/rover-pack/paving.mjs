@@ -22,6 +22,7 @@ const PARS = `
   uniform float streetLights;
   uniform vec4 aspect;
   uniform vec4 beacons[6];
+  uniform vec4 beaconInk[6];
   uniform vec3 lightSky;
   uniform vec3 solar;
   uniform sampler2D reflection;
@@ -605,21 +606,27 @@ const LIGHT = `
 #endif
     outgoingLight+=streetLights*warm;
   }
-  if(sheen>.02 && eye.y>.025) {
+  // The lamps in the pennants: a streak in the wet, and in the dark a soft pool around the rover.
+  {
+    bool wet=sheen>.02 && eye.y>.025;
     vec2 sight=normalize(eye.xz+vec2(.0001));
     float mist=weather.z-.5;
-    float red=0.;
+    vec3 streaks=vec3(0.),pools=vec3(0.);
     for(int i=0;i<6;i++) {
-      if(beacons[i].w>0.) {
-        vec3 delta=beacons[i].xyz-vSite;
-        vec2 focus=delta.xz+eye.xz*delta.y/max(.025,eye.y);
-        float forward=dot(focus,sight)+mist*.23;
-        float across=sight.y*focus.x-sight.x*focus.y+mist*.125;
-        float shine=1./(1.+across*across*216.+forward*forward*3.1);
-        red+=beacons[i].w*shine*shine;
-      }
+      float on=beacons[i].w;
+      if(on<.01||!(wet||beaconInk[i].a>.01)) continue;
+      vec3 delta=beacons[i].xyz-vSite;
+      float d=dot(delta,delta),rim=max(0.,1.-d/20.);
+      pools+=beaconInk[i].rgb*(on*beaconInk[i].a*rim*rim/(.6+d));
+      if(!wet) continue;
+      vec2 focus=delta.xz+eye.xz*delta.y/max(.025,eye.y);
+      float forward=dot(focus,sight)+mist*.23;
+      float across=sight.y*focus.x-sight.x*focus.y+mist*.125;
+      float shine=1./(1.+across*across*216.+forward*forward*3.1);
+      streaks+=beaconInk[i].rgb*(on*shine*shine);
     }
-    outgoingLight+=vec3(1.7,.026,.008)*red*sheen*(.46+.76*weather.g);
+    outgoingLight+=pools*(.02+diffuseColor.rgb);
+    if(wet) outgoingLight+=streaks*1.7*sheen*(.46+.76*weather.g);
   }
 `
 
