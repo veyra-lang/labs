@@ -3,6 +3,12 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const smooth = t => ((t = clamp(t)), t * t * (3 - 2 * t))
 const mix = (a, b, t) => a + (b - a) * t
 export const INTRO = 4.4
+const SHOTS = ['post', 'ahead', 'post', 'high', 'post', 'behind']
+const RIDES = {
+  ahead: { ahead: 2.9, up: 0.72, side: 1, fov: 44 },
+  high: { ahead: -3.6, up: 3.1, side: -1, fov: 46 },
+  behind: { ahead: -2.3, up: 0.55, side: -1, fov: 50 },
+}
 
 export function director(T, track) {
   const from = new T.V3()
@@ -36,6 +42,12 @@ export function director(T, track) {
     camera.lookAt(look.set(a, b, c))
     camera.updateMatrixWorld()
   }
+  const past = car => {
+    const d = post.s - car.s
+    return d - Math.round(d / track.length) * track.length
+  }
+  let shot = null
+  let ride = null
   const wide = camera => (camera.aspect < 0.87 ? 1.32 : 1)
 
   return {
@@ -107,6 +119,32 @@ export function director(T, track) {
         car.z,
         fov,
       )
+    },
+    /** After the finish: posts beside the road, and between them a camera that rides along. */
+    show(camera, cars, me, time, dt, reset, calm) {
+      const car = cars[me]
+      if (reset || !shot) shot = { k: 0, until: time + 4.5 }
+      const kind = calm ? 'post' : SHOTS[shot.k % SHOTS.length]
+      const lost = kind === 'post' && post && past(car) < -5
+      if (time > shot.until || lost) {
+        shot = { k: shot.k + 1, until: time + 5.5 }
+        ride = null
+        reset = true
+      }
+      const now = calm ? 'post' : SHOTS[shot.k % SHOTS.length]
+      if (now === 'post') return this.tv(camera, cars, me, time, reset)
+      // It rides on a cable along the road, so bumps and slides do not shake it.
+      const { ahead, up, fov, side } = RIDES[now]
+      const at = track.sample(car.s + ahead)
+      const room = Math.max(0, at.width - 0.45)
+      const d = clamp((car.d ?? 0) * 0.5 + side * room * 0.55, -room, room)
+      const p = track.sample(car.s + ahead, d)
+      const to = { x: p.x, y: p.y + up, z: p.z, a: car.x, b: car.y + 0.34, c: car.z }
+      const soft = reset || !ride ? 1 : 1 - Math.exp(-dt * 7)
+      ride ??= { ...to }
+      for (const n in to) ride[n] += (to[n] - ride[n]) * (n < 'd' ? Math.min(1, soft * 2) : soft)
+      ride.y = Math.max(ride.y, p.y + 0.3)
+      place(camera, ride.x, ride.y, ride.z, ride.a, ride.b, ride.c, fov * wide(camera))
     },
     /** The last metres: low beside the road behind the line, on the rover and its rival. */
     line(camera, cars, me, rival, t) {
