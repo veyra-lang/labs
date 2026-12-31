@@ -3,6 +3,12 @@ import { GRAIN, TENT } from '../light/filter.mjs'
 
 export const places = [
   ['shadows: a soft edge without grain', GRAIN, TENT],
+  // The film curve turned everything below 2 % into black. Shade keeps its shapes now.
+  [
+    'picture: shade is dark, not black',
+    'color *= toneMappingExposure / 0.6;',
+    'color *= toneMappingExposure / 0.6;color *= 1.0 + 0.0183 / ( dot( max( color, vec3( 0.0 ) ), vec3( 0.2126, 0.7152, 0.0722 ) ) + 0.0075 );',
+  ],
   // ---- how rovers stand ----
   ['stand: the ground under a rover', 'g=am(o,r),', 'g=RP.contact(o,r),'],
   [

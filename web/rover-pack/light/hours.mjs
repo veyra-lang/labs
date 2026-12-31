@@ -22,8 +22,8 @@ export function hours(host, pack, n, shared) {
   const bulbs = n.root.getObjectByName('Lens scatter around bulbs')
   const colour = new T.Color()
   const hex = v => rgbOf(colour.setHex(v))
-  shared.lampsOn.value = style.late ? 1 : 0
-  shared.lampsAll.value = moving ? 0 : 1
+  shared.ltLampsOn.value = style.late ? 1 : 0
+  shared.ltLampsAll.value = moving ? 0 : 1
   const night = { value: new T.V4() }
   const flashAt = { value: new T.V3(0, 0.4, -0.9) }
   const glowAt = { value: new T.V3().copy(style.sunDir) }
@@ -36,15 +36,24 @@ export function hours(host, pack, n, shared) {
     sea.material.fragmentShader = sea.material.fragmentShader
       .replace('void main(){', 'uniform vec3 beamGlow;\n  void main(){')
       .replace('sea+=vec3(1.7,.94,.46)*sun;', 'sea+=beamGlow*2.5*sun;')
+      // Foam is as bright as the light of the hour, and shallow water is not all foam.
+      .replace(
+        'vec3 sea=mix(',
+        `float lit=min(1.,.05+1.5*dot(sky,vec3(.3333)));
+        foam*=1.-.8*smoothstep(.56,.72,depth);
+        vec3 sea=mix(`,
+      )
+      .replace('vec3(.69,.78,.8),foam', 'vec3(.69,.78,.8)*lit,foam')
+      .replace('vec3(.74,.82,.87)*', 'vec3(.74,.82,.87)*lit*')
   }
   if (bulbs) {
-    bulbs.material.uniforms.lampsOn = shared.lampsOn
-    bulbs.material.uniforms.lampsAll = shared.lampsAll
+    bulbs.material.uniforms.ltLampsOn = shared.ltLampsOn
+    bulbs.material.uniforms.ltLampsAll = shared.ltLampsAll
     bulbs.material.vertexShader = bulbs.material.vertexShader
       .replace('uniform float screen;', 'uniform float screen;\n' + SWITCH)
       .replace(
         'vTint=color*smoothstep(.3,5.,extent);',
-        'vTint=color*smoothstep(.3,5.,extent)*switched(position);',
+        'vTint=color*smoothstep(.3,5.,extent)*ltSwitched(position);',
       )
   }
   // The light that the game chose for this circuit, in the same form as a moment of the day.
@@ -81,6 +90,7 @@ export function hours(host, pack, n, shared) {
   let maker = null
   let shown = -1
   let taken = null
+  const soon = {}
   let since = 99
 
   function copy(from) {
@@ -121,12 +131,12 @@ export function hours(host, pack, n, shared) {
    */
   function share() {
     const now = meanOf()
-    const want = 0.34 + 0.16 * step(0.05, 0.6, now)
+    const want = 0.46 + (style.snow ? 0.22 : 0.38) * step(0.05, 0.6, now)
     // The picture may be a few seconds old. Its light follows the sky of this moment.
     return Math.max(0.3, Math.min(3.4, want / now)) * Math.max(0.5, Math.min(2, now / taken.mean))
   }
-  /** Reflections and soft light from the sky as it is now. */
-  function picture() {
+  /** Reflections and soft light from the sky as it is now; `slow`: over several frames. */
+  function picture(slow = false) {
     if (!dome?.parent || !renderer?.isWebGLRenderer) return
     maker ??= sky(T, host.light3d.Room, renderer)
     const land = colour.setRGB(
@@ -134,11 +144,19 @@ export function hours(host, pack, n, shared) {
       light.below[1] * light.sky * 0.3,
       light.below[2] * light.sky * 0.3,
     )
+    soon.level = level()
+    soon.mean = meanOf()
+    soon.red = light.horizon[0] / (light.horizon[2] + 0.02)
+    if (slow && maker.plan(dome, land)) return
     scene.environment = maker.take(dome, land)
-    taken ??= {}
-    taken.level = level()
-    taken.mean = meanOf()
-    taken.red = light.horizon[0] / (light.horizon[2] + 0.02)
+    taken = { ...soon }
+  }
+  /** The next part of a picture that is being made. */
+  function more() {
+    const made = maker?.busy ? maker.step() : null
+    if (!made) return
+    scene.environment = made
+    Object.assign(taken, soon)
   }
   function level() {
     const { horizon: h, zenith, bright } = light
@@ -153,6 +171,7 @@ export function hours(host, pack, n, shared) {
   return {
     light,
     moving,
+    always: false,
     side,
     /** 0..1: headlights are on in the dark, in fog, in storms, in heavy snow and dust. */
     get heads() {
@@ -168,12 +187,17 @@ export function hours(host, pack, n, shared) {
         )
       return Math.max(0, Math.min(1, on))
     },
+    /** 0..1: 1 is night. By day lamps are seen, but they hardly light anything. */
+    get dark() {
+      return 1 - step(0.15, 1.3, level())
+    },
     /** 0..1: how much floats in the air and shows the beam of a lamp. */
     get mist() {
       const now = pack.weather?.now
       const air = now ? now.fogbank + 0.7 * now.dust + 0.45 * now.snowfall + 0.35 * now.rain : 0
       const calm = n.quality ? 0.09 : 0
-      return Math.min(1, air + calm) * (0.25 + 0.75 * Math.min(1, light.lamps * 1.3))
+      // By day a beam in the fog is only a hint.
+      return Math.min(1, air + calm) * (0.2 + 0.8 * this.dark)
     },
     /** Called by the stage before it draws. */
     apply(seconds) {
@@ -227,12 +251,12 @@ export function hours(host, pack, n, shared) {
       // How strongly the sun or the moon glitters in water.
       const glitter = Math.min(1, light.sun / 3) * 0.72
       set(shared.beamGlow.value, light.beam, glitter)
-      set(shared.moonFill.value, MOON, 1 - step(0.15, 1.3, level()))
+      set(shared.moonFill.value, MOON, this.dark)
       if (moving || now) {
-        shared.lampsOn.value = light.lamps
+        shared.ltLampsOn.value = light.lamps
         n.roadUniforms.streetLights.value = street * step(0.1, 0.8, moving ? light.lamps : 1)
       }
-      shared.lampHigh.value.z = light.lamps
+      shared.ltLampHigh.value.z = this.always ? 1 : light.lamps
       renderer.toneMappingExposure = kept.exposure * light.exposure
       // The picture for reflections is taken again when the light has changed enough.
       since += dt > 1 ? 99 : dt
@@ -242,8 +266,9 @@ export function hours(host, pack, n, shared) {
         : 0
       if (taken && change > (n.quality ? 0.09 : 0.22) && since > (n.quality ? 5 : 12)) {
         since = 0
-        picture()
-      }
+        // A jump in time, as in a replay, needs the picture at once.
+        picture(dt < 1)
+      } else more()
       if (taken) scene.environmentIntensity = share()
     },
     picture,
@@ -256,7 +281,7 @@ export function hours(host, pack, n, shared) {
   }
 }
 // Light of a clear night on the road, added to what the sky gives.
-const MOON = [0.1, 0.135, 0.22]
+const MOON = [0.18, 0.225, 0.34]
 const TRIPLES = ['zenith', 'horizon', 'beam', 'above', 'below', 'dir', 'glow']
 const NUMBERS = [
   ...['sun', 'sky', 'fog', 'bright', 'flare', 'lamps', 'stars'],
@@ -265,14 +290,14 @@ const NUMBERS = [
 
 /** Lamps go on one after another, each at its own moment of the dusk. */
 export const SWITCH = `
-uniform float lampsOn;
-uniform float lampsAll;
-float switched(vec3 at){
+uniform float ltLampsOn;
+uniform float ltLampsAll;
+float ltSwitched(vec3 at){
   vec2 cell=floor(at.xz*.37+.5);
   float own=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
-  float t=clamp((lampsOn*1.12-own)*14.,0.,1.);
+  float t=clamp((ltLampsOn*1.12-own)*14.,0.,1.);
   // A tube flickers for a moment before it burns.
   t*=1.-.55*step(.12,t)*step(t,.5)*step(.5,fract(t*23.));
-  return max(lampsAll,t);
+  return max(ltLampsAll,t);
 }
 `

@@ -41,18 +41,6 @@ const quadFaces = (a, b, c, d) => [
   [a, c, d],
 ]
 
-// Flat light on the road: underglow and brake lights. Headlights are in light/heads.mjs.
-const POOL_V = `
-attribute vec3 colour; varying vec2 st; varying vec3 c;
-void main(){ st=position.xy*2.; c=colour; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position.x,.0,position.y,1.)*step(1e-4,colour.r+colour.g+colour.b); }`
-const POOL_F = `
-varying vec2 st; varying vec3 c;
-void main(){
-  float a=pow(max(0.,1.-length(st)),1.7);
-  gl_FragColor=vec4(c*a,a);
-  #include <colorspace_fragment>
-}`
-
 const TRAIL_V = `attribute vec4 colour; varying vec4 c; varying float e; attribute float edge; void main(){ c=colour; e=edge; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`
 const TRAIL_F = `varying vec4 c; varying float e; void main(){ float a=c.a*(1.-e*e*.75); gl_FragColor=vec4(c.rgb*a,a);
   #include <colorspace_fragment>
@@ -158,8 +146,6 @@ export function scenery(
     return [c.r, c.g, c.b]
   }
   const dark = DARK.has(sky)
-  const matrix = new T.Matrix()
-  const e = matrix.elements
 
   function mesh(geometry, material, count, attributes = {}) {
     const m = new T.Instanced(geometry, material, count)
@@ -198,23 +184,6 @@ export function scenery(
     return [c, c]
   })
   const seconds = { value: 0 }
-  const pools = mesh(
-    own(),
-    shader(
-      POOL_V,
-      POOL_F,
-      {},
-      {
-        side: 2,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      },
-    ),
-    n * 2,
-    { colour: 3 },
-  )
-  pools.renderOrder = 3
   const power = new Float32Array(n)
 
   const ribbons = n * 2
@@ -403,29 +372,6 @@ export function scenery(
     const f = z * cp - py * sp
     return point.set(car.x + px * cy + f * sy, car.y + h, car.z + px * sy - f * cy)
   }
-  function basis(car, sx, sy2, sz, at) {
-    const cy = Math.cos(car.yaw)
-    const sy = Math.sin(car.yaw)
-    const p = car.pitch || 0
-    e[0] = cy * sx
-    e[1] = Math.sin(car.roll || 0) * sx
-    e[2] = sy * sx
-    e[3] = 0
-    e[4] = 0
-    e[5] = sy2
-    e[6] = 0
-    e[7] = 0
-    // Local +z points backwards.
-    e[8] = -sy * Math.cos(p) * sz
-    e[9] = -Math.sin(p) * sz
-    e[10] = cy * Math.cos(p) * sz
-    e[11] = 0
-    e[12] = at.x
-    e[13] = at.y
-    e[14] = at.z
-    e[15] = 1
-    return matrix
-  }
 
   let lastBump = 0
   let clock = 0
@@ -433,6 +379,8 @@ export function scenery(
   const glow = looks?.glow?.color ? rgb(looks.glow.color) : null
 
   return {
+    /** The coloured light under your own rover: the shader of the road adds it. */
+    glow,
     root,
     goods: shelf?.meshes ?? [],
     burst,
@@ -443,7 +391,6 @@ export function scenery(
       now.value = clock
       shelf?.update(cars, time, dt, state.ready)
 
-      const pool = pools.geometry.attributes
       for (let i = 0; i < n; i++) {
         const car = cars[i]
         const burn = car.boost > 0 ? 1 : 0
@@ -498,29 +445,7 @@ export function scenery(
             }
           }
         }
-        // Underglow lies on the road.
-        const y = car.y + 0.012
-        const g = i === me && glow ? glow : null
-        basis(car, 1.15, 1, 1.5, point.set(car.x, y, car.z))
-        pools.setMatrixAt(i * 2, matrix)
-        const base = g ? (dark ? 1.15 : 0.75) : 0
-        pool.colour.setXYZ(i * 2, (g?.[0] ?? 0) * base, (g?.[1] ?? 0) * base, (g?.[2] ?? 0) * base)
-        // The brake light falls on the road behind.
-        const behind = onCar(car, 0, 0.02, -0.8)
-        behind.y = car.y + 0.014 - 0.8 * Math.sin(car.pitch || 0)
-        basis(car, 1.9, 1, 1.3, behind)
-        pools.setMatrixAt(i * 2 + 1, matrix)
-        const stop = clamp(car.brake || 0) * (dark ? 0.6 : 0.28)
-        // So does the light of the turbo. Under the body it must stay dark.
-        const heat = power[i] * 0.13
-        pool.colour.setXYZ(
-          i * 2 + 1,
-          stop + heat,
-          stop * 0.03 + heat * 0.4,
-          stop * 0.01 + heat * 0.08,
-        )
       }
-      pools.instanceMatrix.needsUpdate = pool.colour.needsUpdate = true
       // What cannot be seen is not sent and not drawn.
       if (power[me] > 0 && ribbon[me]) trailUntil = clock + 0.45
       trailMesh.visible = clock < trailUntil
