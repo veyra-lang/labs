@@ -6,7 +6,7 @@ import { FIGURES, bar, figures } from './figures.mjs'
 import { GAINS } from './gains.mjs'
 import { KINDS, livery, mounts } from './kinds.mjs'
 import { mend, wounds } from './repair.mjs'
-import { buy, count, equip, item, next, offer, payday, shelf } from './shop.mjs'
+import { buy, count, equip, item, next, offer, payday, shelf, spoken } from './shop.mjs'
 import { rimArt, tread } from './tire-art.mjs'
 import { ENGINES, GROUPS, LINES, ROADS, line, plain, tire } from './upgrades.mjs'
 
@@ -53,6 +53,8 @@ export function bench(host, pack) {
   const { h, icon, ui } = host
   const { keep, half } = pack.garage
   const own = () => pack.garage.own
+  /** Is it a rover on belts? */
+  const tracked = () => !!mounts({ kind: pack.garage.kind }).track
   const kindName = () => KINDS.find(k => k.id === pack.garage.kind)?.name ?? 'Rover'
   const $ = s => ui.querySelector(s)
   const all = s => [...ui.querySelectorAll(s)]
@@ -88,11 +90,11 @@ export function bench(host, pack) {
     if (group === 'tires')
       list.push({
         id: 'tires',
-        name: 'Tires',
+        name: tracked() ? 'Belts' : 'Tires',
         have: own().tires.length,
         worn: 0,
         most: 0,
-        note: tire(b.tire).name,
+        note: spoken(item(own(), 'tires:' + b.tire), tracked()).name,
       })
     if (group === 'engine')
       for (const e of ENGINES) {
@@ -213,7 +215,7 @@ export function bench(host, pack) {
   }
   function chip(key) {
     const o = offer(own(), key, credits(), half)
-    const { it } = o
+    const it = spoken(o.it, tracked())
     const state = it.worn ? 'worn' : it.owned ? 'owned' : o.act
     const foot = it.worn
       ? icon('check') + (it.group === 'tires' ? '' : 'Equipped')
@@ -247,7 +249,8 @@ export function bench(host, pack) {
         : o.it.half
           ? '<p class="hint">Half price: another rover of yours has it.</p>'
           : ''
-    return `<h1 class="title">${esc(o.it.name)}</h1><p class="note">${esc(o.it.text)}</p>${note}<div class="figures">${bars(o.it)}</div>${action(o)}`
+    const it = spoken(o.it, tracked())
+    return `<h1 class="title">${esc(it.name)}</h1><p class="note">${esc(it.text)}</p>${note}<div class="figures">${bars(o.it)}</div>${action(o)}`
   }
   /** Keep the focus on a button while the page draws it anew. */
   function hold(work) {

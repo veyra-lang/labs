@@ -6,7 +6,7 @@
 // second rover is a new goal and not the same long way again.
 //
 // One thing of the shop has a key: 'tires:mud', 'engine:v8:2', 'turbine:3'.
-import { ENGINES, LINES, TIRES, engine, line, plain, spec, tidy, tire } from './upgrades.mjs'
+import { BELTS, ENGINES, LINES, TIRES, engine, line, plain, spec, tidy, tire } from './upgrades.mjs'
 
 /** A garage without any part. */
 export const empty = () => ({
@@ -208,8 +208,11 @@ function about(g, key) {
   const s = l.steps[level - 1]
   const needs = level && l.needs && !(g.lines[l.needs] > 0)
   const build = { ...b, [l.id]: level }
-  // Show a tank or an intake with the turbine it is made for.
-  if (level && l.needs && !build[l.needs]) build[l.needs] = 1
+  // Show a tank or an intake with the turbine it is made for: the best one here.
+  if (level && l.needs && !build[l.needs]) build[l.needs] = g.lines[l.needs] || 1
+  // A rover without its turbine wears no tank and no intake. They come back with it.
+  if (level && !b[l.id])
+    for (const part of LINES) if (part.needs === l.id) build[part.id] ||= g.lines[part.id] ?? 0
   return {
     key,
     group,
@@ -223,9 +226,14 @@ function about(g, key) {
     build,
   }
 }
+/** A thing of the shop in the words of a rover: one on belts has no tires. */
+export function spoken(it, belts = false) {
+  const said = belts && it.group === 'tires' ? BELTS[it.key.slice(6)] : null
+  return said ? { ...it, name: said[0], text: said[1] } : it
+}
 const NONE = {
   turbine: 'No turbine',
-  tank: 'Small can',
+  tank: 'Built-in tank',
   intake: 'No intake',
   gears: 'Short gears',
   springs: 'Stock suspension',
