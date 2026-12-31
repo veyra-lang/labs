@@ -5,7 +5,7 @@ import { braking, jumps } from '../web/rover-pack/course/bends.mjs'
 import { circuit } from '../web/rover-pack/course/index.mjs'
 import { prepare } from '../web/rover-pack/course/pilot.mjs'
 import { birdShape, birds, parkedShape } from '../web/rover-pack/birds.mjs'
-import { bagShape, kefirShape } from '../web/rover-pack/goods.mjs'
+import { SIZE, coinShape } from '../web/rover-pack/coins.mjs'
 import { ferry } from '../web/rover-pack/motion.mjs'
 import { dress } from '../web/rover-pack/walls.mjs'
 import { KINDS, arrows } from '../web/rover-pack/props.mjs'
@@ -88,19 +88,50 @@ test('the lake is ice with planks beside it, the town is stone, the rest is snow
   assert.ok(town.filter(x => x === STONE).length > 40)
 })
 
-test('goods stand on the road, apart from each other and in fixed places', () => {
-  const items = layout(track)
-  assert.deepEqual(items, layout(track))
-  assert.equal(items.filter(i => i.kind === 'nut').length, 3)
-  assert.ok(items.filter(i => i.kind === 'cell').length % 4 === 0)
-  for (const [k, item] of items.entries()) {
-    const { width } = track.sample(item.s)
-    assert.ok(Math.abs(item.d) <= width - 0.3, `item ${k} leaves the road`)
-    for (const other of items.slice(k + 1))
-      assert.ok(gap(item.s, other.s) > 0.9 || Math.abs(item.d - other.d) > 0.9)
+test('coins lie in rows of six to eight on the road, and three big ones apart from them', () => {
+  for (const road of [track, ...[0, 7, 13, 28, 41, 45].map(id => circuit(id))]) {
+    const items = layout(road)
+    assert.deepEqual(items, layout(road))
+    const between = (a, b) => {
+      const d = Math.abs(a - b) % road.length
+      return Math.min(d, road.length - d)
+    }
+    const coins = items.filter(i => i.kind === 'cell')
+    const big = items.filter(i => i.kind === 'nut')
+    assert.deepEqual(
+      big.map(i => i.index),
+      [0, 1, 2],
+    )
+    const rows = Map.groupBy(coins, i => i.row)
+    assert.ok(rows.size >= 3 && rows.size >= road.length / 38 - 2, road.name)
+    for (const row of rows.values()) {
+      assert.ok(row.length >= 6 && row.length <= 8, road.name)
+      assert.deepEqual(
+        row.map(i => i.step),
+        row.map((_, k) => k),
+      )
+      for (const [k, i] of row.entries()) {
+        assert.equal(i.size, row.length)
+        const next = row[k + 1]
+        if (next) assert.ok(between(i.s, next.s) > 0.9 && between(i.s, next.s) < 3.1, road.name)
+      }
+    }
+    for (const [k, i] of items.entries()) {
+      const { width } = road.sample(i.s)
+      assert.ok(Math.abs(i.d) <= width - 0.3, `${road.name}: item ${k} leaves the road`)
+      assert.ok(i.up >= 0 && i.up < 4, `${road.name}: item ${k} hangs ${i.up} m high`)
+      for (const other of items.slice(k + 1))
+        assert.ok(
+          between(i.s, other.s) > 0.6 || Math.abs(i.d - other.d) > 0.6,
+          `${road.name}: ${k} touches another`,
+        )
+    }
+    assert.equal(layout(road, { nuts: false }).filter(i => i.kind === 'nut').length, 0)
+    assert.equal(layout(road, { cells: false }).filter(i => i.kind === 'cell').length, 0)
   }
-  assert.equal(layout(track, { nuts: false }).filter(i => i.kind === 'nut').length, 0)
-  assert.equal(layout(track, { cells: false }).filter(i => i.kind === 'cell').length, 0)
+  // Over a jump they hang in an arc.
+  const over = layout(track).filter(i => i.up > 0.2)
+  assert.ok(over.length >= 3 && over.some(i => i.kind === 'nut'))
 })
 
 test('things that break leave the middle of the road free', () => {
@@ -113,30 +144,45 @@ test('things that break leave the middle of the road free', () => {
   }
 })
 
-test('a bag and a bottle are closed shapes of the right size with a print', () => {
-  for (const [shape, tall, wide, most] of [
-    [bagShape, 0.66, 0.6, 2600],
-    [kefirShape, 0.56, 0.2, 1200],
-  ])
-    for (const fine of [true, false]) {
-      const { attributes, index } = shape(engine, fine)
-      const at = attributes.position.array
-      const size = q => {
-        const list = at.filter((_, k) => k % 3 === q)
-        return [Math.min(...list), Math.max(...list)]
+test('a coin is thick and closed, with a picture on each side', () => {
+  assert.ok(SIZE.cell > 0.2 && SIZE.nut > SIZE.cell * 1.5)
+  for (const fine of [true, false]) {
+    const { attributes, index } = coinShape(engine, fine)
+    const at = attributes.position.array
+    const size = q => Math.max(...at.filter((_, k) => k % 3 === q))
+    assert.ok(Math.abs(size(0) - 1) < 1e-6 && Math.abs(size(1) - 1) < 1e-6)
+    assert.ok(size(2) > 0.12 && size(2) < 0.2)
+    assert.ok(index.array.length / 3 < (fine ? 700 : 350))
+    // Every edge has a neighbour that runs the other way: nothing is open or inside out.
+    const place = k => [0, 1, 2].map(q => Math.round(at[k * 3 + q] * 1e4)).join()
+    const edges = new Map()
+    for (let k = 0; k < index.array.length; k += 3) {
+      const three = [0, 1, 2].map(q => place(index.array[k + q]))
+      for (let q = 0; q < 3; q++) {
+        const key = [three[q], three[(q + 1) % 3]].join(' ')
+        edges.set(key, (edges.get(key) ?? 0) + 1)
       }
-      const [low, high] = size(1)
-      assert.ok(low > -0.01 && Math.abs(high - tall) < 0.06, `height ${high}`)
-      const [left, right] = size(0)
-      assert.ok(right - left < wide, `width ${right - left}`)
-      assert.ok(index.array.length / 3 < (fine ? most : most / 2))
-      for (const { array } of Object.values(attributes)) assert.ok(array.every(Number.isFinite))
-      const { array: normal } = attributes.normal
-      for (let k = 0; k < normal.length; k += 3)
-        assert.ok(Math.abs(Math.hypot(normal[k], normal[k + 1], normal[k + 2]) - 1) < 1e-3)
-      assert.ok(attributes.uv.array.every(v => v >= 0 && v <= 1))
-      assert.ok(Math.max(...index.array) < at.length / 3)
     }
+    for (const key of edges.keys())
+      assert.ok(edges.has(key.split(' ').reverse().join(' ')), 'an open edge')
+    // Normals agree with the way the triangles run, and the middle of a face looks outwards.
+    const { array: normal } = attributes.normal
+    const three = (list, k) => [list[k * 3], list[k * 3 + 1], list[k * 3 + 2]]
+    for (let k = 0; k < index.array.length; k += 3) {
+      const [a, b, c] = [0, 1, 2].map(q => three(at, index.array[k + q]))
+      const u = b.map((v, q) => v - a[q])
+      const v = c.map((v, q) => v - a[q])
+      const n = three(normal, index.array[k])
+      const cross = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+      ]
+      assert.ok(cross[0] * n[0] + cross[1] * n[1] + cross[2] * n[2] > 0, 'inside out')
+      assert.ok(Math.abs(Math.hypot(...n) - 1) < 1e-3)
+    }
+    assert.ok(three(normal, 0)[2] > 0.99)
+  }
 })
 
 test('the scout picture of circuit 51 exists and is small', t => {

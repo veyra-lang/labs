@@ -1,4 +1,4 @@
-// The short sounds of things: bags, bottles, bells, horns, a switch, a peeled sticker.
+// The short sounds of things: coins, a gong, bells, horns, a switch, a peeled sticker.
 //
 // Every sound is worked out from what happens to the thing: something is struck and
 // its tones die away one by one, paper cracks in many small places, a bubble closes,
@@ -77,18 +77,6 @@ function crackle(out, at, length, count, low, high, level, random, shape = u => 
   }
 }
 
-/** A bubble that closes: its tone rises a little while it dies. */
-function bubble(out, at, hz, ring, level) {
-  const from = Math.round(at * RATE)
-  const n = Math.min(out.length - from, Math.ceil(ring * RATE))
-  let phase = 0
-  for (let i = 0; i < n; i++) {
-    const u = i / n
-    phase += (2 * Math.PI * hz * (1 + 0.55 * u * u)) / RATE
-    out[from + i] += Math.sin(phase) * level * Math.min(1, i / 40) * Math.exp(-4.6 * u)
-  }
-}
-
 /** The boxy sound of a plastic shell with a parcel in it. */
 const SHELL = [
   [126, 0.1, 0.5],
@@ -108,12 +96,14 @@ const bowl = hz => [
   [hz * 4.43, 0.32, 0.36],
   [hz * 6.7, 0.16, 0.2],
 ]
-const glass = hz => [
-  [hz, 0.16, 1],
-  [hz * 1.62, 0.13, 0.66],
-  [hz * 2.41, 0.1, 0.6],
-  [hz * 3.37, 0.07, 0.4],
-  [hz * 4.72, 0.04, 0.3],
+/** A thick disc of metal, held nowhere: each tone twice, a hair apart. */
+const disc = hz => [
+  [hz, 0.6, 1],
+  [hz * 1.003, 0.55, 0.45],
+  [hz * 1.73, 0.4, 0.62],
+  [hz * 2.33, 0.34, 0.5],
+  [hz * 3.91, 0.2, 0.42],
+  [hz * 5.98, 0.1, 0.3],
 ]
 const steel = hz => [
   [hz, 0.12, 1],
@@ -287,61 +277,63 @@ function thunder(out, random) {
 // name: [seconds, how loud the loudest point is, how many versions, how]
 const THINGS = {
   // ---- on the road ----
-  // A bag from the shelf drops into the box; with each one in a row there is more glass in it.
-  bag: [
-    0.42,
-    0.55,
-    3,
-    (o, r) => {
-      crackle(o, 0, 0.17, 70, 1500, 9000, 0.5, r, u => u * u)
-      rush(o, 0, 700, 4200, 0.012, 0.03, 0.16, r)
-      strike(
-        o,
-        0.055,
-        [
-          [158, 0.08, 0.7],
-          [246, 0.08, 1],
-          [412, 0.05, 0.7],
-        ],
-        0.0016,
-        0.5,
-      )
-      crackle(o, 0.07, 0.22, 26, 1800, 7000, 0.22, r, u => u * u)
-    },
-  ],
-  jar: [
-    0.34,
-    0.32,
-    4,
+  // A thick coin is struck and rings: eight notes of a scale of five tones.
+  coin: [
+    0.62,
+    0.4,
+    8,
     (o, r, v) => {
-      strike(o, 0, glass(1480 * [1, 1.13, 1.27, 1.5][v]), 0.00012, 0.7)
-      strike(o, 0.031 + 0.012 * r(), glass(1735 * [1, 1.13, 1.27, 1.5][v]), 0.00012, 0.35)
+      const hz = 1046.5 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][v] / 12)
+      strike(o, 0, disc(hz), 0.00008, 0.8)
+      // It hops once on the lid.
+      strike(o, 0.045, disc(hz * 1.004), 0.00005, 0.34)
     },
   ],
-  // Two bottles of kefir touch, and it gurgles in them.
-  kefir: [
-    0.75,
-    0.55,
+  // A row without a gap: a hand of coins falls into the box.
+  coins: [
+    1.05,
+    0.5,
     2,
     (o, r) => {
-      strike(o, 0, glass(1950), 0.0001, 0.8)
-      strike(o, 0.003, glass(2240), 0.0001, 0.6)
+      let t = 0
+      for (let k = 0; k < 17; k++) {
+        const hz = 1046.5 * 2 ** ([12, 14, 16, 19, 21, 24][Math.floor(r() * 6)] / 12)
+        strike(o, t, disc(hz), 0.00005, (0.5 + 0.5 * r()) * (1 - k / 22))
+        t += 0.016 + 0.05 * r() * (0.6 + k / 17)
+      }
+    },
+  ],
+  // The big one: a gong. Its deep tone comes first and the shimmer opens after it.
+  gong: [
+    2.7,
+    0.62,
+    1,
+    (o, r) => {
+      const deep = 146.8
       strike(
         o,
         0,
         [
-          [290, 0.06, 1],
-          [610, 0.05, 0.5],
+          [deep, 2.6, 1],
+          [deep * 1.006, 2.5, 0.7],
+          [deep * 1.5, 2.1, 0.75],
+          [deep * 1.98, 1.9, 0.6],
+          [deep * 2.51, 1.5, 0.42],
+          [deep * 3.02, 1.2, 0.3],
         ],
-        0.0012,
-        0.5,
+        0.0011,
+        1,
+        0.02,
       )
-      strike(o, 0.12, glass(1950), 0.0001, 0.3)
-      let t = 0.16
-      for (let k = 0; k < 5; k++) {
-        bubble(o, t, 380 + 120 * k + 90 * r(), 0.075 - 0.006 * k, 0.5 - 0.06 * k)
-        t += 0.062 + 0.03 * r()
+      for (let k = 0; k < 14; k++) {
+        const hz = deep * (3.6 + k * 0.93 + 0.4 * r())
+        const tone = [
+          [hz, 1.3 - 0.05 * k, 0.17 - 0.008 * k],
+          [hz * 1.004, 1.2 - 0.05 * k, 0.12 - 0.006 * k],
+        ]
+        strike(o, 0.02 + 0.014 * k, tone, 0.0004, 1)
       }
+      rush(o, 0.02, 1800, 5200, 0.12, 0.2, 0.05, r)
     },
   ],
   // Rubber bites: it sticks and slips many times a second.
@@ -687,7 +679,7 @@ const THINGS = {
 
 export const NAMES = Object.keys(THINGS)
 // What the first minute needs comes first.
-const FIRST = ['lamp', 'start', 'bolt', 'stock', 'bag', 'grip', 'clock', 'jar', 'kefir']
+const FIRST = ['lamp', 'start', 'bolt', 'stock', 'coin', 'grip', 'clock', 'coins', 'gong']
 export const ORDER = [...FIRST, ...NAMES.filter(n => !FIRST.includes(n))].flatMap(name =>
   Array.from({ length: THINGS[name][2] }, (_, version) => [name, version]),
 )

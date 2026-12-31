@@ -2,7 +2,7 @@
 // rovers that wait beside the start. There are no people in this game.
 //
 // All motion is in the shader. A frame sends a few numbers, not a buffer.
-import { Mold } from './goods.mjs'
+import { Mold } from './mold.mjs'
 
 const TAU = Math.PI * 2
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))

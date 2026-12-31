@@ -101,16 +101,16 @@ test('the same plan gives the same road, and a number for it', () => {
   assert.equal(version(50), 0)
 })
 
-test('bags and nuts lie on the road and not in a hole', () => {
+test('coins lie on the road or hang over it, and none lies in a hole', () => {
   for (const id of ALL) {
     const track = circuit(id)
     assert.equal(track.goods.filter(i => i.kind === 'nut').length, 3, track.name)
     assert.ok(track.goods.filter(i => i.kind === 'cell').length >= 12, track.name)
-    for (const { s, d } of track.goods) {
+    for (const { s, d, up } of track.goods) {
       const p = track.sample(s, d)
       const a = track.nodes[Math.floor(s / track.step) % track.nodes.length]
       assert.ok(Math.abs(d) < a.width, track.name)
-      assert.ok(p.y > a.floor + a.slope * d - 0.4, `${track.name} at ${s.toFixed(0)} m`)
+      assert.ok(p.y + up > a.floor + a.slope * d - 0.4, `${track.name} at ${s.toFixed(0)} m`)
     }
   }
 })

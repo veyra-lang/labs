@@ -2,7 +2,7 @@
 .weather-sign {
   position: absolute;
   z-index: 4;
-  /* Under the clock and the bottles: the gaps stand on the left, calls and hints in the middle. */
+  /* Under the clock and the coins: the gaps stand on the left, calls and hints in the middle. */
   right: max(3vw, env(safe-area-inset-right));
   top: calc(var(--top-gap) + min(6.4vw, 12vh) + min(2.8vw, 5vh));
   display: flex;
@@ -75,7 +75,7 @@
     right: auto;
     top: 30%;
   }
-  /* In a survival race the bottles stand lower. */
+  /* In a survival race the coins stand lower. */
   .hud:has(.survival:not([hidden])) .weather-sign:not(.early) {
     top: calc(var(--top-gap) + 27.5vw);
   }

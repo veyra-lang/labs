@@ -17,6 +17,7 @@ export function moves(me = 0) {
       near: 0,
       cell: 0,
       nut: 0,
+      perfect: 0,
       launch: 0,
       crash: 0,
     },
@@ -33,7 +34,7 @@ export function moves(me = 0) {
   const cool = {}
 
   self.hear = event => {
-    if (['pass', 'cell', 'nut', 'launch'].includes(event.kind)) self.count[event.kind]++
+    if (['pass', 'cell', 'nut', 'perfect', 'launch'].includes(event.kind)) self.count[event.kind]++
   }
 
   self.step = race => {

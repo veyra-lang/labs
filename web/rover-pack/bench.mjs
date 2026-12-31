@@ -1,6 +1,7 @@
 // The screens of the garage: the first page, Upgrades, Style, Rover and Repair.
 // The rover stands in the middle of every page and wears what is selected.
 import { GLOWS, HORNS, TRAILS, levelOf, unlocked } from './driver.mjs'
+import { money } from './decals.mjs'
 import { FIGURES, bar, figures } from './figures.mjs'
 import { GAINS } from './gains.mjs'
 import { KINDS, livery, mounts } from './kinds.mjs'
@@ -66,7 +67,7 @@ export function bench(host, pack) {
   const button = (act, html, cls = 'tab', more = '') =>
     `<button class="${cls}" data-act="${act}" ${more}>${html}</button>`
   const top = (act = 'garage', label = 'Garage') =>
-    `<header class="top">${button(act, icon('back') + label, 'return')}<div class="funds" id="funds">${num(credits())} CR</div></header>`
+    `<header class="top">${button(act, icon('back') + label, 'return')}<div class="funds" id="funds">${money(credits())}</div></header>`
   const tabs = (act, list, on) =>
     `<nav class="bench-tabs" role="tablist">${list
       .map(([id, name]) =>
@@ -262,7 +263,7 @@ export function bench(host, pack) {
     }
     $('.bench-info').innerHTML = info()
     center()
-    $('#funds').textContent = num(credits()) + ' CR'
+    $('#funds').innerHTML = money(credits())
   }
   /** On a phone the rows slide: show what is chosen, and fade where more follows. */
   function center() {
@@ -553,7 +554,7 @@ export function bench(host, pack) {
     if (page === 'repair') {
       const box = $('.bench-info')
       box.innerHTML = `<h1 class="title">Like new</h1>${button('garage', icon('check') + 'Done', 'action')}`
-      $('#funds').textContent = num(credits()) + ' CR'
+      $('#funds').innerHTML = money(credits())
       pack.pit.go('home')
     } else
       for (const b of all('[data-fix]')) {
@@ -603,7 +604,7 @@ export function bench(host, pack) {
     const go = now => {
       const t = Math.min(1, (now - start) / 500)
       if (!node?.isConnected) return
-      node.textContent = num(from + (to - from) * (1 - (1 - t) ** 3)) + ' CR'
+      node.innerHTML = money(from + (to - from) * (1 - (1 - t) ** 3))
       if (t < 1) requestAnimationFrame(go)
     }
     if (!host.settings().reduced) requestAnimationFrame(go)

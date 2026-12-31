@@ -247,7 +247,7 @@ export function build(plan) {
     solids,
     pools,
     block,
-    /** Bags and nuts, laid out when somebody asks. */
+    /** Coins, small and big, laid out when somebody asks. */
     get goods() {
       return (lying ??= goods(this))
     },

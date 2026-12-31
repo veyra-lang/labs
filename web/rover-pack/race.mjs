@@ -18,9 +18,9 @@ export const TURBO = {
   drift: 0.34, // per second of a real slide
   air: 0.6, // per second with six wheels off the ground
   pass: 0.12, // for each rover overtaken
-  cell: 0.8, // for all coins of a row together
-  perfect: 0.1, // on top of that for a row without a gap
-  nut: 0.5, // for a big coin
+  cell: 0.135, // for all coins of a row together
+  perfect: 0.04, // on top of that for a row without a gap
+  nut: 0.15, // for a big coin
   launch: 0.3, // for throttle on the green light
   drain: 0.36, // per second while it burns
   arm: 0.14, // the smallest charge that starts a burn

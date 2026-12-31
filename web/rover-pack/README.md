@@ -34,7 +34,7 @@ last one that holds it: the page after it already has the pack inside.
   with every lap of the leader and the last rover of each lap is out, until one is left.
 - **Tables.** Fastest laps per circuit and per day, when the server has them. Else the
   pages show the own laps and say so.
-- **Turbo.** Slipstream, slides, jumps, overtakes, bags of food and kefir fill a tank.
+- **Turbo.** Slipstream, slides, jumps, overtakes and coins fill a tank.
   Shift, RB or the orange pedal burns it. Rivals use it too. Throttle on the
   green light gives a perfect start.
 - **Garage.** A rover starts without a turbo. Turbines, engines, tires, springs, wings
@@ -53,7 +53,7 @@ last one that holds it: the page after it already has the pack inside.
 - **Motors.** Every engine of the garage has its own sound, computed on the audio thread:
   cylinders in their firing order, pipes, muffler, intake, block. Revs follow the wheels,
   gears and jumps. The electric motor and the turbines are made the same way.
-- **Effects.** Bags, bottles, bells and horns are worked out from how such things ring.
+- **Effects.** Coins, a gong, bells and horns are worked out from how such things ring.
 - **Sound.** One song per island, made in the browser. It follows the race.
 - **Replay.** Television cameras and a photo mode.
 - **Ride.** The camera follows hills and ignores bumps.
@@ -93,7 +93,7 @@ last one that holds it: the page after it already has the pack inside.
 | `blaze.mjs`, `fire.mjs`, `air.mjs`      | Turbines at work: the jet, smoke, sparks and the light on the road                                                               |
 | `exhaust.mjs`                           | Engines at work: shaking, hot pipes, gas and pops                                                                                |
 | `veil.mjs`                              | A rival between the chase camera and your rover dissolves into points                                                            |
-| `ride.mjs`                                 | The steady camera                                                                                                                |
+| `ride.mjs`                              | The steady camera                                                                                                                |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
 | `places.mjs`, `places/`                 | Every place in the game that changes, by name, one file per area                                                                 |
@@ -111,7 +111,7 @@ last one that holds it: the page after it already has the pack inside.
 | `radio.mjs`                             | Music and cues                                                                                                                   |
 | `director.mjs`                          | Opening flight, television and photo cameras                                                                                     |
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Display and menus                                                                                                                |
-| `ride.mjs`                                 | The steady camera                                                                                                                |
+| `ride.mjs`                              | The steady camera                                                                                                                |
 | `paint.mjs`, `paint/`                   | One texture per rover with all sides, the paint shop and the sticker maker. `paint/art.mjs` is the format, without browser code. |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
@@ -151,7 +151,7 @@ last one that holds it: the page after it already has the pack inside.
 | `director.mjs`                          | Opening flight, television and photo cameras                                                                                     |
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Race display and looks of the rover                                                                                              |
 | `survival.mjs`, `survival/`             | The survival rule: how a road closes, the rule, the barriers, the display. `survival/pick.mjs` writes its list of circuits       |
-| `ride.mjs`                                 | The steady camera                                                                                                                |
+| `ride.mjs`                              | The steady camera                                                                                                                |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
 | `places.mjs`, `places/`                 | Every place in the game that changes, by name, one file per area                                                                 |
@@ -170,7 +170,7 @@ last one that holds it: the page after it already has the pack inside.
 | `music.mjs`, `music/`                   | The songs and the band that follows the race, see below                                                                          |
 | `director.mjs`                          | Opening flight, television and photo cameras                                                                                     |
 | `hud.mjs`, `screens.mjs`, `pack.css`    | Display and menus                                                                                                                |
-| `ride.mjs`                                 | The steady camera                                                                                                                |
+| `ride.mjs`                              | The steady camera                                                                                                                |
 | `version.mjs`                           | The version that players see in the menu                                                                                         |
 | `pack.mjs`                              | Glue. `create(host)` returns the hooks that the game calls.                                                                      |
 | `places.mjs`, `places/`                 | Every place in the game that changes, by name, one file per area                                                                 |

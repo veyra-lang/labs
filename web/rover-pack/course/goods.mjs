@@ -74,7 +74,15 @@ export function goods(track) {
   let rows = 0
   const lay = list => {
     for (const [step, p] of list.entries())
-      items.push({ kind: 'cell', s: p.s, d: p.d, up: p.up ?? 0, row: rows, step, size: list.length })
+      items.push({
+        kind: 'cell',
+        s: p.s,
+        d: p.d,
+        up: p.up ?? 0,
+        row: rows,
+        step,
+        size: list.length,
+      })
     rows++
   }
 
@@ -105,10 +113,13 @@ export function goods(track) {
     const list = Array.from({ length: count + (big ? 1 : 0) }, (_, k) => at(from0 + k * gap))
     if (list.some(q => Math.abs(q.d) > node(q.s).width - 0.42 || shut(q.p))) return null
     // The big one hangs at the top, in the middle of the row.
-    const top = big
-      ? list.reduce((a, b) => (b.up > a.up ? b : a))
-      : null
-    return { list: list.filter(q => q !== top), top, s: around(lip + far / 2, length), r: far / 2 + 3 }
+    const top = big ? list.reduce((a, b) => (b.up > a.up ? b : a)) : null
+    return {
+      list: list.filter(q => q !== top),
+      top,
+      s: around(lip + far / 2, length),
+      r: far / 2 + 3,
+    }
   }
   const jumps = shapes
     .filter(l => l.flights?.length && l.flights[0].slope > 0.1 && !l.clock && !l.moving)
@@ -160,7 +171,12 @@ export function goods(track) {
         if (!weave && straight)
           mine.push([
             'weave',
-            row(s, n, gap, (at, k) => side * 0.8 * sin((k - (n - 1) / 2) * 0.95) + line(calm, at) * 0.4),
+            row(
+              s,
+              n,
+              gap,
+              (at, k) => side * 0.8 * sin((k - (n - 1) / 2) * 0.95) + line(calm, at) * 0.4,
+            ),
           ])
         for (const [what, list] of mine) {
           if (!list) continue

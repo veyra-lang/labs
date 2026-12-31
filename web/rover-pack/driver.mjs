@@ -204,6 +204,12 @@ function enterDay(p, day, lap, now, kind) {
   return { best, before, had, first: attend(p, day) }
 }
 
+// A race against bots pays for the place and for the coins on the way: together as much
+// as the place alone did before there were coins.
+export const PRIZE = [60, 45, 35, 26, 22, 21]
+/** What the coins of a race are worth, in credits. */
+export const coinPay = (n = 0) => Math.min(20, Math.floor(n / 6))
+
 /**
  * Count one finished run. `run` has: mode ('trial', 'daily', 'bots' or 'online'), track,
  * place, field, laps, finished, metres, count, nuts, medal, chase, margin,
@@ -292,7 +298,7 @@ export function settle(p, run, world, day = today()) {
   if (found !== had) {
     const n = (found ^ had).toString(2).replaceAll('0', '').length
     p.nuts[run.track] = found
-    pay(n > 1 ? `${n} bottles of kefir` : 'Kefir', n * 80)
+    pay(n > 1 ? `${n} big coins` : 'Big coin', n * 80)
   }
 
   const stickers = award(p, world, day)

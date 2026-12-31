@@ -1,5 +1,6 @@
 // The close moments: a pass on the last metres and a photo finish, shown again in slow motion.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
+import { money } from './decals.mjs'
 import { HZ } from './race.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -132,7 +133,7 @@ export function drama(host, pack) {
     host.finale.show(
       'replay',
       `<div class="closing-bars" aria-hidden="true"></div>
-<div class="closing-title" role="status"><b>${close.title}</b><span>${close.gap < 9 ? `${close.gap.toFixed(3)} s ${mine.place < rival.place ? 'ahead of' : 'behind'} ${name}` : `Ahead of ${name}`}</span>${close.credits ? `<em>+${close.credits} CR</em>` : ''}</div>
+<div class="closing-title" role="status"><b>${close.title}</b><span>${close.gap < 9 ? `${close.gap.toFixed(3)} s ${mine.place < rival.place ? 'ahead of' : 'behind'} ${name}` : `Ahead of ${name}`}</span>${close.credits ? `<em>+${money(close.credits)}</em>` : ''}</div>
 <div class="closing-skip">Any key to skip</div>
 <div hidden><button data-act="toggle-play"></button><input id="seek"><output id="stamp"></output></div>`,
     )
