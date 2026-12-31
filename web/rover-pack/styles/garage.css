@@ -234,13 +234,18 @@
 [data-line='tires'] .gear small {
   font-size: clamp(11px, 1.75vh, 21px);
 }
-[data-line='tires'] .gear .tread {
+[data-line] .gear .tread {
   grid-row: 1 / 3;
   height: 7.6vh;
   align-self: center;
 }
 [data-line='tires'] .gear b {
   align-self: end;
+}
+/* The rims are shown big, above their names: bigger wheels are what is sold here. */
+[data-line='wheels'] .gear .tread {
+  height: 12vh;
+  justify-self: center;
 }
 [data-page='rover'] .gear {
   min-height: max(48px, 8.6vh);
@@ -651,7 +656,7 @@
   .bench .gear small {
     font-size: 13px;
   }
-  [data-line='tires'] .gear .tread {
+  [data-line] .gear .tread {
     height: 46px;
   }
   /* Looks and rovers have the room to stand together. */
@@ -795,7 +800,7 @@
   [data-line='tires'] .gear {
     flex-basis: 122px;
   }
-  [data-line='tires'] .gear .tread {
+  [data-line] .gear .tread {
     height: 42px;
   }
   .bench .bench-for {
