@@ -70,9 +70,13 @@ your own devices. **Cancel transfer** revokes an unused code.
 
 You receive a snapshot of the garage, credits, XP, unlocks, records, local
 circuits, paint projects, photos, Sound Lab drafts, engine tones and saved
-ghosts. The destination keeps its own touch mode and graphics choice. Each copy progresses locally from that
-point. Online identity, Elo and verified results stay on the server. A
-repeat import opens the existing local driver by default. **Compare saves**
+ghosts. The destination keeps its own touch mode and graphics choice.
+Each copy progresses locally from that point. Online identity, Elo and
+verified results stay on the server. A name entered before connecting is
+confirmed on reconnect, including when sending a transfer. Linked devices
+follow the confirmed name. The server allows one rename per seven days.
+
+A repeat import opens the existing local driver by default. **Compare saves**
 redeems the code for a preview. Confirm **Use incoming** to update this
 driver and keep the previous local copy in **Accounts → Previous local save**.
 Each subsequent update replaces that backup. Saves are never merged.
@@ -278,7 +282,7 @@ launch on physical devices.
 | `collection.mjs`, `rover-selection.mjs`, `rover-rack.mjs`                 | Vehicle ownership, migration, showroom and the model thumbnails                                                                  |
 | `workshop.mjs`, `bay-frame.mjs`, `parked.mjs`                             | Workshop backgrounds, garage camera and parked vehicles                                                                          |
 | `modules.mjs`, `module-shelf.mjs`                                         | Workshop and earned modules, unlock conditions and one fitted slot                                                               |
-| `driver-view.mjs`, `avatar.mjs`, `tables.mjs`                             | Driver profiles, portraits and world rankings                                                                                    |
+| `driver-view.mjs`, `driver-name.mjs`, `avatar.mjs`, `tables.mjs`          | Driver profiles, name confirmation, portraits and world rankings                                                                 |
 | `match.mjs`, `pitlane.mjs`, `chat.mjs`, `invite.mjs`                      | Matchmaking, warm-up, garage seat reservations, lobby, chat and QR tickets                                                       |
 | `day-page.mjs`, `day-session.mjs`, `day-models.mjs`                       | Daily records and non-contact drivers                                                                                            |
 | `quality.mjs`, `perf.mjs`, `fleet.mjs`                                    | Device budgets, frame pacing and distant driver meshes                                                                           |

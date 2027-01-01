@@ -311,6 +311,8 @@ export function accounts(host, pack) {
     )
     try {
       await connect(signal)
+      if (!(await pack.syncName())) throw Error('Waiting for name confirmation. Try again.')
+      signal.throwIfAborted()
       const me = net.me ?? (await net.self())
       remember()
       if (!pack.garage.keep()) throw Error(saveError())

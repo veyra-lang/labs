@@ -19,6 +19,7 @@ import { unpack } from '../web/rover-pack/account-save.mjs'
 import { saveGroup } from '../web/rover-pack/saves.mjs'
 import { library, preset } from '../web/rover-pack/sound/presets.mjs'
 import { revive } from '../web/rover-pack/driver.mjs'
+import { driverName } from '../web/rover-pack/driver-name.mjs'
 import {
   BASE,
   SOUNDS,
@@ -264,6 +265,85 @@ async function reconnect(driver, e) {
   driver.net.connect()
   await e.run(3)
 }
+
+function named(driver, name, saved = '{}') {
+  const own = { name }
+  const messages = []
+  const host = {
+    profile: () => own,
+    ui: { querySelector: () => null },
+    notice: text => messages.push(text),
+  }
+  const pack = {
+    net: driver.net,
+    profile: revive(saved),
+    garage: { canWrite: () => true },
+    save() {},
+  }
+  const rename = driverName(host, pack)
+  return { own, pack, rename, messages }
+}
+
+test('a name entered during the first slow connection reaches the first profile and transfer', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Racer', delay: 720 })
+  const { own, pack, rename } = named(a, 'Racer')
+  await e.run(0.1)
+  assert.ok(await rename('  Astro Fox '))
+  assert.ok(pack.profile.seen.pendingName)
+  await e.until(() => a.net.state.link === 'on')
+  assert.ok(await a.wait(pack.syncName()))
+  const me = await a.wait(a.net.self())
+  assert.equal(me.name, 'Astro Fox')
+  assert.equal(own.name, me.name)
+  assert.equal(pack.profile.seen.pendingName, undefined)
+  assert.equal(e.records.counts().players, 1)
+  a.net.disconnect()
+  e.records.close()
+})
+
+test('one offline name survives a reload and a refusal restores the confirmed driver only once', async () => {
+  const e = evening()
+  const a = e.person({ name: 'Racer' })
+  const local = named(a, 'Racer')
+  assert.ok(await local.rename('Admin'))
+  const data = JSON.stringify(local.pack.profile)
+  a.net.disconnect()
+  const b = e.person({ name: local.own.name })
+  const next = named(b, local.own.name, data)
+  await e.run(1)
+  assert.equal(next.own.name, 'Racer')
+  assert.equal(next.pack.profile.seen.pendingName, undefined)
+  assert.equal(next.messages.length, 1)
+  assert.match(next.messages[0], /belongs to the game/)
+  b.net.disconnect()
+  b.net.connect()
+  await e.run(1)
+  assert.equal(next.messages.length, 1)
+  assert.equal(b.net.me.name, 'Racer')
+  b.net.disconnect()
+  e.records.close()
+})
+
+test('a linked device adopts a confirmed name without posting the stale name back', async t => {
+  const { first, second, e } = await paired(t)
+  const phone = named(first, first.net.me.name)
+  const computer = named(second, second.net.me.name)
+  first.net.disconnect()
+  assert.ok(await second.wait(computer.rename('Star Trail')))
+  await reconnect(first, e)
+  assert.equal(phone.own.name, 'Star Trail')
+  assert.equal(first.net.me.name, 'Star Trail')
+  assert.equal(computer.own.name, 'Star Trail')
+  assert.deepEqual(phone.messages, [])
+  first.net.disconnect()
+  assert.ok(await phone.rename('Too Soon'))
+  await reconnect(first, e)
+  assert.equal(phone.own.name, 'Star Trail')
+  assert.equal(first.net.me.name, 'Star Trail')
+  assert.match(phone.messages[0], /change your name again/)
+  assert.equal(phone.pack.profile.seen.pendingName, undefined)
+})
 
 test('a ranked reservation survives a short outage without opening two ranked queues', async t => {
   const { first, second, e, seats } = await paired(t)

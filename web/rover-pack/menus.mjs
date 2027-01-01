@@ -23,6 +23,7 @@ import { statusLine, raceState } from './match.mjs'
 import { waiting } from './waiting.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
+import { driverName } from './driver-name.mjs'
 import { moment } from './drama.mjs'
 import { decode, encode, line } from './duel.mjs'
 import { showInvite } from './invite.mjs'
@@ -35,7 +36,6 @@ import { among, standing, standingLine, tables } from './tables.mjs'
 import { clock, timed } from './splits.mjs'
 import { TIRES } from './upgrades.mjs'
 
-const NAME = /^[\p{L}\p{M}\p{N}_. '’-]{1,16}$/u
 const ITEMS = { cells: true, nuts: true }
 
 export function menus(host, pack) {
@@ -689,24 +689,7 @@ export function menus(host, pack) {
   }
 
   // ---- names ----
-  async function rename(name) {
-    const own = host.profile()
-    const text = name.trim()
-    if (!text || text === own.name) return true
-    if (!NAME.test(text)) {
-      host.notice('Use letters and numbers, up to 16.')
-      return false
-    }
-    // Without an answer the new name stays; pack.net tells the server later.
-    const got = net.can('profiles') ? await net.ask('rename', null, text) : null
-    if (got && !got.ok) {
-      host.notice(got.text ?? 'Choose another name.')
-      return false
-    }
-    own.name = got?.name ?? text
-    host.credit(0)
-    return true
-  }
+  const rename = driverName(host, pack)
   let onward = null // where to go once there is a name
   let submittingName = false
   const chooseFirst = () => pack.open('rover', 'first')

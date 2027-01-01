@@ -294,9 +294,39 @@ try {
     assert.deepEqual(await see(target), restored)
     assert.equal(deviceCount(), count)
   }
+  step = 'first name confirmed when a transfer reconnects the game'
+  for (const c of browser.contexts()) await c.close()
+  const first = await fresh()
+  await first.goto(server.url)
+  await first.waitForFunction(() => window.rally?.pack?.net?.state.features.transfers)
+  await first.locator('#new-name').fill('Astro Fox')
+  await first.evaluate(() => {
+    rally.pack.net.disconnect()
+    document
+      .getElementById('new-name')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
+  await first.locator('[data-act=kind-buy]').first().tap()
+  await first.locator('.race-now').waitFor()
+  await accounts(first)
+  const shortcut = await codeFrom(first)
+  const receiver = await fresh()
+  await receiver.goto(transferLink(server.url, shortcut.replaceAll('-', '')))
+  await receiver.locator('[data-account=import]').waitFor()
+  assert.match(await receiver.locator('.acct-driver').first().innerText(), /Astro Fox/i)
+  await choose(receiver, 'import')
+  await arrived(receiver, 'Astro Fox')
+  assert.deepEqual(
+    await receiver.evaluate(() => [
+      rally.profile.name,
+      rally.profile.credits,
+      rally.pack.garage.list.length,
+    ]),
+    ['Astro Fox', 60, 1],
+  )
   assert.equal(errors, 0)
   console.log(
-    'Account transfer, cold link, duplicate, quota rollback, tab isolation, older code, refresh and undo passed.',
+    'Account transfer, cold link, duplicate, quota rollback, tab isolation, older code, refresh, undo and offline name passed.',
   )
 } catch {
   throw Error('Account check failed at ' + step + '. Private test links are omitted.')
