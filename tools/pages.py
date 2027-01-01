@@ -51,6 +51,8 @@ def stage(site, index, parent):
             require(git("cat-file", "-t", tree + ":" + entry) == "blob" and
                     int(git("cat-file", "-s", tree + ":" + entry)) > 0,
                     "Missing published entry: " + entry)
+        require('id="code-panel"' in git("show", tree + ":games/last-light/index.html"),
+                "Last Light code panel is unavailable.")
         return tree
     finally:
         del os.environ["GIT_INDEX_FILE"]

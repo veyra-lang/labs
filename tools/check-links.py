@@ -152,7 +152,9 @@ for source, targets in sorted(links.items()):
                 continue
             path = path[7:]
             # pages.py verifies these exact files against the parent and the staged tree.
-            if published_entry(path) and not uri.fragment:
+            code_panel = (path in {"games/last-light/", "games/last-light/index.html"}
+                          and uri.fragment in {"code", "en/code", "ru/code"})
+            if published_entry(path) and (not uri.fragment or code_panel):
                 count += 1
                 continue
             full = root / path

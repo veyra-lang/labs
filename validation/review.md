@@ -82,9 +82,9 @@ A value cannot contain itself. Only the active variant in an event is checked. S
 
 The compiler evaluates each operand once, from left to right. Supported operations include addition, subtraction, scaling, division, `dot`, `length` and 3D `cross`. These operations replaced six helper functions in Rover Rally.
 
-All 150 snapshots matched across five Rover 2.8.0 tracks with 1, 6, 31 and 201 cars, including recovery from tick 1,200. The new build is 92,191 bytes with metadata. The deployed build is 88,021 bytes.
+All 150 snapshots matched across five Rover 2.8.0 tracks with 1, 6, 31 and 201 cars, including recovery from tick 1,200. The 0.4.0 build is 92,191 bytes with metadata. The archived 2.8.0 build is 88,021 bytes.
 
-Recompilation changes the network fingerprint. The live server and clients retain the original bytes with fingerprint `6352b3c7586aa724`. Vector fields must all have the same type, either `real` or `double`.
+Rover 2.8.0 used fingerprint `6352b3c7586aa724`. The coordinated 2.9.0 release moved both peers to the 0.4.0 build with fingerprint `10628840b8dd8352`. The fingerprint covers the host rules as well as the module. Vector fields must all have the same type, either `real` or `double`.
 
 [Rover replay checks](rover.mjs)
 

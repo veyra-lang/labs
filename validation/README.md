@@ -26,9 +26,9 @@ Arithmetic NaNs can have different bit patterns across targets. The [strict cont
 
 The [dispersion test](speed/quality.py) divides the upper quartile by the lower quartile of each timing series. A file fails if more than 10% of its series exceed 1.5 or any one exceeds 2.5. The two 12-program files form one group. The six 16-program files form a second group. A failed file requires a repeat of its entire group. [All rejected groups for this checkout](speed/contention) remain available. From the Labs checkout run `python3 -B validation/speed/series.py` to repeat those decisions. The test does not use the identity of the winner.
 
-### Rover Rally 2.8.0
+### Rover Rally 2.9.0
 
-A network-compatible rollout keeps the shipped [simulation](../web/rover-pack/files/rover.wasm) and its real fingerprint `6352b3c7586aa724`. The new compiler builds the [migrated vector source](../web/rover-pack/sim) with fingerprint `8795c36d2c27c9f2`. It has a different binary layout. Replacing only one peer would prevent a match under the current protocol. Build comparison copies to a separate output file until the client and server are released together.
+The shipped [simulation](../web/rover-pack/files/rover.wasm) matches a fresh build of the [vector source](../web/rover-pack/sim) with Veyra 0.4.0. The 2.9.0 client and server both use fingerprint `10628840b8dd8352`. This fingerprint covers the host rules as well as the module. The [earlier 2.8.0 recording](evidence/replay-checks.txt) used `6352b3c7586aa724`. Keep the older [module](frozen/rover-2.8.0.wasm) for replay comparisons. Build candidates to a separate output path.
 
 ```sh
 mkdir -p .tmp

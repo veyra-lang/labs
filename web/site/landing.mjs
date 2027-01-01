@@ -104,8 +104,8 @@ export const independentApps = [
     genre: 'Downhill racing',
     pitch:
       'Carve a line through the gates before the light fades. Rewind a missed turn, follow your previous tracks and save the run as a test.',
-    url: 'powder/',
-    read: 'powder/index.html#code',
+    url: 'https://veyra-lang.github.io/veyra/games/last-light/',
+    read: 'https://veyra-lang.github.io/veyra/games/last-light/#code',
   },
   {
     id: 'studio',
