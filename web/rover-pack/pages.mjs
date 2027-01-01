@@ -1,5 +1,7 @@
 // The pages of the menus as HTML: home, online, circuits, one circuit, results,
 // player, achievements. They only show what they are given.
+import { league } from './match-grid.mjs'
+import { clientAccount, localPreview } from './mini/identity.mjs'
 import { watchButton } from './replay/record.mjs'
 import { earlier, progress, progressText, wall } from './achievements.mjs'
 import { how, what } from './advice.mjs'
@@ -20,6 +22,7 @@ import { DAILY_PAY, MEDAL_PAY, levelOf } from './driver.mjs'
 import { esc, fieldMap } from './hud.mjs'
 import { longFinish, showResults } from './race-field.mjs'
 import { since } from './rooms.mjs'
+import { delta, noRating } from './match-controls.mjs'
 import { VERSION } from './version.mjs'
 import { statusLine, lounge, publicRooms, match } from './match.mjs'
 import { driverRow } from './roster.mjs'
@@ -174,28 +177,11 @@ export function pages(host, pack) {
 
   const slot = (r, k, me) =>
     r
-      ? `<li class="slot ${k === me ? 'mine' : ''} ${r.away ? 'away' : ''} ${r.checking && r.ready ? 'accepted' : ''}" ${paint(r.skin)}><i class="stand" data-seat-portrait="${r.id}" data-look='${esc(JSON.stringify(r.loadout ?? { skin: r.skin, kind: r.kind }))}'></i><b>${avatar(r)}${esc(r.name)}</b><small>${r.checking ? (r.ready ? 'Ready' : 'Confirming') : r.bot ? 'Bot' : [r.level ? 'Level ' + r.level : '', r.away ? 'Away' : k === me ? 'You' : r.host ? 'Host' : r.ready ? 'Ready' : ''].filter(Boolean).join(' · ')}</small></li>`
+      ? `<li class="slot ${k === me ? 'mine' : ''} ${r.away ? 'away' : ''} ${r.checking && r.ready ? 'accepted' : ''}" ${paint(r.skin)}><i class="stand" data-seat-portrait="${r.id}" data-look='${esc(JSON.stringify(r.loadout ?? { skin: r.skin, kind: r.kind }))}'></i><b>${avatar(r)}${esc(r.name)}</b><small>${r.ranked && Number.isFinite(r.rating) ? league(r) : r.checking ? (r.ready ? 'Ready' : 'Confirming') : r.bot ? 'Bot' : [r.level ? 'Level ' + r.level : '', r.away ? 'Away' : k === me ? 'You' : r.host ? 'Host' : r.ready ? 'Ready' : ''].filter(Boolean).join(' · ')}</small></li>`
       : `<li class="slot free"><b>${k + 1}</b></li>`
 
   /** From the garage: empty when nothing is broken. */
   const repair = () => pack.garage?.repairButton?.('tab') ?? ''
-  const levelLine = settled => {
-    if (!settled) return ''
-    const { before, after, gained } = settled
-    const up = after.level > before.level
-    return `<div class="level ${up ? 'up' : ''}"><b>${up ? 'Level ' + after.level : after.level}</b><i class="bar" style="--fill:${(after.rest / after.need).toFixed(3)};--from:${(up ? 0 : before.rest / before.need).toFixed(3)}"><i></i></i><span>+${gained} XP</span></div>`
-  }
-  const fresh = items =>
-    items?.length
-      ? `<div class="fresh">${items
-          .slice(0, 3)
-          .map(
-            (a, k) =>
-              `<figure style="--k:${k}">${decal(a, { circuits: list.length })}<figcaption>${esc(a.name)}</figcaption></figure>`,
-          )
-          .join('')}${items.length > 3 ? `<span>+${items.length - 3}</span>` : ''}</div>`
-      : ''
-
   const page = {
     home({ link, people, editor, solo, activity, today }) {
       const { level, rest, need } = levelOf(p.xp)
@@ -205,20 +191,28 @@ export function pages(host, pack) {
       const featured = list[today.track]
       const tools =
         button('garage', icon('garage') + 'Garage', 'side') +
-        (editor ? button('workshop', icon('slope') + 'My circuits', 'side') : '')
-      return `<header class="top"><button class="me" data-act="player" aria-label="Player: ${esc(host.profile().name)}, level ${level}, ${won()} of ${all().length} achievements"><i class="driver-badge">${avatar({ mine: true, name: host.profile().name, tag: pack.net?.me?.tag })}<b class="lvl">${level}</b></i><span><strong>${esc(host.profile().name)}</strong>${bar(rest / need)}</span><span class="count">${icon('star')}${won()} / ${all().length}</span></button>
+        (editor
+          ? button(
+              'workshop',
+              icon('slope') + '<span>Community Maps</span>',
+              'side community-entry',
+            )
+          : '')
+      return `<header class="top"><button class="me" data-act="player" aria-label="Player: ${esc(host.profile().name)}, level ${level}, ${won()} of ${all().length} achievements"><i class="driver-badge">${avatar({ mine: true, name: host.profile().name, tag: pack.net?.me?.tag })}<b class="lvl">${level}</b><span class="inbox-count" data-inbox hidden></span></i><span><strong>${esc(host.profile().name)}</strong>${bar(rest / need)}</span><span class="count">${icon('star')}${won()} / ${all().length}</span></button>
       ${balance(host.profile().credits)}</header>
       <h1 class="wordmark">${host.wordmark}</h1>
       <nav class="doors grid-start">
         <section class="solo-start">
-        <button class="door acid race-now" data-act="race-now" data-first><b>Solo race</b><small>${esc(solo.name)} · ${plural(solo.count - 1, 'bot')}</small>${icon('arrow')}</button>
+        <button class="door acid race-now" data-act="race-now" data-first><b>Solo race</b><small><span data-track-name>${esc(solo.name)}</span><span data-bot-count> · ${plural(solo.count - 1, 'bot')}</span></small>${icon('arrow')}</button>
         <button class="race-setup" data-act="race-setup" aria-label="Race setup. Change circuit, bots or laps"><img class="setup-photo" src="${host.asset(host.shot(solo.id))}" alt="">${host.map(host.circuit(solo.id), true)}<span>Setup</span></button>
         </section>
         <button class="door" data-act="online"><b>Online</b><small>${online}</small>${icon('arrow')}</button>
         <button class="door" data-act="circuits"><b>Time attack</b><small>${attack}</small>${icon('arrow')}</button>
-        <button class="home-day" data-race-day="${today.day}" data-act="daily" aria-label="Track of the day. ${esc(featured.name)}">
+        <button class="home-day" data-race-day="${today.day}" data-act="daily" aria-describedby="home-until" aria-label="Track of the day. ${esc(featured.name)}">
           ${photo(featured.id)}<b>${icon('clock')} Daily challenge</b>
-          <strong>${esc(featured.name)}</strong><span data-day-leader>Race today</span>${icon('arrow')}
+          <strong>${esc(featured.name)}</strong>
+          <span class="home-until" id="home-until"><small>Time left</small><time role="timer" aria-live="off" data-day-clock dir="ltr">${today.remaining}</time></span>
+          <span data-day-leader>Race today</span>${icon('arrow')}
         </button>
         <div>${tools}${button('tables', '<span class="home-cup">' + icon('cup') + '<b data-home-rank></b></span>Rankings', 'side home-rank')}${button('settings', icon('settings') + 'Settings', 'side')}</div>
       </nav><small class="edition">Version ${VERSION}</small>`
@@ -238,7 +232,7 @@ export function pages(host, pack) {
             <input id="new-name" maxlength="16" autocomplete="nickname" enterkeyhint="next" spellcheck="false" aria-label="Driver name" placeholder="Racer" value="${me.name === 'Racer' ? '' : esc(me.name)}">
             <p>Start with ${money(me.credits)} · Any rover ${money(pack.garage.price)}</p>
             <div class="signup-buttons">${main('name-save', 'Choose rover')}${button('name-skip', 'Skip name')}</div>
-            <button type="button" data-act="starter-restore">${icon('online')} Already raced? <strong>Restore driver</strong></button>
+            ${clientAccount || localPreview ? '' : `<button type="button" data-act="starter-restore">${icon('online')} Already raced? <strong>Restore driver</strong></button>`}
           </div>
         </main>`
       }
@@ -256,7 +250,8 @@ export function pages(host, pack) {
       if (!room)
         return `<div class="grid-page wait"><h1 class="title">Connecting</h1><input type="hidden" id="call-sign" value="${esc(host.profile().name)}"></div>${foot(button('leave-net', 'Cancel'), '')}`
       const track = about(room.track)
-      if (!room.private) return match(host, room, { track, photo, shape, slot, filtered })
+      if (!room.private)
+        return match(host, room, { track, photo, shape, slot, filtered, garage: pack.garage })
       const boss = room.isHost
       const seats = Math.max(
         room.players.length,
@@ -452,13 +447,12 @@ export function pages(host, pack) {
         ${against === null || !t ? '' : `<p class="delta ${side(against)}">${signed(against)}<small>${chase?.tag || chase?.id === 'friend' ? avatar(chase) : ''}${esc(chase?.time ? chase.name : 'Your best')}</small></p>`}
         ${entry?.best && !entry.medal ? '<p class="stamp">New best</p>' : ''}
         ${entry?.medal ? `<p class="stamp medal-won">${medal(entry.medal)}${MEDAL_NAMES[entry.medal]} medal</p>` : ''}
+        ${receipt(reward)}
         ${sectors.length ? `<ol class="sectors">${sectors.join('')}</ol>` : ''}
         ${lost >= 0.5 ? advice(list[race.track.id]) : ''}
         ${next && t ? `<p class="next-medal">${medal(next)}<span>${MEDAL_NAMES[next]}</span><b>${time(at[next])}</b><em>${signed(at[next] - best)}</em></p>` : ''}
         <p id="rank" class="rank-line standing">${race.rank ?? ''}</p>
-        ${receipt(reward)}
-        <div class="gains">${levelLine(settled)}</div>
-        ${fresh(settled?.stickers)}</div>
+        </div>
         ${foot(button('leave', course.day ? 'Challenge' : 'Circuit') + button('replay', 'Replay') + (race.link ? button('share', 'Send lap') : '') + repair(), main('restart', icon('rematch') + 'Again', '').replace(icon('arrow'), host.settings().touch ? '' : '<kbd>R</kbd>'))}`
     },
 
@@ -481,12 +475,15 @@ export function pages(host, pack) {
       const course = race.plan?.course
       const won = settled?.entry?.medal
       const large = race.mode === 'bots' && results.length > 31
+      const place = mine?.place
+        ? `<span class="finishing-place">${mine.place}<sup>${nth(mine.place).slice(-2)}</sup></span>`
+        : ''
       const header = large
-        ? `<div class="race-heading"><h1 class="place"><span>${mine.place}<sup>${nth(mine.place).slice(-2)}</sup></span><small>/ ${results.length}</small></h1>
+        ? `<div class="race-heading"><h1 class="place">${place}<small>/ ${results.length}</small></h1>
           <span>${mine?.finished ? time(mine.finished) : 'DNF'}</span></div>`
         : ''
       return `<div class="outcome field${large ? ' long-field' : ''}"><p class="kicker">${course ? 'Daily challenge · ' : ''}${esc(race.track.name)}</p>
-        ${header || `<h1 class="place">${race.watch ? 'Finish' : mine?.finished || mine?.out ? nth(mine.place) : 'Time up'}</h1>`}
+        ${header || `<div class="finish-head"><h1 class="place">${race.watch ? 'Finish' : mine?.finished || mine?.out ? place : 'Time up'}</h1>${!race.watch && mine?.finished ? `<span>${time(mine.finished)}</span>` : ''}</div>`}
         ${won ? `<p class="stamp medal-won">${medal(won)}${MEDAL_NAMES[won]} medal</p>` : ''}
         ${receipt(reward)}
         ${
@@ -506,17 +503,17 @@ export function pages(host, pack) {
         ${race.close ? `<p class="rank-line close-one">${esc(race.close.title)}</p>` : ''}
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
         ${course || race.net ? `<p id="rank" class="rank-line standing">${race.rank ?? ''}</p>` : ''}
-        ${run ? page.loot(run) : ''}
-        ${run ? `<div class="gains">${levelLine(settled)}</div>` : ''}
-        ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}${vote ? '<section class="ballot" id="ballot" aria-label="Next circuit"></section>' : ''}
-        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (mine?.finished && (race.replay?.pending || results.some(r => r.finished && r !== mine)) ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch && !room ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', room ? 'Back to the room' : race.plan?.ranked ? 'Queue again' : 'Next race'))}`
+        ${reward?.receipt && run ? page.loot(run) : ''}</div>${next ? page.next(next) : ''}${vote ? '<section class="ballot" id="ballot" aria-label="Next circuit"></section>' : ''}
+        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (mine?.finished && (race.replay?.pending || results.some(r => r.finished && r !== mine)) ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch && !room ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', room ? 'Back to the room' : race.plan?.ranked || race.plan?.quick ? 'Queue again' : 'Next race'))}`
     },
-    rating: ({ before, after, rated, division, noElo, reduced }) =>
-      noElo
-        ? noElo === 'repeat'
-          ? 'Elo unchanged · Repeat rivals in 15 min'
-          : 'Elo unchanged · No active opponent'
-        : `${esc(division || 'Placement ' + Math.min(5, rated || 1) + '/5')} · <b>${after} Elo</b> <em class="${after < before ? 'behind' : 'ahead'}">${after < before ? '−' : '+'}${Math.abs(after - before)}</em>${reduced ? ' · Repeat rivals' : ''}`,
+    rating: ({ before, after, rated, division, noElo, reason, reduced, elo }) => {
+      const text = noElo
+        ? 'Elo unchanged · ' + esc(noRating(noElo, reason))
+        : `${esc(division || 'Placement ' + Math.min(5, rated || 1) + '/5')} · <b>${after} Elo</b> <em class="${after < before ? 'behind' : 'ahead'}">${delta(after - before)}</em>${reduced ? ' · Repeat rivals' : ''}`
+      return (
+        text + (noElo || elo ? ' <button class="mp-why" data-act="elo-guide">Why?</button>' : '')
+      )
+    },
 
     achievements(id) {
       const world = pack.facts

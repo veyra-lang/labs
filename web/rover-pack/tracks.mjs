@@ -1,6 +1,6 @@
 // The circuits: their shape, their ideas, what moves on them.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
-import { circuit, entry, known, version } from './course/index.mjs'
+import { MELT, MELT_SAVE, circuit, entry, known, version } from './course/index.mjs'
 import { COURSE_COUNT } from './course/catalog.mjs'
 import { live } from './course/live.mjs'
 import { around } from './course/math.mjs'
@@ -20,6 +20,12 @@ export function renew(book, save, version, count = COURSE_COUNT) {
     const now = version(id)
     const was = book.roads[id] || 0
     if (!now || was === now) continue
+    // Some imported saves predate the version map but still have the
+    // original Grey Melt lap and ghost. The start and distance are unchanged.
+    if (id === MELT && !was && now === MELT_SAVE) {
+      book.roads[id] = now
+      continue
+    }
     const laps = [book.laps[id], save.pace?.[id]].filter(t => t > 0)
     const race = save.records?.[id]
     if (laps.length) book.past[id + '@' + was] = Math.min(...laps)

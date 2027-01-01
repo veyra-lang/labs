@@ -293,8 +293,8 @@ try {
   await act(b, 'accept-race')
   for (const p of [a, b]) await wait(p, 'race')
   assert.deepEqual(await a.evaluate(() => rally.race.players.map(p => p.loadout.kind)), [
-    'courier',
-    'courier',
+    'pebble',
+    'barrow',
   ])
   await shot(a, 'ranked-race')
   console.log('Passed room, profiles, chat, garage, ranked')

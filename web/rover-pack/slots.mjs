@@ -1,6 +1,7 @@
 // Every open page pins its driver before reading a save, including the
 // original game. Older offline installations must never write a new fleet.
 // Switching in a different tab can never redirect a pending save or lap.
+import { miniSlot } from './mini/identity.mjs'
 export const BASE = 'first'
 export const INDEX = 'rover-rally-drivers-1'
 export const PILOT = 'rover-rally-tag'
@@ -23,6 +24,9 @@ export const freshSlot = () =>
     '',
   )
 export function indexOfSlots(storage) {
+  // The Mini App has no browser slot list. This slot is neither "first" nor
+  // a valid transferable 32-hex browser ID, even on a shared WebView origin.
+  if (miniSlot) return { active: miniSlot, ids: [miniSlot] }
   const raw = storage.getItem(INDEX)
   if (!raw) return { active: BASE, ids: [BASE] }
   const value = JSON.parse(raw)
@@ -41,6 +45,7 @@ export function indexOfSlots(storage) {
   return value
 }
 function selected() {
+  if (miniSlot) return miniSlot
   try {
     return indexOfSlots(localStorage).active
   } catch {
@@ -65,6 +70,7 @@ export function readProgress(storage, key, id = ACTIVE) {
 }
 
 export function activate(storage, id, adding = false) {
+  if (miniSlot) throw Error('Driver changed.')
   const row = indexOfSlots(storage)
   if (!valid(id) || (!adding && !row.ids.includes(id))) throw Error('This save is missing.')
   if (adding && !row.ids.includes(id)) row.ids.push(id)
@@ -73,6 +79,7 @@ export function activate(storage, id, adding = false) {
 // Reserve index space before a single-use transfer is committed on the
 // server. The provisional index still points exclusively at completed saves.
 export function stageSlot(storage, slot, replace) {
+  if (miniSlot) throw Error('Driver changed.')
   const raw = storage.getItem(INDEX)
   const row = indexOfSlots(storage)
   const { ids, previous = {} } = row

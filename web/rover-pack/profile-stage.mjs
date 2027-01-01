@@ -220,11 +220,20 @@ export function inspectionStage(host, pack, canvas, kit, art, failed) {
       if (['wheels', 'tires', 'springs', 'gears'].includes(key)) {
         const wheel = mounts?.wheel
         to.x = -(wheel?.x ?? 0.23) * 0.72
-        to.y = (wheel?.y ?? 0.11) + 0.1
+        to.y = (wheel?.y ?? 0.11) + (mounts?.up ?? 0) + 0.1
         to.z = (mounts?.axles?.[0] ?? -0.24) * 0.8
         to.pitch = 0.09
         to.zoom = key === 'springs' ? 2.2 : 1.95
         to.yaw = key === 'springs' ? -0.69 : -1.15
+        if (key === 'tires' && (kit.build?.tire === 'tracks' || mounts?.track)) {
+          // Frame both drives, including the full-width belt on a lifted tub.
+          const length = 2 * ((mounts?.axles.at(-1) ?? 0.286) + (wheel?.r ?? 0.103) + 0.036)
+          const width = 2 * 2.98 * Math.tan(Math.PI / 12) * Math.max(0.94, camera.aspect)
+          to.zoom = Math.min(to.zoom, (width * 0.82) / length)
+          to.y = Math.max(to.y, 0.21 + (mounts?.up ?? 0) * 0.34)
+          to.z = 0
+          to.yaw = -1.33
+        }
       }
       if (['wing', 'tank', 'turbine'].includes(key)) to.z = 0.18
       if (['nose', 'lights'].includes(key)) to.z = -0.18

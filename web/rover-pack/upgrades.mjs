@@ -24,23 +24,16 @@ import { moduleOf, tune } from './modules.mjs'
 // asks for much more than the level before. Half of the gain in this
 // sum is the mean of the line, so that prices rise evenly from step to step.
 //
-// A race pays 25 to 70 credits; with medals, days in a row and a new driver
-// level about 85 in all. A new player starts with 60, so the first turbine comes
-// after one or two races, and then a part every second or third race for a while.
-// The first step of every line is there after some 10 races. A rover with every
-// line at its last step, one engine and three sets of tires costs about 20,000
-// credits, 235 races. Every rover is bought for on its own. What one rover has
-// costs half on the next, so the second needs half the way, and it races rivals
-// of its own strength from the first day.
-// The first turbine is the one exception. It saves more than its price
-// says, but it opens the turbo, so everybody can buy it after one or two races.
+// A driver starts with 60 credits after their first rover. The turbine
+// should be in reach within two short races. Full builds use a flatter
+// price curve than vehicle purchases. Other rovers keep the 50% discount.
 import { GAINS } from './gains.mjs'
 import { natureOf } from './kinds.mjs'
 
-const BUDGET = 13000 // every step of every line
-const RATE = [1.2, 2.2, 3.8, 6, 9]
-const FIRST = 120
-const LEAST = 65 // more than a new player has: the first turbine is the first thing to buy
+const BUDGET = 5150 // every step of every line
+const RATE = [1.2, 2.2, 3.7, 5.5, 7]
+const FIRST = 85
+const LEAST = 20
 // Tires and engines are measured where they are at home, against the set that
 // every rover starts with. The right tires save whole seconds, an engine two or three
 // on the circuits that suit it and much less elsewhere.
@@ -274,7 +267,7 @@ export const ENGINES = [
   {
     id: 'petrol',
     name: 'Petrol',
-    text: 'Loves to rev. Sleepy at the start, fastest on an open road.',
+    text: 'Loves to rev. Light and eager at speed. Needs room to get going.',
     pipes: 2,
     curve: [0.86, 1.2],
     hold: [1.01, 1.01, 1, 0.97, 0.95, 0.95, 0.94, 0.97, 1.01],
@@ -345,7 +338,7 @@ export const ENGINES = [
   {
     id: 'v8',
     name: 'V8',
-    text: 'The most power of all. Heavy, and it spins the wheels wherever grip is low.',
+    text: 'Punchy on dry asphalt. Heavy, and it spins the wheels wherever grip is low.',
     pipes: 4,
     curve: [1.02, 1.16],
     hold: [1.05, 1.04, 1.02, 0.94, 0.91, 0.9, 0.87, 0.93, 1.03],
@@ -375,6 +368,113 @@ export const ENGINES = [
         look: 'Eight open trumpets, eight short pipes that point up and spit fire.',
         pipes: 8,
         fx: { torque: 1.47, free: 1.158, range: 3.5, mass: 2.2 },
+      },
+    ],
+  },
+  // Keep the four original entries in order, including their save keys.
+  {
+    id: 'v6',
+    name: 'V6',
+    text: 'Short and light. Digs out of wet bends but runs out of revs on a long straight.',
+    pipes: 2,
+    curve: [1.145, 1.015],
+    hold: [1.003, 1.015, 0.995, 0.937, 0.903, 0.895, 0.861, 1.063, 0.989],
+    tops: [0.314, 0.493, 0.666, 0.835, 1],
+    steps: [
+      {
+        name: 'Compact V6',
+        text: 'A narrow block with a strong first gear.',
+        look: 'Teal valve covers and a low ribbed silver plenum between two banks of three.',
+        fx: { torque: 1.108, free: 1.049, range: 4.6, mass: 1.18, drag: 0.0008 },
+      },
+      {
+        name: 'Split intake',
+        text: 'Two short intake runners sharpen the response after a hairpin.',
+        look: 'Two black intake pods, bright hose clamps and a polished balance tube.',
+        fx: { torque: 1.204, free: 1.068, range: 4.5, mass: 1.21, drag: 0.0008 },
+      },
+      {
+        name: 'Twin turbos',
+        text: 'A small blower on each bank brings boost in early.',
+        look: 'A mirrored pair of snail housings and copper boost pipes feed a compact cooler.',
+        fx: { torque: 1.316, free: 1.092, range: 4.4, mass: 1.4, drag: 0.001 },
+      },
+      {
+        name: 'Rally V6',
+        text: 'A shorter inlet and a larger cooler keep the pull through the shifts.',
+        look: 'A turquoise cross-flow cooler, red couplings and twin heat-wrapped exhausts.',
+        fx: { torque: 1.414, free: 1.119, range: 4.3, mass: 1.45, drag: 0.0012 },
+      },
+    ],
+  },
+  {
+    id: 'v10',
+    name: 'V10',
+    text: 'Six close gears and a high redline. Quickest down a long straight, slow to launch.',
+    pipes: 2,
+    curve: [0.875, 1.245],
+    hold: [0.993, 0.966, 0.943, 0.91, 0.89, 0.866, 0.846, 0.91, 0.955],
+    tops: [0.24, 0.382, 0.531, 0.686, 0.846, 1],
+    steps: [
+      {
+        name: 'Sprint V10',
+        text: 'Five cylinders per side, with short intake runners.',
+        look: 'Violet cam covers, two narrow black air boxes and a centre brace.',
+        fx: { torque: 1.134, free: 1.071, range: 3.7, mass: 2.09, drag: 0.0012 },
+      },
+      {
+        name: 'Ten throttles',
+        text: 'A separate throttle for each cylinder lets the engine rev higher.',
+        look: 'Ten silver intake mouths in two rows under violet rails.',
+        fx: { torque: 1.226, free: 1.104, range: 3.5, mass: 2.12, drag: 0.0012 },
+      },
+      {
+        name: 'Equal headers',
+        text: 'Equal-length exhausts keep the engine pulling near the redline.',
+        look: 'Polished five-into-one collectors, gold trumpets and a dark central spine.',
+        fx: { torque: 1.35, free: 1.139, range: 3.3, mass: 2.23, drag: 0.0014 },
+      },
+      {
+        name: 'Formula V10',
+        pipes: 10,
+        text: 'A raised air box and the highest redline in the V range.',
+        look: 'A bright violet roof intake with a forward scoop, carbon rims and five pipes per bank.',
+        fx: { torque: 1.47, free: 1.185, range: 3.1, mass: 2.34, drag: 0.0018 },
+      },
+    ],
+  },
+  {
+    id: 'v12',
+    name: 'V12',
+    text: 'Smooth pull through fast bends. Carries speed over stone and timber but adds weight.',
+    pipes: 4,
+    curve: [0.988, 1.157],
+    hold: [1.006, 1.018, 1.055, 0.917, 0.874, 0.884, 0.839, 0.94, 1.043],
+    tops: [0.37, 0.577, 0.783, 1],
+    steps: [
+      {
+        name: 'Touring V12',
+        text: 'A pair of six-cylinder banks share one long crank.',
+        look: 'Black cam covers with brass caps and two polished intake rails.',
+        fx: { torque: 1.226, free: 1.059, range: 3.9, mass: 2.87, drag: 0.002 },
+      },
+      {
+        name: 'Long runners',
+        text: 'Longer inlets spread the pull over a wider range.',
+        look: 'Twelve curved induction tubes crossing the valley into twin bronze chambers.',
+        fx: { torque: 1.318, free: 1.084, range: 3.75, mass: 2.97, drag: 0.002 },
+      },
+      {
+        name: 'Dry sump',
+        text: 'A lighter crank and a shallow sump cut weight.',
+        look: 'Brass oil reservoir, bright braided lines and a red-gold inlet bridge.',
+        fx: { torque: 1.405, free: 1.111, range: 3.7, mass: 2.69, drag: 0.0018 },
+      },
+      {
+        name: 'Endurance V12',
+        text: 'Two intake banks feed all twelve cylinders through long turns.',
+        look: 'Twelve gold-rimmed air horns over dark manifolds and four burnished outlets.',
+        fx: { torque: 1.536, free: 1.149, range: 3.65, mass: 2.81, drag: 0.0019 },
       },
     ],
   },
@@ -720,28 +820,28 @@ export const LINES = [
         name: 'Slotted nose',
         text: 'A new face in satin black.',
         look: 'A satin nose with one wide slot and a thin bright line.',
-        cost: 70,
+        cost: 35,
         fx: { air: -0.2, range: 1.03, plate: 0.1, mass: 0.1 },
       },
       {
         name: 'Alloy nose',
         text: 'Bare aluminium, riveted.',
         look: 'Brushed aluminium with two slots and rows of rivets.',
-        cost: 110,
+        cost: 55,
         fx: { air: -0.35, range: 1.06, plate: 0.3, mass: 0.2 },
       },
       {
         name: 'Carbon nose',
         text: 'A lip below, and air for the brakes.',
         look: 'Carbon with a round duct on each side and a lip under it.',
-        cost: 180,
+        cost: 90,
         fx: { air: -0.6, range: 1.1, plate: 0.25, mass: 0.3 },
       },
       {
         name: 'Race nose',
         text: 'A wedge with an open mouth.',
         look: 'A carbon wedge with mesh in its mouth, stripes and small wings at the corners.',
-        cost: 280,
+        cost: 140,
         fx: { air: -0.9, range: 1.16, plate: 0.35, mass: 0.45 },
       },
     ],
@@ -758,28 +858,28 @@ export const LINES = [
         name: 'Gloss composite',
         text: 'Smooth, deep and shiny.',
         look: 'Paint like glass, with fine panel lines.',
-        cost: 90,
+        cost: 45,
         fx: { mass: -0.3, plate: 0.05 },
       },
       {
         name: 'Aluminium shell',
         text: 'Metal under the paint.',
         look: 'Brushed metal shines through the paint. A bare edge with rivets.',
-        cost: 150,
+        cost: 75,
         fx: { mass: -0.6, plate: 0.25 },
       },
       {
         name: 'Carbon shell',
         text: 'Light and stiff.',
         look: 'Woven carbon under the lacquer, bare carbon along the edges.',
-        cost: 240,
+        cost: 120,
         fx: { mass: -1.3, plate: 0.15 },
       },
       {
         name: 'Titanium shell',
         text: 'As light as carbon, and walls hurt less.',
         look: 'Panels of satin titanium with edges that heat has turned gold and blue.',
-        cost: 370,
+        cost: 185,
         fx: { mass: -1.4, plate: 0.5 },
       },
     ],
@@ -796,28 +896,28 @@ export const LINES = [
         name: 'Light bars',
         text: 'Two bright bars under the lamps.',
         look: 'A row of small lamps on each side of the nose.',
-        cost: 80,
+        cost: 40,
         fx: { reach: 16, mass: 0.1 },
       },
       {
         name: 'Rally spots',
         text: 'Four big lamps on a rack.',
         look: 'Four round lamps on a tube above the nose, and the light bars.',
-        cost: 140,
+        cost: 70,
         fx: { reach: 21, mass: 0.4 },
       },
       {
         name: 'Roof bar',
         text: 'A wall of light.',
         look: 'One long bar under the four lamps.',
-        cost: 220,
+        cost: 110,
         fx: { reach: 28, mass: 0.6 },
       },
       {
         name: 'Laser lights',
         text: 'Cold light, almost to the next corner.',
         look: 'Square lamps with a blue cross, and a double bar of cold light.',
-        cost: 340,
+        cost: 170,
         fx: { reach: 37, mass: 0.7 },
       },
     ],
@@ -834,28 +934,28 @@ export const LINES = [
         name: 'Fast lidar',
         text: 'Marks a rover right beside you.',
         look: 'A wider drum with a bright ring.',
-        cost: 90,
+        cost: 45,
         fx: { sight: 12, air: -0.1, mass: 0.1 },
       },
       {
         name: 'Double lidar',
         text: 'Warns of a rover that comes fast from behind.',
         look: 'Two drums, one on top of the other.',
-        cost: 160,
+        cost: 80,
         fx: { sight: 20, air: -0.15, mass: 0.15 },
       },
       {
         name: 'Dome',
         text: 'Tells how sharp the next corner is.',
         look: 'A glass dome with a sensor on each side.',
-        cost: 260,
+        cost: 130,
         fx: { sight: 30, air: -0.2, mass: 0.2 },
       },
       {
         name: 'Mast head',
         text: 'Shows where to brake.',
         look: 'A wide head on a mast of carbon, high above everything.',
-        cost: 400,
+        cost: 200,
         fx: { sight: 45, air: -0.25, mass: 0.3 },
       },
     ],
@@ -982,7 +1082,8 @@ export function spec(build, kind) {
   const parts = [e.steps[b.stage].fx, ...LINES.map(l => (b[l.id] ? l.steps[b[l.id] - 1].fx : {}))]
   for (const fx of parts)
     for (const [key, v] of Object.entries(fx))
-      if (key === 'mass' || key === 'plate' || key === 'wing' || key === 'press') at[key] += v
+      if (key === 'mass' || key === 'plate' || key === 'wing' || key === 'press' || key === 'drag')
+        at[key] += v
       else if (key === 'air') at.wing += v
       else if (key === 'torque' || key === 'free' || key === 'range') at[key] *= v
       else if (key === 'springs' || key === 'reach' || key === 'sight') at[key] = v

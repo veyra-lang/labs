@@ -372,7 +372,8 @@ hour[3] = {
   ],
 }
 
-hour[5] = {
+// Frozen for old verified records and the January 1, 2027 challenge.
+export const oldMelt = {
   name: 'Grey Melt',
   theme: 'slush',
   laps: 2,
@@ -447,6 +448,52 @@ hour[5] = {
     [20, 'The grey field'],
     ['4>+12', 'The long puddle'],
     ['7>+20', 'Two roofs'],
+  ],
+}
+
+// Keep the old racing line, widths, boost and winter grip changes. A sheet
+// of ice takes the place of the sunken ford, flush with the packed snow.
+hour[5] = {
+  ...oldMelt,
+  idea: 'A smooth winter sprint between snowbanks and sheets of ice.',
+  hint: 'Keep right past the first ice patch. Turn in early for the dry strip.',
+  height: [[0, 1.6]],
+  bank: [[0, 0]],
+  groomed: true,
+  // Deliberately place all breakables on the shoulder. Automatic winter
+  // groups would put solid heaps of snow back in the running lanes.
+  fill: false,
+  props: [
+    ['snowman', 37, -3.36, -0.5],
+    ['gifts', 38.1, -3.31],
+    ['flag', 44, 3.42],
+    ['flag', 73, 3.44],
+    ['cone', '3', 3.52, { count: 3, gap: 1.3 }],
+    ['gifts', 100, -3.59],
+    ['snowman', 101, -3.58, -0.35],
+    ['flag', 130, -3.77],
+    ['flag', 130, 3.77],
+    ['flag', 145, -3.83],
+    ['flag', 145, 3.83],
+    ['snowman', 181, 3.68, 0.45],
+    ['gifts', 182, 3.62, 0.5],
+    ['drum', '6', -3.55, { count: 2, gap: 1.2 }],
+    ['cone', 219, 3.57, { count: 3, gap: 1.4 }],
+    ['flag', 236, 3.57],
+    ['flag', 236, -3.57],
+    ['snowman', 251, -3.45, -0.4],
+    ['gifts', 252.1, -3.43],
+    ['cone', 264, 3.57, { count: 3, gap: 1.4 }],
+  ],
+  items: [
+    ['patch', '2>+1', 14, { ground: 6, d: -1, width: 3 }],
+    ['patch', '4>+7', 12, { ground: 6, d: 0, width: 9 }],
+    ['patch', '7<', 12, { ground: 0, d: 2, width: 2.2 }],
+  ],
+  places: [
+    [20, 'The grey field'],
+    ['4>+12', 'Frozen pool'],
+    ['7>+20', 'The thaw'],
   ],
 }
 

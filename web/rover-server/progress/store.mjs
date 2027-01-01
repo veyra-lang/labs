@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { readCareer } from '../../rover-pack/progress/model.mjs'
 import { validManifest } from '../../rover-pack/progress/index-files.mjs'
 export { hashName } from '../../rover-pack/progress/index-files.mjs'
+import { packBytes, readState } from '../archive.mjs'
 import { settleRace } from './career.mjs'
 
 export const PROGRESS_SCHEMA = `
@@ -39,7 +40,7 @@ export function progressStore({ one, all, run, together, now }) {
       ? {
           rev: row.rev,
           updated: row.updated,
-          state: JSON.parse(row.state),
+          state: readState(row.state, MAX_STATE),
           files: JSON.parse(row.files),
         }
       : null
@@ -65,7 +66,7 @@ export function progressStore({ one, all, run, together, now }) {
         'INSERT INTO careers(player,rev,updated,state,vault,racedUntil) VALUES(?,1,?,?,?,?)',
         id,
         now(),
-        raw,
+        packBytes(raw),
         randomBytes(32),
         now(),
       )
@@ -90,7 +91,7 @@ export function progressStore({ one, all, run, together, now }) {
     run(
       'UPDATE careers SET rev=rev+1, updated=?, state=?, files=? WHERE player=?',
       now(),
-      raw,
+      packBytes(raw),
       JSON.stringify(row.files),
       id,
     )

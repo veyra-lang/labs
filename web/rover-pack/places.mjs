@@ -24,6 +24,7 @@ import * as flag from './places/flag.mjs'
 import * as touch from './places/touch.mjs'
 import * as graphics from './places/graphics.mjs'
 import * as replay from './places/replay.mjs'
+import * as language from './places/language.mjs'
 
 const areas = [
   core,
@@ -51,6 +52,7 @@ const areas = [
   touch,
   graphics,
   replay,
+  language,
 ]
 export const places = areas.flatMap(a => a.places)
 export const skies = core.skies

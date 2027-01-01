@@ -55,7 +55,7 @@ try {
     headless: true,
     ...(apple ? {} : { channel: 'chromium', args: ['--enable-gpu', '--use-angle=metal'] }),
   })
-  const a = await open('Orion'),
+  const a = await open('Coco'),
     b = await open('Juniper')
   const tag = await a.evaluate(async () => {
     const p = rally.pack
@@ -117,6 +117,25 @@ try {
     await b.locator('.card-box [data-profile-portrait] img').waitFor()
   }
   await show(tag)
+  await b.evaluate(() => document.fonts.ready)
+  const fit = await b.locator('.card-box [data-driver-name]').evaluate(title => {
+    const range = document.createRange()
+    range.selectNodeContents(title)
+    const box = title.getBoundingClientRect()
+    const ink = range.getBoundingClientRect()
+    const css = getComputedStyle(title)
+    return {
+      name: title.textContent,
+      space: box.right - ink.right,
+      pad: parseFloat(css.paddingInlineEnd),
+      em: parseFloat(css.fontSize),
+    }
+  })
+  assert.equal(fit.name, 'Coco')
+  assert.ok(
+    fit.space > fit.em * 0.12 && fit.pad >= fit.em * 0.2,
+    'Give the last italic glyph room: ' + JSON.stringify(fit),
+  )
   await snapshot(b, 'visitor')
   await click(b, 'pilot-tab:rover')
   await snapshot(b, 'parts')
@@ -267,6 +286,7 @@ try {
   await b.locator('.rover-scope').waitFor({ state: 'detached' })
   assert.equal((await profile()).wrap, undefined)
   await a.evaluate(tag => rally.pack.net.follow(tag), other)
+  await b.evaluate(tag => rally.pack.net.friendship(tag, 'accept'), tag)
   await click(b, 'card-close')
   await show(tag)
   await click(b, 'inspect-rover')

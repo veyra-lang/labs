@@ -2,12 +2,17 @@
 // beneath a finger as players arrive. Only their emphasis and labels change.
 import { avatar } from './avatar.mjs'
 import { esc } from './hud.mjs'
+import { summaryOf } from './match-controls.mjs'
+import { queueView } from './match-grid.mjs'
 
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
 export function statusLine(link, people, activity) {
   if (link === 'off') return 'No connection'
   if (link !== 'on') return 'Play with friends'
-  const waiting = activity?.queued ?? activity?.looking
+  const waiting =
+    activity?.casual !== undefined
+      ? activity.queued + activity.casual
+      : (activity?.queued ?? activity?.looking)
   if (waiting) return waiting + ' searching'
   if (activity?.open) return plural(activity.open, 'public room')
   if (people > 1) return people + ' online'
@@ -23,18 +28,17 @@ export function raceState(link, people, activity, ranked, first) {
   const on = link === 'on'
   const off = link === 'off'
   const waiting = ranked ? activity?.queued : activity?.looking
-  const alone = on && (activity?.online ?? people) === 1 && !waiting
   return {
-    hot: on && !alone,
+    hot: on,
     online: on ? liveNumbers(activity, people) : off ? 'No connection' : 'Connecting…',
-    sub: off ? 'Race offline or try again.' : 'Checking the race server…',
-    action: ranked ? 'Join queue' : 'Quick match',
+    sub: off ? 'Reconnect to race others. Solo Race is on Home.' : 'Checking the race server…',
+    action: ranked ? 'Join ranked' : 'Quick Play',
     hint: first
       ? 'Classic rules'
       : waiting
         ? waiting + ' searching'
         : ranked
-          ? 'Wait for a rival'
+          ? 'Find a rival'
           : 'Find drivers',
   }
 }
@@ -53,7 +57,7 @@ export function lounge(host, pack, state) {
     human,
     ranked,
     me,
-    solo,
+    filters,
     invite,
   } = state
   const on = link === 'on',
@@ -75,20 +79,15 @@ export function lounge(host, pack, state) {
     text,
   ) => `<button class="host-key" data-act="create${listed ? ':public' : ''}" aria-label="Create ${title.toLowerCase()} room. ${text}">
     ${icon(listed ? 'online' : 'lock')}<b>${title}</b><small>${text}</small></button>`
-  const bot = launch(
-    'race-offline',
-    'Solo race',
-    plural(solo.count - 1, 'bot') + ' · Now',
-    'arrow',
-    !view.hot && !invite,
-  )
-  const title = on ? (ranked ? 'Ranked race' : 'Quick match') : off ? 'Offline' : 'Connecting'
+  const title = on ? (ranked ? 'Ranked matchmaking' : 'Quick Play') : off ? 'Offline' : 'Connecting'
   const terms = on
     ? ranked
-      ? '2–6 drivers · Equal rovers · No bots'
+      ? filters
+        ? 'Your rover · 2–3 laps · No bots'
+        : '2–6 drivers · Equal rovers · No bots'
       : human
-        ? 'Starts with 2 drivers · Bots fill to 6'
-        : 'Bots fill any empty places'
+        ? 'Unranked · 2+ drivers · Bots fill to 6'
+        : 'Classic rules · Bots fill empty places'
     : view.sub
   const code = `<div class="entry-code">
     <div class="friends-row">
@@ -96,7 +95,11 @@ export function lounge(host, pack, state) {
       <button data-act="join" disabled>Join ${icon('arrow')}</button>
     </div>
     <p id="ticket-help" role="status" hidden></p></div>`
-  const ranking = me?.division ? me.division + ' · ' : ''
+  const ranking = me?.division
+    ? me.division + ' · '
+    : Number.isInteger(me?.rated)
+      ? 'Placement ' + Math.min(5, me.rated) + '/5 · '
+      : ''
   return `<main class="match-hub scroll" data-link="${link}" data-hot="${view.hot}" data-invited="${!!invite}">
     <header class="hub-top">
       <button data-act="home" aria-label="Back to home">${icon('back')}<span>Online</span></button>
@@ -118,7 +121,7 @@ export function lounge(host, pack, state) {
             ? launch('try-online', 'Reconnect', '', 'rematch')
             : ''
       }
-      ${bot}
+      ${on && ranked ? launch('quick-play', 'Quick Play', filters ? 'Unranked' + (activity?.casual ? ' · ' + activity.casual + ' waiting' : '') : 'No Elo', 'arrow') : ''}
       </div>
       ${
         on && choice && !ranked
@@ -126,6 +129,7 @@ export function lounge(host, pack, state) {
         ${circuit ? '<button data-act="find-any" aria-label="Clear circuit choice">×</button>' : ''}</div>`
           : ''
       }
+      ${on && filters ? `<button class="mp-filter-link" data-act="match-filters">${icon('tune')}<b>Filters</b><span>${esc(summaryOf(filters))}</span>${icon('arrow')}</button>` : ''}
       ${reload ? '<button class="tab" data-act="new-version">Reload for the new version</button>' : ''}
     </section>
     <section class="public-games">
@@ -169,7 +173,9 @@ export function queueTime(ms) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
-export function match(host, room, { track, photo, shape, slot, filtered }) {
+export function match(host, room, { track, photo, shape, slot, filtered, garage }) {
+  if (room.match)
+    return queueView(host, room, { track, photo, shape, garage }, queueTime(room.queued ?? 0))
   const live = room.players.filter(p => !p.away && !p.bot)
   const wait = room.searching
   const missing = room.ranked ? 0 : Math.max(0, 6 - live.length)
@@ -198,8 +204,9 @@ export function match(host, room, { track, photo, shape, slot, filtered }) {
     : wait
       ? room.ranked
         ? `<button class="action" data-first data-act="warm-up">Warm up ${host.icon('race')}</button>`
-        : `${filtered ? '<button class="tab" data-act="find-any">Any circuit</button>' : ''}
-    <button class="action" data-act="race-offline">Race bots ${host.icon('arrow')}</button>`
+        : filtered
+          ? '<button class="tab" data-act="find-any">Any circuit</button>'
+          : ''
       : '<span class="race-ready">Get ready ' + host.icon('race') + '</span>'
   const seats = Array.from(
     { length: room.ranked && !checking && !wait ? live.length : 6 },
@@ -209,7 +216,7 @@ export function match(host, room, { track, photo, shape, slot, filtered }) {
         return wait || checking
           ? `<li class="slot free" aria-label="Open place ${i + 1}"><b>${String(i + 1).padStart(2, '0')}</b></li>`
           : `<li class="slot free reserved"><b>${host.icon('pad')} Bot</b></li>`
-      return slot({ ...p, host: false, checking }, i, live.indexOf(me))
+      return slot({ ...p, ranked: room.ranked, host: false, checking }, i, live.indexOf(me))
     },
   ).join('')
   const clock = `<span id="wait">${Math.ceil(room.wait || 0)}</span>`
@@ -222,7 +229,7 @@ export function match(host, room, { track, photo, shape, slot, filtered }) {
         : 'Start in ' + clock
   return `<main class="match-screen ${room.ranked ? 'ranked' : ''}">
     <section class="match-banner">
-      <div class="match-title"><h2 class="subhead">${room.ranked ? 'Ranked race' : 'Quick match'}${wait ? ` · <time data-queue>${queueTime(room.queued ?? 0)}</time>` : ''}</h2>
+      <div class="match-title"><h2 class="subhead">${room.ranked ? 'Ranked matchmaking' : 'Quick Play'}${wait ? ` · <time data-queue>${queueTime(room.queued ?? 0)}</time>` : ''}</h2>
         <h1 class="title" role="status">${headline}</h1>
         <p>${words}</p></div>
       <div class="tile here">${photo(room.track)}${shape(room.track)}<b>${esc(track?.name || 'Circuit')}</b><span>${plural(room.laps, 'lap')}</span></div>

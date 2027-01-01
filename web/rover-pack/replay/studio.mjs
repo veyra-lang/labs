@@ -6,6 +6,8 @@ import { markup, transport, RATES, SHOTS } from './presentation.mjs'
 import { publicRace } from './record.mjs'
 import { openFilm } from './video.mjs'
 import { supported } from './capture.mjs'
+import { wake } from './wake.mjs'
+import { roadHistory } from './road.mjs'
 
 const clamp = (v, l, h) => Math.max(l, Math.min(v, h))
 const sequence = [0, 5, 9, 0, 2, 5]
@@ -18,6 +20,20 @@ function lens(shot, at, host) {
 export function studio(host, pack) {
   let session = null
   let loading = false
+  let scene = null
+  const mount = pack.mount,
+    unmount = pack.unmount
+  pack.mount = stage => {
+    const result = mount(stage)
+    scene = stage.scene
+    return result
+  }
+  pack.unmount = () => {
+    session?.wake?.dispose()
+    if (session) session.wake = null
+    scene = null
+    unmount()
+  }
   const { ui } = host
   const installed = () => session && host.screen() === 'replay' && session.race === host.race()
   const wrap = pack.wrap
@@ -41,7 +57,11 @@ export function studio(host, pack) {
       const c = cars[me]
       subject.set(c.x, c.y + 0.33, c.z).project(camera)
       x += clamp((subject.x - clamp(subject.x, -0.24, 0.24)) * 0.5, -0.22, 0.22)
-      y = clamp((clamp(subject.y, -0.23, 0.22) - subject.y) * 0.5, -0.28, 0.28)
+      // Keep wheels, jets and their light above the transport controls,
+      // particularly on a phone in landscape. Use a fixed framing target
+      // so pressing the throttle cannot make the camera bob.
+      const low = session.film ? -0.07 : innerHeight < 450 ? 0.15 : 0.045
+      y = clamp((clamp(subject.y, low, 0.25) - subject.y) * 0.5, -0.28, 0.39)
     }
     session.shift = !!(x || y)
     if (session.shift) {
@@ -83,6 +103,7 @@ export function studio(host, pack) {
     const now = (session = {
       race,
       clock,
+      ground: roadHistory(race),
       mode: 'manual',
       manual: race.me,
       focus: race.me,
@@ -101,6 +122,7 @@ export function studio(host, pack) {
       last: null,
       dispose() {
         if (now.shift) host.stage()?.camera?.clearViewOffset()
+        now.wake?.dispose()
         now.stop?.()
         now.bar?.dispose()
         now.film?.dispose()
@@ -110,13 +132,30 @@ export function studio(host, pack) {
   }
   function display(state, at, dt, cut, settings = state) {
     const { race, clock } = state
-    const view = race.replay.seek(at)
-    const { cars } = view
-    const focus = clock.target(settings.mode, settings.manual, at, cars)
     const angle = lens(settings.shot, at, host)
-    const reset = cut || focus !== state.last?.focus || angle !== state.last?.angle
-    const zone = host.stage().frame(cars, focus, angle, at / HZ, dt, reset)
-    return (state.last = { at, cars, focus, angle, zone })
+    const contact = state.ground(state, settings, angle, at, cut)
+    const { cars, focus } = contact
+    // seek() returns the display snapshot, never the live simulation.
+    // The existing renderer and audio read 'boost' on these copies. Its
+    // native timer includes launches and pads, and outlives the jet.
+    const burning = race.replay.nitro ?? clock.nitro
+    for (let i = 0; i < cars.length; i++) {
+      const bit = burning?.(i, at) ?? null
+      cars[i].replayNitro = bit
+      cars[i].boost = bit ? 1 : 0
+    }
+    const nitro = cars[focus]?.replayNitro === true
+    if (nitro && !state.wake && scene) state.wake = wake(host.T, scene)
+    state.wake?.show(nitro ? cars[focus] : null, at / HZ)
+    const reset = !!contact.samples
+    let zone
+    pack.ground.review = contact
+    try {
+      zone = host.stage().frame(cars, focus, angle, at / HZ, reset ? 0 : contact.step, reset)
+    } finally {
+      pack.ground.review = null
+    }
+    return (state.last = { at, cars, focus, angle, zone, nitro })
   }
   function frame(race, dt, cut = false) {
     const s = session
@@ -281,7 +320,10 @@ export function studio(host, pack) {
     if (loading || !Number.isSafeInteger(+k) || +k <= 0 || pack.net?.room) return
     const from = host.screen()
     if (!['tables', 'player', 'circuit', 'built'].includes(from)) return
-    const button = ui.querySelector('[data-act="watch-lap:' + k + '"]')
+    // The same lap can be visible in a profile over its ranking. Keep
+    // pending state and cancellation on the button the user can see.
+    const pane = ui.querySelector('.card-box') || ui
+    const button = pane.querySelector('[data-act="watch-lap:' + k + '"]')
     if (!button) return
     loading = true
     button.setAttribute('aria-busy', 'true')

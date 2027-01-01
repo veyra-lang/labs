@@ -2,6 +2,7 @@
 // first crossings, not a second six-minute recording of every simulation.
 import { splitsOf } from '../attack.mjs'
 import { HZ } from '../wire.mjs'
+import { nitroLog } from './nitro-log.mjs'
 
 export const MODES = [
   ['manual', 'Manual', 'Stay with one driver'],
@@ -19,6 +20,7 @@ export function timeline(track, laps, count, owner = 0) {
   const crossings = new Float64Array(cols * count).fill(Infinity)
   const first = new Float64Array(cols).fill(Infinity)
   const seen = new Uint16Array(count)
+  const heat = nitroLog(count)
   const distances = new Float64Array(count)
   const order = new Int16Array(count)
   const previous = new Uint16Array(count)
@@ -42,6 +44,7 @@ export function timeline(track, laps, count, owner = 0) {
     if (!Number.isInteger(step) || step <= tick) return
     const old = tick
     tick = step
+    heat.sample(sim)
     const b = sim.data?.body
     const inspect = !(tick % EVERY)
     if (inspect) order.fill(-1)
@@ -184,6 +187,7 @@ export function timeline(track, laps, count, owner = 0) {
   }
   return {
     sample,
+    nitro: heat.active,
     split,
     target,
     highlights,

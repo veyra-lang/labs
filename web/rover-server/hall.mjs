@@ -16,6 +16,8 @@
 //
 // A private room belongs to its host, who sets everything in it and starts the
 // race. It never starts by itself. Without the host the oldest player goes on.
+import { steamAchievements } from './steam.mjs'
+import { countryCode } from '../rover-pack/regions.mjs'
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import {
   CLASSIC,
@@ -29,20 +31,33 @@ import {
 import { emoteName } from '../rover-pack/emotes.mjs'
 import { withoutModule } from '../rover-pack/modules.mjs'
 import { SKIES } from '../rover-pack/calendar.mjs'
-import { maxLaps, rankedLaps } from '../rover-pack/course/catalog.mjs'
+import { maxLaps } from '../rover-pack/course/catalog.mjs'
+import { ALL, eligible, options, READY_WINDOW, rankedLaps } from '../rover-pack/match-rules.mjs'
+import {
+  assignRover,
+  briefing,
+  changeKit,
+  details,
+  entrant,
+  fit as matchCost,
+  latency,
+  rankedKit,
+  ticket,
+  validRover,
+} from './matchmaker.mjs'
 import { steps } from '../rover-pack/rivals.mjs'
 import { LINES, TIRES, tidy as buildOf } from '../rover-pack/upgrades.mjs'
 import { calm } from './names.mjs'
 import { decal } from './picture.mjs'
 import { division, letters } from './store.mjs'
 import { rematches } from './rematches.mjs'
+import { rankedAccess } from './ranked-access.mjs'
 import { dailyRelay } from './daily-relay.mjs'
 import { invitations } from './invitations.mjs'
 
 export const GRID = 6
 export const SOLO = 8000
 export const LONG = 10000
-const ACCEPT = 15000 // an explicit ready check, including time to come back from warm-up
 const LOCK_IN = 2000
 const MATCH = 4000 // time to see the other drivers and fill the remaining seats
 export const VOTE = 7000 // from the first vote for the next circuit to the last
@@ -129,7 +144,7 @@ export function hall({
     waitingForGrid.delete(room)
   }
 
-  const rivals = rematches(now)
+  const rivals = store?.rivals ?? rematches(now)
   const daily = dailyRelay({
     world,
     date,
@@ -140,11 +155,12 @@ export function hall({
 
   // ---- lines ----
   /** line: { send(data), close(code, text), late: bytes that still wait } */
-  function connect(wire, { address = '' } = {}) {
+  function connect(wire, { address = '', country = '' } = {}) {
     const c = {
       id: ++serial,
       wire,
       address,
+      country: countryCode(country),
       version: 1,
       key: null,
       player: null, // the row in the store
@@ -183,6 +199,7 @@ export function hall({
   }
   const say = (c, m) => put(c, JSON.stringify(m))
   const invites = features.invites ? invitations({ clock: now, people, rooms, store, say }) : null
+  const rank = rankedAccess({ store, now, people, say })
   const refuse = (c, text) => say(c, { op: 'error', message: text })
   function cut(c, code, text) {
     if (!c.open) return
@@ -204,6 +221,7 @@ export function hall({
     else {
       seat.line = null
       seat.away = now()
+      rank.away(room, seat)
       if (room.host === seat && room.status !== 'racing') pass(room)
     }
     tell(room)
@@ -222,32 +240,67 @@ export function hall({
       set?.delete(c)
       if (set && !set.size) people.delete(c.player.id)
     }
+    // Only a fresh authenticated sign-in may update an automatic flag.
+    // Refreshes of another tab's profile must not undo its selection.
+    if (
+      player &&
+      c.player?.id !== player.id &&
+      (c.country || player.country) &&
+      c.same &&
+      c.key &&
+      features.countries &&
+      store.progress.allowed(player.id, c.key) &&
+      store.flags.attach(player, c.country)
+    )
+      renew(player.id)
     c.player = player
     if (!player) return
     if (!people.has(player.id)) people.set(player.id, new Set())
     people.get(player.id).add(c)
   }
+  function ownPlatform(p) {
+    const platform = store.mini?.platform(p.id)
+    if (!platform) return {}
+    if (platform === 'telegram') return { mini: true, platform }
+    return {
+      mini: true,
+      platform,
+      steamAchievements: steamAchievements(
+        p,
+        store.progress.current(p.id)?.state.book,
+        store.made(p.id),
+      ),
+    }
+  }
   const me = p =>
     p && {
       id: p.id,
       tag: p.tag,
+      ...ownPlatform(p),
       name: p.name,
       skin: p.skin,
+      ...(p.country ? { country: p.country } : {}),
       avatar: store.avatar(p.id),
       rating: Math.round(p.rating),
       rated: p.rated,
       rank: store.placeOf(p),
+      requests: store.pendingCount(p.id),
+      challenges: store.maps.unread(p.id),
       division: division(p.rating, p.rated),
     }
   /** The player changed: tell every line of the same player. */
   function renew(id) {
     const player = store.byId(id)
     for (const c of [...(people.get(id) ?? [])]) {
+      const changed = c.player?.country !== player?.country
       know(c, player)
+      if (!player && c.mini) c.key = null
+      if (changed && c.room?.status === 'lobby') changedRoster(c.room)
       say(c, { op: 'event', event: { type: 'me', me: me(player) } })
     }
   }
   function changed(id, rev) {
+    if (features.steam && store.mini.platform(id) === 'steam') renew(id)
     for (const c of people.get(id) ?? [])
       if (c.same && c.version === 2 && store.progress.allowed(id, c.key))
         say(c, { op: 'event', event: { type: 'progress', rev } })
@@ -255,6 +308,7 @@ export function hall({
   const made = new Map() // address -> new players in this hour. Only in memory.
   /** The player of this line. Made on the first need, not on the first visit. */
   function need(c) {
+    if (c.mini) return c.key && c.player && liveMini(c) ? c.player : null
     if (c.player || !c.key) return c.player
     const known = store.byKey(c.key)
     if (known) know(c, known)
@@ -274,8 +328,25 @@ export function hall({
     setHour.at = now()
   }
 
+  function liveMini(c) {
+    // Server sessions expire on wall time. Race time starts at process launch.
+    if (!c.key || !c.player || c.mini <= date()) return false
+    if (c.miniRev !== store.mini.revision) {
+      if (store.mini.session(c.key) !== c.mini) return false
+      c.miniRev = store.mini.revision
+    }
+    return true
+  }
   function message(c, data) {
     const time = now()
+    if (c.mini && !liveMini(c)) {
+      const message =
+        c.platform === 'steam'
+          ? 'Restart the game from your Steam Library.'
+          : 'Reopen the game in Telegram.'
+      refuse(c, message)
+      return cut(c, 4003, message)
+    }
     const size = typeof data === 'string' ? Buffer.byteLength(data) : data.byteLength
     // Only a negotiated file upload can use the second bucket. The message
     // is checked again after parsing so no other traffic gets that allowance.
@@ -316,8 +387,16 @@ export function hall({
     const { room, seat } = c
     switch (m.op) {
       case 'ping':
-        if (Number.isFinite(m.rtt)) c.rtt = Math.max(0, Math.min(2000, m.rtt))
-        return say(c, { op: 'pong', stamp: m.stamp, now: time, online: lines.size })
+        if (c.wire.latency != null) c.rtt = c.wire.latency
+        else if (c.wire.latency === undefined && Number.isFinite(m.rtt))
+          c.rtt = Math.max(0, Math.min(2000, m.rtt))
+        return say(c, {
+          op: 'pong',
+          stamp: m.stamp,
+          now: time,
+          online: lines.size,
+          ...(c.version === 2 && m.utc === true ? { utc: date() } : {}),
+        })
       case 'speak':
         return speak(c, m)
       case 'day':
@@ -327,6 +406,8 @@ export function hall({
         return hand(c, m.id)
       case 'ask':
         return void question(c, m)
+      case 'recoverRace':
+        return recoverRace(c)
       case 'resume':
         return resume(c, m.token)
       case 'quick':
@@ -346,13 +427,68 @@ export function hall({
         return garage(c, m)
       case 'chat':
         return chat(c, m.text, m.sticker)
-      case 'ready':
-        if (!seat || seat.garage || room.status !== 'lobby') return
+      case 'refine':
         if (
-          room.ranked &&
-          (!room.confirming || m.value !== true || seat.ready || time >= room.deadline)
+          !room?.search ||
+          !room.searching ||
+          !seat ||
+          room.status !== 'lobby' ||
+          m.round !== room.round
         )
           return
+        return quick(c, {
+          player: {
+            name: seat.name,
+            loadout: seat.loadout,
+            vehicle: seat.vehicleInfo,
+            level: seat.level,
+            paint: seat.paint,
+          },
+          ranked: room.ranked,
+          rival: true,
+          match: m.match ?? {},
+        })
+      case 'tune':
+        if (
+          !seat ||
+          !room.ranked ||
+          !room.confirming ||
+          seat.ready ||
+          room.status !== 'lobby' ||
+          time >= room.deadline ||
+          m.round !== room.round
+        )
+          return
+        if (m.setup?.vehicle !== undefined) {
+          if (m.setup.vehicle !== m.player?.vehicle?.id || typeof m.setup.vehicle !== 'string')
+            return refuse(c, 'Choose a rover from your garage.')
+          const car = entrant(store.progress, seat.player, seat.identity, m.player)
+          if (!car) return refuse(c, 'Sync your garage before changing rovers.')
+          if (car.id !== seat.vehicleInfo.id || seat.vehicleInfo.rev !== car.rev) {
+            assignRover(seat, car)
+            const stickers = m.player.paint?.code
+            const art = stickers && paint ? paint({ code: stickers, pics: [] }) : null
+            Object.assign(seat, dressed(art))
+            const { skin, kind, build, flag } = seat.loadout
+            store.display(seat.player, { skin, kind, build, flag, level: seat.level }, art?.code)
+          }
+        } else if (!changeKit(room, seat, m.setup))
+          return refuse(c, 'Choose an available race setup.')
+        return tell(room)
+      case 'ready':
+        if (!seat || seat.garage || room.status !== 'lobby') return
+        if (room.ranked) {
+          if (
+            !room.confirming ||
+            time >= room.deadline ||
+            typeof m.value !== 'boolean' ||
+            seat.ready === m.value
+          )
+            return
+          if (m.round !== undefined && m.round !== room.round) return
+          if (m.setup && m.value && !changeKit(room, seat, m.setup))
+            return refuse(c, 'Choose an available race setup.')
+        }
         seat.ready = !!m.value
         return changedRoster(room)
       case 'configure':
@@ -379,7 +515,31 @@ export function hall({
     c.hint = { name: m.name, skin: whole(m.skin, 0, 7, 0) }
     if (isKey(m.key)) {
       c.key = hashOf(m.key)
-      know(c, store.byKey(c.key))
+      const owner = store.byKey(c.key)
+      const platform = owner && store.mini?.platform(owner.id)
+      const prefix = /^(tg|st)2_[A-Za-z0-9_-]{40}$/.exec(m.key)?.[1]
+      if (prefix || platform) {
+        c.platform = platform
+        c.mini = store.mini?.session(c.key) ?? 0
+        c.miniRev = store.mini?.revision
+        const valid = prefix === 'st' ? 'steam' : prefix === 'tg' ? 'telegram' : ''
+        if (
+          !owner ||
+          !valid ||
+          platform !== valid ||
+          !c.same ||
+          !features[valid] ||
+          c.mini <= date()
+        ) {
+          const error =
+            valid === 'steam'
+              ? 'Restart the game from your Steam Library.'
+              : 'Reopen the game in Telegram.'
+          refuse(c, error)
+          return cut(c, 4003, error)
+        }
+      }
+      know(c, owner)
     }
     say(c, {
       op: 'ready',
@@ -389,6 +549,7 @@ export function hall({
       me: me(c.player),
     })
     invites?.deliver(c)
+    if (features.rankAccess) rank.status(c, true)
   }
   async function question(c, m) {
     const { id } = m
@@ -474,6 +635,11 @@ export function hall({
     else {
       seat.line = null
       seat.left = true
+      if (room.ranked && room.status === 'racing') {
+        if (!rank.active(room))
+          return close(room, 'Race cancelled before the green light. No Elo changed.')
+        rank.quit(room, seat)
+      }
       if (room.status !== 'racing') room.seats.splice(room.seats.indexOf(seat), 1)
       if (room.host === seat) pass(room)
     }
@@ -524,6 +690,12 @@ export function hall({
     return room
   }
   function close(room, text) {
+    if (
+      room.ranked &&
+      room.status === 'racing' &&
+      (!rank.active(room) || room.field.some(s => s.beforeGo))
+    )
+      rank.cancel(room)
     releaseGrid(room)
     rooms.delete(room.code)
     room.race?.close()
@@ -561,12 +733,7 @@ export function hall({
         name: s.name,
         tag: s.tag,
         level: s.level,
-        loadout: room.ranked
-          ? (s.rankedKit ??= equal(
-              { ...s.loadout, kind: 'courier' },
-              world.track({ rules: RULES, track: settings.track }),
-            ))
-          : s.loadout,
+        loadout: room.ranked ? rankedKit(s) : s.loadout,
         paint: s.sheet,
         bot: !!s.bot,
         ready: s.bot || (s.ready && s.back !== false),
@@ -574,10 +741,12 @@ export function hall({
         ...(room.version === 2 && !s.bot
           ? {
               id: s.id,
+              country: s.line?.player?.country || undefined,
               garage: !!s.garage,
-              rating: s.played ? Math.round(s.rating) : undefined,
+              rating: s.played || room.ranked ? Math.round(s.rating) : undefined,
+              rated: room.ranked && s.played < 5 ? s.played : undefined,
               division: division(s.rating, s.played) ?? undefined,
-              ping: s.line ? Math.round(s.line.rtt) : undefined,
+              ping: s.line ? (s.search ? latency(s) : Math.round(s.line.rtt)) : undefined,
               results: (!!s.line && s.back === false && status !== 'racing') || undefined,
             }
           : {}),
@@ -588,6 +757,12 @@ export function hall({
       ...(status === 'over' && seat && room.ballot ? { vote: polls(room, seat) } : {}),
       ...(room.version === 2 && room.private ? extras(room, seat, status) : {}),
       ...(room.searching ? { searching: true } : {}),
+      ...(seat?.search && status === 'lobby'
+        ? {
+            match: details(room, seat, room.offer ?? rivals),
+            queued: Math.max(0, now() - seat.since),
+          }
+        : {}),
       ...(waitingForGrid.has(room) ? { waitingForGrid: true } : {}),
       ...(room.ranked
         ? {
@@ -600,7 +775,7 @@ export function hall({
                     0,
                     ...room.seats
                       .filter(s => s.line && s !== seat)
-                      .map(s => rivals.weight(seat.player, s.player)),
+                      .map(s => (room.offer ?? rivals).weight(seat.player, s.player)),
                   ),
             queued: Math.max(0, now() - (seat?.since ?? room.born)),
           }
@@ -740,7 +915,10 @@ export function hall({
         r.status === 'lobby' &&
         !waitingForGrid.has(r) &&
         r.version === version &&
-        (!r.ranked || r.searching || (r.confirming && r.deadline - now() > 8000)) &&
+        (!r.ranked ||
+          r.searching ||
+          (r.confirming && r.deadline - now() > 10000 && !r.seats.some(s => s.ready))) &&
+        (!r.search || r.seats.every(s => s.line)) &&
         r.seats.length < GRID &&
         r.seats.some(s => s.line),
     )
@@ -753,7 +931,9 @@ export function hall({
       if (room.version !== 2) continue
       const seat = room.seats.find(
         s =>
-          s !== except && !s.left && ((id && s.player === id) || (key && s.identity?.equals(key))),
+          !s.left &&
+          (s !== except || (room.ranked && room.status === 'racing')) &&
+          ((id && s.player === id) || (key && s.identity?.equals(key))),
       )
       if (seat) return { room, seat }
     }
@@ -779,22 +959,38 @@ export function hall({
     if (!ready(c)) return
     const ranked = c.version === 2 && features.ranked === true && m.ranked === true
     if (m.ranked && !ranked) return refuse(c, 'Ranked racing requires the latest game.')
+    const modern = ranked || (c.version === 2 && features.matchSetup && m.match !== undefined)
     const wish = !ranked && c.version === 2 && m.wish !== undefined ? m.wish : null
     if (wish !== null && !isTrack(wish, 2)) return refuse(c, 'This circuit is not here any more.')
+    if (modern && wish !== null) return refuse(c, 'Pick a circuit group for matchmaking.')
     if (ranked) {
       const player = need(c)
       if (!player)
         return refuse(c, 'A driver profile is required for ranked racing. Try again later.')
+      const ms = rank.left(player.id)
+      if (ms) {
+        rank.status(c)
+        return refuse(
+          c,
+          'You left a ranked race early. Ranked opens in ' + Math.ceil(ms / 1000) + ' s.',
+        )
+      }
     }
     if (occupied(c)) return
+    const vehicle = ranked && entrant(store.progress, c.player.id, c.key, m.player)
+    if (ranked && !vehicle) return refuse(c, 'Sync your active rover before racing for Elo.')
     leave(c)
-    const seat = who(c, m.player)
+    const seat = who(c, vehicle ? { ...m.player, loadout: vehicle.base } : m.player)
+    if (vehicle) assignRover(seat, vehicle)
     seat.wish = wish
-    seat.rival = ranked || (c.version === 2 && m.rival === true)
+    seat.rival = modern || (c.version === 2 && m.rival === true)
+    if (modern) seat.search = options(m.match, ranked)
     seat.decal = null // strangers never see each other's pictures
     if (seat.paint) seat.paint = paint({ code: seat.paint.code, pics: [] })
+    if (modern) return enterQueue(c, seat, ranked)
     let best = null
     for (const room of waiting(c.version)) {
+      if (room.search) continue
       if (room.ranked !== ranked) continue
       if (wish !== null && room.settings.track !== wish) continue
       const fit = cost(room.seats, [seat])
@@ -804,20 +1000,13 @@ export function hall({
       if (!best || score < best.score) best = { room, score }
     }
     const room =
-      best?.room ?? open(c.version, { private: false, ranked, settings: fresh(c, m, wish, ranked) })
+      best?.room ?? open(c.version, { private: false, ranked, settings: fresh(c, m, wish) })
     room.wish ??= wish
     sit(room, seat)
     soon(room)
     tell(room)
   }
-  function fresh(c, m, wish, ranked) {
-    if (ranked) {
-      const track = pick([c.player.id])
-      return settingsOf(
-        { track, laps: rankedLaps(track), parts: 'equal', fill: false, late: false },
-        2,
-      )
-    }
+  function fresh(c, m, wish) {
     const from = c.version === 1 ? m.settings : { track: wish ?? pick([c.player?.id]) }
     return { ...settingsOf(from, c.version), fill: true, equal: false }
   }
@@ -825,7 +1014,22 @@ export function hall({
   // merge and a rival dropping out during the countdown. Away seats don't count.
   function matchClock(room) {
     const here = room.seats.filter(s => s.line)
+    if (room.search && here.length >= 2) briefing(world, room)
     if (room.ranked) {
+      const group = here.map(s => s.id).join(',')
+      if (room.group !== group) {
+        room.group = group
+        // Show each driver's exact stakes before confirmation. Hold them
+        // through the lights if a prior result expires during the countdown.
+        const ids = here.map(s => s.player)
+        const matrix = ids.map(() => ids.map(() => 0))
+        for (let i = 0; i < ids.length; i++)
+          for (let k = 0; k < i; k++) matrix[i][k] = matrix[k][i] = rivals.weight(ids[i], ids[k])
+        room.offer = { matrix, weight: (a, b) => matrix[ids.indexOf(a)]?.[ids.indexOf(b)] ?? 0 }
+        room.round = ++rounds
+        room.confirming = false
+        for (const seat of room.seats) seat.ready = false
+      }
       if (here.length < 2) {
         room.searching = true
         room.confirming = false
@@ -835,7 +1039,7 @@ export function hall({
         if (room.confirming || room.searching) room.deadline = now() + LOCK_IN
         room.confirming = room.searching = false
       } else {
-        if (!room.confirming) room.deadline = now() + ACCEPT
+        if (!room.confirming) room.deadline = now() + READY_WINDOW
         room.searching = false
         room.confirming = true
       }
@@ -875,6 +1079,7 @@ export function hall({
     into.born = Math.min(into.born, from.born)
     for (const seat of from.seats.splice(0)) {
       delete seat.rankedKit
+      delete seat.setup
       into.seats.push(seat)
       if (seat.line) seat.line.room = into
     }
@@ -883,7 +1088,9 @@ export function hall({
     tell(into)
   }
   function gather(version) {
-    const list = waiting(version).sort((a, b) => a.born - b.born)
+    const list = waiting(version)
+      .filter(r => !r.search)
+      .sort((a, b) => a.born - b.born)
     const fits = (a, b) =>
       a.ranked === b.ranked &&
       (a.ranked
@@ -908,6 +1115,151 @@ export function hall({
           }
         }
       }
+  }
+
+  // The legacy automatic start is kept on its own path. A live search
+  // never consumes its last human seat as a bot, including on reconnect.
+  const classes = world.list?.map(t => t.id) ?? []
+  const hidden = [false, true].map(ranked =>
+    Array.from({ length: 16 }, (_, mask) => classes.filter(id => !eligible(id, ranked, mask))),
+  )
+  const allowedTracks = (ranked, zones) => hidden[+ranked][zones]
+  const zonesOf = room => room.seats.reduce((mask, s) => mask & s.search.zones, ALL)
+  const routeFor = (ranked, zones, ids) => {
+    const blocked = allowedTracks(ranked, zones)
+    return blocked.length < classes.length ? pick(ids, blocked) : null
+  }
+  function setQueueRoute(room, track) {
+    room.settings = settingsOf(
+      {
+        track,
+        laps: room.ranked ? rankedLaps(track) : world.list[track].laps,
+        parts: 'own',
+        fill: room.settings.fill,
+        grid: GRID,
+        seats: GRID,
+        late: false,
+      },
+      2,
+    )
+    room.brief = null
+    for (const s of room.seats) {
+      delete s.setup
+      delete s.rankedKit
+    }
+  }
+  function preference(room, seat, ranked, measure) {
+    if (
+      !room.search ||
+      ranked !== room.ranked ||
+      room.settings.fill !== seat.search.fill ||
+      twice(room.seats, [seat])
+    )
+      return Infinity
+    const shared = zonesOf(room) & seat.search.zones
+    if (!shared || (!eligible(room.settings.track, ranked, shared) && room.seats.length > 1))
+      return Infinity
+    let cost = 0
+    for (const other of room.seats) {
+      const edge = matchCost(measure(seat), measure(other))
+      if (!Number.isFinite(edge)) return Infinity
+      cost = Math.max(cost, edge)
+    }
+    return cost
+  }
+  function scores(time) {
+    const tickets = new Map()
+    return seat => {
+      if (!tickets.has(seat)) tickets.set(seat, ticket(seat, time))
+      return tickets.get(seat)
+    }
+  }
+  function enterQueue(c, seat, ranked) {
+    const time = now(),
+      measure = scores(time)
+    let best = Infinity,
+      target = null
+    for (const room of waiting(2)) {
+      const score = preference(room, seat, ranked, measure)
+      if (score < best) {
+        best = score
+        target = room
+      }
+    }
+    const zones = seat.search.zones & (target ? zonesOf(target) : ALL)
+    const track =
+      target && eligible(target.settings.track, ranked, zones)
+        ? target.settings.track
+        : routeFor(ranked, zones, [seat.player])
+    if (track === null) return refuse(c, 'No eligible circuits. Choose more groups.')
+    if (!target) {
+      target = open(2, { private: false, ranked, settings: { fill: seat.search.fill } })
+      target.search = true
+      setQueueRoute(target, track)
+    } else if (target.settings.track !== track) setQueueRoute(target, track)
+    sit(target, seat)
+    tell(target)
+  }
+  let checkedAt = -Infinity
+  function matchWaiting(time) {
+    if (time - checkedAt < 1000) return
+    checkedAt = time
+    const waitingSeats = waiting(2).filter(r => r.search && r.searching && r.seats.length === 1)
+    const measure = scores(time)
+    for (const r of waitingSeats) {
+      const s = r.seats[0],
+        value = measure(s).ping
+      if (s.lastPing !== value) {
+        s.lastPing = value
+        tell(r)
+      }
+    }
+    if (waitingSeats.length < 2) return
+    // Only a pair within the widest possible tier can qualify. Traverse
+    // in rating order and stop at that bound instead of building pairs.
+    const sorted = waitingSeats
+      .map(room => {
+        const seat = room.seats[0]
+        return { room, seat, test: measure(seat) }
+      })
+      .filter(p => p.test.eligible)
+      .sort((a, b) => a.test.elo - b.test.elo || a.seat.since - b.seat.since)
+    for (let i = 0; i < sorted.length; i++) {
+      const a = sorted[i]
+      if (a.room.seats.length !== 1) continue
+      let best = Infinity,
+        other = null
+      for (let j = i + 1; j < sorted.length; j++) {
+        const b = sorted[j]
+        if (b.test.elo > a.test.high) break
+        if (
+          b.room.seats.length !== 1 ||
+          a.room.ranked !== b.room.ranked ||
+          a.room.settings.fill !== b.room.settings.fill
+        )
+          continue
+        if (
+          !(a.seat.search.zones & b.seat.search.zones) ||
+          (a.seat.player && a.seat.player === b.seat.player)
+        )
+          continue
+        const score = matchCost(a.test, b.test)
+        if (score < best) {
+          best = score
+          other = b
+        }
+      }
+      if (!other) continue
+      const [to, from] =
+        a.room.born <= other.room.born ? [a.room, other.room] : [other.room, a.room]
+      const shared = a.seat.search.zones & other.seat.search.zones
+      if (!eligible(to.settings.track, to.ranked, shared)) {
+        const track = routeFor(to.ranked, shared, [a.seat.player, other.seat.player])
+        if (track === null) continue
+        setQueueRoute(to, track)
+      }
+      merge(to, from)
+    }
   }
 
   function create(c, m) {
@@ -978,6 +1330,20 @@ export function hall({
     changedRoster(room, c)
     history(c)
     if (racing) begin(room, c, seat)
+  }
+  // A fresh tab has no session token. Bind only to an away seat of
+  // its authenticated account, and issue a new token to that socket.
+  function recoverRace(c) {
+    const found = features.rankAccess && !c.room && rank.available(c)
+    if (!found) {
+      rank.status(c)
+      return refuse(c, 'There is no ranked race to return to.')
+    }
+    const { seat } = found
+    seat.identity = c.key
+    seat.token = randomBytes(18).toString('base64url')
+    say(c, { op: 'session', token: seat.token })
+    return resume(c, seat.token)
   }
   function resume(c, token) {
     if (typeof token === 'string')
@@ -1153,8 +1519,20 @@ export function hall({
     if (!room.private) {
       if (!ready(c)) return
       const { settings } = room
-      const raw = { name: seat.name, loadout: seat.loadout, level: seat.level, paint: seat.paint }
-      return quick(c, { settings, player: raw, ranked: room.ranked, rival: seat.rival })
+      const raw = {
+        name: seat.name,
+        loadout: seat.loadout,
+        vehicle: seat.vehicleInfo,
+        level: seat.level,
+        paint: seat.paint,
+      }
+      return quick(c, {
+        settings,
+        player: raw,
+        ranked: room.ranked,
+        rival: seat.rival,
+        match: seat.search,
+      })
     }
     if (room.status === 'over') back(room)
     seat.back = true
@@ -1297,6 +1675,7 @@ export function hall({
     const v2 = room.version === 2
     room.seats = room.seats.filter(s => s.line)
     if (!room.seats.length) return close(room)
+    if (room.search && room.seats.length < 2) return tell(room)
     if (room.ranked && (room.seats.length < 2 || !room.seats.every(s => s.ready && s.player)))
       return tell(room)
     const people = room.seats
@@ -1332,14 +1711,16 @@ export function hall({
     if (track > 999 && !circuit) return close(room, 'This circuit is not here any more.')
     const road = v2 ? world.track({ rules: RULES, track, plan: circuit?.plan }) : null
     const field = [...people]
-    const modules = v2 && room.private && settings.parts === 'own' && track <= 999
+    if (room.ranked && people.some(s => !validRover(store.progress, s)))
+      return close(room, 'A driver’s garage changed. Sync and join again. No Elo changed.')
+    const modules = v2 && (room.private || room.ranked) && settings.parts === 'own' && track <= 999
     for (const s of people)
       s.drives = !v2
         ? settings.equal
           ? classic({ skin: s.loadout.skin })
           : s.loadout
         : room.ranked
-          ? equal({ ...s.loadout, kind: 'courier' }, road)
+          ? rankedKit(s)
           : fit(settings.equal ? equal(s.loadout, road) : s.loadout, settings)
     if (!modules)
       for (const s of people)
@@ -1361,7 +1742,7 @@ export function hall({
         })
         field.push({ bot: true, ...bot, ...(v2 ? { loadout: fit(bot.loadout, settings) } : {}) })
       }
-    if (room.ranked) room.weights = rivals.forGrid(field.map(s => s.player))
+    if (room.ranked) room.weights = room.offer.matrix
     room.field = field
     room.round = rounds = (rounds + 1) % 2 ** 31
     room.status = 'racing'
@@ -1381,7 +1762,11 @@ export function hall({
           skill,
           turbo: settings.turbo,
           items: { cells: settings.coins, nuts: false },
-          ...(room.ranked ? { ranked: true } : {}),
+          ...(room.ranked
+            ? { ranked: true, trims: field.map(s => s.setup?.frame ?? 'garage') }
+            : room.search
+              ? { quick: true }
+              : {}),
           ...(modules && people.some(s => s.drives.build?.module) ? { modules: true } : {}),
           ...(settings.rule ? { rule: settings.rule } : {}),
           ...(settings.sky ? { sky: settings.sky } : {}),
@@ -1396,9 +1781,14 @@ export function hall({
     for (const s of people) {
       delete s.vehicle
       if (!s.player || !v2 || track > 999 || !store.progress.allowed(s.player, s.identity)) continue
-      const parked = store.progress.current(s.player)?.state.garage
-      if (parked) s.vehicle = parked.current
+      if (room.ranked) {
+        if (s.vehicleInfo.rev) s.vehicle = s.vehicleInfo.id
+      } else {
+        const parked = store.progress.current(s.player)?.state.garage
+        if (parked) s.vehicle = parked.current
+      }
     }
+    rank.track(room)
     const drivers = new Set(field)
     const on = {
       all(data) {
@@ -1421,7 +1811,19 @@ export function hall({
         if (c) cut(c, 1008, 'Not a message of this game.')
       },
       over: results => room.round === round && finish(room, results),
-      lost: () => close(room, 'The race was lost. Please start a new one.'),
+      crossed: (index, seconds) => {
+        if (room.round === round) rank.reached(room, index, seconds)
+      },
+      lost: () => {
+        if (room.round !== round) return
+        rank.cancel(room)
+        close(
+          room,
+          room.ranked
+            ? 'Server cancelled the race. No Elo or penalty.'
+            : 'The race was lost. Please start a new one.',
+        )
+      },
     }
     room.race = races.open(
       {
@@ -1461,7 +1863,12 @@ export function hall({
     const k = seat ? room.field.indexOf(seat) : -1
     room.race.welcome({ seat: k, to: c.id, from, resume: m.op === 'loaded' })
     if (m.op === 'sync') return
-    if (seat) seat.loaded = true
+    if (seat) {
+      seat.loaded = true
+      if (room.goAt && seat.beforeGo && rank.active(room))
+        return close(room, 'Connection lost before the start. No Elo changed.')
+      rank.returned(room, seat)
+    }
     if (room.goAt) {
       schedule(room, c)
       say(c, show(room, c, seat))
@@ -1484,6 +1891,10 @@ export function hall({
       return
     }
     if (!people.some(s => s.line)) return
+    if (room.search && !room.ranked && ready < 2) {
+      if (people.length >= 2 && now() < room.limit) return
+      return close(room, 'Quick Play needs two connected drivers. Join the queue again.')
+    }
     if (room.ranked && (people.length !== room.field.length || ready !== people.length)) {
       if (now() < room.limit) return
       return close(room, 'A driver could not load the race. No Elo changed.')
@@ -1503,6 +1914,7 @@ export function hall({
 
   function finish(room, results) {
     releaseGrid(room)
+    rank.finish(room, results)
     const { field, settings } = room
     room.race = null
     room.status = 'over'
@@ -1516,11 +1928,12 @@ export function hall({
     const v2 = room.version === 2
     if (v2) {
       const known = rows.filter(r => field[r.player].player)
+      const pairs = []
       const helped = new Set(results.filter(r => r.helped).map(r => r.index))
       if (room.ranked) {
         // A disconnect followed by pilot assistance cannot win a ranked race.
         for (const r of results)
-          if (helped.has(r.index) || field[r.index].left) {
+          if (helped.has(r.index) || field[r.index].forfeit) {
             r.finished = 0
             r.dnf = true
           }
@@ -1548,17 +1961,33 @@ export function hall({
           const i = r.player
           const w = matrix[i]
           r.weights = Object.fromEntries(w.map((v, k) => [people[k], v]))
-          if (!w.some(Boolean)) r.noElo = room.weights[i].some(Boolean) ? 'inactive' : 'repeat'
-          else if (!w.includes(1)) r.reduced = true
+          if (!w.some(Boolean)) {
+            const compared =
+              drove[i] && drove.some((active, k) => active && i !== k && (times[i] || times[k]))
+            r.noElo = compared ? 'repeat' : 'inactive'
+            r.reason = compared
+              ? 'repeat'
+              : !times.some(Boolean)
+                ? 'noFinish'
+                : !drove[i]
+                  ? 'short'
+                  : drove.filter(Boolean).length < 2
+                    ? 'alone'
+                    : 'noContest'
+          } else if (!w.includes(1)) r.reduced = true
         }
-        rivals.count(people, matrix)
+        if (store.rivals) {
+          for (let i = 0; i < field.length; i++)
+            for (let k = 0; k < i; k++)
+              if (drove[i] && drove[k] && (times[i] || times[k])) pairs.push([people[i], people[k]])
+        } else rivals.count(people, matrix)
       }
       function career(r) {
         const s = field[r.player]
         const run = results.find(x => x.index === r.player)
         if (
           !run?.career ||
-          s.left ||
+          (s.left && !s.completed) ||
           run.helped ||
           !s.vehicle ||
           !store.progress.allowed(s.player, s.identity)
@@ -1571,6 +2000,7 @@ export function hall({
             ...run.career,
             startDamage: s.drives?.damage ?? null,
             mode: 'online',
+            ranked: !!room.ranked,
             track: settings.track,
             kind: s.drives?.kind ?? 'courier',
             vehicle: s.vehicle,
@@ -1591,7 +2021,9 @@ export function hall({
         track: settings.track,
         ranked: room.ranked,
         grid: field.length,
+        pairs,
         whole:
+          !room.ranked &&
           settings.parts === 'own' &&
           !room.desc.modules &&
           !settings.rule &&
@@ -1604,8 +2036,14 @@ export function hall({
           player: field[r.player].player,
           career: career(r),
           // Who left the race has lost it, whatever the bot did afterwards.
-          place: field[r.player].left || (room.ranked && !r.time) ? 99 : r.place,
-          time: helped.has(r.player) || field[r.player].left ? 0 : r.time,
+          place:
+            (field[r.player].left && !field[r.player].completed) || (room.ranked && !r.time)
+              ? 99
+              : r.place,
+          time:
+            helped.has(r.player) || (field[r.player].left && !field[r.player].completed)
+              ? 0
+              : r.time,
           rover: field[r.player].drives?.kind ?? field[r.player].loadout.kind,
           ...(r.weights ? { weights: r.weights } : {}),
         })),
@@ -1620,6 +2058,7 @@ export function hall({
           Object.assign(row, {
             before: a.before,
             after: a.after,
+            elo: a.elo,
             rated: a.rated,
             division: division(a.after, a.rated),
           })
@@ -1635,9 +2074,9 @@ export function hall({
       s.back = false
       delete s.drives
     }
-    room.seats = room.seats.filter(s => !s.left)
+    room.seats = room.seats.filter(s => !s.left && (!room.ranked || !s.forfeit))
     for (const s of room.seats) s.vote = null
-    if (v2 && !room.private && !room.ranked && !closing) room.ballot = ballot(room)
+    if (v2 && !room.private && !room.ranked && !room.search && !closing) room.ballot = ballot(room)
     if (!room.seats.some(s => s.line)) return close(room)
     if (v2 && room.private) {
       room.last = {
@@ -1669,6 +2108,7 @@ export function hall({
     const drivers = new Set()
     let looking = 0,
       queued = 0,
+      casual = 0,
       racing = 0,
       open = 0
     for (const c of lines.values()) {
@@ -1681,6 +2121,7 @@ export function hall({
       if (!r.private && r.status === 'lobby' && r.seats.length < GRID) {
         looking++
         if (r.ranked && r.searching) queued++
+        if (!r.ranked && r.searching) casual++
       }
       if (r.status === 'racing' && r.field.includes(c.seat)) racing++
     }
@@ -1695,7 +2136,7 @@ export function hall({
         open++
     const data = JSON.stringify({
       op: 'event',
-      event: { type: 'activity', online: drivers.size, looking, queued, racing, open },
+      event: { type: 'activity', online: drivers.size, looking, queued, casual, racing, open },
     })
     for (const c of lines.values()) {
       if (!c.same || c.room || c.activity === data) continue
@@ -1709,6 +2150,9 @@ export function hall({
     if (time - setHour.at > 36e5) setHour()
     gather(1)
     gather(2)
+    matchWaiting(time)
+    rivals.sweep?.()
+    rank.sweep()
     activity(time)
     daily.step(time)
     asks?.devices?.sweep()
@@ -1716,9 +2160,16 @@ export function hall({
     invites?.sweep()
     for (const room of [...rooms.values()]) {
       if (room.status === 'racing') {
+        if (room.ranked && room.goAt && time >= room.goAt && room.field.some(s => s.beforeGo)) {
+          close(room, 'A driver disconnected before the start. No Elo changed.')
+          continue
+        }
         if (!room.goAt) ripe(room, true)
         // Nobody is left to see the end of it.
-        if (!room.field.some(s => s.line || (s.away && !s.left && time - s.away < GRACE)))
+        if (
+          !rank.pending(room) &&
+          !room.field.some(s => s.line || (s.away && !s.left && time - s.away < GRACE))
+        )
           close(room)
         continue
       }
@@ -1747,7 +2198,7 @@ export function hall({
         }
         if (room.seats.length) tell(room)
         else close(room)
-      } else if (time - room.touched > IDLE && !(room.ranked && room.status === 'lobby'))
+      } else if (time - room.touched > IDLE && !(room.search && room.status === 'lobby'))
         close(room, 'The room closed because nothing happened.')
       else if (!room.private && room.status === 'lobby' && time >= room.deadline) start(room)
       else if (room.private && room.version === 1 && waitingForGrid.has(room)) start(room)
@@ -1783,6 +2234,15 @@ export function hall({
       seen.add(stamp)
     },
     // Only a socket which fetched this edition learns that it was removed.
+    social(id, reason = '', from = '') {
+      const lines = people.get(id)
+      if (!lines?.size) return
+      const requests = store.pendingCount(id),
+        challenges = store.maps.unread(id)
+      for (const c of lines)
+        if (c.version === 2 && c.same && c.open)
+          say(c, { op: 'event', event: { type: 'social', reason, requests, challenges, from } })
+    },
     withdraw(stamp, viewer) {
       if (!stamp) return
       for (const c of viewer ? (people.get(viewer) ?? []) : lines.values())

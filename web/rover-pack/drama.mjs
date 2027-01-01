@@ -11,8 +11,8 @@ const smooth = t => ((t = clamp(t)), t * t * (3 - 2 * t))
 export const CLOSE = {
   back: 3, // seconds before the line in which a pass counts as the last moment
   photo: 0.12, // seconds between two rovers for a photo finish
-  pass: 60, // credits for a pass on the last metres
-  won: 30, // more when it was for the win, or for a win by a photo finish
+  pass: 3, // credits for a pass on the last metres
+  won: 2, // more when it was for the win, or for a win by a photo finish
   lead: 1.5, // seconds shown before the line
   slow: 0.1, // slowest speed of the picture
 }
@@ -88,25 +88,7 @@ export function cut(close, mine, rival, length) {
 export function drama(host, pack) {
   let reel = null
 
-  const reward = pack.reward
-  const paid = new WeakSet()
-  pack.reward = (race, car, base) => {
-    const result = reward(race, car, base)
-    // The menus look first, because achievements count it.
-    const close = race.close === undefined ? moment(race) : race.close
-    race.close = close
-    if (close?.credits && !paid.has(race.results) && !result.notice && !race.watch) {
-      paid.add(race.results)
-      result.credits += close.credits
-      result.payout?.push({
-        name: close.kind === 'pass' ? 'Late pass' : 'Photo finish',
-        credits: close.credits,
-      })
-      host.credit(close.credits)
-    }
-    return result
-  }
-
+  // The final receipt settles a photo or pass once, alongside the other lines.
   const leave = () => {
     if (!reel) return
     const { race, next, done } = reel

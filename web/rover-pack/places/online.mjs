@@ -25,6 +25,16 @@ export const places = [
   ],
   ['the connection', 'r=o1({url:eS,', 'r=RP.client({url:eS,'],
   [
+    'resume an authenticated ranked seat',
+    'Mr==="host"?r.create',
+    'Mr==="recover"?r.returnRanked():Mr==="host"?r.create',
+  ],
+  [
+    'never upload custom images on recovery',
+    'Ai.share&&qi&&!n&&Mr!=="queue"',
+    'Ai.share&&qi&&!n&&Mr!=="queue"&&Mr!=="recover"',
+  ],
+  [
     'the saved name when the page has no field for it',
     'ei("call-sign")?.value?.trim()||"Racer"',
     'ei("call-sign")?.value?.trim()||we.name||"Racer"',
@@ -33,7 +43,7 @@ export const places = [
   [
     'the circuit of a quick race',
     'r.quick({track:o,skill:c})',
-    'r.quick({track:o,skill:c,wish:Ai.wish,rival:!0,ranked:Ai.ranked})',
+    'r.quick({track:o,skill:c,wish:Ai.wish,rival:!0,ranked:Ai.ranked,match:Ai.match})',
   ],
   [
     'the rule of a new room',

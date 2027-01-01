@@ -1,7 +1,11 @@
 // The public and personal driver views share one shell. Only their changing
 // facts are replaced when the server replies. Focus, scroll and the car survive.
+import { actionsOf, countInbox } from './friends.mjs'
 import { watchButton } from './replay/record.mjs'
 import { avatar } from './avatar.mjs'
+import { clientAccount, platformName, localPreview } from './mini/identity.mjs'
+import { visitView } from './visit-view.mjs'
+import { flag, flagButton } from './country.mjs'
 import { esc } from './hud.mjs'
 import { decal, money } from './decals.mjs'
 import { ACHIEVEMENTS, nutsOf } from './achievements.mjs'
@@ -61,8 +65,8 @@ export function driverFrame(host, pack, state) {
   const paint = host.paint[getLook(host, state).skin] ?? '#ebff00'
   return `<section class="driver-file ${self ? 'personal' : ''}" aria-label="Driver profile" style="--driver:${paint}">
  <header class="pilot-top">${self ? `<button data-act="home" class="return">${icon('back')} Home</button>` : '<h2>Driver profile</h2>'}
- <button class="pilot-inspect" data-act="inspect-rover" aria-label="Inspect rover in 3D"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2 20 6.4v9.2L12 20 4 15.6V6.4zM4 6.4l8 4.3 8-4.3M12 10.7V20"/><path d="M2 17c0 4 5 5 11 5m-2-2 2 2-2 2"/></svg><span>Inspect</span> 3D</button>
- ${self ? `<div id="keys">${tabTitle('Accounts', 'keys', icon('save'))}</div>` : '<button data-act="card-close" class="pilot-close" aria-label="Close driver profile">Close ' + icon('arrow') + '</button>'}
+ ${self ? `<button class="pilot-btn pilot-inbox" data-act="inbox">Friends <span class="inbox-count" data-inbox hidden></span></button>` : ''}
+ ${self ? (localPreview ? '<span class="mini-account">Offline</span>' : clientAccount ? `<button class="pilot-btn mini-account" data-act="mini-data">${platformName}</button>` : `<div id="keys">${tabTitle('Accounts', 'keys', icon('save'))}</div>`) : '<button data-act="card-close" class="pilot-close" aria-label="Close driver profile"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5" stroke="currentColor" stroke-width="3" fill="none"/></svg></button>'}
  </header>
  <div class="pilot-show">
  <div class="pilot-machine" data-rover-cutout>${row?.loadout || who || self || row?.mine ? portraitBlock(host, state) : '<span class="pilot-loading" aria-hidden="true"></span>'}</div>
@@ -71,8 +75,9 @@ export function driverFrame(host, pack, state) {
   <i class="driver-badge">${avatar({ name, tag, mine: me, avatar: who?.avatar })}${level ? `<b class="lvl">${level}</b>` : ''}</i>
  ${self ? `<small>Change</small></button>` : '</div>'}
  <div class="pilot-name">${self ? `<label for="call-sign">Driver name ${icon('tune')}</label><input id="call-sign" aria-label="Driver name" value="${esc(name)}" maxlength="16" autocomplete="nickname" spellcheck="false" enterkeyhint="done">` : `<h2 data-driver-name>${esc(name)}</h2>`}
- <button class="pilot-tag" data-act="copy-tag" ${tag ? '' : 'disabled'}>${tag ? '#' + esc(tag) + ' ' + icon('save') : 'On this device'}</button></div>
+ <div class="pilot-meta"><button class="pilot-tag" data-act="copy-tag" ${tag ? '' : 'disabled'}>${tag ? '#' + esc(tag) + ' ' + icon('save') : 'On this device'}</button><span data-country-slot>${flagButton(self ? pack.net?.me : who, self)}</span></div></div>
  </div>
+ <button class="pilot-inspect" data-act="inspect-rover" aria-label="Inspect rover in 3D"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2 20 6.4v9.2L12 20 4 15.6V6.4zM4 6.4l8 4.3 8-4.3M12 10.7V20"/><path d="M2 17c0 4 5 5 11 5m-2-2 2 2-2 2"/></svg><span>Inspect</span> 3D</button>
  <div class="pilot-rating" aria-live="polite"></div>
  </div>
  <div class="pilot-details">
@@ -83,7 +88,7 @@ export function driverFrame(host, pack, state) {
  ${self ? tabTitle('Achievements', 'achievements', icon('star')) : ''}
  ${row?.ghost ? tabTitle('Chase lap', 'chase-rival', icon('race')) + watchButton(row.ghost, row.name) : ''}
  ${row?.seat ? (row.away ? '' : tabTitle('Make host', 'crown:' + row.seat, icon('star'))) + tabTitle('Remove', 'kick:' + row.seat) : ''}
- ${!me && tag && pack.net?.state.features.friends ? '<button data-act="follow" class="pilot-btn" disabled>Follow</button>' : ''}
+ ${!me && tag && pack.net?.state.features.friends ? '<button data-act="decline-request" class="pilot-btn" hidden>Decline</button><button data-act="friendship" class="pilot-btn" disabled>Add friend</button>' : ''}
  ${self ? tabTitle('World rank', 'tables', icon('cup')) : ''}
  </footer></section>`
 }
@@ -120,6 +125,7 @@ function summary(host, pack, state) {
    <h3>Career</h3>
    <dl class="stat-line">${stat('Races', fmt(stats.races))}${stat('Wins', fmt(stats.wins))}${stat('Win rate', percent(stats.wins, stats.races))}
    ${stat('Distance', (stats.metres / 1000).toFixed(1) + ' km')}${stat('Passes', fmt(stats.pass))}${stat('Big coins', fmt(nutsOf(p)))}</dl>`
+    out += visitView(host, pack)
     const job = jobOf(p)
     out += `<button class="pilot-goal" data-act="wallet"><span><small>Next goal · ${fmt(job.count)} / ${fmt(job.goal)}</small>${esc(job.name)}</span>${money(job.pay, 'gain')}${host.icon('arrow')}</button>`
     const got = ACHIEVEMENTS.filter(a => p.stickers[a.id]).sort(
@@ -216,7 +222,7 @@ function timesView(host, pack, state) {
     const result = `<${tag} class="pilot-result"${go}>
       ${track ? `<img class="result-road" loading="lazy" src="${host.asset(host.shot(r.track))}" alt="">` : ''}
       <b>${r.rank ? '#' + r.rank : '—'}</b>
-      <div>${esc(name)}<small>${text}</small></div>
+      <div>${flag(r.country)}${esc(name)}<small>${text}</small></div>
       <strong>${host.time(r.time)}</strong>${live ? host.icon('arrow') : ''}
     </${tag}>`
     return play ? `<div class="rv-pilot-record">${result}${play}</div>` : result
@@ -270,6 +276,8 @@ export function refreshDriver(host, pack, state) {
   const field = s => root.querySelector(s)
   for (const b of root.querySelectorAll('[data-act=inspect-rover]'))
     b.disabled = !!(state.busy && !state.row?.loadout && !state.self)
+  const slot = field('[data-country-slot]')
+  if (slot) slot.innerHTML = flagButton(state.self ? pack.net?.me : w, state.self)
   const rank = field('.pilot-rating')
   rank.innerHTML =
     ladder(w ?? (state.self ? pack.net?.me : null)) ||
@@ -285,15 +293,23 @@ export function refreshDriver(host, pack, state) {
     }
     root.style.setProperty('--driver', host.paint[getLook(host, state).skin] || '#ebff00')
   }
-  const follow = field('[data-act=follow]')
-  if (follow) {
-    follow.disabled = !w || state.sending
-    follow.textContent = state.following ? 'Following' : 'Follow'
-    follow.setAttribute('aria-pressed', String(!!state.following))
+  if (state.self) countInbox(host, pack)
+  const action = field('[data-act=friendship]')
+  if (action) {
+    const type = state.friend || 'none'
+    action.disabled = !w || !!state.sending
+    action.textContent = state.confirmRemove
+      ? 'Confirm removal'
+      : (actionsOf[type] || actionsOf.none)[1]
+    action.classList.toggle('quiet-action', type === 'outgoing' || type === 'friends')
+    const decline = field('[data-act=decline-request]')
+    decline.hidden = type !== 'incoming'
+    decline.disabled = !!state.sending
   }
   for (const tab of root.querySelectorAll('.pilot-tabs button'))
     tab.setAttribute('aria-pressed', tab.dataset.act === 'pilot-tab:' + state.tab)
   const panel = field('.pilot-data')
+  const visitsOpen = panel.querySelector('.daily-visit')?.open
   const top = state.view === state.tab ? panel.scrollTop : 0
   state.view = state.tab
   panel.innerHTML =
@@ -304,5 +320,6 @@ export function refreshDriver(host, pack, state) {
         : state.tab === 'history'
           ? formView(host, state)
           : summary(host, pack, state)
+  if (visitsOpen) panel.querySelector('.daily-visit')?.setAttribute('open', '')
   panel.scrollTop = top
 }

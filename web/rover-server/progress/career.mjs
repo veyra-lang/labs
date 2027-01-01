@@ -7,10 +7,10 @@ import {
   ROVER_PRICE,
   renameVehicle,
 } from '../../rover-pack/collection.mjs'
+import { remember, withRoom } from '../../rover-pack/pay-history.mjs'
 import { buy, cost, has, shelf } from '../../rover-pack/shop.mjs'
 import { KINDS } from '../../rover-pack/kinds.mjs'
 import { moduleOf, needsTurbo, unlockModules } from '../../rover-pack/modules.mjs'
-import { CLOSE } from '../../rover-pack/drama.mjs'
 import { MEDALS, ms } from '../../rover-pack/attack.mjs'
 import { MAX_ROVERS } from '../../rover-pack/sim/rover.mjs'
 import { MOST } from '../../rover-pack/arena.mjs'
@@ -19,16 +19,7 @@ import { daily, RACES } from '../../rover-pack/calendar.mjs'
 import { award, xpOf } from '../../rover-pack/achievements.mjs'
 import { PARTS, open as ownsFlag, tidy as pennant } from '../../rover-pack/flag.mjs'
 import { wounds } from '../../rover-pack/repair.mjs'
-import {
-  GLOWS,
-  HORNS,
-  TRAILS,
-  coinPay,
-  placePay,
-  settle,
-  unlocked,
-  work,
-} from '../../rover-pack/driver.mjs'
+import { GLOWS, HORNS, TRAILS, earnings, settle, unlocked } from '../../rover-pack/driver.mjs'
 import { LINES, ENGINES } from '../../rover-pack/upgrades.mjs'
 import { regionOf, COURSE_COUNT, maxLaps } from '../../rover-pack/course/catalog.mjs'
 import {
@@ -271,31 +262,20 @@ function returnToGarage(garage, run) {
   else delete car.damage
 }
 
-function bonus({ close, place, field, finished }) {
-  if (!finished || field < 2 || !close || !Number.isFinite(close.gap) || close.gap < 0) return 0
-  if (close.kind === 'pass' && close.gap < 1.5) return CLOSE.pass + (place === 1 ? CLOSE.won : 0)
-  return close.kind === 'photo' && close.gap <= CLOSE.photo && place === 1 ? CLOSE.won : 0
-}
-
 export function settleRace(state, run, today) {
   if (!validRun(run, today)) return reject('race')
   const { book } = state
   const factsFor = facts(state)
   const { mode, track, place, finished } = run
-  let credits = 0
   if (mode === 'bots') {
-    credits = placePay(place)
     book.rivals = Math.max(
       0,
       Math.min(2, book.rivals + (place === 1 ? 0.25 : place <= 3 ? 0.05 : -0.2)),
     )
-  } else if (mode === 'online') {
-    if (finished) credits = place === 1 ? 65 : 30
   } else if (mode === 'trial') {
     const better = !state.pace[track] || finished < state.pace[track]
     if (better) state.pace[track] = finished
-    credits = better ? 55 : 15
-  } else if (mode !== 'daily') return reject('mode')
+  } else if (mode !== 'daily' && mode !== 'online') return reject('mode')
   // Keep the earlier day’s actual medal and time, but never reset the
   // current day or grant its once-only streak XP and credits again.
   const challenge = mode === 'daily'
@@ -312,14 +292,11 @@ export function settleRace(state, run, today) {
   }
   if (days) book.days = days
   if (prior) Object.assign(book, prior)
-  const goal = work(book, run, factsFor)
-  credits += goal?.credits ?? 0
-  credits += finished ? coinPay(run.count.cell) : 0
-  credits += bonus(run)
-  for (const row of reward.payout) credits += row.credits
+  const payout = withRoom(earnings(book, run, factsFor, reward), MAX_CREDITS - state.credits)
+  const credits = payout.reduce((n, row) => n + row.credits, 0)
   returnToGarage(state.garage, run)
-  unlockModules(book, COURSE_COUNT)
-  credits = Math.min(credits, MAX_CREDITS - state.credits)
+  const items = unlockModules(book, COURSE_COUNT)
   state.credits += credits
+  remember(book, run, payout, reward, state.credits, items)
   return { ok: true, earned: credits }
 }

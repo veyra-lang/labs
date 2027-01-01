@@ -79,6 +79,7 @@ export const FIGURES = {
   light: { name: 'Light reaches', unit: 'm', low: 5, high: 38, digits: 0 },
   sight: { name: 'Lidar watches', unit: 'm', low: 0, high: 45, digits: 0 },
   refill: { name: 'Fuel from the air', unit: '% a minute', low: 0, high: 440, digits: 0 },
+  wet: { name: 'Wet grip', unit: 'g', low: 0.22, high: 0.83, digits: 2 },
 }
 
 /** All figures of a build on a kind of rover. */
@@ -115,6 +116,7 @@ export function figures(build, kind = DEFAULT, feel = GAINS.feel) {
     // The first moment drinks more.
     burn: on ? Math.max(0, cap / (TURBO.drain * thirst) - (JET.kick * JET.fade) / HZ / 2) : 0,
     refill: on ? ((trickle * 60) / cap) * 100 : 0,
+    wet: holds(s, 7),
   }
 }
 

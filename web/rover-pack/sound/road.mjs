@@ -20,6 +20,7 @@ export function footprint() {
     speed: 0,
     load: 0,
     slip: 0,
+    brake: 0,
     wet: 0,
     mud: 0,
     grit: 0,
@@ -41,14 +42,34 @@ export function contact(out, car, weather, t, tires, dt) {
     spin = 0,
     wet = 0,
     slip = 0,
+    scrub = 0,
     powder = 0,
     mud = 0
   const speed = Math.abs(car.speed || 0)
+  // Speed is signed in the simulation. Brake also engages reverse at rest.
+  // Require a real pedal and forward travel; decelerating is not enough.
+  const pedal =
+    car.speed > 1.65 &&
+    !(car.reverse > 0) &&
+    car.grounded !== 0 &&
+    car.grounded !== false &&
+    !(car.upright < 0.55)
+      ? clamp(((car.brake || 0) - 0.12) / 0.88)
+      : 0
+  const count = car.wheels?.length || 6
   for (let k = 0; k < 6; k++) {
     const w = car.wheels?.[k]
     const press = clamp(w?.load ?? (car.grounded === 0 ? 0 : 1))
     if (!press) continue
     const ground = w?.surface ?? car.surface ?? 0
+    if (pedal && ground === 0 && k < count && w && !(w.omega < 0)) {
+      // A loaded tire stores shear before its contact patch slips. Use
+      // its own radius, so fitting tall tires doesn't imply locked wheels.
+      const rim = Number.isFinite(w.omega) ? Math.abs(w.omega) * (w.radius || 0.105) : speed
+      const lag = clamp((speed - rim) / (speed + 0.6))
+      const shear = clamp(lag * 7.7 + Math.abs(w.slip ?? car.slip ?? 0) * 1.29 - 0.017)
+      scrub += Math.min(1.6, w.load ?? 1) * Math.sqrt(shear)
+    }
     row[ground] += press
     weight += press
     wet += clamp(w?.wet || 0) * press
@@ -76,6 +97,8 @@ export function contact(out, car, weather, t, tires, dt) {
   out.wood = row[2] * scale
   out.brick = row[1] * scale
   out.stone = row[8] * scale
+  const dry = clamp(1 - 7 * water - 5 * (out.snow + out.mud + out.grit))
+  out.brake = pedal * clamp((speed - 1.65) / 2.45) * clamp(scrub / count) * dry
   out.tread = tires === 3 ? 1 : tires === 2 ? 0.65 : tires === 1 ? 0.31 : 0.08
   return out
 }

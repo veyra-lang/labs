@@ -22,6 +22,8 @@ export function cleanDamage(raw) {
 
 const keys = [
   'xp',
+  'history',
+  'visits',
   'days',
   'laps',
   'roads',
@@ -118,7 +120,8 @@ export function readCareer(value) {
     else delete g.damage
     if (!assetName(g.art)) delete g.art
     for (const [key, options] of Object.entries(lookups))
-      if (!options.some(x => x.id === g.looks[key])) g.looks[key] = options[0].id
+      if (!options.some(x => x.id === g.looks[key] && (!x.visit || book.visits.best >= x.visit)))
+        g.looks[key] = options[0].id
     const m = moduleOf(g.build.module)
     if (!m || !(m.price ? g.modules : book.modules)[m.id]) delete g.build.module
   }

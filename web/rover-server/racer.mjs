@@ -2,12 +2,13 @@
 // against the clock by driving them again. Used directly in tests, and as a
 // worker by pool.mjs, so that a long check never holds up a race.
 import fs from 'node:fs'
+import { inspectRoad } from './community-test.mjs'
 import { receive } from './ingress.mjs'
 import { daily, today } from '../rover-pack/calendar.mjs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { MOST, arena, loadout, trial } from '../rover-pack/arena.mjs'
 import '../rover-pack/rules.mjs'
-import { putPath, takeDrive } from '../rover-pack/wire.mjs'
+import { putPath, putDrive, takeDrive } from '../rover-pack/wire.mjs'
 import { game as current } from './game/sim.mjs'
 import { game as classic } from './classic/sim.mjs'
 import { frames, streams } from './races.mjs'
@@ -115,6 +116,8 @@ export function racer({ post, now = clock, world: game = world(), pause }) {
       round,
       rate,
       send: data => post({ op: 'all', id, data }),
+      ranked: desc.ranked === true,
+      crossed: desc.ranked ? (index, seconds) => post({ op: 'crossed', id, index, seconds }) : null,
     })
     races.set(id, race)
   }
@@ -159,9 +162,25 @@ export function racer({ post, now = clock, world: game = world(), pause }) {
         }
         let result = null
         try {
-          const inputs = takeDrive(m.run.inputs)
-          result = game.drive({ ...m.run, inputs }, { path: m.run.path })
-          if (result) result.path = m.run.path ? putPath(result.path) : null
+          if (m.run.inspectRoad) result = inspectRoad(game, m.run.plan)
+          else {
+            const inputs = takeDrive(m.run.inputs)
+            result = game.drive({ ...m.run, inputs }, { path: m.run.path })
+            if (result) {
+              result.path = m.run.path ? putPath(result.path) : null
+              // Canonical bytes of the completed drive. Extra input from
+              // the frame that crossed the line is never stored or rewarded.
+              if (m.run.canonical) {
+                if (
+                  !Number.isSafeInteger(result.ticks) ||
+                  result.ticks <= 0 ||
+                  result.ticks > inputs.length
+                )
+                  result = null
+                else result.commands = putDrive(inputs.subarray(0, result.ticks))
+              }
+            }
+          }
         } catch {
           /* Inputs that nobody can drive are no run. */
         }

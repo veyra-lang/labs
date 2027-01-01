@@ -7,8 +7,10 @@ import { build } from './course/build.mjs'
 import { arena } from './arena.mjs'
 import { link } from './link.mjs'
 import { network } from './net.mjs'
+import { pack as stickerCode } from './paint/art.mjs'
 
 import { ACTIVE, DEVICE as SECRET, PILOT, indexOfSlots, slotName } from './slots.mjs'
+import { clientAccount, localPreview } from './mini/identity.mjs'
 const WAITING = 'rover-rally-laps'
 const LOOK = 10 * 60e3
 // build.mjs puts the fingerprint of the simulation here: see web/rover-server/print.mjs.
@@ -68,10 +70,17 @@ export function online(host, pack) {
   let paint = null
   const net = network({
     url: host.server,
+    onUTC: (utc, trip) => {
+      if (host.onUTC?.(utc, trip)) pack.menus?.tell?.()
+    },
+    kitPending: () => !!pack.sync?.pending,
     print: PRINT,
     game: host.copies,
     arena: field,
-    keys: { get: () => secret.get() ?? renew(), renew },
+    keys: clientAccount
+      ? { get: clientAccount.access, renew: clientAccount.expire }
+      : { get: () => secret.get() ?? renew(), renew },
+    clientAccount,
     shelf: {
       // All tabs of one pinned driver serialize the read/compare/write. A
       // different driver has a different queue and never waits on this one.
@@ -80,6 +89,7 @@ export function online(host, pack) {
           ? navigator.locks.request(slotName(WAITING), edit)
           : edit(),
       tag() {
+        if (clientAccount) return clientAccount.expired ? null : clientAccount.tag
         try {
           if (!indexOfSlots(localStorage).ids.includes(ACTIVE)) return null
           return localStorage.getItem(slotName(PILOT)) || ''
@@ -100,13 +110,15 @@ export function online(host, pack) {
       name: host.profile().name,
       loadout: { ...host.profile().kit },
       level: pack.level?.(),
+      vehicle: pack.garage && { id: pack.garage.current, tires: pack.garage.own.tires },
       paint,
     }),
     enter: (kind, options) => void host.seek(kind, options),
     quit: () => host.quit(),
     // Without the new simulation only the old races are possible.
     modern: () => pack.physics?.ready !== false,
-    offline: () => host.offline() || navigator.onLine === false,
+    offline: () =>
+      localPreview || clientAccount?.expired || host.offline() || navigator.onLine === false,
   })
   pack.arena = field
   pack.net = net
@@ -118,13 +130,16 @@ export function online(host, pack) {
    * when the player wants that. Returns the still picture for the first server.
    */
   pack.outfit = async (art, share) => {
+    if (!share) {
+      paint = art?.design ? { code: stickerCode(art.design), pics: [] } : null
+      return null
+    }
     const all = await Promise.resolve(pack.paint3d?.share?.()).catch(() => null)
-    paint = all && { code: all.code, pics: share ? all.pics : [] }
-    if (!share) return null
+    paint = all && { code: all.code, pics: all.pics }
     return net.state.server === 2 ? {} : await pack.paint3d.forRoom(art)
   }
 
-  if (host.offline()) return // opened as a file
+  if (localPreview || host.offline()) return // no platform connection in the offline preview
   // First the game, then the network.
   const connect = async () => {
     await pack.fuel?.()
@@ -136,8 +151,8 @@ export function online(host, pack) {
   // stays open finds it without a reload.
   setInterval(() => !document.hidden && net.state.server === 1 && net.connect(), LOOK)
   addEventListener('online', connect)
-  addEventListener('offline', () => net.disconnect())
-  addEventListener('pagehide', () => net.disconnect())
+  addEventListener('offline', () => net.suspend())
+  addEventListener('pagehide', () => net.suspend())
   addEventListener('pageshow', event => event.persisted && net.connect())
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && net.state.link === 'off') net.connect()

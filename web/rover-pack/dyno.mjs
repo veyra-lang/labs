@@ -253,7 +253,7 @@ export function gains(sim, tracks, want = () => true, tell = () => {}) {
  * What a set of tires or an engine saves where it is at home: on the fifth of
  * the circuits that suits it best, against the one every rover starts with.
  */
-export function homes(sim, tracks) {
+export function homes(sim, tracks, want = () => true) {
   const time = clock(sim, tracks)
   const gain = (from, build) => {
     const base = time(from)
@@ -265,9 +265,15 @@ export function homes(sim, tracks) {
   const shod = { ...plain(), tire: 'best' }
   return {
     ...Object.fromEntries(
-      TIRES.slice(1).map(t => [t.id, gain(plain(), { ...plain(), tire: t.id })]),
+      TIRES.slice(1)
+        .filter(t => want(t.id))
+        .map(t => [t.id, gain(plain(), { ...plain(), tire: t.id })]),
     ),
-    ...Object.fromEntries(ENGINES.slice(1).map(e => [e.id, gain(shod, { ...shod, engine: e.id })])),
+    ...Object.fromEntries(
+      ENGINES.slice(1)
+        .filter(e => want(e.id))
+        .map(e => [e.id, gain(shod, { ...shod, engine: e.id })]),
+    ),
   }
 }
 

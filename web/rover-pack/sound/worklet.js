@@ -1,5 +1,5 @@
 // The motors on the audio thread. One processor, two mono outputs per rover,
-// the last one for the garage. All the sound comes from motors.wasm.
+// the last one for the garage. The exhaust textures follow motors.wasm.
 class Motors extends AudioWorkletProcessor {
   constructor({ processorOptions }) {
     super()
@@ -22,6 +22,9 @@ class Motors extends AudioWorkletProcessor {
     // 0 off, 1 on, more: quanta that are left to fade out.
     this.state = new Int32Array(AT.V)
     this.open = true
+    this.startup = null
+    this.exhaust = Array.from({ length: AT.V }, () => new Exhaust(sampleRate))
+    this.pcm = null
     this.port.onmessage = e => this.hear(e.data)
   }
   hear(message) {
@@ -29,18 +32,30 @@ class Motors extends AudioWorkletProcessor {
       if (message.length === this.aim.length) this.aim.set(message)
       return
     }
+    if (message.pcm) {
+      this.pcm = message.pcm
+      return
+    }
     const v = message.voice
     if (message.close) this.open = false
     else if (message.build) {
+      this.exhaust[v].fit(message.exhaust)
       this.spec.set(message.build.spec, v * AT.SPEC)
       message.build.seats.forEach((s, k) => this.lib.seat(v, k, ...s))
       message.build.rings.forEach((r, k) => this.lib.ring(v, k, ...r))
       if (message.aim) this.aim.set(message.aim, v * AT.AIM)
+      if (v === AT.V - 1)
+        this.startup = message.curve
+          ? { curve: message.curve, frame: 0, pace: message.hz / sampleRate }
+          : null
       if (!message.keep) this.lib.clear(v)
       this.state[v] = 1
     } else if (message.bang) {
       if (this.state[v]) this.lib.bang(v, message.bang)
-    } else if (message.off) this.state[v] = Math.max(this.state[v], this.state[v] ? 40 : 0)
+    } else if (message.off) {
+      if (v === AT.V - 1) this.startup = null
+      this.state[v] = Math.max(this.state[v], this.state[v] ? 40 : 0)
+    }
   }
   process(_, outputs) {
     for (let v = 0; v < AT.V; v++) {
@@ -52,7 +67,24 @@ class Motors extends AudioWorkletProcessor {
           continue
         }
       }
+      if (v === AT.V - 1 && this.startup) {
+        const s = this.startup
+        const offset = Math.min(Math.floor(s.frame * s.pace) * AT.AIM, s.curve.length - AT.AIM)
+        for (let j = 0; j < AT.AIM; j++) this.aim[v * AT.AIM + j] = s.curve[offset + j]
+        s.frame += AT.QUANTUM
+        if (offset + AT.AIM >= s.curve.length) this.startup = null
+      }
       this.lib.render(v)
+      if (this.pcm && this.exhaust[v].base >= 0)
+        this.exhaust[v].mix(
+          this.pcm,
+          this.out[v],
+          0,
+          this.aim,
+          v * AT.AIM,
+          AT,
+          this.spec[v * AT.SPEC + AT.P_TOP],
+        )
       outputs[v][0].set(this.out[v])
       if (outputs[AT.V + v]?.length) outputs[AT.V + v][0].set(this.road[v])
     }

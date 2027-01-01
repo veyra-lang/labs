@@ -47,9 +47,8 @@ function wearable(g, raw) {
 }
 
 /**
- * The garage of a player who comes from the game without upgrades. Every part
- * they bought becomes one that costs at least as much today, and what was on
- * the rover stays on it. Everybody had a turbo then, so they keep a turbine.
+ * Import the first garage by entitlement. Price changes never remove a
+ * purchased part or unequip the player's existing setup. Everybody had a turbo then, so they keep a turbine.
  * The sliders are gone: they go back to the middle.
  */
 export function adopt(kit = {}, owns = [], played = false) {

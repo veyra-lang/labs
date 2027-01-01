@@ -1,0 +1,550 @@
+/* Keep flags separate from the game’s paintable pennants. Native flag
+   glyphs stay legible at body-text sizes and need no asset downloads. */
+#ui .country-flag {
+  display: inline-block;
+  flex: none;
+  font:
+    normal 1.06em/1 'Apple Color Emoji',
+    'Noto Color Emoji',
+    'Segoe UI Emoji',
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  vertical-align: -0.05em;
+  margin-inline-end: 0.32em;
+  text-shadow: none;
+  unicode-bidi: isolate;
+  pointer-events: none;
+}
+#ui .pilot-meta,
+#ui .pilot-country {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 1.35vmin, 14px);
+}
+#ui .driver-file .pilot-meta .pilot-tag {
+  flex: none;
+  white-space: nowrap;
+}
+#ui .pilot-country {
+  color: var(--paper);
+  min-height: 44px;
+  flex: none;
+  padding: 0 0.25em;
+  white-space: nowrap;
+  font:
+    750 clamp(14px, 1.9vmin, 19px)/1 Barlow,
+    sans-serif;
+  gap: 0.3em;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#ui button.pilot-country {
+  min-width: 44px;
+  justify-content: center;
+  background: #2a333c;
+  padding-inline: 0.6em;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+#ui .pilot-country > svg {
+  width: 10px;
+  height: 6px;
+  fill: none;
+  color: var(--acid);
+}
+#ui .pilot-country .country-flag {
+  font-size: 1.23em;
+  margin: 0;
+}
+#ui .pilot-country:focus-visible,
+#ui .flag-sheet button:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: -2px;
+}
+
+/* The picker is a native modal. Only the list scrolls on portrait phones,
+   controls remain in place as the search results update. */
+#ui dialog.flag-sheet {
+  --pad: clamp(12px, 2.5vmin, 24px);
+  position: fixed;
+  inset: 0;
+  width: min(540px, calc(100vw - 20px));
+  max-width: 100vw;
+  height: min(680px, calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  max-height: 100dvh;
+  margin: auto;
+  padding: var(--pad);
+  color: var(--paper);
+  background: #11171d;
+  border: 0;
+  border-top: 4px solid var(--acid);
+  box-sizing: border-box;
+  pointer-events: auto;
+  font:
+    700 clamp(14px, 2.1vmin, 18px)/1.22 Barlow,
+    sans-serif;
+  overflow: hidden;
+  text-transform: none;
+}
+#ui .flag-sheet[open] {
+  display: grid;
+  grid-template: auto auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  gap: clamp(7px, 1.55vmin, 14px);
+}
+.flag-sheet::backdrop {
+  background: #000b;
+}
+#ui .flag-sheet header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+#ui .flag-sheet h2,
+#ui .flag-sheet header button,
+#ui .flag-save {
+  margin: 0;
+  color: inherit;
+  font: var(--font);
+  font-size: clamp(23px, 3.8vmin, 37px);
+  line-height: 1.12;
+  text-transform: uppercase;
+}
+#ui .flag-sheet header button {
+  color: var(--rk-mid, #ccd2db);
+  padding: 0 6px;
+  min-height: 44px;
+  font-size: clamp(17px, 2.8vmin, 25px);
+}
+#ui .flag-sheet .flag-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#ui .flag-sheet button[data-pick] {
+  background: #202830;
+  border-inline-start: 3px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.55em 0.7em;
+  color: var(--paper);
+  text-align: start;
+  text-transform: none;
+  font: inherit;
+}
+#ui .flag-sheet button[data-pick] > span {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#ui .flag-sheet .country-flag {
+  margin: 0;
+  font-size: 1.48em;
+}
+#ui .flag-sheet [data-pick] .icon {
+  font-size: 1.4em;
+  flex: none;
+}
+#ui .flag-sheet button[data-pick] small {
+  display: block;
+  font-size: 0.84em;
+  color: #bcc8d2;
+  line-height: 1.15;
+  margin-block-start: 0.22em;
+}
+#ui .flag-sheet input[type='search'] {
+  width: 100%;
+  height: 44px;
+  min-width: 0;
+  padding-inline: 0.85em;
+  background: #090e12;
+  font:
+    650 16px/1.2 Barlow,
+    sans-serif;
+  border: 1px solid #53606b;
+  text-transform: none;
+  color: var(--paper);
+}
+#ui .flag-sheet input[type='search']:focus {
+  border-color: var(--acid);
+}
+#ui .flag-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  align-content: start;
+}
+#ui .flag-sheet button[aria-pressed='true'] {
+  color: var(--acid);
+  background: #303b32;
+  border-inline-start-color: currentColor;
+}
+#ui .flag-sheet p {
+  font: inherit;
+  font-size: max(13px, 0.86em);
+  margin: 0;
+  color: #c4cdd4;
+}
+#ui .flag-sheet [data-status] {
+  min-height: 2.44em;
+}
+#ui .flag-sheet .flag-save {
+  box-sizing: border-box;
+  height: 48px;
+  padding-inline: 0.8em;
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  justify-content: center;
+  color: #0c1216;
+  background: var(--acid);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  font-size: clamp(21px, 3.1vmin, 29px);
+}
+#ui .flag-save:disabled {
+  color: #a7b1b9;
+  background: #272f37;
+}
+#ui .flag-save span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  min-width: 0;
+}
+#ui .flag-save .flag-code {
+  display: none;
+}
+#ui .flag-save .country-flag {
+  font-size: 1em;
+}
+#ui .flag-save svg {
+  flex: none;
+}
+@media (max-width: 460px) {
+  #ui .flag-sheet .flag-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #ui .flag-sheet .flag-list [data-pick] span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+  }
+  #ui .flag-options button[data-pick] {
+    padding: 0.42em;
+    gap: 0.36em;
+  }
+}
+@media (max-height: 500px) and (min-width: 510px) {
+  #ui dialog.flag-sheet {
+    width: min(790px, calc(100vw - 30px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    height: calc(100dvh - 14px);
+    padding: 9px;
+    border-top-width: 3px;
+    grid-template: 44px auto minmax(0, 1fr) 46px / minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 6px 10px;
+  }
+  #ui .flag-sheet header {
+    grid-area: 1 / 1;
+  }
+  #ui .flag-sheet h2 {
+    font-size: 20px;
+  }
+  #ui .flag-sheet .flag-options {
+    grid-area: 2 / 1;
+  }
+  #ui .flag-sheet [data-status] {
+    grid-area: 3 / 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  #ui .flag-sheet .flag-save {
+    grid-area: 4 / 1;
+    height: 44px;
+  }
+  #ui .flag-sheet input {
+    grid-area: 1 / 2;
+  }
+  #ui .flag-sheet .flag-list {
+    grid-area: 2 / 2 / 5 / 3;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #ui .flag-options button[data-pick] {
+    flex-direction: column;
+    padding: 5px 4px;
+    text-align: center;
+    gap: 3px;
+  }
+  #ui .flag-list button[data-pick] span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+}
+@media (max-height: 455px) and (max-width: 509px) {
+  #ui dialog.flag-sheet {
+    overflow: auto;
+    grid-template-rows: auto auto auto 150px auto auto;
+  }
+}
+
+/* World lap crowns. The leading driver may have set records under more
+   than one flag. Never replace a historical flag with their current one. */
+#ui .rankings .rk-tabs {
+  grid-template-columns: 1fr 1.06fr 0.82fr 1.26fr 1fr;
+}
+#ui .country-board {
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(960px, 100%);
+  justify-self: center;
+}
+#ui .country-board .rk-tools {
+  min-width: 0;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0;
+}
+#ui .country-board .rk-scroll {
+  gap: 0;
+  padding: 0;
+}
+#ui .country-board .country-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rk-gap);
+  background:
+    linear-gradient(118deg, #19252d 9%, #15202ae8 70%, #1a232b1c),
+    repeating-conic-gradient(#212f38 0 25%, #172329 0 50%) 100% 50% / 38px 38px;
+  padding: clamp(11px, 2.7vmin, 32px);
+  border-inline-start: 4px solid var(--acid);
+}
+#ui .country-intro h2 {
+  font-size: clamp(26px, 4.6vmin, 51px);
+  margin: 0;
+}
+#ui .country-board p {
+  margin: 0.4em 0 0;
+  color: var(--rk-mid);
+  line-height: 1.25;
+  font-size: var(--rk-copy);
+  text-wrap: pretty;
+  text-transform: none;
+}
+#ui .country-volume {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0 8px;
+  color: var(--acid);
+  text-align: center;
+}
+#ui .country-volume span {
+  grid-column: 1/-1;
+}
+#ui .country-volume .icon {
+  font-size: 1.65em;
+}
+#ui .country-volume b {
+  font: var(--font);
+  font-size: clamp(27px, 5vmin, 55px);
+}
+#ui .country-head,
+#ui .country-board .country-row {
+  display: grid;
+  gap: clamp(7px, 1.75vmin, 20px);
+  grid-template-columns: var(--position) var(--flag) minmax(0, 1fr) max-content;
+  align-items: center;
+  --position: clamp(28px, 4.9vmin, 55px);
+  --flag: clamp(35px, 6.2vmin, 73px);
+  padding: 0 clamp(10px, 2vmin, 25px);
+}
+#ui .country-head {
+  min-height: 35px;
+  font-size: var(--rk-fine);
+  color: var(--rk-mid);
+  background: #0c1015;
+}
+#ui .country-head span:nth-child(2) {
+  grid-column: 2 / 4;
+}
+#ui .country-head span:first-child {
+  text-align: center;
+}
+#ui .country-board ol {
+  display: grid;
+  gap: 3px;
+}
+#ui .country-board .country-row {
+  position: relative;
+  width: 100%;
+  min-height: clamp(68px, 9.65vmin, 102px);
+  background: linear-gradient(100deg, #1b222a, #171e24);
+  text-align: start;
+  padding-block: 0.58em;
+}
+#ui .country-row i {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: 0;
+  height: 2px;
+  width: var(--share);
+  background: #607485;
+}
+#ui .country-row .country-flag {
+  width: 100%;
+  text-align: center;
+  font-size: calc(var(--flag) * 0.85);
+  margin: 0;
+}
+#ui .country-place,
+#ui .country-count {
+  font: var(--font);
+  font-size: clamp(24px, 4.3vmin, 48px);
+  color: var(--rk-mid);
+  text-align: center;
+}
+#ui .country-count {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  color: var(--paper);
+}
+#ui .country-count .icon {
+  font-size: 0.57em;
+  color: #acbdc9;
+}
+#ui .country-who {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  text-align: start;
+}
+#ui .country-who strong {
+  font-size: clamp(16px, 2.56vmin, 29px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+#ui .country-who small {
+  color: #bec8d2;
+  font-size: var(--rk-fine);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ui .country-board li[data-country-rank='1'] .country-row {
+  background: linear-gradient(100deg, #353329, #222923);
+}
+#ui [data-country-rank='1'] :is(.country-place, .country-count, .country-count .icon) {
+  color: #ffd459;
+}
+#ui [data-country-rank='1'] .country-row i {
+  background: #f4c343;
+}
+#ui .country-board .my-country .country-row {
+  box-shadow: inset 4px 0 var(--acid);
+}
+#ui .country-board .my-country .country-who strong {
+  color: var(--acid);
+}
+#ui .country-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: clamp(14px, 6vh, 70px) 0;
+}
+#ui .country-empty .icon {
+  color: var(--rk-mid);
+  font-size: 2.4em;
+}
+#ui .country-empty .rk-race {
+  margin-top: 1em;
+  color: #111;
+  background: var(--acid);
+  padding-inline: 1em;
+}
+#ui .country-empty .rk-race .icon {
+  color: #111;
+  font-size: 1em;
+}
+@media (min-width: 850px) and (min-height: 530px) {
+  #ui .rankings .rk-header {
+    grid-template-columns: minmax(0, 1fr) minmax(495px, 59%) auto;
+  }
+}
+@media (max-width: 849px) {
+  #ui .rankings .rk-tabs .rk-btn {
+    font-size: clamp(14px, 4.1vw, 23px);
+  }
+}
+@media (max-height: 529px) and (orientation: landscape) {
+  #ui .rankings .rk-tabs .rk-btn {
+    font-size: clamp(14px, 2.7vw, 21px);
+  }
+  #ui .country-intro h2 {
+    font-size: 23px;
+  }
+}
+@media (max-width: 380px) {
+  #ui .rankings .rk-tabs .rk-btn {
+    font-size: clamp(13px, 4.08vw, 16px);
+  }
+  #ui .country-board .rk-toggle .rk-btn {
+    padding-inline: 0.5em;
+    font-size: 16px;
+  }
+  #ui .pilot-country {
+    padding-inline: 0.28em;
+  }
+  #ui .pilot-country bdi:not(.country-flag) {
+    display: none;
+  }
+}
+@media (max-width: 380px), (max-height: 500px) {
+  #ui .flag-save .flag-code {
+    display: inline;
+  }
+  #ui .flag-save .flag-country {
+    display: none;
+  }
+}
+@media (max-height: 480px) and (max-width: 720px) {
+  #ui .pilot-country bdi:not(.country-flag) {
+    display: none;
+  }
+  #ui .driver-file button.pilot-country {
+    padding-inline: 0.24em;
+    min-width: 44px;
+  }
+  #ui .driver-file .pilot-id {
+    gap: 8px;
+  }
+  #ui .driver-file .pilot-meta {
+    gap: 4px;
+  }
+  #ui .driver-file .pilot-machine {
+    inset: 27% 0 9% 27%;
+  }
+}
+@media (hover: hover) {
+  #ui .flag-sheet [data-pick]:hover,
+  #ui .country-board .country-row:hover,
+  #ui .pilot-country:hover {
+    background: #35414a;
+  }
+}
+
+.flag-sheet [data-status] a {
+  color: var(--paper);
+  text-decoration: underline;
+}

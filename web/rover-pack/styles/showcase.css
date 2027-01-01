@@ -409,3 +409,82 @@
     inset: 26% 0 25% 43%;
   }
 }
+
+/* Keep dismissal in the corner. Inspection belongs to the vehicle. */
+#ui .driver-file .pilot-close {
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: #ffffff0e;
+  clip-path: none;
+}
+#ui .driver-file .pilot-close:is(:hover, :focus-visible) {
+  background: #333b43;
+  color: var(--paper);
+}
+#ui .driver-file .pilot-show .pilot-inspect {
+  position: absolute;
+  right: var(--g);
+  top: 10px;
+  z-index: 3;
+  font-size: clamp(15px, 2.2vmin, 22px);
+  min-height: 42px;
+  transform: none;
+  padding: 0 0.8em;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  background: #0a0d10de;
+  color: var(--acid);
+}
+#ui .pilot-show .pilot-inspect:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--acid);
+}
+#ui .driver-file:not(.personal) .pilot-show .pilot-machine {
+  inset: 12% 0 18% 32%;
+}
+#ui .driver-file .pilot-id {
+  pointer-events: none;
+}
+#ui .driver-file .pilot-id :is(button, input, label) {
+  pointer-events: auto;
+}
+@media (max-width: 580px), (max-height: 500px) {
+  #ui .driver-file .pilot-show .pilot-inspect {
+    top: 4px;
+    min-width: 52px;
+    min-height: 40px;
+    padding: 0 9px;
+  }
+  #ui .driver-file .pilot-show .pilot-inspect span {
+    display: none;
+  }
+  #ui .driver-file .pilot-show .pilot-name {
+    max-width: min(58%, calc(100% - 60px));
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #ui .driver-file .pilot-show .pilot-name {
+    max-width: calc(100% - 49px);
+  }
+  #ui .driver-file .pilot-show .pilot-name :is(h2, input#call-sign) {
+    max-width: calc(100% - 36px);
+  }
+  #ui .driver-file .pilot-show .pilot-meta {
+    width: max-content;
+    max-width: 100%;
+  }
+  #ui .driver-file .pilot-show .pilot-country {
+    padding-inline: 0.36em;
+  }
+  #ui .driver-file .pilot-show .pilot-machine {
+    inset: 29% 0 9% 33%;
+  }
+  #ui .driver-file .pilot-show .pilot-inspect {
+    right: 4px;
+  }
+}

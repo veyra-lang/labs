@@ -25,21 +25,24 @@ pilots, upgrades, damage, weather, the challenge of the day and `rover.wasm`. Th
 build of the page prints its own, `/health` of the server says `print`. Comments,
 menus and pictures do not change it, so most releases of the page need no new server.
 
-When the server advertises `matchmaking`, a quick search with `rival: true`
-waits for a second human driver. The four-second countdown stops if that
-rival leaves. Bots fill the remaining places on the six-rover grid. The
-player may cancel or choose a local race at any time while searching.
-Earlier clients keep their timed search and automatic bot fill.
+The client separates Ranked matchmaking from unranked Quick Play.
+Ranked uses a two to six driver grid with no bots. The queue considers
+measured latency and Elo within compatible search filters. Setup time is
+25 seconds. The server validates the selected rover and its components.
+An account with a synchronized garage must own the chosen setup. Legacy
+profiles without a server career retain their existing legal builds.
+Vehicle performance never determines search priority.
 
-Current clients request **ranked** matchmaking for two to six humans.
-A lone driver can keep searching and run a local warm-up. Joining a match
-requires a ready check within 15 seconds. Every racer gets the same Courier
-and track tune. A disconnect with automated driving cannot win. Rating
-requires an actual opponent who drove at least 25 m before assistance or
-finished. The server weights each pair symmetrically in a rolling 15-minute
-window. The first three meetings count fully, the next two at half weight,
-then that pair contributes zero. Recent pair counts live in server memory
-and reset on restart. Casual and hosted races do not change Elo.
+A driver's Elo is computed against each actual rival from the finishing
+order and both players' prior ratings. The adjustment coefficient is 56
+for the first ten rated events and 32 thereafter. Each pair counts fully
+three times in a rolling fifteen-minute window, then at half weight twice.
+Further meetings inside that window have no effect. SQLite persists the
+window over restarts. The setup screen previews any reductions.
+A temporary disconnect keeps the seat available for the remainder of
+the ranked race. Voluntary departure after the start or absence at the
+finish blocks only Ranked for 180 seconds. Technical cancellation carries
+no penalty or rating change. Unranked races never change Elo.
 
 Hosts choose a public listing or a private invitation when creating a room.
 Both support up to 30 participants, including any bots. Survival is limited
@@ -314,11 +317,41 @@ the file.
 - `hall.mjs` rooms, `asks.mjs` questions, `store.mjs` the file, `races.mjs` one
   race, `pool.mjs` threads, `server.mjs` sockets, `bench.mjs` measurements.
 
+## Record verification and space usage
+
+All posted lap times, including published courses with author times, go
+through the game simulation. A completed time must agree within 0.6 ms.
+The database stores the canonical input stream only through the final
+simulation tick. Public playback returns movement, nitro and wheel contact
+data, never the inputs. Older playback rules are read-only.
+
+New input and career blobs are deflated when that saves space. The reader
+understands earlier records. The idle migration compares decompressed bytes
+before replacing a row and pauses for active races and verification jobs.
+SQLite reuses its free pages internally. The visual replay cache is bounded
+by count, estimated bytes and lifetime. Measure with a temporary database
+using `node --expose-gc tools/rover-archive-report.mjs --json`.
+
+If a rollback needs code predating compressed storage, restore the matching
+pre-activation snapshot as well. The release service preserves the failed
+state separately. Never point an old reader at a partially converted file.
+
+## Platform profiles
+
+[Telegram](../rover-pack/mini/README.md) validates a signed launch using
+the platform's public key. Steam uses the server-side publisher Web API
+and a separate application identity. Steam stays disabled until the service
+has both `ROVER_STEAM_APP_ID` and `ROVER_STEAM_PUBLISHER_KEY`. Keep the latter
+only on the game server. Desktop clients obtain a short-lived game session
+via the authenticated platform flow. Each platform has separate identifiers
+and device credentials. Transferring a regular account into these profiles
+is disabled. See the [desktop build guide](../../tools/rover-steam/README.md).
+
 ## Player data
 
 SQLite stores a random tag, nickname, colour, optional avatar, displayed
 rover and built-in stickers, peak and current Elo, counts, race history,
-verified bests with inputs, follows and published circuits. It keeps at
+verified bests with inputs, friend requests and published circuits. It keeps at
 most 16 ranked and 16 unranked finishes per player. Browser credentials
 and older recovery codes are stored as SHA-256 digests. Addresses are
 held in memory for limits. **Delete online data** removes the player's
@@ -335,7 +368,7 @@ In a hosted lobby an authenticated seated driver may invite a mutual
 friend. Only that person receives the invitation. A short-lived ticket
 contains no room code. Accepting checks the recipient and lobby again and
 uses normal admission. Pending cards are in memory, expire in two minutes
-and vanish at restart. Cancellation, unfollowing and changes to seat
+and vanish at restart. Cancellation, ending the friendship and changes to seat
 availability cannot grant membership.
 
 Only factory decals appear by default. An owner may opt in to sharing
@@ -400,9 +433,11 @@ not a message of the game ends the connection.
 - Drive a lap with a program, or slowly and in pieces, and send the inputs. They
   are real inputs of a possible lap, so the server takes them. The inputs of the
   best laps are in the file (`runs`) for a look at them.
-- Drive with upgrades that were never bought. The garage is kept in the browser,
-  and the server takes every build that the game knows. The build stays with each
-  run in the file. A room with equal parts gives everybody the same.
+- Use a local garage whose earlier purchases cannot be proven. A synchronized
+  profile must own all performance parts on a single instance at verification.
+  A dated loaner uses its published tune. An unsynchronized browser can still
+  submit a build within the game's legal limits. Initial legacy imports cannot
+  retroactively prove ownership.
 - Use a changed page that steers by itself or shows more in an online race. Times
   and places are still right, the driver is not.
 - Hold back inputs on purpose. Only unconfirmed ticks from the last 1.5 seconds

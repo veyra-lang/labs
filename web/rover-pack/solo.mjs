@@ -5,7 +5,8 @@ import { FIRST_GP, maxLaps } from './course/catalog.mjs'
 import { esc } from './hud.mjs'
 import { money } from './decals.mjs'
 import { balance } from './wallet.mjs'
-import { placePay, FINISH_PAY, DEFAULT_SOLO } from './driver.mjs'
+import { soloRange } from './earnings.mjs'
+import { DEFAULT_SOLO } from './driver.mjs'
 import { gripSwitch } from './touch.mjs'
 import { MAX_ROVERS } from './sim/rover.mjs'
 
@@ -114,6 +115,10 @@ export function solo(host, pack, choose) {
       </select></label>`
   }
 
+  function prize(plan) {
+    const [minimum, win] = soloRange(plan)
+    return `Finish ${money(minimum, 'gain')} · Win ${money(win, 'gain')}`
+  }
   function draw() {
     const plan = setup.plan
     const { count, laps, rule } = plan
@@ -174,7 +179,7 @@ export function solo(host, pack, choose) {
           )}
           ${field('rule', 'Race type', rules, rule || 'classic')}
           ${keys ? gripSwitch(profile.touch.stick) : ''}
-          <div class="solo-prize">${icon('cup')} <span>Finish ${money(FINISH_PAY, 'gain')} · Win ${money(placePay(1), 'gain')}</span></div>
+          <div class="solo-prize">${icon('cup')} <span>${prize(plan)}</span></div>
         </section>
       </main>
       <footer class="solo-footer"><span><b class="setup-model">${esc(pack.garage.name)}</b><small data-race-size>${size(count, 'rover')} · ${size(laps, 'lap')}</small></span><button class="action" data-act="solo-go" data-first>Start race${icon('arrow')}</button></footer>`
@@ -202,6 +207,7 @@ export function solo(host, pack, choose) {
       if (button) button.setAttribute('aria-pressed', n === MAX_ROVERS - 1)
       if (!fromInput || v !== '') {
         setup.plan.count = setup.count = n + 1
+        panel.querySelector('.solo-prize span').innerHTML = prize(setup.plan)
         ui.querySelector('[data-race-size]').textContent =
           size(n + 1, 'rover') + ' · ' + size(laps, 'lap')
       }

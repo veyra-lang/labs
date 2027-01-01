@@ -1,0 +1,65 @@
+.rank-return {
+  position: fixed;
+  pointer-events: none;
+  z-index: 55;
+  top: max(15%, calc(env(safe-area-inset-top) + 60px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, 90vw);
+  padding: 12px 18px;
+  background: #0a1116eb;
+  color: var(--paper);
+  border-left: 4px solid var(--acid);
+  text-align: center;
+  box-shadow: 0 8px 26px #0007;
+}
+.rank-return strong {
+  display: block;
+  color: var(--acid);
+  font: var(--font);
+  font-size: clamp(23px, 4vmin, 42px);
+  text-transform: uppercase;
+}
+.rank-return span {
+  display: block;
+  font:
+    700 clamp(13px, 2vmin, 20px)/1.2 Barlow,
+    sans-serif;
+}
+#ui .match-hub .race-key[data-held='wait'],
+#ui .match-hub .race-key[data-held='wait']:disabled {
+  background: #283239;
+  color: var(--paper);
+  opacity: 1;
+}
+#ui .match-hub .race-key[data-held='wait'] small {
+  color: #f8c583;
+}
+#ui .match-hub .race-key[data-held='wait'] .icon {
+  display: none;
+}
+#ui .match-hub:has(.race-key[data-held='wait']) [data-act='quick-play'] {
+  background: var(--acid);
+  color: #131519;
+}
+#ui .match-hub:has(.race-key[data-held='wait']) [data-act='quick-play'] small {
+  color: #222;
+}
+#ui .rank-leave h3 {
+  color: #ffd579;
+  margin-top: 0;
+}
+#ui .rank-leave [data-exit] {
+  border: 1px solid #ffb395;
+  color: #ffcfb5;
+  background: #3a2823;
+}
+#ui .rank-leave [data-stay] {
+  min-width: 32%;
+}
+@media (max-width: 410px) {
+  #ui .rank-leave footer button {
+    font-size: 18px;
+    padding-inline: 12px;
+  }
+}

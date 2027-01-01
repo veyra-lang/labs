@@ -6,14 +6,30 @@ import { live } from './course/live.mjs'
 import { HZ } from './race.mjs'
 import { MEDALS, medal, medals, ms, signed, splitsFrom, splitsOf } from './attack.mjs'
 import { clock } from './splits.mjs'
+import { goals, targetLine } from './community/goals.mjs'
 import { author } from './rivals.mjs'
 import { esc } from './hud.mjs'
+import { receipt as payLine } from './tally.mjs'
 import { medalArt } from './decals.mjs'
 
 const ITEMS = { cells: true, nuts: true }
 const MODE = 'build'
 
 export function drives(host, pack, shelf) {
+  pack.net?.on?.(event => {
+    if (event.type !== 'map-finish') return
+    const race = host.race()
+    const result = event.answer.mapFinish
+    const same =
+      race?.plan?.ride?.map === result.track &&
+      race.run?.finished &&
+      Math.abs(race.run.finished - result.time) < 0.0006
+    if (same && event.retry && host.screen() === 'award') {
+      const place = host.ui.querySelector('#built-place')
+      if (place) place.textContent = 'Place ' + result.rank
+    }
+    pack.onMapFinish?.(event.answer, same ? race : null)
+  })
   let ride = null // { record, track, from, back } of the race that runs or was the last one
 
   /**
@@ -21,8 +37,18 @@ export function drives(host, pack, shelf) {
    * `record` is its entry on the shelf, `back` is where the player goes afterwards,
    * `enter` sends a lap to the table of a published circuit.
    */
-  function go({ record, track, from = 0, back, count = 1, enter = null }) {
-    ride = { record, track, from, back, count, enter, id: track.id }
+  function go({
+    record,
+    track,
+    from = 0,
+    back,
+    count = 1,
+    enter = null,
+    goal = null,
+    map = 0,
+    best = 0,
+  }) {
+    ride = { record, track, from, back, count, enter, id: track.id, goal, map, best }
     const plan = standing()
     if (plan) again(plan)
     else host.start(MODE)
@@ -166,6 +192,14 @@ export function drives(host, pack, shelf) {
   }
   async function chase(plan) {
     if (plan.from) return null
+    const { map, goal } = plan.ride
+    if (goal?.id === 'none') return null
+    if (map && goal?.ghost) {
+      const got = await pack.menus.net.ask('ghost', null, goal.ghost)
+      const target = targetLine(goal, got, map, plan.marks)
+      if (!target) host.notice('Ghost unavailable. This lap still counts.')
+      return target
+    }
     const best = shelf.best(plan.ride.record, plan.track)
     if (!best) return null
     const line = await host.store('ghost-c' + plan.track)
@@ -175,14 +209,20 @@ export function drives(host, pack, shelf) {
   const reward = pack.reward
   pack.reward = (race, car, base) => {
     if (race.mode !== MODE) return reward(race, car, base)
-    // No credits and no experience: everybody can build a circuit of ten seconds.
+    // A local preview cannot pay itself. Only the verified receipt can reach the account.
     const { record } = race.plan.ride
     const time = ms(car.finished || 0)
     const id = race.track.id
-    const before = shelf.best(record, id)
+    const local = shelf.best(record, id)
+    const before =
+      local && race.plan.ride.best
+        ? Math.min(local, race.plan.ride.best)
+        : local || race.plan.ride.best || 0
     const fresh = !!time && !race.plan.from && (!before || time < before)
     race.run = { mode: MODE, track: id, finished: time, bestLap: car.bestLap, before, fresh }
-    if (fresh) {
+    const enter = !!time && !race.plan.from && race.plan.ride.enter
+    const stamp = race.run
+    if (fresh || enter) {
       const { actual, inputs } = race.local
       const lap = {
         track: id,
@@ -192,13 +232,27 @@ export function drives(host, pack, shelf) {
         time,
         bestLap: car.bestLap,
       }
+      if (enter)
+        void enter(lap).then(async got => {
+          if (host.race() !== race || race.run !== stamp) return
+          const node = host.ui.querySelector('#built-place')
+          if (node) node.textContent = got.ok ? 'Place ' + got.rank : got.text
+          if (!got.ok || !fresh || !pack.menus.net.can('community')) return
+          const map = race.plan.ride.map
+          const details = await pack.menus.net.ask('community', null, {
+            action: 'targets',
+            circuit: map,
+          })
+          if (host.race() !== race || race.run !== stamp) return
+          const pick = goals(details, time).pick
+          if (!pick.ghost) return
+          const ghost = await pack.menus.net.ask('ghost', null, pick.ghost)
+          const rival = targetLine(pick, ghost, map, race.plan.marks)
+          if (rival && host.race() === race && race.run === stamp) race.next = rival
+        })
+      if (!fresh) return { stars: 0, credits: 0, improved: false }
       shelf.finish(record, id, time, lap)
-      // Publishing sends this lap: the server drives it again.
       host.store('run-c' + id, lap)
-      ride.enter?.(lap).then(got => {
-        const node = host.ui.querySelector('#built-place')
-        if (node && host.race() === race) node.textContent = got.ok ? 'Place ' + got.rank : got.text
-      })
       if (race.line?.length) host.store('ghost-c' + id, race.line)
       race.next = {
         id: 'best',
@@ -240,7 +294,7 @@ export function drives(host, pack, shelf) {
       <h1 class="lap-time">${t ? time(t) : 'No time'}</h1>
       ${gap === null ? '' : `<p class="delta ${gap < 0 ? 'ahead' : 'behind'}">${signed(gap)}<small>Your best</small></p>`}
       ${mine ? (run.fresh ? '<p class="stamp">Author time</p>' : '') : has ? `<p class="stamp medal-won"><i class="medal-art">${art(has)}</i>${has[0].toUpperCase() + has.slice(1)} medal</p>` : ''}
-      ${plan.ride.enter && run.fresh ? '<p class="quiet" id="built-place"></p>' : ''}
+      ${plan.ride.enter && t ? `<p class="quiet" id="built-place">Checking time…</p><div data-map-pay>${payLine(race.reward)}</div>` : ''}
       ${ladder}</div>
       <div class="footer"><div class="footer-group">${button('leave', mine ? pen + 'Edit' : icon('back') + 'Circuit')}${button('replay', 'Replay')}${t ? button('share-built', shareIcon + 'Share') : ''}</div>
       <div class="footer-group">${button('restart', icon('rematch') + 'Again' + (host.settings().touch ? '' : '<kbd>R</kbd>'), 'action', 'data-first')}</div></div>`

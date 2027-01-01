@@ -3,6 +3,7 @@
 // A circuit is kept as the text of its link, so there is one format and one strict reader.
 // Times belong to the number of the road (idOf): change the road and the time is gone, undo
 // the change and it is back.
+import { mapNumber } from './community/meta.mjs'
 import { decode, encode } from './editor-link.mjs'
 import { SKIES, idOf, planOf, roadOf } from './editor-sketch.mjs'
 
@@ -39,6 +40,14 @@ export function shelf(store = globalThis.localStorage) {
           ),
           server: Number.isInteger(r.server) ? r.server : 0,
           road: Number.isInteger(r.road) ? r.road : 0,
+          source: mapNumber(r.source),
+          origin: typeof r.origin === 'string' ? r.origin.slice(0, 48) : '',
+          publishedCode:
+            r.mine && r.server
+              ? typeof r.publishedCode === 'string'
+                ? r.publishedCode
+                : r.code
+              : '',
         })
       } catch {
         // One broken entry must not take the others with it.
@@ -51,15 +60,20 @@ export function shelf(store = globalThis.localStorage) {
         slotName(KEY),
         JSON.stringify({
           v: 1,
-          list: read().map(({ key, code, mine, when, times, server, road }) => ({
-            key,
-            code,
-            mine,
-            when,
-            times,
-            server,
-            road,
-          })),
+          list: read().map(
+            ({ key, code, mine, when, times, server, road, source, origin, publishedCode }) => ({
+              key,
+              code,
+              mine,
+              when,
+              times,
+              server,
+              road,
+              source,
+              origin,
+              publishedCode,
+            }),
+          ),
         }),
       )
       failed = false
@@ -142,10 +156,16 @@ export function shelf(store = globalThis.localStorage) {
     },
     /** The number on the server, as long as the road is the one that was published. */
     online: record =>
-      record.server && (!record.mine || record.road === numberOf(record)) ? record.server : 0,
+      record.server &&
+      (!record.mine ||
+        (record.road === numberOf(record) &&
+          (!record.publishedCode || record.publishedCode === record.code)))
+        ? record.server
+        : 0,
     /** It stands on the server under this number; 0 takes it back. */
     published(record, server) {
       record.server = server
+      record.publishedCode = server && record.mine ? record.code : ''
       record.road = server ? numberOf(record) : 0
       return this.keep(record)
     },

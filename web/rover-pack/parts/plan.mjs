@@ -1,4 +1,5 @@
 import { openings } from './cradle.mjs'
+import { guardCeiling } from './belt-shield.mjs'
 
 // Who stands where. The lid and the tail are small and everybody wants them: an
 // engine, bottles, pipes, a scoop, a wing, a cage. No part looks at the others;
@@ -13,11 +14,23 @@ const REACH = {
   petrol: [0.128, 0.132],
   diesel: [0.136, 0.137],
   v8: [0.136, 0.142],
+  v6: [0.111, 0.11],
+  v10: [0.127, 0.128],
+  v12: [0.134, 0.137],
   motors: [0.112, 0.128],
   motor: [0.082, 0.13],
 }
 // The top of an engine, where a blower or a scoop can stand.
-const TOPS = { petrol: 0.084, diesel: 0.111, v8: 0.058, motors: 0.066, motor: 0.128 }
+const TOPS = {
+  petrol: 0.084,
+  diesel: 0.111,
+  v8: 0.058,
+  v6: 0.082,
+  v10: 0.082,
+  v12: 0.082,
+  motors: 0.066,
+  motor: 0.128,
+}
 const SCOOP = 0.126 // how long the scoop is
 
 export function plan(build, p) {
@@ -73,7 +86,9 @@ function places(build, p) {
   const round = Math.min(wheel.r + 0.036, gap / 2 - 0.002)
   // The arches are bolted to the body, so they stay there when long springs lift it.
   const flare = { r: round, y: Math.max(wheel.y + 0.022, p.arch.y + 0.011 - round) }
-  const hump = build.kit >= 3 ? flare.y + 0.0065 + round : 0
+  const belts = build.tire === 'tracks' || !!p.track
+  const shield = belts && build.kit >= 2 ? guardCeiling(p) : 0
+  const hump = shield || (build.kit >= 3 ? flare.y + 0.0065 + round : 0)
   const pod = Math.max(middle + 0.017, hump + 0.05 * p.back)
 
   // ---- beside the engine ----
@@ -153,6 +168,7 @@ function places(build, p) {
     // Pipes of air and batteries leave room for the mast of the pennant at the side.
     pole: aside ? { side: Math.sign(px), x: Math.abs(px), y: py, z: pz } : null,
     flare,
+    shield,
     hump,
     pod,
     // The big turbines take the whole tail.
@@ -166,7 +182,7 @@ function places(build, p) {
     arches: build.kit >= 3,
     skirts: build.kit >= 2,
     cooler: build.engine === 'diesel' && build.stage >= 2,
-    belts: build.tire === 'tracks' || !!p.track,
+    belts,
     canards: wing === 4,
   }
 }

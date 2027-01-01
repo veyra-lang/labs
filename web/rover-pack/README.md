@@ -73,8 +73,10 @@ administrative actions, account keys, packet viewer or wallet controls.
 engines, test surfaces and weather, move a source in 3D, compare A and B,
 and save presets or a four-second stereo recording.
 
-**Daily challenge** on Home and Time attack shows the circuit and the fastest
-verified driver. From 2 January 2027 UTC the full rotation uses your chosen
+**Daily challenge** on Home and Time attack shows the circuit, fastest
+verified driver and time remaining to the next challenge in UTC. A periodic
+round trip aligns the calendar with the game server. It does not change
+simulation ticks. Small layouts keep the countdown on the track picture. From 2 January 2027 UTC the full rotation uses your chosen
 rover, paint and fitted appearance with a common circuit tune. Up to 100
 other live drivers share the road as translucent, non-contact rovers. Use
 **Live drivers** to turn them off. Ghost selection works independently.
@@ -120,16 +122,27 @@ Connection and recovery warnings remain available in Off.
 band follows the field along the circuit, with blue for groups, white for
 nearby places, amber for first and a lime arrow for the player.
 
-**Online → Ranked race** waits for 2–6 humans. Warm up while searching.
-All six slots are visible during search. Accept within 15 seconds.
-The pre-race counter shows ready players out of the human starters.
-Everyone drives a Courier with matching
-performance. Your personal setup stays in the garage. Elo changes only in
-ranked races. **World** shows the leaderboard, your place and nearby drivers.
-Choose a lap under **Records** on a driver's profile to load that circuit
-and chase their verified ghost, when available.
-On older compatible servers, Quick match waits for a human and uses bots
-to fill a grid of six.
+**Online → Ranked matchmaking** finds two to six people for a two or three
+lap race. Drive your own rover. The search respects selected areas, Elo and
+measured latency. See the driver's league and rating, then check surfaces,
+tires and setup before committing. Losing a connection during the race
+reserves the seat until the finish. Leaving early or failing to return
+before the end blocks Ranked entry for three minutes. A technical cancellation
+carries neither an Elo change nor a lockout. **Quick Play** and hosted rooms
+stay open and do not change Elo. Solo Race lives on Home.
+
+**Community Maps** opens a catalogue with New, Top rated and Most played.
+Use Create for a new circuit, or My for drafts and Published. The author
+can describe a circuit in 150 characters. Publishing checks the geometry
+and a bot lap. Editing a copy creates a separate circuit with a fresh table.
+Drive a clean first lap and then pick a faster ghost. Save favourites and
+share a map link. A verified lap enables liking someone else's map.
+Return to the inbox for friend requests and challenges to your times.
+
+**Rankings** shows Elo and driving records separately. The country tables
+count world leads on official and community courses separately. Choose a
+flag or hide it under Profile. A country change applies to future records.
+A time set before the flag feature remains valid and unflagged.
 
 **Rover** on a driver card shows the saved setup, actual part pictures
 and a 3D inspection view. Rotate it by dragging, zoom with pinch or the
@@ -161,13 +174,25 @@ status. The lobby supports room-only messages and 18 racing stickers.
 Choose an avatar in the driver profile from 135 built-in options or use
 a square crop of a personal photo. The level badge sits on the lower edge.
 
-Tap **?** by the balance for the current goal and earnings. A completed
-solo race pays 15–60 credits by place plus one for each gold pickup,
-counted once per lap. A red coin awards 80 XP on first collection. The first
-finish pays an extra 45, enough with the starting balance for a turbine.
-Goals rotate automatically. Each level pays 120 credits. Time attack pays
-for laps and improved medals. Tap a finish payout for the full breakdown.
-Practice, spectating, custom circuits and quitting do not earn credits.
+Tap **?** by the balance for the current goal and the last twelve receipts.
+The result screen counts up earned credits and XP, shows the final totals,
+new unlocks and the XP still needed. Tap the payout for its breakdown.
+Accepting, restarting and replaying never grant another payment. The result
+omits the payout completely when nothing was earned.
+
+A finish pays by reference lap time, mode, difficulty, field and placement.
+Gold pickups are worth one credit each. A red coin grants 80 XP on first
+collection. Elimination in Survival keeps the earned distance and pickups,
+without a placement bonus. A personal improvement on a verified community
+lap can add to that lap's payment. Waiting at the finish adds no earnings.
+Practice, spectating, leaving a race and automated driving award nothing.
+An active visit streak is separate from racing in the daily event. After
+the first visit, another eligible day brings three credits and ten XP.
+Three, seven and thirty days unlock cosmetic options.
+
+See [Telegram](mini/README.md), [desktop builds](../../tools/rover-steam/README.md)
+and [languages](i18n/README.md). A Telegram or Steam identity has one
+platform-specific career. Neither imports a browser garage.
 
 - Choose **One thumb** in **Setup** or **Settings → Controls**. Hold to drive,
   slide sideways to steer, pull down to brake or reverse and push up for turbo.
@@ -190,7 +215,7 @@ Practice, spectating, custom circuits and quitting do not earn credits.
   onto the [screen orientation](https://www.w3.org/TR/screen-orientation/). Only the resulting
   steering command goes through the normal input and replay path.
 - In **Replay**, tap **Photo**, drag to orbit and pinch to zoom. Save photo exports
-  the canvas without the controls. In **My circuits**, use the arrow in the top bar
+  the canvas without the controls. In **Community Maps → Create**, use the arrow in the top bar
   to hide the tool tray and make more room for the map.
 
 **Offline racing** is optional on HTTPS or localhost. Download the copy from Device

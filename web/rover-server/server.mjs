@@ -6,6 +6,7 @@
 // One process: this thread holds the lines, the rooms and the file with the
 // records, other threads drive the races and check records.
 import fs from 'node:fs'
+import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import path from 'node:path'
@@ -13,6 +14,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { RULES } from '../rover-pack/arena.mjs'
 import { asks } from './asks.mjs'
+import { compactor } from './archive.mjs'
+import { steamVerifier, STEAM_ORIGIN } from './steam.mjs'
+import { telegramVerifier } from './telegram.mjs'
+import { localRegion } from './geo/locate.mjs'
+import { connectionCountry } from './countries.mjs'
 import { PRINT } from './game/print.mjs'
 import { hall } from './hall.mjs'
 import { pool } from './pool.mjs'
@@ -34,6 +40,7 @@ export async function serve(options = {}) {
     data: path.join(here, 'data'),
     threads: undefined,
     origins: [], // empty: pages from anywhere
+    country: () => '', // a trusted local resolver may supply a two-letter country
     proxies: 0, // how many proxies of ours stand in front and add X-Forwarded-For
     lines: 4000, // connections in all
     protocol: 2, // 1: only what the server of version 1.0 knew, to try pages against it
@@ -47,12 +54,16 @@ export async function serve(options = {}) {
   const game = world()
   game.most ??= room(game)
   const features = {
+    telegram: !!o.telegram,
+    ...(o.steam ? { steam: true } : {}),
     boards: true,
+    countries: true,
     profiles: true,
     showcase: true,
     roster: true,
     progress: true,
     friends: true,
+    requests: true,
     invites: true,
     turbo: true,
     reactions: true,
@@ -61,17 +72,27 @@ export async function serve(options = {}) {
     transfers: true, // non-contact rovers on the challenge circuit
     winter: game.list.length > 50,
     circuits: !!game.build,
+    community: !!game.build,
     survival: !!game.survival,
     choice: true, // a quick race on the circuit of one's choice
     rooms: true, // private rooms with all settings, and a list of open ones
     ranked: true,
+    rankAccess: true,
     avatars: true,
     garage: true,
     chat: true,
-    matchmaking: true, // wait for another driver, live counts without names or codes
+    matchmaking: true,
+    matchSetup: true, // wait for another driver, live counts without names or codes
     tables: true, // drivers by rating, the record of every circuit, who follows me
   }
-  const questions = asks({ store: records, races, world: game, print: PRINT })
+  const questions = asks({
+    store: records,
+    races,
+    world: game,
+    print: PRINT,
+    telegram: o.telegram,
+    steam: o.steam,
+  })
   questions.log = error => o.log('Question failed: ' + (error?.stack ?? error))
   const lobby = hall({
     races,
@@ -154,7 +175,11 @@ export async function serve(options = {}) {
   http.on('upgrade', (q, socket, head) => {
     socket.on('error', () => {})
     if (q.url.split('?')[0] !== o.path) return deny(socket, 404, 'Not Found')
-    if (o.origins.length && !o.origins.includes(q.headers.origin))
+    if (
+      o.origins.length &&
+      !o.origins.includes(q.headers.origin) &&
+      !(o.steam && q.headers.origin === STEAM_ORIGIN)
+    )
       return deny(socket, 403, 'Forbidden')
     if (lobby.closing || sockets.clients.size >= o.lines)
       return deny(socket, 503, 'Service Unavailable')
@@ -165,9 +190,23 @@ export async function serve(options = {}) {
       counts.set(address, (counts.get(address) ?? 0) + 1)
       socket.setNoDelay(true)
       ws.alive = true
+      // Server clock on both ends of an opaque ping. Browser pong frames
+      // are automatic and no UI-reported latency can lower a strict cap.
+      let stamp,
+        sent = -Infinity,
+        latency = null
+      ws.probe = (force = false) => {
+        if (ws.readyState !== 1 || (!force && clock() - sent < 4000)) return
+        stamp = randomBytes(8)
+        sent = clock()
+        ws.ping(stamp)
+      }
       const line = lobby.connect(
         {
           send: data => ws.readyState === 1 && ws.send(data),
+          get latency() {
+            return latency
+          },
           close: (code, text) => {
             ws.close(code, text)
             setTimeout(() => ws.terminate(), 2000).unref()
@@ -176,13 +215,21 @@ export async function serve(options = {}) {
             return ws.bufferedAmount
           },
         },
-        { address },
+        { address, country: connectionCountry(q, req => o.country(req, address)) },
       )
       ws.on('message', (data, binary) => {
         ws.alive = true
         line.message(binary ? data : data.toString('utf8'))
+        if (!binary && line.line.room?.search && line.line.room.status === 'lobby') ws.probe()
       })
-      ws.on('pong', () => (ws.alive = true))
+      ws.on('pong', data => {
+        ws.alive = true
+        if (!stamp || !stamp.equals(data)) return
+        const measured = Math.max(0, Math.min(2000, clock() - sent))
+        latency = Math.round(latency === null ? measured : 0.65 * latency + 0.35 * measured)
+        stamp = null
+      })
+      ws.probe()
       ws.on('error', () => {})
       ws.on('close', () => {
         const left = (counts.get(address) ?? 1) - 1
@@ -195,10 +242,25 @@ export async function serve(options = {}) {
 
   // The roads for the bots of a room, while nobody races yet.
   const warm = warmer(game, { races: false })
+  const archive = compactor(records.db)
+  const reduce = setInterval(() => {
+    if (lobby.running || lobby.closing || races.waiting) return
+    try {
+      if (!archive.step()) clearInterval(reduce)
+    } catch {
+      clearInterval(reduce)
+      o.log('Background compression paused. Original rows retained.')
+    }
+  }, 280)
   const idle = setInterval(() => lobby.running || warm() || clearInterval(idle), 120)
   const timers = [
     idle,
+    reduce,
     setInterval(sample, 10000),
+    setInterval(() => {
+      questions.trim()
+      records.mini.trim()
+    }, 60000),
     setInterval(() => lobby.step(), 250),
     // Lines whose other end is gone without a word.
     setInterval(() => {
@@ -206,7 +268,7 @@ export async function serve(options = {}) {
         if (!ws.alive) ws.terminate()
         else {
           ws.alive = false
-          ws.ping()
+          ws.probe(true)
         }
       }
     }, 20000),
@@ -258,6 +320,12 @@ async function main() {
     threads: number('ROVER_THREADS', undefined),
     origins: (env.ROVER_ORIGINS ?? '').split(',').filter(Boolean),
     proxies: number('ROVER_PROXIES', 0),
+    country: localRegion(),
+    telegram: telegramVerifier(),
+    steam: steamVerifier({
+      appId: number('ROVER_STEAM_APP_ID', 0),
+      publisherKey: env.ROVER_STEAM_PUBLISHER_KEY,
+    }),
     protocol: number('ROVER_PROTOCOL', 2),
     lines: number('ROVER_LINES', 4000),
     gridLimit: number('ROVER_GRID_LIMIT', 0),

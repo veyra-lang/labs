@@ -12,18 +12,22 @@ import {
   splitsOf,
   worth,
 } from './attack.mjs'
-import { LOANERS, RACES, SKIES, loan, ruleOf, daily, left, today, dayKit } from './calendar.mjs'
+import { LOANERS, RACES, SKIES, loan, ruleOf, daily, today, dayKit } from './calendar.mjs'
+import { dayRemaining } from './day-clock.mjs'
 import { dayLeaders, paintDayRecord, personalRecord } from './day-page.mjs'
 import { dailySession } from './day-session.mjs'
 import { chooser } from './choose.mjs'
+import { archivedMelt, meltChase, oldRoad } from './course/index.mjs'
 import { solo } from './solo.mjs'
 import { avatar } from './avatar.mjs'
+import { chooseCountry, flag } from './country.mjs'
 import { canOpenRecord, driverFrame, refreshDriver } from './driver-view.mjs'
 import { roster, driverRow } from './roster.mjs'
 import { showcase } from './showcase.mjs'
 import { inspectRover } from './profile-view.mjs'
 import { driverPaint } from './profile-look.mjs'
 import { statusLine, raceState } from './match.mjs'
+import { matchControls, liveRange } from './match-controls.mjs'
 import { waiting } from './waiting.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
@@ -31,6 +35,7 @@ import { driverName } from './driver-name.mjs'
 import { moment } from './drama.mjs'
 import { decode, encode, line } from './duel.mjs'
 import { showInvite } from './invite.mjs'
+import { shareSource } from './mini/identity.mjs'
 import { focus } from './focus.mjs'
 import { gates } from './gates.mjs'
 import { esc } from './hud.mjs'
@@ -39,6 +44,8 @@ import { rooms } from './rooms.mjs'
 import { among, standing, standingLine, tables } from './tables.mjs'
 import { clock, timed } from './splits.mjs'
 import { TIRES } from './upgrades.mjs'
+import { actionsOf, changedText } from './friends.mjs'
+import { animateReceipt } from './tally.mjs'
 
 const ITEMS = { cells: true, nuts: true }
 
@@ -67,7 +74,9 @@ export function menus(host, pack) {
   let at = null
   const open = (key, more) => {
     if (at?.key === key) return at
-    const track = host.circuit(more.id)
+    const track = oldRoad({ track: more.id, day: more.day })
+      ? archivedMelt()
+      : host.circuit(more.id)
     at = {
       key,
       day: 0, // the day of a challenge
@@ -116,7 +125,14 @@ export function menus(host, pack) {
     if (c.reference || c.field) return c.reference
     c.lap = pack.author(
       c.day
-        ? { track: c.id, laps: c.laps, loadout: c.loadout ?? undefined, rule: c.rule, sky: c.sky }
+        ? {
+            track: c.id,
+            day: c.day,
+            laps: c.laps,
+            loadout: c.loadout ?? undefined,
+            rule: c.rule,
+            sky: c.sky,
+          }
         : c.id,
     )
     return (c.reference = ms(c.lap.time))
@@ -157,7 +173,8 @@ export function menus(host, pack) {
     if (ghost.id === 'best') {
       if (c.best === undefined) {
         const kept = await host.store(c.day ? 'ghost-daily' : 'ghost-' + c.id)
-        c.best = (c.day ? (kept?.day === c.day ? kept.line : null) : kept) ?? null
+        c.best =
+          (c.day ? (kept?.day === c.day ? kept.line : null) : meltChase(c.track, kept)) ?? null
       }
       return c.best
     }
@@ -171,7 +188,7 @@ export function menus(host, pack) {
     if (!c.lines.has(ghost.ghost)) {
       const got = await net.ask('ghost', null, ghost.ghost)
       if (!got?.path?.length) return null
-      c.lines.set(ghost.ghost, shape(got.path))
+      c.lines.set(ghost.ghost, meltChase(c.track, shape(got.path), got.view?.legacyMelt))
     }
     return c.lines.get(ghost.ghost)
   }
@@ -216,14 +233,23 @@ export function menus(host, pack) {
   })
   pack.plans.daily = () => {
     const c = challenge()
-    return c.field ? raceOf(c) : planOf(c)
+    const plan = c.field ? raceOf(c) : planOf(c)
+    if (c.track.legacyMelt) plan.road = c.track
+    return plan
   }
   // A race of the day has the same bots for everybody: the server drives it again.
   const dress = pack.grid
   pack.grid = (players, track, skill, seed, plan) => {
     if (!plan?.course?.field || !pack.arena?.grid) return dress?.(players, track, skill, seed, plan)
     const own = players[0].loadout
-    const all = pack.arena.grid({ track: track.id, own, skill, seed, count: players.length })
+    const all = pack.arena.grid({
+      track: track.id,
+      day: plan.course.day,
+      own,
+      skill,
+      seed,
+      count: players.length,
+    })
     for (const [k, p] of players.entries()) if (p.bot) p.loadout = all[k]
   }
   /** The game asks for the ghost when the stage stands. */
@@ -510,8 +536,9 @@ export function menus(host, pack) {
   }
 
   // ---- pages ----
-  pack.home = () =>
-    pack.garage?.first
+  pack.home = () => {
+    pack.visits?.local()
+    return pack.garage?.first
       ? welcome()
       : host.garage(
           page.home({
@@ -525,12 +552,14 @@ export function menus(host, pack) {
           }),
           'home',
         )
+  }
   screens.home = pack.home
   /** The challenge of today in a few words. */
   const todayCard = () => {
     const d = daily(dayNow(), list.length)
     return {
       ...d,
+      remaining: dayRemaining(now()),
       name: ruleOf(d.rule).name,
       rover: LOANERS[d.loaner]?.name ?? (pack.kindName(host.profile().kit.kind) || 'Your rover'),
       leader: leaders.get()?.rows?.[0] ?? null,
@@ -553,7 +582,7 @@ export function menus(host, pack) {
         own = profile.laps[id]
       if (!r) continue
       const gap = own && own > r.time + 0.0005 ? '+' + (own - r.time).toFixed(3) : ''
-      el.innerHTML = `${avatar(r)}<b>${esc(r.name)}</b><em>${host.time(r.time)}</em>${gap ? `<small>${gap}</small>` : ''}`
+      el.innerHTML = `${avatar(r)}<b>${flag(r.country)}${esc(r.name)}</b><em>${host.time(r.time)}</em>${gap ? `<small>${gap}</small>` : ''}`
       el.setAttribute(
         'aria-label',
         `Leader ${r.name} ${host.time(r.time)}${gap ? ', you ' + gap : ''}`,
@@ -662,7 +691,8 @@ export function menus(host, pack) {
       }
     })
   }
-  /** Hours and minutes until the next challenge. */
+  // Never count down a stale day under a modal. On return, resolve from the
+  // current timestamp instead of subtracting timer callbacks missed in sleep.
   function tellTime() {
     const featured = $('[data-race-day]')
     if (
@@ -677,12 +707,27 @@ export function menus(host, pack) {
         return screens.circuits(current ? Number(current.split(':')[1]) : undefined)
       }
     }
+    if (!featured && !$('[data-next-day]')) return
     leaders.refresh()
-    const min = Math.ceil(left(now()) / 6e4)
-    const text = [Math.floor(min / 60), min % 60].map(n => String(n).padStart(2, '0')).join(':')
-    for (const node of ui.querySelectorAll('[data-next-day]')) node.textContent = text
+    const text =
+      featured && Number(featured.dataset.raceDay) !== dayNow() ? '00:00:00' : dayRemaining(now())
+    for (const node of ui.querySelectorAll('[data-next-day],[data-day-clock]')) {
+      if (node.textContent !== text) node.textContent = text
+    }
   }
-  setInterval(tellTime, 5000)
+  // One wake-up per visible second on the relevant menus only. Invalidating
+  // a page cancels the previous handle. No timer DOM work on a racing frame.
+  let tickDay
+  function scheduleDay() {
+    clearTimeout(tickDay)
+    if (document.hidden) return
+    const hasClock = ui.querySelector('[data-race-day],[data-next-day]')
+    if (hasClock) tellTime()
+    if (hasClock) tickDay = setTimeout(scheduleDay, Math.max(60, 1008 - (now() % 1000)))
+  }
+  document.addEventListener('visibilitychange', scheduleDay)
+  window.addEventListener('pageshow', scheduleDay)
+  pack.menus.dayScreen = () => queueMicrotask(scheduleDay)
   pack.menus.tell = tellTime
   /** Best laps from before Time attack count from now on. */
   let known = false
@@ -723,6 +768,30 @@ export function menus(host, pack) {
   showcase(host, pack)
   roster(host, pack)
   let personal = null
+  pack.visitChanged = () => {
+    if (host.screen() === 'player' && personal?.root?.isConnected && personal.tab === 'overview')
+      refreshDriver(host, pack, personal)
+  }
+  const updateFlag = async () => {
+    const state = personal
+    const tag = net.me?.tag
+    if (!tag || !state?.self || !state.root?.isConnected || state.tag !== tag) return
+    const wanted = net.me?.country ?? ''
+    if (state.requestedCountry === wanted) return
+    state.requestedCountry = wanted
+    const profile = await net.ask('player', null, tag)
+    if (state.requestedCountry !== wanted) return
+    delete state.requestedCountry
+    if (!profile || state !== personal || profile.tag !== net.me?.tag || !state.root.isConnected)
+      return
+    pack.menus.mine = state.who = profile
+    refreshDriver(host, pack, state)
+  }
+  acts.country = () =>
+    void chooseCountry(host, pack, () => {
+      if (host.screen() === 'tables') void acts['table-refresh']()
+      else void updateFlag()
+    })
   screens.player = () => {
     const tag = net.me?.tag
     const data = pack.menus.mine?.tag === tag ? pack.menus.mine : null
@@ -832,6 +901,7 @@ export function menus(host, pack) {
     [net.link, net.can('choice'), net.first, stale(), pictures(), mine()?.name].join()
   // The circuit that the player chose for races with others, and whether it was the last way in.
   const { seen } = profile
+  matchControls(host, pack)
   function mine() {
     const id = seen.circuit
     const c = Number.isInteger(id) ? choose.about(id) : null
@@ -863,7 +933,7 @@ export function menus(host, pack) {
   ui.addEventListener('change', e => {
     if (e.target.dataset.option === 'share') sharing = e.target.checked
   })
-  pack.lounge = mode => {
+  pack.lounge = (mode, initialCode = '') => {
     choose.close()
     pack.leavePit?.()
     if (mode !== 'refresh') invited = mode === 'code'
@@ -875,7 +945,7 @@ export function menus(host, pack) {
     const code =
       entered?.value ??
       (mode === 'code' && !seeking
-        ? new URLSearchParams(location.search).get('room') || ticketDraft
+        ? initialCode || new URLSearchParams(location.search).get('room') || ticketDraft
         : ticketDraft)
     const scroll = $('.match-hub')?.scrollTop ?? 0
     seeking = null
@@ -894,13 +964,14 @@ export function menus(host, pack) {
         human: net.can('matchmaking'),
         ranked: net.can('ranked'),
         me: net.me,
-        solo: local.home(),
+        filters: net.can('matchSetup') ? pack.searchOptions() : null,
         invite: invited && !!code,
       }),
       'online',
       null,
     )
     if (mode === 'refresh') $('.match-hub').scrollTop = scroll
+    pack.paintRank?.()
     if (code || editing) {
       const ticket = $('#ticket')
       ticket.value = code.toUpperCase()
@@ -971,7 +1042,7 @@ export function menus(host, pack) {
         ? pack.net.host(options)
         : pack.net.join(
             kind === 'queue'
-              ? { kind: 'quick', wish: options.wish, ranked: options.ranked }
+              ? { kind: 'quick', wish: options.wish, ranked: options.ranked, match: options.match }
               : { kind: 'code', code: options.code },
           ))
       if (got && got.ok === false && seeking === me) {
@@ -994,8 +1065,30 @@ export function menus(host, pack) {
   }
   /** The circuit of the player, if the server knows it. */
   const wish = () => (host.profile().track < net.circuits ? host.profile().track : 0)
+  let linkingGarage = false
+  const matchNow = ranked =>
+    named(async () => {
+      if (linkingGarage) return
+      if (ranked && pack.sync?.linked) {
+        linkingGarage = true
+        try {
+          await pack.sync.flush()
+          if (host.screen() !== 'online') return
+        } catch {
+          return host.notice('Couldn’t sync your rover. Check your connection and try again.')
+        } finally {
+          linkingGarage = false
+        }
+      }
+      return seek('queue', {
+        ranked,
+        match: net.can('matchSetup') ? pack.searchOptions() : undefined,
+      })
+    })
+  acts['quick-play'] = () => void matchNow(false)
   acts.find = () => {
-    if (net.can('ranked')) return void named(() => seek('queue', { ranked: true }))
+    if (pack.rankEntry?.()) return
+    if (net.can('ranked')) return void matchNow(true)
     const track = meets() && mine()?.last ? mine().id : undefined
     named(() => seek('queue', { track: wish(), skill: 1, wish: track }))
   }
@@ -1138,7 +1231,29 @@ export function menus(host, pack) {
     choose.close()
     if (room?.circuit) choose.learn(room.circuit)
     if (room && waits.show(room)) return
+    if (room?.match && room.searching && $('.mp-search')?.dataset.room === room.code) {
+      liveRange($('.mp-search'), room, room.queued)
+      return
+    }
     if (host.screen() === 'lobby' && room && patch(room)) return
+    const previousTop = $('.mp-board')?.scrollTop ?? 0
+    const overlay = ui.querySelector('dialog.match-options[open]')
+    const stage = $('.mp-stage')
+    // Confirmations and tire changes arrive while another driver has
+    // their garage open. Keep the dialog and focus alive through them.
+    if (
+      room?.match &&
+      room.confirming &&
+      stage?.dataset.room === room.code &&
+      overlay &&
+      !stage.classList.contains('mp-search')
+    ) {
+      stage.outerHTML = page.lobby(room, { about: choose.about })
+      $('.mp-board').scrollTop = previousTop
+      stand()
+      lobbyKey = keyOf(room)
+      return
+    }
     const held =
       host.screen() === 'lobby' &&
       ui.contains(document.activeElement) &&
@@ -1154,6 +1269,11 @@ export function menus(host, pack) {
       shotOf(list[room?.track] ? room.track : 40),
     )
     lobbyKey = keyOf(room)
+    if (room?.match) {
+      const board = $('.mp-board')
+      if (board) board.scrollTop = previousTop
+      if (room.searching) liveRange($('.mp-search'), room, room.queued)
+    }
     if (held) $(`[data-act="${held}"]:not(:disabled)`)?.focus()
     choose.outline()
     stand()
@@ -1254,9 +1374,17 @@ export function menus(host, pack) {
     }
     if (
       node.isConnected &&
-      ['lobby', 'player', 'tables', 'online', 'circuit', 'circuits', 'award'].includes(
-        host.screen(),
-      )
+      [
+        'lobby',
+        'player',
+        'tables',
+        'online',
+        'circuit',
+        'circuits',
+        'award',
+        'workshop',
+        'built',
+      ].includes(host.screen())
     ) {
       const url = portrait(JSON.parse(node.dataset.look), mine, art, identity)
       if (url) node.innerHTML = `<img alt="" src="${url}">`
@@ -1374,12 +1502,9 @@ export function menus(host, pack) {
     box.querySelector('[data-act=card-close]').focus({ preventScroll: true })
     stand()
     if (!tag) return
-    const [who, crew] = await Promise.all([
-      net.ask('player', null, tag),
-      net.can('friends') ? net.ask('friends', []) : [],
-    ])
+    const who = await net.ask('player', null, tag)
     if (card !== mine || !root.isConnected) return
-    Object.assign(mine, { who, busy: false, following: crew.some(f => f.tag === tag) })
+    Object.assign(mine, { who, busy: false, friend: who?.friend || 'none' })
     refreshDriver(host, pack, mine)
     stand()
   }
@@ -1504,19 +1629,36 @@ export function menus(host, pack) {
     closeCard()
     ghostBox(at)
   }
-  acts.follow = async () => {
+  async function friendship(decline) {
     const state = card
     if (!state?.who || state.sending) return
-    const next = !state.following
+    const action = decline ? 'decline' : (actionsOf[state.friend] || actionsOf.none)[0]
+    if (action === 'remove' && !state.confirmRemove) {
+      state.confirmRemove = true
+      refreshDriver(host, pack, state)
+      setTimeout(() => {
+        if (state === card && state.root.isConnected && state.confirmRemove) {
+          state.confirmRemove = false
+          refreshDriver(host, pack, state)
+        }
+      }, 3500)
+      return
+    }
+    state.confirmRemove = false
     state.sending = true
     refreshDriver(host, pack, state)
-    const got = await net.ask('follow', null, state.who.tag, next)
+    const response = await net.ask('friendship', null, state.who.tag, action)
     if (state !== card || !state.root.isConnected) return
     state.sending = false
-    if (got) state.following = next
-    else host.notice('Could not change follow status. Try again.')
-    refreshDriver(host, pack, state)
+    if (response?.ok) {
+      state.friend = response.relation
+      host.notice(changedText[action])
+      if (action === 'accept') state.who = await net.ask('player', state.who, state.who.tag)
+    } else host.notice('Could not update friends. Try again.')
+    if (state === card && state.root.isConnected) refreshDriver(host, pack, state)
   }
+  acts.friendship = () => void friendship(false)
+  acts['decline-request'] = () => void friendship(true)
   ui.addEventListener('click', e => {
     if (e.target.matches?.('[data-close]')) closeCard()
     else if (e.target.closest?.('[data-rover-cutout]')) acts['inspect-rover']()
@@ -1535,8 +1677,23 @@ export function menus(host, pack) {
   // ---- reactions, results of a room ----
   acts.react = k => void pack.net?.react?.(+k)
   pack.menus.hear = event => {
+    if (event.type === 'social' && card?.who && !card.sending) {
+      const prior = card
+      void net.ask('player', null, prior.who.tag).then(who => {
+        if (!who || card !== prior || prior.sending || !prior.root.isConnected) return
+        Object.assign(prior, { who, friend: who.friend ?? 'none', confirmRemove: false })
+        refreshDriver(host, pack, prior)
+      })
+    }
     if (event?.type === 'me') {
       if (net.me?.tag !== pack.menus.mine?.tag) pack.menus.mine = null
+      if (
+        personal?.root?.isConnected &&
+        personal?.tag &&
+        personal.tag === net.me?.tag &&
+        personal.who?.country !== net.me.country
+      )
+        void updateFlag()
       if (host.screen() === 'player' && personal && !personal.tag && net.me?.tag) {
         personal.tag = net.me.tag
         const b = personal.root.querySelector('.pilot-tag')
@@ -1590,7 +1747,11 @@ export function menus(host, pack) {
         const hub = $('.match-hub')
         if (hub) hub.dataset.hot = String(view.hot)
         const hint = $('[data-act="find"] small')
-        if (hint) hint.textContent = view.hint
+        if (hint && !hint.closest('[data-held]')) hint.textContent = view.hint
+        const quick = $('[data-act="quick-play"] small')
+        if (quick && net.can('matchSetup'))
+          quick.textContent =
+            'Unranked' + (net.activity?.casual ? ' · ' + net.activity.casual + ' waiting' : '')
         if (event.type === 'activity' && event.open !== roomCount) openRooms()
       }
       if (host.screen() !== 'home') return
@@ -1612,6 +1773,7 @@ export function menus(host, pack) {
   }
   addEventListener('resize', () => later(edge))
   pack.result = race => {
+    queueMicrotask(() => animateReceipt(host, race))
     later(edge)
     if (race.net) later(choose.ballot, 0)
     return outcome(race)
@@ -1639,6 +1801,7 @@ export function menus(host, pack) {
               !!race.net &&
               net.can('choice') &&
               !race.plan?.ranked &&
+              !race.plan?.quick &&
               !net.room()?.private &&
               !race.watch,
             next: race.mode === 'bots' && !race.watch ? ahead() : null,
@@ -1692,7 +1855,7 @@ export function menus(host, pack) {
     share: (_, __, race) => void share(race),
   })
   async function share(race) {
-    const url = new URL(location.href)
+    const url = new URL(shareSource(location.href))
     url.search = ''
     url.hash = 'duel=' + race.link
     const text = `${race.track.name}: ${host.time(race.run.finished)}. Beat my lap.`

@@ -150,6 +150,17 @@ try {
   })
   await p.locator('.home-day .record-time').waitFor({ state: 'attached' })
   assert.equal(await p.locator('[data-home-rank]').textContent(), '#40')
+  assert.equal(await p.locator('.home-rank').getAttribute('title'), null)
+  const navStyle = async a => {
+    const e = p.locator('.grid-start [data-act="' + a + '"]')
+    await e.hover()
+    return await e.evaluate(n => [
+      getComputedStyle(n).background,
+      getComputedStyle(n).color,
+      getComputedStyle(n, '::after').content,
+    ])
+  }
+  assert.deepEqual(await navStyle('tables'), await navStyle('settings'))
   assert.match(await p.locator('.home-rank').getAttribute('aria-label'), /your world rank #40/)
   const shots = process.argv.find(s => s.startsWith('--shots='))?.slice(8)
   if (shots) await mkdir(shots, { recursive: true })

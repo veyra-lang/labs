@@ -57,6 +57,7 @@ const PARS = `
 const SNOW_PARS =
   `
   uniform sampler2D snowDepth;
+  uniform bool packedSnow;
   uniform sampler2D snowSheet;
   uniform float snowThaw;
   uniform float snowTown;
@@ -160,7 +161,17 @@ const MAP = `
     beside=field.a;
     thick=snowDeep;
     lean=-snowRise;
-    if(snowDeep>.0015||vLift.x>.0015){
+    if(packedSnow){
+      // The compressed layer changes colour under tires but has no height.
+      // Avoid ray marching or writing a second depth above the road.
+      lean=vec2(0.);
+      if(fine>0.){
+        track=texture2D(prints,at);
+        pressed0=clamp((${LEVEL.toFixed(1)}-track.r*255.)/84.,0.,1.)*fine;
+        thick*=1.-.68*pressed0;
+        track*=fine;
+      }
+    }else if(snowDeep>.0015||vLift.x>.0015){
       vec2 slant=vec2(dot(toEye,acrossRoad),dot(toEye,alongRoad))/max(.13,dot(toEye,up));
       vec2 m=vec2(0.);
       float h=snowDeep;

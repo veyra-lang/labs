@@ -5,12 +5,15 @@ import { signed } from './attack.mjs'
 import { esc } from './hud.mjs'
 import { nth } from './pages.mjs'
 import { driverRow } from './roster.mjs'
+import { changedText } from './friends.mjs'
 import { avatar } from './avatar.mjs'
+import { countryBoard } from './country-board.mjs'
 
 const TABS = [
   ['drivers', 'Ranked'],
   ['circuits', 'Circuits'],
   ['today', 'Daily'],
+  ['countries', 'Countries'],
   ['friends', 'Friends'],
 ]
 const MANY = 20
@@ -294,13 +297,16 @@ export function rankingsView(host, pack, page) {
   }
   function people(got, { me }) {
     const following = sorted(got.friends),
-      fans = got.fans ?? []
+      fans = got.received ?? [],
+      sent = got.sent ?? []
     const tag = me?.tag
     const tile = (p, fan = false) => {
       const at = p.room?.track ?? p.circuit
       const circuit = list[at]?.name ?? 'Custom circuit'
       const status = fan
-        ? 'Added you'
+        ? fan === 'outgoing'
+          ? 'Request sent'
+          : 'Friend request'
         : p.room
           ? 'Open room · ' + circuit
           : !p.online
@@ -309,7 +315,12 @@ export function rankingsView(host, pack, page) {
               ? 'Racing · ' + circuit
               : 'Online'
       const side = fan
-        ? button('friend-back:' + p.tag, 'Add back', 'rk-add')
+        ? fan === 'outgoing'
+          ? button('friend-cancel:' + p.tag, 'Cancel', 'rk-add muted')
+          : '<span class="rk-reply">' +
+            button('friend-back:' + p.tag, 'Accept', 'rk-add') +
+            button('friend-decline:' + p.tag, 'Decline', 'rk-add muted') +
+            '</span>'
         : p.room
           ? button(
               'join-room:' + p.room.code,
@@ -331,15 +342,18 @@ export function rankingsView(host, pack, page) {
         <div class="rk-tag">
           <div>${avatar(me ?? { mine: true })}${line(tag ? '#' + tag : 'Connecting…', 'Your driver tag')}</div>
           ${button('tag-copy', icon('save') + 'Copy', '', tag ? '' : 'disabled')}</div>
-        <label for="friend-tag">Add a driver</label>
+        <label for="friend-tag">Add friend</label>
         <div class="rk-friend-form"><input id="friend-tag" maxlength="6" placeholder="#ABCDE" aria-label="Driver tag" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
         ${button('friend-add', icon('plus') + 'Add', 'rk-add')}</div>
         <p role="status" data-friend-message></p>
+        ${pack.steam ? button('steam-friends', icon('online') + 'Steam Friends' + icon('arrow'), 'steam-entry') : ''}
       </aside>
       <section class="rk-sheet">
-        ${fans.length ? `<h3>Added you<small>${fans.length}</small></h3><ul class="rk-friends">${fans.map(p => tile(p, true)).join('')}</ul>` : ''}
-        <h3>Following<small>${following.filter(p => p.online).length} online · ${following.length} total</small></h3>
-        ${following.length ? `<ul class="rk-friends">${following.map(p => tile(p)).join('')}</ul>` : info('Friends’ public rooms appear here')}
+        ${me?.challenges ? button('challenges', 'Challenges · ' + me.challenges + icon('arrow'), 'rk-add call-button') : ''}
+        ${fans.length ? `<h3>Requests<small>${fans.length}</small></h3><ul class="rk-friends">${fans.map(p => tile(p, true)).join('')}</ul>` : ''}
+        <h3>Friends<small>${following.filter(p => p.online).length} online · ${following.length} total</small></h3>
+        ${following.length ? `<ul class="rk-friends">${following.map(p => tile(p)).join('')}</ul>` : !sent.length && !fans.length ? info('Friends’ public rooms appear here') : ''}
+        ${sent.length ? `<h3>Sent<small>${sent.length}</small></h3><ul class="rk-friends">${sent.map(p => tile(p, 'outgoing')).join('')}</ul>` : ''}
       </section>
     </div></div>`
   }
@@ -352,6 +366,7 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
   const views = rankingsView(host, pack, page)
   const $ = s => ui.querySelector(s)
   let tab = 'drivers'
+  let scope = 'official'
   let region = -1,
     span = 'all',
     near = false,
@@ -364,7 +379,9 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
     linkState = ''
   let preference = 'home'
   const allowed = () =>
-    net.can(tab === 'today' ? 'daily' : tab === 'friends' ? 'friends' : 'tables')
+    tab === 'countries'
+      ? net.can('countries')
+      : net.can(tab === 'today' ? 'daily' : tab === 'friends' ? 'friends' : 'tables')
   const connection = () => net.link + '.' + allowed()
   const frame = () => `<main class="rankings" data-tab="${tab}">
     <header class="rk-header">
@@ -403,12 +420,17 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
       return { ...got, leader: got.rows[0]?.rank === 1 ? got.rows[0] : (first?.rows?.[0] ?? null) }
     }
     if (tab === 'circuits') return net.ask('records', null, { span })
+    if (tab === 'countries') return net.ask('countries', null, { scope })
     if (!net.me) await net.ask('self', null)
-    const [friends, fans] = await Promise.all([net.ask('friends', null), net.ask('fans', [])])
-    return friends && { friends, fans }
+    const [friends, requests] = await Promise.all([
+      net.ask('friends', null),
+      net.can('requests') ? net.ask('requests', null) : null,
+    ])
+    return friends && { friends: friends.filter(p => p.mutual), ...requests }
   }
   function draw() {
     if (tab === 'circuits') return views.records(current, { span, region })
+    if (tab === 'countries') return countryBoard(current, scope, net.me, icon)
     if (tab === 'friends') return views.people(current, { me: net.me })
     return views.board(current, { day, near, ranked: net.can('ranked') })
   }
@@ -449,7 +471,7 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
   }
   const locked = () =>
     adding ||
-    !!$('.card-box') ||
+    !!$('.card-box,dialog[open]') ||
     document.activeElement?.id === 'friend-tag' ||
     !!$('#friend-tag')?.value
   async function fill(silent = false) {
@@ -526,6 +548,12 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
     near = false
     again('table:' + tab)
   }
+  acts['table-maps'] = id => {
+    if (tab !== 'countries' || scope === id) return
+    scope = id === 'community' ? 'community' : 'official'
+    reset()
+    again('table-maps:' + scope)
+  }
   acts['table-span'] = id => {
     span = id === 'week' ? 'week' : 'all'
     again('table-span:' + span)
@@ -563,20 +591,24 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
     const field = $('[data-friend-message]')
     if (field) field.textContent = text
   }
-  async function add(tag) {
+  async function add(tag, action = 'request') {
     if (adding) return
     if (!tag) return note('Enter five letters or numbers.')
     if (tag === net.me?.tag) return note('That’s your own tag.')
-    if (current?.friends?.some(f => f.tag === tag)) return note('Already following this driver.')
+    if (action === 'request') {
+      if (current?.friends?.some(f => f.tag === tag)) return note('Already friends.')
+      if (current?.sent?.some(f => f.tag === tag)) return note('Request already sent.')
+      if (current?.received?.some(f => f.tag === tag)) return note('Accept this request below.')
+    }
     adding = true
-    note('Adding driver…')
-    const got = await net.ask('follow', { ok: false, text: 'No connection.' }, tag, true)
+    note('One moment…')
+    const got = await net.ask('friendship', { ok: false, text: 'No connection.' }, tag, action)
     adding = false
     if (tab !== 'friends' || host.screen() !== 'tables') return
     if (!got.ok) return note(got.text ?? 'Could not add this driver.')
     host.jingle('unlock')
     draft = ''
-    host.notice('Driver added')
+    host.notice(changedText[action])
     void fill()
   }
   const follow = tag => {
@@ -587,7 +619,9 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
     })
   }
   acts['friend-add'] = () => follow(tagOf($('#friend-tag')?.value))
-  acts['friend-back'] = tag => follow(tagOf(tag))
+  acts['friend-back'] = tag => void add(tag, 'accept')
+  acts['friend-decline'] = tag => void add(tag, 'decline')
+  acts['friend-cancel'] = tag => void add(tag, 'cancel')
   ui.addEventListener('input', e => {
     if (e.target.id === 'friend-tag') {
       draft = e.target.value.slice(0, 6)
@@ -610,7 +644,7 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
   })
   setInterval(() => {
     if (host.screen() !== 'tables' || document.hidden || !allowed() || locked()) return
-    if (tab === 'friends') void fill(true)
+    if (tab === 'friends' || tab === 'countries') void fill(true)
     else if (tab === 'today' && day?.day !== today().day) {
       reset()
       void fill()
@@ -631,7 +665,9 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
     },
     heard(event) {
       if (host.screen() !== 'tables') return
+      if (event.type === 'social' && tab === 'friends' && !adding && !locked()) void fill(true)
       if (event.type === 'link' && linkState !== connection()) void fill()
+      if (event.type === 'me' && tab === 'countries' && !locked()) void fill(true)
       if (event.type === 'me' && tab === 'friends' && current && !locked()) render(true)
     },
   }

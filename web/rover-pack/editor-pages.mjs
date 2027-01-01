@@ -6,6 +6,7 @@ import { MEDALS, MEDAL_NAMES, medals } from './attack.mjs'
 import { build } from './course/build.mjs'
 import { medalArt } from './decals.mjs'
 import { esc } from './hud.mjs'
+import { shareSource } from './mini/identity.mjs'
 import { rooms } from './rooms.mjs'
 import { avatar } from './avatar.mjs'
 import { standings } from './editor-results.mjs'
@@ -23,17 +24,13 @@ import {
   roadOf,
 } from './editor-sketch.mjs'
 import { decode } from './editor-link.mjs'
-import { fileIcon, routeFile } from './editor-file.mjs'
+import { routeFile } from './editor-file.mjs'
+import { catalog } from './community/catalog.mjs'
+import { driverTag, invite, mapNumber, MAX_NOTE, noteOf } from './community/meta.mjs'
+import { btn, favoriteButton, glyph } from './community/presentation.mjs'
+import { goals } from './community/goals.mjs'
+import { shareChoices, description } from './community/panels.mjs'
 import * as edit from './editor-edits.mjs'
-
-const SORTS = [
-  ['mine', 'Mine'],
-  ['published', 'Published'],
-  ['new', 'New'],
-  ['driven', 'Popular'],
-  ['rated', 'Top'],
-]
-const PAGE = 12
 
 export function pages(host, pack, { shelf, drives, desk }) {
   const { ui, icon, time } = host
@@ -46,8 +43,6 @@ export function pages(host, pack, { shelf, drives, desk }) {
     `<header class="top">${button(act, icon('back') + label, 'return')}</header>`
   const art = name => `<i class="medal-art">${medalArt(name ?? 'none')}</i>`
   let now = null // the circuit on the page: { record, track, line, bot }
-  let tab = 'mine'
-  let found = null // what the server sent for a tab
   const results = standings(host, pack, net, () => now)
   let worldRequest = 0
 
@@ -63,22 +58,6 @@ export function pages(host, pack, { shelf, drives, desk }) {
     const info = survey(sketch, line, track)
     drawMap(canvas.getContext('2d'), w, h, frame(info, w, h, room), info, { ratio, track })
   }
-  /** The small maps of a list, one per frame. */
-  function thumbs(find) {
-    const node = $('canvas[data-map]:not([data-done])')
-    if (!node) return
-    node.dataset.done = ''
-    const sketch = find(node.dataset.map)
-    if (sketch) {
-      try {
-        picture(node, sketch, roadOf(sketch), [10, 10, 10, 10])
-      } catch {
-        /* The card stays without a map. */
-      }
-    }
-    requestAnimationFrame(() => thumbs(find))
-  }
-
   let observing = null
   function watchSize(canvas, render) {
     observing?.disconnect()
@@ -94,49 +73,26 @@ export function pages(host, pack, { shelf, drives, desk }) {
     })
     observing.observe(canvas)
   }
-  // ---- my circuits ----
-  function home() {
+  const browser = catalog(host, pack, {
+    shelf,
+    net,
+    enter: home,
+    play: (id, challenge) => world(id, { play: true, challenge }),
+  })
+  function home(section) {
     observing?.disconnect()
     pack.pageOf = 'workshop'
     drives.stop()
     now = null
-    const { list } = shelf
-    found = null
     worldRequest++
-    const tabs = `<nav class="shelf-filters" aria-label="My circuits">${SORTS.map(([id, name]) => button('shelf-tab:' + id, name, 'shelf-filter', `aria-pressed="${tab === id}"`)).join('')}</nav>`
-    host.menu(
-      `<main class="screen shelf">${top('home', 'Home')}
-        <h1 class="title">My circuits</h1>${tabs}
-        <div class="scroll shelf-list">${tab === 'mine' ? mine(list) : '<p class="quiet">Loading…</p>'}</div>
-
-      </main>`,
-      'workshop',
-      host.shot(host.profile().track),
-    )
-    if (tab === 'mine') thumbs(key => shelf.find(key)?.sketch)
-    else community()
-  }
-  const card = (act, map, name, line, more = '') =>
-    `<button class="shelf-card" data-act="${act}" ${more}><canvas data-map="${esc(map)}" aria-hidden="true"></canvas><b>${esc(name)}</b><span>${line}</span></button>`
-  function mine(list) {
-    const cards = list.map(r => {
-      const best = shelf.best(r)
-      const by = r.mine
-        ? ''
-        : `<em>${r.sketch.by ? avatar({ name: r.sketch.by }) : ''}${esc(r.sketch.by || 'Unknown')}</em>`
-      const line = best ? time(best) : r.mine ? 'Not finished yet' : 'Not driven yet'
-      return card('built:' + r.key, r.key, r.sketch.name, by + line)
-    })
-    return `<div class="shelf-grid"><button class="shelf-card blank" data-act="build" data-first><i>${pen}</i><b>New circuit</b></button>
-      <button class="shelf-card blank" data-act="shelf-import"><i>${fileIcon}</i><b>Import route</b></button>
-      <button class="shelf-card blank" data-act="shelf-copy"><i>${copyIcon}</i><b>Copy a circuit</b></button>${cards.join('')}</div>`
+    browser.open(section)
   }
   pack.acts['shelf-import'] = () => routeFile(host, { shelf, onOpen: record => desk.open(record) })
 
   /** The circuits of the game, to open as a copy. */
   function originals() {
     host.menu(
-      `<main class="screen shelf">${top('workshop', 'My circuits')}<h1 class="title">Copy a circuit</h1>
+      `<main class="screen shelf">${top('shelf-tab:mine', 'My Maps')}<h1 class="title">Copy a circuit</h1>
         <div class="scroll shelf-list">${host.islands
           .slice(0, 5)
           .map(
@@ -156,60 +112,6 @@ export function pages(host, pack, { shelf, drives, desk }) {
       'workshop',
       host.shot(host.profile().track),
     )
-  }
-  async function community() {
-    const section = tab
-    const published = section === 'published'
-    const node = $('.shelf-list')
-    if (!net.can('circuits') && net.link !== 'off') await linked()
-    if (!node?.isConnected || tab !== section) return
-    const by = published ? net.me?.tag : null
-    const sort = published ? 'new' : section
-    const query = { sort, limit: PAGE, ...(by ? { by } : {}) }
-    // A missing tag must never fall back to listing everybody as "mine".
-    const got =
-      net.can('circuits') && (!published || by)
-        ? await net.ask('circuits', null, { ...query, offset: 0 })
-        : null
-    if (!node.isConnected || tab !== section) return
-    if (!got) {
-      node.innerHTML = `<div class="shelf-empty"><p>Reconnect to see ${published ? 'your published' : 'community'} circuits.</p>${button('shelf-tab:' + section, 'Retry')}</div>`
-      return
-    }
-    const rows = published ? got.rows.filter(r => r.by?.tag === by && r.mine) : got.rows
-    found = { section, query, rows, total: got.total, offset: got.rows.length, plans: new Map() }
-    node.innerHTML = rows.length
-      ? `<div class="shelf-grid">${rowsOf(rows)}</div>${got.total > found.offset ? button('shelf-more', 'More', 'tab') : ''}`
-      : published
-        ? `<div class="shelf-empty"><h2>No published circuits yet</h2><p>Finish your own lap, then choose Share and Publish.</p>${button('shelf-tab:mine', 'My circuits')}</div>`
-        : '<p class="quiet">Nobody has published a circuit yet.</p>'
-    maps()
-  }
-  const drivesOf = n => ((n = Number(n) || 0) === 1 ? '1 drive' : n + ' drives')
-  const rowsOf = rows =>
-    rows
-      .map(r =>
-        card(
-          'world:' + Number(r.id),
-          'w' + Number(r.id),
-          nameOf(r.name),
-          tab === 'published'
-            ? `<em class="my-published">${r.best?.time > 0 ? time(+r.best.time) : 'No time'}</em><small>${drivesOf(r.drives)}</small>`
-            : `<em>${r.by ? avatar(r.by) : ''}${esc(nameOf(r.by?.name, 16))}</em>${r.best?.time > 0 ? time(+r.best.time) : ''}<small>${drivesOf(r.drives)}</small>`,
-        ),
-      )
-      .join('')
-  /** Plans of the circuits on the page, one after the other. */
-  async function maps() {
-    const at = found
-    for (const r of at.rows) {
-      if (at !== found || host.screen() !== 'workshop') return
-      const node = $(`canvas[data-map="w${Number(r.id)}"]:not([data-done])`)
-      if (!node) continue
-      node.dataset.done = ''
-      const one = await fetched(r.id)
-      if (one && node.isConnected) picture(node, one.sketch, one.line, [10, 10, 10, 10])
-    }
   }
   const worlds = new Map()
   /** Right after the page has opened there is no connection yet: give it a few seconds. */
@@ -232,59 +134,74 @@ export function pages(host, pack, { shelf, drives, desk }) {
     }
     return copyOf(track)
   }
-  /** A circuit of the server: its own plan is what one drives, the sketch is for pictures. */
-  async function fetched(id) {
-    const viewer = net.me?.tag
-    if (worlds.has(id) && worlds.get(id).viewer === viewer) return worlds.get(id)
-    // One that was driven here before can be driven without a server too.
+  /** Keep a plan, not a remote driver's private state or stale rankings. */
+  function portable(got) {
+    const { id, plan, name, description, source, by, length, region, theme, author } = got
+    return { id, plan, name, description, source, by, length, region, theme, author }
+  }
+  async function fetched(id, challenge) {
     const kept = await host.store('world-' + id)
-    if (!kept) await linked()
-    const got = (await net.ask('circuit', null, id)) ?? kept
+    if (!kept && !net.can('circuits')) await linked()
+    const remote = net.can('community')
+      ? await net.ask('community', null, { action: 'map', circuit: id, challenge })
+      : net.can('circuits')
+        ? await net.ask('circuit', null, id)
+        : null
+    const got = remote ?? (kept && !net.can('circuits') ? portable(kept) : null)
     if (!got?.plan) return null
     try {
-      // It keeps the number of its plan: weather and turbo cells hang on it, here and there.
-      const track = build(got.plan)
-      const sketch = clean({ ...sketchOf(got.plan, track), name: got.name, by: got.by?.name })
-      const one = { got, track, sketch, line: roadOf(sketch), viewer }
-      if (worlds.size >= 24) worlds.delete(worlds.keys().next().value)
-      worlds.set(id, one)
-      return one
+      let road = worlds.get(id)
+      if (!road) {
+        const track = build(got.plan)
+        const sketch = clean({ ...sketchOf(got.plan, track), name: got.name, by: got.by?.name })
+        road = { track, sketch, line: roadOf(sketch) }
+        if (worlds.size >= 6) worlds.delete(worlds.keys().next().value)
+        worlds.set(id, road)
+      }
+      return { ...road, got }
     } catch {
       return null
     }
   }
 
-  /** Show a circuit of the server, from a list, a short link or the own shelf. */
-  async function world(id) {
+  async function world(id, { play = false, challenge = '', back = false } = {}) {
+    if (!mapNumber(id)) return
     const request = ++worldRequest
     const screen = host.screen()
+    const owner = net.me?.tag
+    const root = $('.cm-browser')
+    root?.setAttribute('aria-busy', 'true')
     const known = shelf.list.find(r => shelf.online(r) === id)
-    const one = await fetched(id)
-    if (request !== worldRequest || host.screen() !== screen) return
+    const one = await fetched(id, challenge)
+    if (request !== worldRequest || host.screen() !== screen || (root && !root.isConnected)) return
+    root?.removeAttribute('aria-busy')
+    if (owner && owner !== net.me?.tag) return
     if (!one && known?.mine) return circuit(known)
-    // Somebody did not want to wait for it.
-    if (['loading', 'race', 'pause'].includes(host.screen())) return
-    if (!one) return host.notice('This circuit cannot be loaded now.')
+    if (!back && ['loading', 'race', 'pause'].includes(host.screen())) return
+    if (!one) return host.notice('This map is unavailable. Check the link or reconnect.')
+    browser.remember()
     const { got, track, sketch } = one
-    circuit(
+    const record =
       known ??
-        shelf.make(sketch, {
-          mine: false,
-          server: id,
-          road: track.id,
-          claimed: got.author || got.best?.time || 0,
-        }),
-      one,
-    )
+      shelf.make(sketch, {
+        mine: false,
+        server: id,
+        road: track.id,
+        claimed: got.author || 0,
+      })
+    if (!record.mine) record.claimed = got.author || 0
+    circuit(record, { ...one, challenge }, play)
   }
 
   // ---- one circuit ----
   /** Show a circuit from the shelf, a link or the server. */
-  function circuit(record, given = null) {
+  function circuit(record, given = null, play = false) {
     observing?.disconnect()
     const ready = given ?? prepare(record.sketch)
     if (!ready) return host.notice('This link is damaged. Ask for a new one.')
     now = { record, ...ready, bot: null, loading: false, publicId: shelf.online(record) }
+    now.choices = goals(now.got, shelf.best(record, now.track.id), now.challenge)
+    if (play) return drive()
     const mine = now
     draw()
     if (!record.mine)
@@ -311,8 +228,8 @@ export function pages(host, pack, { shelf, drives, desk }) {
     const reference = shelf.author(record, track.id)
     const best = shelf.best(record, track.id)
     if (!reference)
-      return record.mine
-        ? '<p class="quiet">Your lap sets the medal times.</p>'
+      return record.mine || record.server
+        ? '<p class="quiet">The creator hasn’t set a lap yet.</p>'
         : '<p class="quiet">…</p>'
     const at = medals(reference)
     return `<ol class="medal-row tall">${[...MEDALS]
@@ -326,6 +243,27 @@ export function pages(host, pack, { shelf, drives, desk }) {
       )}</ol>${best && !record.mine ? `<p class="own-best">Your best <b>${time(best)}</b></p>` : ''}`
   }
   const likes = at => heart + (at.got?.likes ? String(Number(at.got.likes)) : 'Like')
+  const aimTitle = key =>
+    ({
+      none: 'Ghost off',
+      best: 'My best',
+      personal: 'My best',
+      challenge: 'Challenge',
+      next: 'Next',
+      record: 'World',
+    })[key]
+  function targets() {
+    if (!now?.publicId) return ''
+    const { list, pick } = now.choices
+    const caption =
+      pick.id === 'none'
+        ? now.choices.best
+          ? 'No ghost'
+          : 'First lap · No ghost'
+        : pick.label + ' · ' + pick.name + ' · ' + time(pick.time)
+    return `<span class="cm-goal-title">${esc(caption)}</span>
+       ${list.length > 1 ? `<div class="cm-goals">${list.map(row => btn('built-goal:' + row.id, aimTitle(row.id), '', `aria-pressed="${row === pick}" aria-label="${esc(row.label + ' ' + row.name)}"`)).join('')}</div>` : ''}`
+  }
   function draw() {
     const { record, track, line } = now
     const sketch = now.sketch ?? record.sketch
@@ -346,10 +284,18 @@ export function pages(host, pack, { shelf, drives, desk }) {
       (shelf.list.includes(record) && !now.got ? button('built-drop', 'Delete') : '')
     const by = now.got?.by ?? (record.mine ? net.me : null)
     const authorName = by?.name || sketch.by || host.profile().name
+    const owner = driverTag(by?.tag)
+      ? btn(
+          'card:' + by.tag,
+          avatar(by) + '<b>' + esc(authorName) + '</b>',
+          'cm-by',
+          `data-name="${esc(authorName)}"`,
+        )
+      : avatar(by ?? { name: authorName }) + '<b>' + esc(authorName) + '</b>'
     const byline = posted
-      ? `<div class="posted-by">${avatar(by ?? { name: authorName })}<b>${esc(authorName)}</b>
+      ? `<div class="posted-by">${owner}
         ${mine ? '<small>Yours</small>' : ''}
-        ${others ? button('built-like', likes(now), 'like' + (now.got?.liked ? ' on' : ''), 'aria-label="Like circuit"') + button('built-flag', 'Report', 'flag', 'aria-label="Report circuit"') : ''}
+        ${others ? button('built-like', likes(now), 'like' + (now.got?.liked ? ' on' : ''), `aria-label="Like circuit" aria-disabled="${net.can('community') && !now.got?.liked && !now.got?.targets?.me}"`) + button('built-flag', 'Report', 'flag', 'aria-label="Report circuit"') : ''}
         </div>`
       : record.mine
         ? ''
@@ -361,24 +307,38 @@ export function pages(host, pack, { shelf, drives, desk }) {
       </div><div id="built-board" class="scroll" aria-label="Lap times"><p>Loading…</p></div>`
       : ''
     host.menu(
-      `<main class="screen built-page${posted ? ' posted' : ''}">${top('workshop', 'My circuits')}
+      `<main class="screen built-page${posted ? ' posted' : ''}">${top('workshop', 'Maps')}
         <canvas class="built-map" aria-label="Map"></canvas>
+        ${
+          posted
+            ? `<div class="cm-map-tools">${now.got?.description || now.got?.source ? btn('built-about', 'About', 'cm-info-btn') : ''}
+          ${net.can('community') ? favoriteButton(now.publicId, sketch.name, now.got?.saved) : ''}</div>
+          <div class="cm-target">${targets()}</div>`
+            : ''
+        }
         <section class="built-info">
            <div class="built-name">
              ${byline}
              <h1 class="title">${esc(sketch.name)}</h1>
-             <p class="built-facts">${facts.map(esc).join(' · ')}</p>
+             <p class="built-facts">${facts.map(esc).join(' · ')}${now.got?.drives != null ? ' · ' + now.got.drives + (now.got.drives === 1 ? ' finish' : ' finishes') : ''}</p>
            </div>
            ${times}
            <div id="built-ladder" ${posted ? 'hidden' : ''}>${ladder(now)}</div>
         </section>
-        <div class="footer"><div class="footer-group">${left}</div><div class="footer-group">${main('built-drive', 'Drive')}</div></div>
+        <div class="footer"><div class="footer-group">${left}</div><div class="footer-group">${main('built-drive', posted ? 'Play' : 'Drive')}</div></div>
       </main>`,
       'built',
       null,
     )
     const canvas = $('.built-map')
-    const render = () => picture(canvas, sketch, line, posted ? [24, 13, 15, 13] : undefined, track)
+    const render = () =>
+      picture(
+        canvas,
+        sketch,
+        line,
+        posted ? [54, 18, now.choices.list.length > 1 ? 74 : 37, 18] : undefined,
+        track,
+      )
     render()
     if (posted) watchSize(canvas, render)
   }
@@ -387,29 +347,44 @@ export function pages(host, pack, { shelf, drives, desk }) {
     const { record, track, line } = now
     drives.stop()
     const at = now
-    // Keep the plan: next time there may be no server.
-    if (at.got) host.store('world-' + record.server, at.got)
+    if (at.got) host.store('world-' + record.server, portable(at.got))
+    const id = shelf.online(record)
+    const submit = id
+      ? async lap => {
+          const got = await net.ask(
+            'submit',
+            { ok: false, text: 'Will retry when connected.' },
+            { ...lap, track: id },
+          )
+          if (got.ok) {
+            const previous = at.got?.targets?.me?.time
+            const best = previous ? Math.min(previous, lap.time) : lap.time
+            browser.update(id, {
+              time: best,
+              ...(got.rank === 1 ? { best: { time: best } } : {}),
+              ...(got.mapFinish ? { drives: (at.got?.drives ?? 0) + 1 } : {}),
+            })
+          }
+          return got
+        }
+      : null
     drives.go({
       record,
       track,
       from: 0,
       count: 3,
-      enter:
-        shelf.online(record) && net.can('boards')
-          ? lap =>
-              net.ask(
-                'submit',
-                { ok: false, text: 'No connection.' },
-                { ...lap, track: shelf.online(record) },
-              )
-          : null,
-      back: () => circuit(record, { got: at.got, track, line, sketch: at.sketch }),
+      goal: id ? at.choices.pick : null,
+      map: id,
+      best: at.choices.best,
+      enter: submit,
+      back: () =>
+        id ? void world(id, { back: true }) : circuit(record, { track, line, sketch: at.sketch }),
     })
   }
 
   // ---- sharing ----
   const linkOf = record => {
-    const url = new URL(location.href)
+    const url = new URL(shareSource(location.href))
     url.search = ''
     url.hash = 'circuit=' + shelf.codeOf(record, host.profile().name)
     return url.href
@@ -453,24 +428,30 @@ export function pages(host, pack, { shelf, drives, desk }) {
       ? { track: proof.track, line: roadOf(record.sketch) }
       : prepare(record.sketch)
     if (!ready) return
-    if (!shelf.author(record, ready.track.id)) {
-      host.notice('Complete a full lap to share.', 3600)
-      return void drive?.()
-    }
     const from = host.screen() === 'editor' ? 'desk' : 'page'
     sending = { record, ...ready, link: linkOf(record), from }
     const files = !!navigator.canShare
     const world = record.mine && net.can('circuits')
     const there = world && shelf.online(record)
+    if (there) sending.link = invite(location.href, there)
+    const proofAvailable = !!shelf.best(record, ready.track.id)
+    const details =
+      world && !there && net.can('community')
+        ? `<div class="cm-publish">
+       <label>Description <small>Optional · 150 characters</small><textarea id="cm-note" maxlength="${MAX_NOTE}" rows="2" placeholder="What makes this map fun?"></textarea></label>
+       ${record.origin ? '<small>Based on a map by ' + esc(record.origin) + '</small>' : ''}
+       ${proofAvailable ? '<label class="cm-check"><input type="checkbox" id="cm-proof">Include my best lap</label>' : ''}</div>`
+        : ''
     host.menu(
       `<main class="screen share-page">${top('share-back', 'Back')}
         <canvas class="share-map" role="img" aria-label="Picture of the circuit"></canvas>
-        <section class="share-info"><h1 class="title">Share</h1>
-          <p class="share-link" id="share-link">${esc(sending.link)}</p>
-          <div class="share-keys">${main('share-link', files && host.settings().touch ? 'Send' : 'Copy link')}
-          ${button('share-picture', icon('save') + 'Picture')}
-          ${there ? button('share-undo', 'Take it back', 'tab', 'id="publish"') : world ? button('share-publish', icon('online') + 'Publish', 'tab', 'id="publish"') : ''}</div>
-          ${world || there ? `<p class="quiet" id="publish-note">${there ? 'Published' : 'Publish to open a leaderboard'}</p>` : ''}
+        <section class="share-info"><h1 class="title">${world && !there ? 'Publish map' : 'Share'}</h1>${details}
+          <p class="share-link" id="share-link" ${world && !there ? 'hidden' : ''}>${esc(sending.link)}</p>
+          <div class="share-keys cm-share">
+          ${there ? btn('share-undo', 'Unpublish', 'cm-remove', 'id="publish"') : world ? btn('share-publish', icon('online') + 'Publish map', '', 'id="publish" data-first') : ''}
+          ${btn('share-link', files && host.settings().touch ? 'Send link' : 'Copy link')}
+          ${btn('share-picture', 'Save poster')}</div>
+          ${world || there ? `<p class="quiet" id="publish-note">${there ? 'Published' : net.can('community') ? 'A test rover checks the route. Publishing creates a fixed copy.' : 'Complete a lap to publish.'}</p>` : ''}
         </section></main>`,
       'share',
       null,
@@ -487,7 +468,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
   const send = () => give(sending.record, sending.track, sending.link, sending.poster)
   /** Hand a link to the system, or put it on the clipboard. */
   async function give(record, track, link, picture = null) {
-    const text = `${record.sketch.name}: ${time(shelf.author(record, track.id))}. Beat my time.`
+    const text = record.sketch.name + ' · Rover Rally'
     try {
       if (navigator.share && host.settings().touch) {
         const all = { title: 'Rover Rally', text, url: link }
@@ -503,6 +484,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
       if (error?.name === 'AbortError') return
       // Without the clipboard the link stands there to be marked by hand.
       if (!$('#share-link')) return host.notice(link, 9000)
+      $('#share-link').hidden = false
       const range = document.createRange()
       range.selectNodeContents($('#share-link'))
       getSelection().removeAllRanges()
@@ -524,60 +506,72 @@ export function pages(host, pack, { shelf, drives, desk }) {
       const note = $('#publish-note')
       if (note) note.textContent = text
     }
-    const run = record.run?.track === track.id ? record.run : await host.store('run-c' + track.id)
-    if (!run?.inputs) return say('Drive one more lap from the start line first.')
+    if (!node || node.disabled) return
     node.disabled = true
-    say('Sending…')
+    const description = noteOf($('#cm-note')?.value)
+    if ([...description].length > MAX_NOTE) {
+      node.disabled = false
+      return say('Use 150 characters or fewer.')
+    }
+    const include = $('#cm-proof')?.checked ?? !net.can('community')
+    const run = include
+      ? record.run?.track === track.id
+        ? record.run
+        : await host.store('run-c' + track.id)
+      : null
+    if (include && !run?.inputs) {
+      node.disabled = false
+      return say('Drive one more lap to include your time.')
+    }
+    say('Test rover on track…')
     const plan = { ...track.plan, name: record.sketch.name, code: shelf.codeOf(record) }
     const got = await net.ask(
       'publish',
-      { ok: false, text: 'No answer. Try again later.' },
-      { plan, run },
+      { ok: false, text: 'No answer. Check My Maps before trying again.' },
+      { plan, run, description, source: record.source },
     )
     if (node.isConnected) node.disabled = false
     if (got.ok) {
       shelf.published(record, Number(got.id))
+      browser.reset()
+      if (!node.isConnected) return
+      sending.link = invite(location.href, got.id)
+      $('#share-link').textContent = sending.link
+      $('#share-link').hidden = false
+      $('.cm-publish')?.remove()
+      $('.share-info .title').textContent = 'Map published'
+      node.insertAdjacentHTML('beforebegin', btn('world:' + got.id, 'View map'))
       node.dataset.act = 'share-undo'
-      node.textContent = 'Take it back'
-      say('Published')
+      node.textContent = 'Unpublish'
+      say(run ? 'Author lap verified' : 'Ready for the first record')
     } else say(got.problems?.[0]?.text ?? got.text ?? 'It did not work.')
   }
 
   // ---- commands ----
   let doomed = null
   Object.assign(pack.acts, {
-    // From the menu an empty shelf opens the editor. The arrow of a page leads to the list.
     workshop: () => void (host.screen() === 'home' ? pack.open('workshop') : home()),
-    build: () => void pack.editor.open(null),
+    build: () => {
+      browser.remember()
+      pack.editor.open(null)
+    },
     built: key => {
       const record = shelf.find(key)
-      if (record?.server && !record.mine) return void world(record.server)
-      if (record) circuit(record)
+      if (record && shelf.online(record)) return void world(record.server)
+      if (record) {
+        browser.remember()
+        circuit(record)
+      }
     },
-    world: id => void world(Number(id)),
-    'shelf-tab': name => {
-      tab = name
-      home()
+    world: id => void world(mapNumber(id)),
+    'built-goal': id => {
+      const goal = now?.choices.list.find(g => g.id === id)
+      if (!goal) return
+      now.choices.pick = goal
+      $('.cm-target').innerHTML = targets()
+      $('.cm-target [aria-pressed=true]')?.focus({ preventScroll: true })
     },
-    'shelf-more': async () => {
-      const at = found
-      if (!at || at.waiting) return
-      at.waiting = true
-      const got = await net.ask('circuits', null, { ...at.query, offset: at.offset })
-      at.waiting = false
-      if (at !== found || !$('.shelf-grid')) return
-      if (!got) return host.notice('Check the connection and try again.')
-      at.offset += got.rows.length
-      const rows = got.rows.filter(
-        r =>
-          !at.rows.some(a => a.id === r.id) &&
-          (!at.query.by || (r.mine && r.by?.tag === at.query.by)),
-      )
-      at.rows.push(...rows)
-      $('.shelf-grid').insertAdjacentHTML('beforeend', rowsOf(rows))
-      if (!got.rows.length || at.offset >= got.total) $('[data-act="shelf-more"]')?.remove()
-      maps()
-    },
+    'built-about': () => now?.got && description(host, now.got, world),
     'shelf-copy': () => originals(),
     'shelf-take': id => {
       try {
@@ -593,23 +587,24 @@ export function pages(host, pack, { shelf, drives, desk }) {
       if (record.mine && !now.got) return void desk.open(record)
       const sketch = now.sketch ?? record.sketch
       const name = nameOf(nameOf(sketch.name, 22) + ' 2')
-      desk.open(shelf.make({ ...sketch, name, by: '' }))
+      const origin = nameOf(now.got?.by?.name || sketch.by, 16)
+      desk.open(shelf.make({ ...sketch, name, by: '' }, { source: now.publicId || 0, origin }))
+      if (origin) host.notice('Copy of ' + sketch.name + ' · by ' + origin)
     },
     'built-share': () => {
       if (!now.got || !now.record.server) return share(now.record, { drive })
-      // The server has it: a short link is enough.
-      const url = new URL(location.href)
-      url.search = ''
-      url.hash = 'world=' + now.record.server
-      give(now.record, now.track, url.href)
+      shareChoices(host, now.got, net.me?.tag)
     },
     'built-like': async () => {
       const at = now
       if (!at?.got || at.got.mine || at.record.mine || at.got.by?.tag === net.me?.tag) return
+      if (net.can('community') && !at.got.liked && !at.got.targets?.me)
+        return host.notice('Finish a verified lap to like this map.')
       const on = !at.got.liked
       const got = await net.ask('like', { ok: false, text: 'No connection.' }, at.record.server, on)
       if (!got.ok) return host.notice(got.text ?? 'It did not work.')
       Object.assign(at.got, { liked: on, likes: got.likes })
+      browser.update(at.record.server, { liked: on, likes: got.likes })
       const node = $('[data-act="built-like"]')
       if (now !== at || !node) return
       node.innerHTML = likes(at)
@@ -652,12 +647,20 @@ export function pages(host, pack, { shelf, drives, desk }) {
       const got = await net.ask('unpublish', null, record.server)
       if (!got?.ok) return host.notice('No connection.')
       worlds.delete(record.server)
+      browser.reset()
       shelf.published(record, 0)
       share(record)
     },
     'share-back': () => (sending.from === 'desk' ? desk.open(sending.record) : back()),
-    'share-built': (_, __, race) => {
-      const { record } = race.plan.ride
+    'share-built': async (_, __, race) => {
+      const { record, map } = race.plan.ride
+      if (map) {
+        const card = await net.ask('community', null, { action: 'map', circuit: map })
+        if (host.race() !== race) return
+        if (card) shareChoices(host, card, net.me?.tag)
+        else host.notice('Connect to share this map.')
+        return
+      }
       host.leaveRace()
       share(record, { drive: null })
     },
@@ -666,5 +669,3 @@ export function pages(host, pack, { shelf, drives, desk }) {
 }
 const heart =
   '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0112 7a4.500 4.500 0 019 1.500c0 3.500-2 6.500-9 11.500z"/></svg>'
-const copyIcon =
-  '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M9 9h11v11H9zM15 9V4H4v11h5"/></svg>'

@@ -7,6 +7,7 @@ import { VERSION } from './version.mjs'
 import { money } from './decals.mjs'
 import { balance } from './wallet.mjs'
 import { tilt } from './tilt.mjs'
+import { translated } from './i18n/runtime.mjs'
 
 const arrow =
   '<svg aria-hidden="true" viewBox="0 0 32 32"><path d="M22 4 9 16l13 12" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg>'
@@ -98,6 +99,7 @@ function connect(bank, pad, options, feedback, coast = false) {
   gas.innerHTML = '<i></i><b>Gas</b>'
   brake.innerHTML = '<i></i><b>Brake</b>'
   const caption = gas.lastChild
+  let message
   function show() {
     const s = pad.state
     if (options.stick) return stick.show(s)
@@ -109,7 +111,10 @@ function connect(bank, pad, options, feedback, coast = false) {
     brake.classList.toggle('pressed', s.brake)
     turbo?.classList.toggle('pressed', s.turbo)
     const word = options.latch ? (s.locked ? 'Gas on' : 'Tap gas') : 'Gas'
-    if (caption.textContent !== word) caption.textContent = word
+    if (message !== word) {
+      message = word
+      caption.textContent = translated(word)
+    }
     if (options.latch) gas.setAttribute('aria-pressed', String(s.locked))
     else gas.removeAttribute('aria-pressed')
   }
@@ -528,6 +533,8 @@ export function touch(host, pack) {
     skip.dataset.act = 'skip'
     skip.innerHTML = 'Skip ' + host.icon('arrow')
     root.append(skip)
+    pack.language?.scan(bank)
+    pack.language?.scan(skip)
     const number = root.querySelector('#count')
     number.insertAdjacentHTML(
       'beforeend',

@@ -93,7 +93,9 @@ test('one save is a strict allowlist of Rover Rally records, no other game or de
   assert.equal(good.entries.length, 3)
   const base = JSON.parse(good.entries[0][1])
   const driver = revive(new Map(good.entries).get(BOOK))
-  for (const field of ['jobs', 'modules', 'victories'])
+  // Saves from before the distance alternative start it at zero, preserving podiums.
+  assert.deepEqual(driver.jobs, { ...snap().saves[BOOK].jobs, distance: 0 })
+  for (const field of ['modules', 'victories'])
     assert.deepEqual(driver[field], snap().saves[BOOK][field])
   assert.deepEqual(
     [base.name, base.credits, base.settings.touch, base.settings.quality],

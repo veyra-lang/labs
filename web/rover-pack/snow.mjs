@@ -152,15 +152,19 @@ export const SNOW_COMMON = COMMON
 export const RAISE = {
   pars: `
 uniform sampler2D snowDepth;
+uniform bool packedSnow;
 uniform float snowFresh;
 uniform float snowLength;
 varying vec3 vLift; // metres of snow here, two numbers to write the depth
 `,
   body: `
-  vec4 snowHere=textureLod(snowDepth,vec2(uv.x*${(1 / (2 * HALF)).toFixed(6)}+.5,uv.y/snowLength),0.);
-  vLift=vec3(snowHere.r*${DEEP.toFixed(3)}+snowFresh*step(.99,snowHere.a),projectionMatrix[2][2],projectionMatrix[3][2]);
-  transformed.y+=vLift.x;
-  vSite.y+=vLift.x;`,
+  if(packedSnow) vLift=vec3(0.);
+  else {
+    vec4 snowHere=textureLod(snowDepth,vec2(uv.x*${(1 / (2 * HALF)).toFixed(6)}+.5,uv.y/snowLength),0.);
+    vLift=vec3(snowHere.r*${DEEP.toFixed(3)}+snowFresh*step(.99,snowHere.a),projectionMatrix[2][2],projectionMatrix[3][2]);
+    transformed.y+=vLift.x;
+    vSite.y+=vLift.x;
+  }`,
 }
 
 const soft = (a, b, v) => {

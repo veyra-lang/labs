@@ -690,6 +690,11 @@ export function nearMap(
     half,
     dirty,
     show,
+    source(next) {
+      log = next
+      filled = false
+      filledAt = cursor = sweep = 0
+    },
     get start() {
       return start
     },
@@ -797,5 +802,18 @@ export function farMap(log, { cols = 192, density = 7, half = 4.45, bands } = {}
     now = tick
     for (const end = log.upTo(tick); cursor < end; cursor++) stroke(cursor)
   }
-  return { data, cols, rows, cs, cd, half, dirty, show }
+  return {
+    data,
+    cols,
+    rows,
+    cs,
+    cd,
+    half,
+    dirty,
+    show,
+    source(next) {
+      log = next
+      now = Infinity // use the normal rewind path to clear the old texture
+    },
+  }
 }

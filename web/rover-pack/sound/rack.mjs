@@ -2,6 +2,7 @@
 // each rover near the ear a slot, sends the numbers of all slots in one message
 // per frame, and takes the slot back when the rover is far away.
 import { spec } from './engines.mjs'
+import { recordings } from './recordings.mjs'
 import { aim } from './crank.mjs'
 import { AT } from './layout.mjs'
 import { releasePath } from '../version.mjs'
@@ -20,6 +21,17 @@ export function rack({ full = () => FULL } = {}) {
   let sent = 0
 
   const post = message => node?.port.postMessage(message)
+  let primed
+  function soundOf(build, allowed) {
+    if (!allowed || !build?.engine || build.engine === 'electric') return null
+    if (primed !== node) {
+      const current = (primed = node)
+      void recordings().then(pcm => {
+        if (pcm && node === current) post({ pcm })
+      })
+    }
+    return build.engine
+  }
 
   /** Loads the program once per audio context. Until then rovers keep their old motor. */
   async function wake(next) {
@@ -55,7 +67,7 @@ export function rack({ full = () => FULL } = {}) {
   }
 
   /** Play a build into a node. Returns the slot, or -1 when there is no place. */
-  function take(owner, build, to, crank, where, garage = false) {
+  function take(owner, build, to, crank, where, garage = false, start = null) {
     if (!node) return -1
     let v = garage ? GARAGE : -1
     if (!garage) {
@@ -76,6 +88,8 @@ export function rack({ full = () => FULL } = {}) {
       voice: v,
       build: spec(build, AT, context.sampleRate),
       aim: aims.slice(v * AT.AIM, (v + 1) * AT.AIM),
+      exhaust: soundOf(build, where.focus || (garage && !owner?.kick)),
+      ...(start ? { curve: start.curve, hz: start.hz } : {}),
     })
     return v
   }
@@ -113,7 +127,7 @@ export function rack({ full = () => FULL } = {}) {
     close() {
       post({ close: true })
       node?.disconnect()
-      node = context = null
+      node = context = primed = null
       slots.fill(null)
     },
     // A new engine, without recreating the audio graph. Useful while
@@ -125,6 +139,7 @@ export function rack({ full = () => FULL } = {}) {
       aim(aims, v, AT, crank, where)
       post({
         voice: v,
+        exhaust: soundOf(build, true),
         build: spec(build, AT, context.sampleRate),
         aim: aims.slice(v * AT.AIM, (v + 1) * AT.AIM),
       })

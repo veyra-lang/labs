@@ -17,6 +17,9 @@ export const GAINS = {
     petrol: 2612,
     diesel: 1588,
     v8: 2767,
+    v6: 2084,
+    v10: 2388,
+    v12: 2615,
   },
   // each step against the step before, on a rover of that level
   steps: {
@@ -33,6 +36,9 @@ export const GAINS = {
     petrol: [325, 349, 408],
     diesel: [310, 341, 359],
     v8: [427, 422, 420],
+    v6: [320, 353, 362],
+    v10: [451, 403, 457],
+    v12: [357, 358, 457],
   },
   // the simulation against the sums of figures.mjs: a factor, seconds, seconds
   feel: {

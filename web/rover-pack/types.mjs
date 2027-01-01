@@ -3,7 +3,7 @@
 import * as kinds from './kinds.mjs'
 import { models } from './kinds/models.mjs'
 import { LIGHT } from './tail.mjs'
-import { at as along, pieces } from './kinds/belt.mjs'
+import { beltInstances, rollingBelt } from './kinds/rolling-belt.mjs'
 import { addKind } from './paint/shell.mjs'
 
 export * from './kinds.mjs'
@@ -119,104 +119,45 @@ export function types(host, pack) {
     view.gear = 0.105 / r
     return view
   }
-  const between = (a, b) => ({
-    travel: 0,
-    load: 0,
-    contactY: (a.contactY + b.contactY) / 2,
-    grade: (a.grade + b.grade) / 2,
-    bank: (a.bank + b.bank) / 2,
-  })
-  /** The belts of the game want three pairs. */
-  const six = car => {
-    const w = car.wheels
-    if (w?.length !== 4) return car
-    const view = Object.create(car)
-    view.wheels = [w[0], w[1], between(w[0], w[2]), between(w[1], w[3]), w[2], w[3]]
-    return view
-  }
-
-  // The belts of the game run around the wheels of its own rover: stretch them.
+  // The original factory still supplies the pad and roller meshes. Only
+  // their existing instance matrices move. In particular the far model
+  // needs neither another pass nor a second set of matrices for weather.
+  let goosePitch = 0
   function belts(root, detail, material, usual) {
     const { kind } = root.userData
     if (root.userData.belts || !kind) return null
-    if (MOUNTS[kind].track) return (root.userData.track ??= tracks(root, kind, detail, material))
+    const track = MOUNTS[kind].track
+    if (track) {
+      if (root.userData.track) return root.userData.track
+      const count = 52
+      const pitch = (goosePitch ||= rollingBelt().fit(MOUNTS[kind], null, 0).length / count)
+      const pads = l => make.link(detail, pitch, l?.build?.tire)
+      const mesh = new T.Instanced(pads(root.userData.loadout), material, 2 * count)
+      root.userData.pads = loadout => {
+        mesh.geometry.dispose()
+        mesh.geometry = pads(loadout)
+      }
+      mesh.name = 'Packed rubber of two tracks'
+      mesh.castShadow = mesh.receiveShadow = true
+      root.add(mesh)
+      return (root.userData.track = beltInstances({
+        root,
+        belt: mesh,
+        links: count,
+        pitch,
+        matrix: new T.Matrix(),
+      }))
+    }
     const group = new T.Group()
     group.name = 'Independent linked tracks of a kind'
     group.userData.belts = true
-    const size = [1, 1, 1]
-    let fits = null
-    // They run around whatever wheels the rover has at the moment.
-    function stretch() {
-      const m = root.userData.mounts
-      if (fits === m) return
-      fits = m
-      const { wheel, axles } = m
-      size[0] = wheel.x / 0.235
-      size[1] = wheel.r / 0.103
-      size[2] = (axles.at(-1) + wheel.r) / (0.286 + 0.103)
-      group.scale.set(...size)
-    }
-    stretch()
     root.add(group)
-    const made = usual(group, detail, material)
-    // Mud and snow look here for the links of the belts, in the frame of the rover.
-    const array = new Float32Array(made.belt.instanceMatrix.array.length)
-    return {
-      links: made.links,
-      belt: { instanceMatrix: { array } },
-      update(car) {
-        stretch()
-        made.update(six(car))
-        const from = made.belt.instanceMatrix.array
-        for (let i = 0; i < array.length; i++) array[i] = from[i] * (size[i % 4] ?? 1)
-      },
-    }
+    const { belt, links } = usual(group, detail, material)
+    const pitch = (4 * 0.286 + 2 * Math.PI * 0.097) / links
+    const rollers = group.getObjectByName('Return rollers')
+    return beltInstances({ root, belt, links, pitch, rollers, matrix: new T.Matrix() })
   }
 
-  const LINKS = 52
-  /** The belts of a kind that always runs on them. */
-  function tracks(root, kind, detail, material) {
-    const { track, axles } = MOUNTS[kind]
-    const line = pieces(track)
-    const pitch = line.at(-1).end / LINKS
-    const pads = l => make.link(detail, pitch, l?.build?.tire)
-    const mesh = new T.Instanced(pads(root.userData.loadout), material, 2 * LINKS)
-    // Other tires from the shop are other pads on this belt.
-    root.userData.pads = loadout => {
-      mesh.geometry.dispose()
-      mesh.geometry = pads(loadout)
-    }
-    mesh.name = 'Packed rubber of two tracks'
-    mesh.castShadow = mesh.receiveShadow = true
-    root.add(mesh)
-    const last = axles.length - 1
-    const at = new T.Matrix()
-    const [x, y, z] = [new T.V3(1, 0, 0), new T.V3(), new T.V3()]
-    return {
-      links: LINKS,
-      belt: mesh,
-      update(car) {
-        const { wheel } = root.userData.mounts
-        const wide = wheel.w / MOUNTS[kind].wheel.w
-        for (const side of [0, 1]) {
-          const w = axle => car.wheels?.[side + 2 * axle]
-          const up = axle => (w(axle)?.travel ?? 0) + (w(axle)?.rest ?? 0)
-          const [front, back] = [up(0), up(last)]
-          const go = ((((w(1)?.spin ?? 0) * wheel.r) / pitch) % 1) + 1
-          for (let i = 0; i < LINKS; i++) {
-            const [pz, py, nz, ny] = along(line, ((i + go) % LINKS) * pitch)
-            const share = (pz - axles[0]) / (axles[last] - axles[0])
-            y.set(0, ny, nz)
-            z.set(0, -nz, ny)
-            at.makeBasis(x.set(wide, 0, 0), y, z)
-            at.setPosition((side ? 1 : -1) * wheel.x, py + front + (back - front) * share, pz)
-            mesh.setMatrixAt(side * LINKS + i, at)
-          }
-        }
-        mesh.instanceMatrix.needsUpdate = true
-      },
-    }
-  }
   const belted = pack.belted ?? (loadout => loadout.tires === 3)
   pack.belted = loadout => !!MOUNTS[kindOf(loadout)].track || belted(loadout)
 

@@ -25,4 +25,16 @@ export function maxLaps(id) {
   if (!length) return 9
   return Math.min(length < 250 ? 4 : 3, Math.floor(RACE_METRES / length))
 }
-export const rankedLaps = id => (maxLaps(id) <= 2 ? 1 : 2)
+// Zero excludes only the live ranked pool. Keep short laps competitive
+// without forcing endurance routes into a one-lap sprint.
+export function rankedLaps(id) {
+  if (
+    !Number.isInteger(id) ||
+    id < 0 ||
+    id >= COURSE_COUNT ||
+    maxLaps(id) < 2 ||
+    distanceOf(id) > 575
+  )
+    return 0
+  return [0, 1, 10, 20, 30, 40, 41, 55].includes(id) ? 3 : 2
+}

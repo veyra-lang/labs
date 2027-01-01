@@ -200,6 +200,8 @@ export function workshop(host, pack) {
     open(page, view, portrait) {
       win.clearTimeout(warm)
       screen = page
+      pack.sound?.display?.page(page)
+      pack.menus?.dayScreen?.()
       owns = view !== undefined || page === 'paint'
       tall = portrait
       pack.pit?.room?.(page, owns)

@@ -4,6 +4,7 @@ import { caller, esc, tank, writer } from './hud.mjs'
 import { MEDALS, MEDAL_NAMES, medals, side, signed, watch } from './attack.mjs'
 import { medalArt } from './decals.mjs'
 import { avatar } from './avatar.mjs'
+import { translated } from './i18n/runtime.mjs'
 
 const SHOW = 1.6 // seconds that a split time stays on the screen
 
@@ -43,6 +44,7 @@ export function clock(host, race, pack) {
   <div class="call" hidden></div>
   <div class="flash"></div>`
   root.append(wrap)
+  pack.language?.scan(wrap)
   const turbo = race.plan.turbo ? tank(host, race, root, wrap) : null
   // Marks of the split times on the small map.
   const map = root.querySelector('.chase-map .course')
@@ -98,7 +100,9 @@ export function clock(host, race, pack) {
       // The best medal that this lap can still reach.
       if (lap && car.lap !== round) {
         round = car.lap
-        lap.textContent = `Lap ${Math.max(1, Math.min(race.laps, round + 1))} / ${race.laps}`
+        lap.textContent = translated(
+          `Lap ${Math.max(1, Math.min(race.laps, round + 1))} / ${race.laps}`,
+        )
       }
       let k = 0
       while (k < 4 && now > limits[k]) k++
@@ -107,8 +111,8 @@ export function clock(host, race, pack) {
         aim = k
         target.art.innerHTML = medalArt(best)
         next.classList.toggle('lost', best === 'none')
-        text(target.time, best === 'none' ? 'No medal' : time(at[best]))
-        next.setAttribute('aria-label', MEDAL_NAMES[best] ?? 'No medal')
+        text(target.time, best === 'none' ? translated('No medal') : time(at[best]))
+        next.setAttribute('aria-label', translated(MEDAL_NAMES[best] ?? 'No medal'))
       }
       const help = now > 2 && !car.finished && (car.tipped || car.stuck > 1.6)
       if (stuck.hidden === help) stuck.hidden = !help

@@ -44,6 +44,7 @@
   clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
 }
 .home-day > img {
+  grid-column: 1;
   grid-row: 1/3;
   align-self: stretch;
   height: 0;
@@ -194,18 +195,6 @@
 }
 
 /* Keep the position in the icon line, including the short landscape menu. */
-.grid-start .home-rank {
-  color: #ffdb7b;
-  isolation: isolate;
-}
-.grid-start .home-rank::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 5% 6%;
-  background: linear-gradient(0deg, #e8aa2e24, transparent);
-  transform: skew(-10deg);
-}
 .grid-start .home-cup {
   height: 1.35em;
   align-items: center;
@@ -229,13 +218,73 @@
 .grid-start .home-cup b[data-size='large'] {
   font-size: 0.84em;
 }
-.grid-start .home-rank:is(:hover, :focus-visible, :active),
 .grid-start .home-rank:is(:hover, :focus-visible, :active) .home-cup {
   color: var(--acid);
 }
-.grid-start .home-rank:is(:hover, :focus-visible, :active)::after {
-  background: #161a13;
-}
 .grid-start .home-rank:is(:hover, :focus-visible, :active) b:not(:empty) {
   background: var(--acid);
+}
+
+/* Reserve the middle rail for the countdown when there is room. On
+   phones the same timer uses the photo, not the driver's name column. */
+.home-day {
+  container: daily-card / inline-size;
+}
+.home-day > b {
+  grid-area: 1/2;
+}
+.home-day > strong {
+  grid-area: 2/2;
+  white-space: nowrap;
+}
+#ui .home-day > .home-until {
+  display: grid;
+  grid-area: 1/1/3/2;
+  justify-self: stretch;
+  align-self: end;
+  padding: 1.2em 0 0.24em;
+  color: var(--paper);
+  background: linear-gradient(transparent, #070b10ef 63%);
+  text-align: center;
+  font:
+    800 clamp(11px, 3.15cqi, 17px)/1.16 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px #080a0d;
+  overflow: visible;
+  max-width: none;
+  direction: ltr;
+}
+.home-until small {
+  display: none;
+}
+.home-until time {
+  white-space: nowrap;
+  letter-spacing: 0.005em;
+  unicode-bidi: isolate;
+}
+@container daily-card (min-width: 520px) {
+  #ui .home-day > .home-until {
+    grid-area: 1/2/3/3;
+    justify-self: end;
+    align-self: center;
+    border-inline-start: 1px solid #e2ecff33;
+    padding: 0 0 0 0.8em;
+    background: transparent;
+    text-align: left;
+    gap: 0.08em;
+    font-size: clamp(15px, 2.7cqi, 25px);
+  }
+  .home-until small {
+    display: block;
+    color: #c4ced6;
+    font-size: 0.75em;
+    font-weight: 650;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  #ui .home-day > b,
+  #ui .home-day > strong {
+    max-width: calc(100% - 15cqi);
+  }
 }

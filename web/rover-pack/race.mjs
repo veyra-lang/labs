@@ -4,6 +4,7 @@
 // each tick and writes one input of the simulation: how long a boost still
 // lasts. Everything it remembers sits in one Float32Array that travels with
 // the race snapshot, so a replay from any point repeats the race exactly.
+import { gold } from './gold.mjs'
 import { gate } from './jet.mjs'
 import { tach } from './upgrades.mjs'
 import { underfoot } from './forecast.mjs'
@@ -18,7 +19,7 @@ export const TURBO = {
   drift: 0.34, // per second of a real slide
   air: 0.6, // per second with six wheels off the ground
   pass: 0.12, // for each rover overtaken
-  cell: 0.135, // for all coins of a row together
+  cell: 0.135, // base charge per pickup, or per full row on old circuits
   perfect: 0.04, // on top of that for a row without a gap
   nut: 0.15, // for a big coin
   launch: 0.3, // for throttle on the green light
@@ -33,8 +34,8 @@ export const TURBO = {
 
 // Coins lie in rows, and three big ones per circuit where it takes courage. In the data
 // a coin is a 'cell' and a big one is a 'nut': the names are older. Every rover has coins
-// of its own: what one takes is still there for the others, and lies there again for
-// itself once it is BACK metres away.
+// of its own. Current gold is spent until the next completed lap. Red
+// collectibles and archived charge still use the original distance gate.
 const BACK = 32
 // How near a rover must pass: metres to the side. Coins are pulled in.
 const REACH = { cell: 0.95, nut: 0.5 }
@@ -74,7 +75,13 @@ export function dice(seed) {
 }
 
 /** Rows of coins and three big coins per circuit: see course/goods.mjs for the items. */
-export function layout(track, { cells = true, nuts = true } = {}) {
+export function layout(track, { cells = true, nuts = true, legacy = false } = {}) {
+  const items = placed(track, cells, nuts)
+  return !cells || legacy || track.legacyMelt ? items : gold(track, items)
+}
+
+// Keep the original placements and random stream for archived verified runs.
+function placed(track, cells, nuts) {
   // A circuit may say itself where they stand.
   if (track.goods) return track.goods.filter(i => (i.kind === 'nut' ? nuts : cells))
   const items = []
@@ -276,6 +283,13 @@ export function tuned(race, track, options = {}) {
       }
       if (far > ALONG || Math.abs(d - item.d) > REACH[item.kind]) continue
       if (item.up > 0.3 && Math.abs(body.y[i] - level[k]) > HIGH) continue
+      // Sparse gold is a once-per-lap pickup, including its turbo charge.
+      // A reversal or network rewind must not mint an invisible second row.
+      if (
+        item.charge &&
+        (claimed[slot] & bit || lap < state[lastLap + i] || body.progress[i] < lap * total)
+      )
+        continue
       collected[slot] |= bit
       if (active) active.push(k)
       if (item.kind === 'nut') {
@@ -284,7 +298,10 @@ export function tuned(race, track, options = {}) {
         if (i === me) say('nut', { index: item.index })
         continue
       }
-      give(i, TURBO.cell / item.size)
+      // One compact pickup is worth about one old row of charge. Keep the
+      // tank, turbine and module limits in give(), and the original maths
+      // for an archived record or an explicitly supplied legacy row.
+      give(i, item.charge ? TURBO.cell * item.charge : TURBO.cell / item.size)
       if (!(claimed[slot] & bit) && lap >= state[lastLap + i]) {
         claimed[slot] |= bit
         state[totals + i]++
@@ -297,7 +314,7 @@ export function tuned(race, track, options = {}) {
       state[had] |= 1 << item.step
       if (state[had] !== (1 << item.size) - 1) continue
       state[had] = 0
-      give(i, TURBO.perfect)
+      give(i, item.charge ? TURBO.perfect * item.charge * item.size : TURBO.perfect)
       if (i === me) say('perfect', { size: item.size })
     }
   }
@@ -307,6 +324,10 @@ export function tuned(race, track, options = {}) {
 
   // Draft only along the same stretch of road. Eight metres covers the
   // longest slipstream and leaves room for the inside of a bend.
+  const legacyPlaces = !!options.legacyPlaces || !!track.legacyMelt
+  // A one-time adjustment when the set of racers changes. Stores a
+  // prefix count by previous place, never one pairwise graph per tick.
+  const departed = new Uint16Array(n + 1)
   const sectors = Math.max(3, Math.floor(total / 8))
   const front = large ? new Int16Array(sectors) : null
   const link = large ? new Int16Array(n) : null
@@ -318,6 +339,7 @@ export function tuned(race, track, options = {}) {
       let j = large ? front[(c + sectors) % sectors] : 0
       for (; j >= 0 && j < n; j = large ? link[j] : j + 1) {
         if (j === i || body.speed[j] < 3) continue
+        if (!large && !legacyPlaces && (body.finished[j] || body.out?.[j])) continue
         const dx = body.x[j] - body.x[i]
         const dz = body.z[j] - body.z[i]
         const ahead = dx * fx + dz * fz
@@ -329,6 +351,26 @@ export function tuned(race, track, options = {}) {
     }
   }
   function charge(tick) {
+    let changed = false,
+      arrivals = 0
+    if (!legacyPlaces && n > 1) {
+      // Finishers move to the head of the standings, retirees to the
+      // back. Neither transition represents a pass between active rovers.
+      for (let j = 0; j < n; j++) {
+        if (!body.finished[j] && !body.out?.[j]) continue
+        const index = field(j, 2)
+        const prev = state[index]
+        if (!prev) continue
+        if (!changed) {
+          departed.fill(0)
+          changed = true
+        }
+        departed[prev]++
+        if (body.finished[j]) arrivals++
+        state[index] = 0
+      }
+      if (changed) for (let i = 1; i <= n; i++) departed[i] += departed[i - 1]
+    }
     if (large && turbo) {
       front.fill(-1)
       for (let i = 0; i < n; i++) {
@@ -341,19 +383,22 @@ export function tuned(race, track, options = {}) {
     for (let i = 0; i < n; i++) {
       if (body.finished[i] || body.out?.[i]) continue
       const speed = body.speed[i]
-      const grip = sim.touching(i)
-      if (turbo) {
+      // A rover without a turbine cannot receive charge. It still
+      // participates in drafting by others and collects normal pickups.
+      if (turbo && engine[i].on) {
+        const grip = sim.touching(i)
         const { trickle } = engine[i]
         if (trickle && !state[field(i, 1)]) give(i, trickle * Math.min(1.5, speed / 8) * DT)
         if (!grip && speed > 2.5) give(i, TURBO.air * DT)
-        if (slides(i)) give(i, TURBO.drift * DT)
+        if (speed > 3.4 && sim.sliding(i) && grip > 2) give(i, TURBO.drift * DT)
         if (speed >= 4) draft(i)
       }
       const place = body.place[i]
       const before = state[field(i, 2)]
-      if (place !== before) {
-        if (place < before && tick > HZ * 2) give(i, TURBO.pass)
-        if (i === me && tick > HZ * 1.5) say(place < before ? 'pass' : 'passed', { place })
+      if (place !== before || changed) {
+        const delta = before ? before - place + (changed ? arrivals - departed[before - 1] : 0) : 0
+        if (delta > 0 && tick > HZ * 2) give(i, TURBO.pass)
+        if (delta && i === me && tick > HZ * 1.5) say(delta > 0 ? 'pass' : 'passed', { place })
         state[field(i, 2)] = place
       }
       pickup(i, tick)
@@ -516,7 +561,16 @@ export function tuned(race, track, options = {}) {
     /** Put turbo into a tank: test drives, tutorials, benches. */
     fill: give,
     /** Is thing k still there for the player? */
-    ready: k => !((collected[bank(me) + k] | claimed[bank(me) + k]) & (1 << (me & 31))),
+    ready(k) {
+      const i = bank(me) + k
+      if ((collected[i] | claimed[i]) & (1 << (me & 31))) return false
+      const item = items[k]
+      // On a long starting grid (or after reversing over the line), the
+      // previous lap's tail is physically close but hasn't earned a pickup.
+      if (!item?.charge) return true
+      const progress = body.progress[me] - state[lastLap + me] * total
+      return progress >= 0 || item.s - progress < total / 2
+    },
     creditsOf: i => state[totals + i],
     /** Each word holds 32 drivers. Index a driver directly with taken(k, i). */
     takers: (k, word = 0) => collected[word * items.length + k],

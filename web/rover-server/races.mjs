@@ -17,6 +17,7 @@ import {
   checkOf,
   frame1,
   history1,
+  pack,
   putSpan,
   reader,
   snapshot1,
@@ -26,7 +27,10 @@ import {
   writer,
 } from '../rover-pack/wire.mjs'
 
-export const QUIET = 1500 // ms without a word before a bot drives
+export const QUIET = 1500 // ms before a silent driver is held or a bot takes over
+// Full brake gives zero forward drive. A little gas keeps the automatic
+// reverse gear disengaged after stopping (see sim/drive.vey).
+export const PARK = pack({ throttle: 0.06, brake: 1 })
 // A release can be behind a turn in the same stalled queue. Keep those ticks
 // open until takeover, within the two seconds the page can predict (play.mjs).
 // Inputs that do arrive are still shared immediately, even with one slow seat.
@@ -39,8 +43,9 @@ const HOME_LAST = 300 * HZ // the same for a race that puts one out on every lap
 const SLICE = 8 // ms of such reckoning in one call: other races wait for it
 
 /** When a race is over and who came where. Shared by both ways. */
-function judge(sim, humans, names, helped, late = () => false) {
+function judge(sim, humans, names, helped, late = () => false, crossed = null) {
   let end = 0
+  const announced = crossed ? new Uint8Array(names.length) : null
   return {
     /** Call after every tick. True when the race is over. */
     step() {
@@ -57,6 +62,10 @@ function judge(sim, humans, names, helped, late = () => false) {
         for (const i of humans) {
           const at = cars[i].finished
           if (at > 0) {
+            if (crossed && !announced[i]) {
+              announced[i] = 1
+              crossed(i, at)
+            }
             done++
             first = Math.min(first, at)
           }
@@ -204,7 +213,17 @@ export function frames({ sim, seats, round, send }) {
 }
 
 /** Protocol 2. `rate` is how often a packet goes out, in ms. */
-export function streams({ sim, seats, round, send, rate = 33, wait = WAIT, laps = 1 }) {
+export function streams({
+  sim,
+  seats,
+  round,
+  send,
+  rate = 33,
+  wait = WAIT,
+  laps = 1,
+  ranked = false,
+  crossed = null,
+}) {
   const tracker = followRoom(sim, seats, laps)
   const n = seats.length
   const humans = seats.flatMap((s, i) => (s.bot ? [] : [i]))
@@ -233,6 +252,7 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT, laps 
     seats.map(s => s.name),
     i => !seats[i].bot && lines[i].helped,
     i => !!home?.late.has(i),
+    crossed,
   )
   let home = null
   let start = Infinity
@@ -386,15 +406,16 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT, laps 
       for (const i of humans) {
         const s = lines[i]
         const silent = now - s.seen > QUIET
-        if (silent && s.line.last !== BOT) {
-          s.line.set(s.line.end, BOT)
-          if (!sim.cars[i].finished) s.helped = true
+        const fallback = ranked ? PARK : BOT
+        if (silent && s.line.last !== fallback) {
+          s.line.set(s.line.end, fallback)
+          if (!ranked && !sim.cars[i].finished) s.helped = true
         }
         const end = silent ? at : at - wait
         if (s.line.end < end) {
           // A trickle of old packets can keep a seat alive beyond the deadline.
           // Let go of the controls instead of committing an unconfirmed turn.
-          if (s.line.last !== BOT) s.line.set(s.line.end, REST)
+          if (s.line.last !== fallback) s.line.set(s.line.end, REST)
           s.line.end = end
         }
       }

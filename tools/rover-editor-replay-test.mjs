@@ -290,11 +290,12 @@ try {
   console.log('Find only my own publications, then open a new, editable copy')
   await hit('workshop')
   await wait('workshop')
+  await hit('shelf-tab:mine')
   await hit('shelf-tab:published')
   await p.locator('[data-act=shelf-more]').waitFor()
   await hit('shelf-more')
   await p.waitForFunction(
-    () => document.querySelectorAll('.shelf-card[data-act^="world:"]').length === 13,
+    () => document.querySelectorAll('.cm-main[data-act^="world:"]').length === 13,
   )
   assert.equal(await p.locator('[data-act="world:' + otherId + '"]').count(), 0)
   for (const [w, h] of points.slice(0, 3)) {

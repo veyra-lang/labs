@@ -143,15 +143,43 @@ export function prints(T, stage, log, full = false, snow = false) {
     value: new T.V4(1 / near.cs, 1 / (near.half * 2), 0, near.cd),
   }
   let clock = -1
+  let replayLog = null,
+    active = book
+  const chosen = [null]
+  function read(log) {
+    active = log
+    near.source(log)
+    far.source(log)
+  }
 
   return {
-    log: book,
+    get log() {
+      return active
+    },
     near,
     far,
     sent: 0,
     /** Before a frame: show the tracks up to a tick around the rover at s. */
-    update(cars, me, tick) {
-      if (own) {
+    update(cars, me, tick, review) {
+      // Live solo owns a precise tick-indexed book. A public pose-only
+      // playback has no such book, and a distant camera on a 201-car field
+      // may leave the recorded neighbourhood. Never erase live strokes.
+      const independent = review && (own || (cars.length > 31 && me !== 0))
+      if (independent) {
+        const from = review.samples
+        replayLog ??= treadLog(track, { limit: 72000 })
+        if (active !== replayLog || from || replayLog.count > 70000) {
+          replayLog.snowfall = active.snowfall
+          replayLog.clear()
+          read(replayLog)
+          if (from) for (const row of from) replayLog.sample(row.cars, Math.floor(row.at))
+        }
+        chosen[0] = cars[me]
+        replayLog.sample(chosen, Math.floor(tick))
+      } else if (active !== book) {
+        read(book)
+      }
+      if (own && !independent) {
         // Online the clock may step back a little. The log only grows.
         clock = Math.max(clock + 1, Math.round(tick))
         own.sample(cars, clock)

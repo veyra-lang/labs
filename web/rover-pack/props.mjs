@@ -465,7 +465,7 @@ export function autoProps(track) {
     if (f.type !== 'tunnel' && f.type !== 'cut') keep(f.s, (f.length ?? 4) / 2 + 1.2)
   for (const p of own(track)) keep(p.s, 1.6)
   // Shopping stands at the edge as well. Leave it alone.
-  const goods = layout(track, { cells: true, nuts: true })
+  const goods = layout(track, { cells: true, nuts: true, legacy: true })
   const free = (s, d, r) =>
     busy.every(b => apart(s, b.s, length) > b.r + r) &&
     goods.every(g => apart(s, g.s, length) > 0.9 + r || Math.abs(g.d - d) > 0.75) &&

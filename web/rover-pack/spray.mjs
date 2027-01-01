@@ -261,6 +261,8 @@ export function spray(
 
   let next = 0
   let fresh = 0
+  let full = false
+  let replaying = false
   let seed = 17032
   const close = nearest(6, 26)
   let debt = new Float32Array(6 * WHEELS * 4)
@@ -372,7 +374,8 @@ export function spray(
 
   function send() {
     if (!fresh) return
-    const count = Math.min(size, fresh)
+    const count = full ? size : Math.min(size, fresh)
+    full = false
     const from = (next - count + size) % size
     for (const p of parts) {
       if (p.updateRanges.length > 6) p.clearUpdateRanges()
@@ -398,9 +401,10 @@ export function spray(
     under.fill(0)
     next = fresh = 0
     seed = 17032
+    full = true
   }
 
-  return {
+  const api = {
     mesh,
     reset,
     /** The gas of a shot, from a point along a direction. */
@@ -421,10 +425,42 @@ export function spray(
     set visible(v) {
       mesh.visible = v
     },
+    // Render a bounded contact window on a cut. One GPU upload includes
+    // newly emitted pieces and clears all particles from the previous shot.
+    // Replays follow simulation seconds, independent of video FPS and rate.
+    review({ samples, cars, focus, step, at }) {
+      replaying = true
+      try {
+        if (samples) {
+          reset()
+          now.value = 0
+          for (let i = 0; i < samples.length; i++) {
+            const point = samples[i]
+            if (i) advance(point.cars, 0, (point.at - samples[i - 1].at) / 120)
+          }
+          // Contact pressure belongs to the newly selected wheel, not the
+          // rover that happened to occupy index zero while seeding.
+          if (focus && focus * WHEELS < air.length) {
+            for (const [buffer, stride] of [
+              [debt, 4],
+              [air, 1],
+              [under, 1],
+            ]) {
+              buffer.copyWithin(focus * WHEELS * stride, 0, WHEELS * stride)
+              buffer.fill(0, 0, WHEELS * stride)
+            }
+          }
+        }
+        if (at > 0) advance(cars, focus, step)
+        send()
+      } finally {
+        replaying = false
+      }
+    },
     update(cars, me, dt) {
       if (dt <= 0) return
       if (dt > 0.2) reset()
-      dt = Math.min(0.06, dt)
+      dt = Math.min(replaying ? 0.18 : 0.06, dt)
       now.value += dt
       const eye = camera.position
       const slots = cars.length > 6 ? close(cars, me, eye, seconds?.()) : null
@@ -440,7 +476,8 @@ export function spray(
         const car = cars[i]
         const away = Math.hypot(car.x - eye.x, car.z - eye.z)
         if (away > 26) continue
-        const weight = share * (i === me ? 1 : 0.8) * clamp(5 / Math.max(1, away))
+        const weight =
+          share * (i === me ? (replaying ? 1.35 : 1) : 0.8) * clamp(5 / Math.max(1, away))
         const speed = Math.hypot(car.vx || 0, car.vz || 0) || Math.abs(car.speed)
         const skew =
           speed > 0.3 && car.vx !== undefined
@@ -477,7 +514,9 @@ export function spray(
             d,
             wheel.mud || 0,
             wheel.snow || 0,
-            rubber,
+            // Gentle scrubbing by a travelling tyre does not make a
+            // smoke plume. Hard drifts still burn rubber on a dry road.
+            replaying && d.slide < 1.8 ? 0 : rubber,
             depth,
             snow,
             torn,
@@ -503,7 +542,7 @@ export function spray(
             piece(car, wheel, w, d, LUMP, 0)
         }
       }
-      send()
+      if (!replaying) send()
     },
     dispose() {
       mesh.removeFromParent()
@@ -512,4 +551,8 @@ export function spray(
       mesh.dispose()
     },
   }
+  // Keep the original contact emitter. The live pass can be wrapped by
+  // weather; history already sampled the weather at each earlier tick.
+  const advance = api.update
+  return api
 }

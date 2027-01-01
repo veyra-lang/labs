@@ -38,7 +38,21 @@ test('lines with a price by hand come last and leave the other prices alone', ()
       l.steps.map(s => s.price),
       l.steps.map(s => s.cost),
     )
-    assert.ok(l.steps[0].price > 60 && l.steps.every((s, k, a) => !k || s.price > a[k - 1].price))
+    // Keep all four first steps affordable from the new driver's 60 coins.
+    const expected = [
+      [35, 55, 90, 140],
+      [45, 75, 120, 185],
+      [40, 70, 110, 170],
+      [45, 80, 130, 200],
+    ]
+    assert.deepEqual(
+      l.steps.map(s => s.price),
+      expected[NEW.indexOf(l.id)],
+    )
+    assert.ok(
+      l.steps[0].price <= 60 &&
+        l.steps.every((s, k, a) => s.price > 0 && (!k || s.price > a[k - 1].price)),
+    )
   }
 })
 

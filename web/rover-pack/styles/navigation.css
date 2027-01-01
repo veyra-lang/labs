@@ -33,3 +33,21 @@
     display: flex;
   }
 }
+
+html.pointing:not(.pad) #ui button:focus-visible {
+  outline: none;
+}
+html.pointing:not(.pad) #ui .race-open:focus-visible {
+  box-shadow: none;
+}
+#ui .race-open:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+html:not(.pointing) #ui .race-open:focus-visible,
+html.pad #ui .race-open:focus {
+  color: var(--acid);
+  background: linear-gradient(90deg, #ecff001f, transparent);
+  box-shadow: inset 3px 0 0 var(--acid);
+  padding-left: 0.36em;
+}

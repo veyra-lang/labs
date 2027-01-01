@@ -1,5 +1,6 @@
 // Make your own sticker: brush, shapes, words, pictures with cut-out, white edge.
 import { stillWebp } from './art.mjs'
+import { shareSource } from '../mini/identity.mjs'
 import { SHAPES, clearLike, copyOf, edged, pixels, shapePath, sheetOf, trimmed } from './cut.mjs'
 
 const SIZE = 512
@@ -18,7 +19,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const hex = c => /^#[0-9a-f]{6}$/i.test(c)
 
 /** The sticker in a link: '#sticker=…', or null when it is too large. */
-export function stickerLink(canvas, where = location.origin + location.pathname) {
+export function stickerLink(canvas, where = shareSource(location.origin + location.pathname)) {
   for (const side of [320, 256, 200, 160, 128, 96]) {
     const k = Math.min(1, side / Math.max(canvas.width, canvas.height))
     const c = sheetOf(

@@ -88,7 +88,7 @@ test('the lake is ice with planks beside it, the town is stone, the rest is snow
   assert.ok(town.filter(x => x === STONE).length > 40)
 })
 
-test('coins lie in rows of six to eight on the road, and three big ones apart from them', () => {
+test('short gold rows share the same safe positions as historical rows and the three big coins', () => {
   for (const road of [track, ...[0, 7, 13, 28, 41, 45].map(id => circuit(id))]) {
     const items = layout(road)
     assert.deepEqual(items, layout(road))
@@ -103,9 +103,20 @@ test('coins lie in rows of six to eight on the road, and three big ones apart fr
       [0, 1, 2],
     )
     const rows = Map.groupBy(coins, i => i.row)
-    assert.ok(rows.size >= 3 && rows.size >= road.length / 38 - 2, road.name)
+    const old = layout(road, { legacy: true })
+    assert.deepEqual(
+      big,
+      old.filter(i => i.kind === 'nut'),
+    )
+    const dense = Map.groupBy(
+      old.filter(i => i.kind === 'cell'),
+      i => i.row,
+    )
+    assert.ok(dense.size >= 3 && dense.size >= road.length / 38 - 2, road.name)
+    for (const row of dense.values()) assert.ok(row.length >= 6 && row.length <= 8, road.name)
+    assert.ok(rows.size >= 1 && rows.size < dense.size, road.name)
     for (const row of rows.values()) {
-      assert.ok(row.length >= 6 && row.length <= 8, road.name)
+      assert.ok(row.length >= 2 && row.length <= 4, road.name)
       assert.deepEqual(
         row.map(i => i.step),
         row.map((_, k) => k),

@@ -15,6 +15,7 @@ import { audience, spatial } from './sound/spatial.mjs'
 import { soundMap, laboratory, roomState } from './sound/locations.mjs'
 import { roomReturn } from './sound/return.mjs'
 import { preview } from './sound/preview.mjs'
+import { displayEngine } from './sound/ignition.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 
@@ -338,15 +339,29 @@ export function sound(host, pack) {
     )
   }
 
+  const display = displayEngine(
+    host,
+    pack,
+    rack,
+    () => desk,
+    build => book.tones[engineOf(build).id],
+    () => {
+      trial?.cut()
+      trial = null
+      level()
+      desk?.room.update(garage, true)
+    },
+  )
   pack.sound = Object.assign(
     context => {
       master(context)
       level()
-      rack.wake(context)
+      void rack.wake(context).then(() => display.wake(context))
       effects?.(context)
     },
     {
       master,
+      display,
       game,
       /** For a hard hit: room(0.7, 0.15) lets it through the roar. */
       room: (left, seconds) => room(0, left, seconds),
@@ -384,6 +399,7 @@ export function sound(host, pack) {
       /** The rev counter of a rover in the race. */
       tach: i => riderOf(i).crank.at,
       preview(build, how) {
+        display.stop()
         trial?.cut()
         level()
         desk?.room.update(garage, !host.settings().muted)
@@ -398,6 +414,7 @@ export function sound(host, pack) {
   if (pack.acts && host.ui) soundLab(host, pack, book)
   const beginOf = pack.begin
   pack.begin = race => {
+    display.stop()
     trial?.stop()
     heard.reset()
     pedal = 0

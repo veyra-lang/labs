@@ -1,3 +1,4 @@
+import { engineLabel } from './engine-label.mjs'
 import { engineOf } from './sound/engines.mjs'
 import { listen } from './sound/bench.mjs'
 import {
@@ -29,6 +30,9 @@ const options = (list, chosen) =>
     .join('')
 const sceneNames = Object.fromEntries(Object.entries(SCENES).map(([k, v]) => [k, v[0]]))
 const slots = ['A', 'B']
+const engineChoices = Object.fromEntries(
+  ['electric', 'petrol', 'diesel', 'v6', 'v8', 'v10', 'v12'].map(key => [key, ENGINES[key]]),
+)
 const choose = (name, text, items) =>
   `<label class="sl-select"><span>${text}</span><select data-param="${name}">${options(items)}</select></label>`
 const choices = (p, key, list) =>
@@ -52,10 +56,17 @@ function controls(p, tab) {
     petrol: 'Inline four',
     diesel: 'Inline six',
     v8: 'Cross-plane V8',
+    v6: p.stage >= 2 ? 'Twin turbo V6' : 'Compact V6',
+    v10: '72° V10',
+    v12: '60° V12',
   }[p.engine]
   if (tab === 'engine')
-    return `${choices(p, 'engine', ENGINES)}
-    <div class="sl-two">${choose('stage', 'Stage', ['Stock', 'Stage 1', 'Stage 2', 'Stage 3'])}${choose('turbine', 'Turbine', ['Off', 'Mk 1', 'Mk 2', 'Mk 3', 'Mk 4', 'Mk 5'])}</div>
+    return `${choices(p, 'engine', engineChoices)}
+    <div class="sl-two sl-tune">${choose(
+      'stage',
+      'Engine tune',
+      [0, 1, 2, 3].map(stage => engineLabel(ENGINES[p.engine], stage)),
+    )}${choose('turbine', 'Turbine', ['Off', 'Mk 1', 'Mk 2', 'Mk 3', 'Mk 4', 'Mk 5'])}</div>
     ${slide('throttle', 'Throttle')}${slide('speed', 'Speed')}${slide('hurt', 'Damage')}
     <div class="sl-hits">
       <button data-hit="lift">Lift off</button>
@@ -97,10 +108,12 @@ const frame = `<header class="sl-head"><h1 id="sl-name">${wave}Sound lab</h1>
           <div class="sl-metrics"><strong data-show="rpm">0</strong> RPM <i data-show="gear">N</i><small data-show="speed">0 km/h</small></div>
           <canvas tabindex="0" role="img" aria-label="Sound wave and source position. Arrow keys move the rover around you."></canvas>
           <div class="sl-readout"><span data-show="level">Silent</span><span data-show="pitch">1.000×</span></div>
+          <div class="sl-undo" hidden><span role="status"></span><button type="button" data-cmd="undo">Undo</button></div>
         </section>
         <div class="sl-transport">
-          <button data-cmd="listen" aria-pressed="false">▶ Play</button>
+          <button data-cmd="listen" aria-describedby="sl-volume-note" aria-pressed="false">▶ Play</button>
           <select aria-label="Movement" data-param="motion">${options(MOTIONS)}</select>
+          <small id="sl-volume-note">Preview has its own volume, even on mute.</small>
         </div>
         <div class="sl-current"><b data-show="engine"></b><span data-show="road"></span></div>
       </div>
@@ -255,7 +268,43 @@ export function soundLab(host, pack, book) {
       messages.hidden = false
       hide = setTimeout(() => (messages.hidden = true), ms)
     }
+    const undoNotice = find('.sl-undo')
+    let undo = null,
+      undoTimeout
+    function forget() {
+      clearTimeout(undoTimeout)
+      if (document.activeElement === key('undo') && undo)
+        key(undo.cmd).focus({ preventScroll: true })
+      undoNotice.hidden = true
+      undo = null
+    }
+    function replace(slot, value, cmd, text) {
+      forget()
+      const before = book.slots[slot]
+      book.slots[slot] = value
+      undo = { slot, cmd, before, written: JSON.stringify(value), until: performance.now() + 5000 }
+      undoNotice.querySelector('span').textContent = text
+      undoNotice.hidden = false
+      undoTimeout = setTimeout(forget, 5000)
+      save()
+    }
+    function restoreSlot() {
+      if (
+        !undo ||
+        performance.now() >= undo.until ||
+        JSON.stringify(book.slots[undo.slot]) !== undo.written
+      )
+        return forget()
+      const { slot, before } = undo
+      book.slots[slot] = before
+      forget()
+      if (slot === active) draw(true)
+      save()
+      note('Restored ' + slots[slot], 1600)
+    }
     const save = () => {
+      // A subsequent edit of the destination always wins over a stale Undo.
+      if (undo && JSON.stringify(book.slots[undo.slot]) !== undo.written) forget()
       clearTimeout(edit)
       edit = setTimeout(() => book.save(), 350)
     }
@@ -337,8 +386,7 @@ export function soundLab(host, pack, book) {
         return Object.keys(d).every(k => d[k] === p[k])
       })
       key('preset').value = original ?? 'own'
-      show('engine').textContent =
-        ENGINES[p.engine] + ' · ' + (p.stage ? 'Stage ' + p.stage : 'Stock')
+      show('engine').textContent = engineLabel(ENGINES[p.engine], p.stage)
       show('road').textContent = SURFACES[p.surface] + ' · ' + WEATHER[p.weather]
       find('[data-param=motion]').value = p.motion
       if (!playing) report()
@@ -416,6 +464,7 @@ export function soundLab(host, pack, book) {
       document.removeEventListener('visibilitychange', blur)
       window.removeEventListener('pagehide', close)
       clearTimeout(hide)
+      forget()
       clearTimeout(edit)
       book.save()
       dialog.close()
@@ -445,15 +494,17 @@ export function soundLab(host, pack, book) {
         key('dry').focus({ preventScroll: true })
         save()
       },
-      copy: () => {
-        book.slots[1 - active] = { ...current() }
-        save()
-        note('Copied ' + slots[active] + ' to ' + slots[1 - active])
-      },
+      undo: restoreSlot,
+      copy: () =>
+        replace(
+          1 - active,
+          { ...current() },
+          'copy',
+          'Copied ' + slots[active] + ' to ' + slots[1 - active],
+        ),
       reset: () => {
-        book.slots[active] = preset(active ? 'snow' : 'sprint')
+        replace(active, preset(active ? 'snow' : 'sprint'), 'reset', 'Reset ' + slots[active])
         draw()
-        save()
       },
       import: () => upload.click(),
       export: () =>
@@ -592,6 +643,11 @@ export function soundLab(host, pack, book) {
     })
     dialog.addEventListener('keydown', e => {
       e.stopPropagation()
+      if (undo && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        restoreSlot()
+        return
+      }
       if (e.key === 'Escape') {
         e.preventDefault()
         close()

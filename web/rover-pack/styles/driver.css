@@ -503,11 +503,11 @@
   min-width: 0;
   flex: auto;
 }
-.pilot-actions :is([data-act='follow'], [data-act='chase-rival'], [data-act='tables']) {
+.pilot-actions :is([data-act='friendship'], [data-act='chase-rival'], [data-act='tables']) {
   background: var(--acid);
   color: var(--ink);
 }
-.pilot-actions [data-act='follow'][aria-pressed='true'] {
+.pilot-actions [data-act='friendship'].quiet-action {
   background: #284b3e;
   color: #a3ffd8;
 }
@@ -742,6 +742,94 @@
 }
 @media (max-width: 370px) {
   #ui .driver-file button.pilot-result .result-road {
+    display: none;
+  }
+}
+
+/* Sprint's italic final glyph overhangs the advance box. Reserve ink space
+   on both name variants without narrowing the editable portion. */
+#ui .pilot-name h2[data-driver-name],
+#ui .pilot-name input#call-sign {
+  box-sizing: border-box;
+  padding-inline: 0.055em 0.25em;
+  margin-inline: -0.055em -0.25em;
+  width: calc(100% + 0.305em);
+  max-width: none;
+  line-height: 1.18;
+}
+
+#ui .inbox-count:not([hidden]) {
+  min-width: 1.58em;
+  padding: 0.14em 0.36em;
+  display: inline-grid;
+  place-items: center;
+  background: var(--acid);
+  color: var(--ink);
+  font:
+    800 clamp(13px, 1.8vmin, 22px)/1.25 Barlow,
+    sans-serif;
+  border-radius: 1em;
+  box-shadow: 0 0 0 2px #161516;
+  letter-spacing: 0;
+}
+#ui .driver-badge .inbox-count {
+  position: absolute;
+  top: -0.28em;
+  right: -0.37em;
+  z-index: 1;
+}
+#ui .pilot-inbox {
+  display: inline-flex;
+  gap: 0.4em;
+}
+#ui .pilot-btn[hidden],
+#ui .inbox-count[hidden] {
+  display: none;
+}
+#ui .rk-reply {
+  display: flex;
+  align-items: center;
+  gap: 0.15em;
+}
+#ui .rk-friends .rk-add.muted {
+  color: #eef1e9;
+  background: #30363d;
+}
+#ui .rk-friends .rk-add.muted:is(:hover, :focus-visible) {
+  background: #444d57;
+  color: var(--paper);
+}
+#ui .rk-network .call-button {
+  display: flex;
+  gap: 0.4em;
+  margin: 0 0 0.4em;
+}
+@media (max-width: 720px) {
+  #ui .rk-reply {
+    flex-direction: column;
+    padding-block: 5px;
+    gap: 4px;
+  }
+  #ui .rk-reply button {
+    width: 100%;
+    min-height: 44px;
+  }
+  #ui .rk-friends li:has(.rk-reply) .rk-friend-elo {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  #ui .driver-file .pilot-top {
+    gap: 3px;
+  }
+  #ui .pilot-top .pilot-btn {
+    padding-inline: 0.45em;
+    font-size: 16px;
+  }
+  #ui .pilot-top .return {
+    font-size: 17px;
+  }
+  #ui .pilot-top .pilot-btn .icon {
     display: none;
   }
 }

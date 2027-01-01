@@ -209,14 +209,15 @@ function rack(f, s, count) {
 // A long tank along the side, over the wheels and under the number.
 function saddle(f, s) {
   const { arch, number, hull, back } = f.places
-  const { skirts, arches, pods, ducts, canards, armour, hump, pod } = f.plan
-  const r = 0.0275
+  const { skirts, arches, pods, ducts, canards, armour, hump, pod, shield } = f.plan
+  // Long travel leaves less room for the side mount under the air pipe.
+  const r = shield ? Math.min(0.0275, Math.max(0.017, (hull.y1 - 0.026 - shield) / 2)) : 0.0275
   // On a skirt or on wide arches it lies on top of them.
   const y = Math.max(
     arch.y + r * 0.5,
     Math.min(number.y0 + 0.004, arch.y + r + 0.01),
     skirts ? arch.y + 0.0145 + r : 0,
-    arches ? hump + r : 0,
+    arches || shield ? hump + r : 0,
   )
   const x = s * (hull.w + r + 0.001)
   // Behind the ducts and in front of the pods.
@@ -396,8 +397,9 @@ function ductAt({ hull, axles }, canards) {
 // A flared box on the side of the nose with a mesh in its mouth.
 function duct(f, s, hull) {
   const { arch, number } = f.places
-  const y0 = Math.max(arch.y + 0.03, hull.y0 + 0.1)
-  const y1 = Math.max(y0 + 0.1, Math.min(number.y1 - 0.02, hull.y1 - 0.06))
+  const y0 = Math.max(arch.y + 0.03, hull.y0 + 0.1, f.plan.shield ?? 0)
+  const usual = Math.max(y0 + 0.1, Math.min(number.y1 - 0.02, hull.y1 - 0.06))
+  const y1 = f.plan.shield ? Math.max(y0 + 0.032, Math.min(usual, hull.y1 - 0.02)) : usual
   const h = y1 - y0
   const { z } = ductAt(f.places, f.plan.canards)
   // Over the armour it stands on the plate.

@@ -414,11 +414,14 @@ test('players: friends, another device, a new name, and gone without a trace', a
   const { tag } = b.net.me
   assert.match(tag, /^[A-Z2-9]{5}$/)
   assert.equal((await a.wait(a.net.follow(tag))).ok, true)
+  assert.deepEqual(await a.wait(a.net.friends()), [])
+  assert.equal((await a.wait(a.net.board({ track: 1, friends: true }))).total, 1)
+  assert.equal((await b.wait(b.net.friendship(a.net.me.tag, 'accept'))).relation, 'friends')
   assert.deepEqual(await a.wait(a.net.friends()), [
-    { tag, name: 'Bob', skin: 0, division: null, mutual: false, online: true, circuit: null },
+    { tag, name: 'Bob', skin: 0, division: null, mutual: true, online: true, circuit: null },
   ])
   assert.equal((await a.wait(a.net.board({ track: 1, friends: true }))).total, 2)
-  assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 1)
+  assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 2)
   const card = await a.wait(a.net.player(tag))
   assert.equal(card.records[0].rank, 2)
   assert.ok(Number.isSafeInteger(card.records[0].ghost) && card.records[0].ghost > 0)

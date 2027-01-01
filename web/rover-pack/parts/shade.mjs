@@ -1,6 +1,8 @@
 // What the material of the rover learns for the kit: things that turn, carbon,
 // braided hoses, hot metal and the light of the fire. Text of a shader.
 
+import { GUARD_UV } from './belt-shield.mjs'
+
 // rig    turns of the turbines, the fans and the engine; how far the engine shakes
 // glow   heat of the nozzles, the coils and the exhaust; seconds
 // flare  colour and strength of the light of the fire
@@ -23,6 +25,9 @@ export const NORMAL = `
   }
 `
 
+// Two spare nose components carry the guard lifts. The same small
+// displacement runs in the colour and shadow passes.
+export const SLIDE = `if (uv.x == ${GUARD_UV.toFixed(1)}) transformed.y += uv.y < 0.0 ? snout.z : snout.w;`
 export const TURNED = `  vFinish = finish;
   if(finish.w<-0.5) {
     if(turnAxis==0) transformed.yz = uv+turnBy*(transformed.yz-uv);
@@ -30,7 +35,7 @@ export const TURNED = `  vFinish = finish;
     else if(turnAxis==2) transformed.xy = uv+turnBy*(transformed.xy-uv);
     else transformed += vec3(rig.w*0.4,rig.w,0.0);
     vFinish.w = 8.0;
-  }
+  } else ${SLIDE}
 `
 
 export const MADE = `  float squared(float a) { return a*a; }

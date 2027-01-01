@@ -19,6 +19,7 @@ import { weatherOf } from './forecast.mjs'
 import { chassis, kindOf, mounts, rivalKinds } from './kinds.mjs'
 import { KINDS, yardOf } from './props.mjs'
 import { withoutModule } from './modules.mjs'
+import { trimRace } from './match-trim.mjs'
 import { layout } from './race.mjs'
 import { author, rivals } from './rivals.mjs'
 import { nearest } from './shop.mjs'
@@ -37,18 +38,16 @@ const once = make => {
 
 // ---- the garage: upgrades of the rover that is driven ----
 FIELDS.build = { tidy, old: (build, out) => Object.assign(out, nearest(tidy(build))) }
-LAYERS.push((race, track, { players, mode, modules, ranked }) => ({
-  specs: outfit(
+LAYERS.push((race, track, { players, mode, modules, ranked, trims }) => {
+  const setup = mode === 'race' && ranked === true && Array.isArray(trims) ? trims : null
+  const apply = mode === 'bots' || (mode === 'race' && modules === true && (!ranked || !!setup))
+  const specs = outfit(
     race,
-    players.map(
-      p =>
-        (mode === 'bots' || (mode === 'race' && modules === true && !ranked)
-          ? p?.build
-          : withoutModule(p?.build)) ?? null,
-    ),
+    players.map(p => (apply ? p?.build : withoutModule(p?.build)) ?? null),
     players.map(kindOf),
-  ),
-}))
+  )
+  return { specs: trimRace(race, specs, setup) }
+})
 const good = once(author)
 SAME.build = good
 RIVALS.push((loadout, { skill, k, seed, track, mine, grid }) => {

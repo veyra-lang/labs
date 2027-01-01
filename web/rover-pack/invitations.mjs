@@ -40,7 +40,8 @@ export function invites(host, pack) {
     refresh,
     expiry,
     active
-  let minimized = false
+  let minimized = false,
+    nativeSerial = 0
   function valid(code) {
     const room = net.room
     return (
@@ -57,6 +58,8 @@ export function invites(host, pack) {
   }
   function updateRows() {
     const room = net.room
+    const native = dialog?.querySelector('[data-steam-invite]')
+    if (native) native.hidden = !!room?.set?.listed
     for (const [tag, node] of rows) {
       const there = room?.players.some(p => p.tag === tag)
       const sent = outgoing.get(tag)
@@ -102,6 +105,7 @@ export function invites(host, pack) {
     box.innerHTML = `<header><h2 id="pick-title">Invite friends</h2>
       <button type="button" data-close-invite aria-label="Close">Done</button></header>
       <p>${esc(room.circuit?.name || host.list[room.track]?.name || 'Race')} · ${room.players.length} / ${room.set.seats} drivers</p>
+      ${pack.steam && !room.set?.listed ? `<button class="steam-entry" type="button" data-steam-invite>${icon('online')}Invite via Steam${icon('arrow')}</button>` : ''}
       <div class="invite-list scroll" aria-busy="true"></div>
       <div role="status" aria-live="polite">Getting friends…</div>
       <footer><button type="button" data-share-link>${icon('save')} Copy link</button><button type="button" data-share-qr>QR code</button></footer>`
@@ -112,6 +116,19 @@ export function invites(host, pack) {
       const button = e.target.closest('button')
       if (!button || button.disabled) return
       if (button.hasAttribute('data-close-invite')) box.close()
+      if (
+        button.hasAttribute('data-steam-invite') &&
+        pack.steam &&
+        !net.room?.set?.listed &&
+        valid(code)
+      ) {
+        void pack.steam.invite(button, code).then(ok => {
+          if (box !== dialog || !box.open) return
+          if (ok) box.close()
+          else notice('Steam overlay unavailable.')
+        })
+        return
+      }
       if (button.hasAttribute('data-share-link') || button.hasAttribute('data-share-qr')) {
         box.close()
         if (!nameOf(code)) return
@@ -164,6 +181,20 @@ export function invites(host, pack) {
     active = invite.ticket
     banner?.querySelectorAll('button').forEach(b => (b.disabled = true))
     try {
+      if (invite.native) {
+        pending.delete(invite.ticket)
+        if (
+          action === 'accept' &&
+          invite.expires > Date.now() &&
+          !net.room &&
+          net.me?.tag === invite.to &&
+          allowed.has(host.screen()) &&
+          !document.hidden &&
+          status()
+        )
+          acts['join-room'](invite.code)
+        return
+      }
       const response = await net.invitation({ action, ticket: invite.ticket })
       if (!response.ok) throw response
       pending.delete(invite.ticket)
@@ -228,9 +259,14 @@ export function invites(host, pack) {
     node.dataset.ticket = first.ticket
     node.dataset.count = String(pending.size)
     node.setAttribute('aria-label', 'Race invitation')
-    node.innerHTML = `<button type="button" data-invite-toggle aria-expanded="${!minimized}">${avatar(first.from)}
+    const by = first.native
+      ? `<i class="steam-call">${icon('online')}</i>
+      <span aria-live="polite"><b>Steam invitation</b><small><span>Room code</span> · <bdi dir="ltr" translate="no">${esc(first.code)}</bdi></small></span>`
+      : `${avatar(first.from)}
       <span aria-live="polite"><b>${esc(first.from.name)} invited you</b>
       <small>${esc(host.list[first.track]?.name || 'Custom circuit')} · ${first.laps} ${first.laps === 1 ? 'lap' : 'laps'}${pending.size > 1 ? ' · +' + (pending.size - 1) + ' more' : ''}</small></span>
+      `
+    node.innerHTML = `<button type="button" data-invite-toggle aria-expanded="${!minimized}">${by}
       ${icon('arrow')}</button><div><button type="button" data-rsvp="decline">Decline</button>
       <button type="button" data-rsvp="accept">Join ${icon('arrow')}</button></div>`
     node.onclick = e => {
@@ -252,6 +288,18 @@ export function invites(host, pack) {
         minimized = true
         node.firstElementChild.setAttribute('aria-expanded', 'false')
       }, 16000)
+  }
+  pack.steamInvite = (code, to) => {
+    if (!pack.steam || !/^[A-Z2-9]{5}$/.test(code) || net.room?.code === code) return
+    for (const [ticket, invite] of pending)
+      if (invite.native) {
+        if (invite.code === code && invite.expires > Date.now()) return
+        pending.delete(ticket)
+      }
+    const ticket = 'steam-' + ++nativeSerial
+    pending.set(ticket, { ticket, native: true, code, to, expires: Date.now() + 120000 })
+    minimized = false
+    paint()
   }
   acts['room-invite'] = picker
   const observe = new MutationObserver(paint)

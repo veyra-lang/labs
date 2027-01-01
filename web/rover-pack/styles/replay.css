@@ -188,6 +188,41 @@
 .rv-title button > .rv-glyph {
   color: var(--acid);
 }
+.rv-speed {
+  position: relative;
+  flex: none;
+}
+.rv-nitro {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 12px 3px 9px;
+  min-width: 100%;
+  background: #51edff;
+  color: #051820;
+  font: var(--font);
+  text-transform: uppercase;
+  font-size: clamp(14px, 2.4vmin, 21px);
+  line-height: 1;
+  letter-spacing: 0.035em;
+  clip-path: var(--edge);
+}
+.rv-nitro[hidden] {
+  display: none;
+}
+.rv-nitro svg {
+  width: 0.96em;
+  height: 0.96em;
+  fill: currentColor;
+}
+.rv-speed:has(.rv-nitro:not([hidden])) .rv-metric {
+  border-color: #51edff;
+  background: linear-gradient(115deg, #0a3b50, #071116 72%);
+}
 .rv-metric {
   display: flex;
   align-items: baseline;
@@ -461,7 +496,7 @@
   position: relative;
 }
 .rv-empty::before {
-  content: 'No matching driver';
+  content: var(--rr-empty, 'No matching driver');
   font:
     700 16px Barlow,
     sans-serif;
@@ -871,7 +906,7 @@
     min-width: 44px;
   }
   #ui .rk-timed .rk-list .rv-timed-actions .rk-chase:before {
-    content: 'Race';
+    content: var(--rr-race, 'Race');
     font-size: 14px;
   }
 }

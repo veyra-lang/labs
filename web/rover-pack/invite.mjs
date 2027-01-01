@@ -1,5 +1,6 @@
 import { encode, renderSVG } from 'uqr'
 import { esc } from './hud.mjs'
+import { invitation, shareSource } from './mini/identity.mjs'
 
 /** The three registration marks, quiet zone and all timing marks are kept.
  * Prefer high error correction. A smaller Q matrix can have a clear
@@ -36,7 +37,9 @@ export function rallyQR(link, art = '') {
 
 /** Share just the room, never the lap, circuit or local options we opened. */
 export function roomLink(href, code) {
-  const link = new URL(href)
+  const mini = invitation('room', code)
+  if (mini) return mini
+  const link = new URL(shareSource(href))
   link.hash = ''
   link.search = ''
   link.searchParams.set('room', code)

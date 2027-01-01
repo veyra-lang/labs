@@ -1,6 +1,7 @@
 // Separate a garage slot from its chassis. Only the former can be driven
 // or renamed. Only the latter can be bought, always as a fresh build.
 import { KINDS } from './kinds.mjs'
+import { clientAccount } from './mini/identity.mjs'
 import { LINES, plain } from './upgrades.mjs'
 import { appearance, roverRack } from './rover-rack.mjs'
 import { bar, figures } from './figures.mjs'
@@ -55,6 +56,7 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
     const look = appearance(host, garage, item, shop)
     const wrap = look.decal ?? host.paint3d?.cache?.get(look.art)
     host.stage().pit(look.kit, wrap, 'rover', look.wear)
+    pack.sound?.display?.select(item.id, look.kit.build)
     if (look.art && !wrap)
       pack.paint3d
         ?.load(look.art)
@@ -213,7 +215,7 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
       : (garage.list.find(r => r.id === garage.current) ?? garage.list[0])
     dressed = !first
     const header = first
-      ? `<header class="top rover-welcome">${button('starter-back', icon('back') + 'Name', 'return')}
+      ? `<header class="top rover-welcome">${clientAccount ? '<i aria-hidden="true"></i>' : button('starter-back', icon('back') + 'Name', 'return')}
       <h2>Choose your first rover</h2><span id="funds">${money(cash())}</span></header>`
       : top()
     host.garage(

@@ -73,6 +73,7 @@ export function ground(host, pack) {
     roadUniforms.snowThaw = { value: field.thaw }
     roadUniforms.snowTown = { value: field.town }
     roadUniforms.snowFresh = { value: 0 }
+    roadUniforms.packedSnow = { value: field.groomed }
     roadUniforms.snowSheet = roadUniforms.soilA
   }
   /** The game has drawn furrows in the height of snow and mud. Only rovers make ruts here. */
@@ -174,7 +175,8 @@ export function ground(host, pack) {
   }
   pack.prints = stage => {
     const race = host.race()
-    const log = race && !race.net && race.local?.actual === book?.race ? book.log : null
+    const log =
+      race && !race.net && !race.record && race.local?.actual === book?.race ? book.log : null
     const made = prints(T, stage, log, pack.perf?.full, !!snowOf(stage.track))
     maps = made
     site = stage
@@ -186,7 +188,7 @@ export function ground(host, pack) {
       // The results show the last moment of the race. The rivals drive on in the book.
       weather(made.log, stage)
       const still = now?.results && now.net && host.screen() !== 'replay'
-      made.update(cars, me, still ? now.race.tick : time * 120)
+      made.update(cars, me, still ? now.race.tick : time * 120, pack.ground.review)
     }
   }
   // ---- snow that falls during the race ----
@@ -298,6 +300,15 @@ export function ground(host, pack) {
     return dust
   }
 
+  // A paused seek has dt=0, but it still has real wheel contacts leading
+  // into that pose. The ordinary weather pass handles live simulation only.
+  pack.reviewSpray = spray => {
+    const shot = pack.ground.review
+    if (!shot) return false
+    spray.review(shot)
+    return true
+  }
+
   // ---- paper at the finish ----
   /** How high the ground beside the road lies above its edge. */
   const VERGE = { snow: 0.2, planter: 0.25, glass: 0.25, wall: 0.4, dock: 0.34, quay: -1, rail: -1 }
@@ -343,6 +354,10 @@ export function ground(host, pack) {
   /** Height of still water at a place along the road, for the mirror. */
   pack.stillWater = s => levelAt(site?.track ?? {}, s, site?.water?.uniforms.rise.value)
   pack.ground = {
+    review: null,
+    get spray() {
+      return dust
+    },
     /** Metres of snow on the road at a place of the shown circuit. */
     snow: (s, d) => (site && snowOf(site.track)?.at(s, d)) || 0,
     get maps() {

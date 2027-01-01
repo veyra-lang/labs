@@ -155,8 +155,13 @@ test('a synced garage supplies the equipped parts, never its storage or untruste
   assert.deepEqual(db.progress.current(a.player.id).state, state)
 })
 test('the gallery contains every current tier exactly once', () => {
-  assert.equal(subjects.length, SIDE * SIDE)
-  assert.equal(new Set(subjects).size, 81)
+  assert.equal(SIDE, Math.ceil(Math.sqrt(subjects.length)))
+  assert.equal(new Set(subjects).size, subjects.length)
+  assert.deepEqual([subjects[15], subjects[16], subjects[80]], ['v8:3', 'tires:road', 'lidar:4'])
+  assert.deepEqual(
+    subjects.slice(81, 93),
+    ['v6', 'v10', 'v12'].flatMap(id => [0, 1, 2, 3].map(n => id + ':' + n)),
+  )
   const file = readFileSync(new URL('../web/rover-pack/files/parts.webp', import.meta.url))
   assert.equal(file.subarray(8, 12).toString(), 'WEBP')
 })

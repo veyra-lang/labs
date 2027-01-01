@@ -61,3 +61,28 @@ test('who has finished does not stand in the way of those who race', () => {
   }
   assert.deepEqual(run(true), run(false))
 })
+
+test('a retired car gives neither pass charge nor drafting, even with two departures on a single tick', () => {
+  const copy = () => race(0, 2).all
+  const one = copy(),
+    two = copy()
+  const list = Array(6).fill(null)
+  for (let i = 0; i < 720; i++) {
+    one.step(list)
+    two.step(list)
+  }
+  const gone = [0, 4]
+  for (const j of gone) {
+    one.base.retire(j)
+    two.data.body.finished[j] = 5 + j / 120
+  }
+  const alive = [1, 2, 3, 5]
+  for (let i = 0; i < 720; i++) {
+    one.step(list)
+    two.step(list)
+    for (const j of alive) {
+      assert.equal(one.tank(j), two.tank(j), 'charge at ' + i + ' seat ' + j)
+      assert.equal(one.burning(j), two.burning(j))
+    }
+  }
+})

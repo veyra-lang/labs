@@ -18,7 +18,7 @@ export function plan(id) {
   if (kept.has(id)) return kept.get(id)
   if (!known(id)) throw RangeError(`There is no circuit ${id}.`)
   const made = compose({ id, region: regionOf(id), ...note(id) })
-  made.fill = true // more things to break, see groups.mjs
+  made.fill ??= true // more things to break, see groups.mjs
   kept.set(id, made)
   return made
 }

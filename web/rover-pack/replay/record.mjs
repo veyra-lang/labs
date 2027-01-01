@@ -2,16 +2,19 @@
 // movement and track are public. No controls, private decals or save files.
 import { HZ, LIMIT } from '../wire.mjs'
 import { COURSE_COUNT } from '../course/catalog.mjs'
+import { archivedMelt, oldRoad } from '../course/index.mjs'
 import { issue } from '../course/limits.mjs'
 import { build } from '../course/build.mjs'
 import { loadout } from '../arena.mjs'
 import { SKIES } from '../calendar.mjs'
 import { esc } from '../hud.mjs'
 import { timeline } from './timing.mjs'
+import { nitroTrace } from './nitro-log.mjs'
+import { contactTrace } from './contact.mjs'
 
 export const watchButton = (ghost, name = '') =>
   Number.isSafeInteger(ghost) && ghost > 0
-    ? `<button type="button" class="rv-watch" data-act="watch-lap:${ghost}" aria-label="Watch ${esc(name)} replay" title="Watch replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 21 12 8 20Z" fill="currentColor"/></svg></button>`
+    ? `<button type="button" class="rv-watch" data-act="watch-lap:${ghost}" aria-label="Watch ${esc(name)} replay" data-control-hint="Watch replay" data-watch="${esc(name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 21 12 8 20Z" fill="currentColor"/></svg></button>`
     : ''
 const clip = (n, a, b) => Math.max(a, Math.min(n, b))
 const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -20,7 +23,7 @@ const tau = 2 * Math.PI
 
 // Public packets contain the car pose and travelled distance. Infer only
 // visual secondary motion. This cannot affect a clock, prize or collision.
-export function recordPlayer(track, laps, car, path, time) {
+export function recordPlayer(track, laps, car, path, time, contact) {
   const duration = time * HZ
   if (
     !Number.isFinite(time) ||
@@ -103,6 +106,7 @@ export function recordPlayer(track, laps, car, path, time) {
         0.035,
       )
     }
+    contact?.(car, view.tick, along)
     // Keep the mast rooted. Its tip leans under speed and lateral load.
     if (car.mast)
       for (let n = 1; n < car.mast.length; n++) {
@@ -142,16 +146,33 @@ export async function publicRace(host, pack, id, active) {
   if (custom && (!note || issue(note))) throw Error('Circuit unavailable')
   const light = view.sky ?? note?.sky
   const sky = Object.hasOwn(SKIES, light) ? light : null
-  const track = custom ? build(note) : { ...host.circuit(view.track), sky }
+  const track = custom
+    ? build(note)
+    : { ...(oldRoad(view) ? archivedMelt() : host.circuit(view.track)), sky }
   if (custom) track.sky = sky
   const { laps } = view
   const own = loadout({ kind: view.kind, skin: view.skin, flag: view.flag, build: view.build })
   const players = [{ name: String(row.name).slice(0, 32), tag: row.tag, loadout: own }]
-  const plan = { mode: 'trial', record: true, sky, items: { cells: false, nuts: false }, laps }
+  const plan = {
+    mode: 'trial',
+    record: true,
+    legacyCoins: view.legacyCoins === true,
+    sky,
+    items: { cells: false, nuts: false },
+    laps,
+  }
   const raw = pack.sim(host.wasm(), track, { players: [own], seed: 7, laps, skill: 2 })
   const actual = pack.wrap(raw, track, plan, true, 2, [own], 7, laps)
   const snapshot = host.copies.ps(actual)
-  const replay = recordPlayer(track, laps, snapshot.cars[0], row.path, row.time)
+  const replay = recordPlayer(
+    track,
+    laps,
+    snapshot.cars[0],
+    row.path,
+    row.time,
+    contactTrace(view.contact, row.time),
+  )
+  replay.nitro = nitroTrace(view.nitro, row.time)
   return {
     mode: 'record',
     record: true,

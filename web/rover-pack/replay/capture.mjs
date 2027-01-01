@@ -1,8 +1,9 @@
 import { prepareTrack, SAMPLE_RATE } from './sound.mjs'
 import { mp4 } from './mp4.mjs'
+import { soundtrack } from './bed.mjs'
 
 const AVC = ['avc1.4D402A', 'avc1.42E02A', 'avc1.42001F']
-const AAC = { codec: 'mp4a.40.2', sampleRate: SAMPLE_RATE, numberOfChannels: 2, bitrate: 128000 }
+const AAC = { codec: 'mp4a.40.2', sampleRate: SAMPLE_RATE, numberOfChannels: 2, bitrate: 192000 }
 const next = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms))
 const onDevice = () => !!(globalThis.VideoEncoder && globalThis.VideoFrame)
 const canRecord = () =>
@@ -224,14 +225,23 @@ async function realtime(canvas, s, signal, draw, report, mimeType) {
   const live = canvas.captureStream(s.fps)
   let context, recorder
   try {
-    let target, origin
-    let generate = null
+    let bed
     if (s.sound) {
       context = new AudioContext({ sampleRate: SAMPLE_RATE })
       if (context.state !== 'running') await context.resume()
-      generate = await prepareTrack(signal)
-      target = context.createMediaStreamDestination()
+      const mix = await prepareTrack(signal)
+      const target = context.createMediaStreamDestination()
       live.addTrack(target.stream.getAudioTracks()[0])
+      bed = await soundtrack(
+        context,
+        target,
+        s,
+        draw,
+        mix,
+        () => abort(signal),
+        (frame, n) => report(frame, n, 0, 'audio'),
+      )
+      report(0, s.frames, 0, true)
     }
     const [track] = live.getVideoTracks()
     recorder = new MediaRecorder(live, {
@@ -256,41 +266,29 @@ async function realtime(canvas, s, signal, draw, report, mimeType) {
       }
     })
     abort(signal)
-    const first = draw(0)
+    draw(0)
     recorder.start(900)
     track.requestFrame?.()
     const at = performance.now()
-    origin = context?.currentTime
-    let frame = 0,
-      source = first,
-      from = 0
-    while (frame < s.frames) {
+    bed?.start()
+    const elapsed = bed ? bed.elapsed : () => (performance.now() - at) / 1000
+    let frame = 1
+    while (true) {
       abort(signal)
       if (error) throw error
-      const limit = Math.min(s.frames, Math.floor(((performance.now() - at) * s.fps) / 1000) + 1)
-      if (limit <= frame) {
-        await next(5)
-        continue
-      }
-      if (limit > 1) {
-        source = draw(limit - 1)
+      if (context?.state === 'suspended') throw Error('Return to the game to record audio.')
+      if (bed) await bed.ahead()
+      const t = elapsed()
+      const last = Math.min(s.frames, Math.floor(t * s.fps) + 1)
+      if (last > frame) {
+        // Late video may skip a picture, never an interval of audio.
+        draw(last - 1)
         track.requestFrame?.()
+        frame = last
+        report(frame, s.frames, size)
       }
-      if (target) {
-        const samples = Math.max(1, Math.round(((limit - frame) * SAMPLE_RATE) / s.fps))
-        const sound = context.createBuffer(2, samples, SAMPLE_RATE)
-        const planar = generate(source, samples, limit === s.frames)
-        sound.copyToChannel(planar.subarray(0, samples), 0)
-        sound.copyToChannel(planar.subarray(samples), 1)
-        const player = context.createBufferSource()
-        player.buffer = sound
-        player.connect(target)
-        player.start(origin + from / SAMPLE_RATE)
-        from += samples
-      }
-      frame = limit
-      report(frame, s.frames, size)
-      await next(Math.max(2, at + (frame * 1000) / s.fps - performance.now() - 1))
+      if (t >= s.seconds) break
+      await next(Math.max(2, Math.min(16, 1000 * (frame / s.fps - elapsed()) - 1)))
     }
     if (recorder.state !== 'inactive') recorder.stop()
     await ended

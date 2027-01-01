@@ -1,6 +1,8 @@
 // The screens of the garage: the first page, Upgrades, Style, Rover and Repair.
 // The rover stands in the middle of every page and wears what is selected.
-import { GLOWS, HORNS, TRAILS, levelOf, unlocked, placePay } from './driver.mjs'
+import { GLOWS, HORNS, TRAILS, levelOf, unlocked } from './driver.mjs'
+import { engineLabel } from './engine-label.mjs'
+import { partPicture } from './part-pictures.mjs'
 import { benchCamera } from './bay-frame.mjs'
 import { moduleShelf } from './module-shelf.mjs'
 import { money } from './decals.mjs'
@@ -13,8 +15,16 @@ import { buy, equip, item, next, offer, shelf, spoken } from './shop.mjs'
 import { rackFrame } from './rover-rack.mjs'
 import { fitted, roverSelection } from './rover-selection.mjs'
 import { rimArt, tread } from './tire-art.mjs'
-import { ENGINES, GROUPS, LINES, ROADS, line, tire } from './upgrades.mjs'
+import { ENGINES, GROUPS, LINES, ROADS, engine, line, tire } from './upgrades.mjs'
 
+// Engine IDs retain their original catalog order on the wire. Put related
+// V layouts together in the workshop without renumbering a stored part.
+const ENGINE_MENU = [
+  ...ENGINES.filter(e => !e.id.startsWith('v')),
+  ...ENGINES.filter(e => e.id.startsWith('v')).sort(
+    (a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)),
+  ),
+]
 const num = money
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
 
@@ -23,7 +33,7 @@ const ABOUT = {
   turbine: ['peak', 'kick', 'burn'],
   tank: ['burn'],
   intake: ['refill'],
-  engine: ['top', 'start', 'climb'],
+  engine: ['top', 'start', 'climb', 'mass'],
   gears: ['top', 'start'],
   springs: ['clear', 'bumps'],
   wheels: ['wheel', 'clear', 'loose', 'bumps'],
@@ -102,7 +112,7 @@ export function bench(host, pack) {
         note: spoken(item(own(), 'tires:' + b.tire), tracked()).name,
       })
     if (group === 'engine')
-      for (const e of ENGINES) {
+      for (const e of ENGINE_MENU) {
         const have = own().engines[e.id]
         const here = b.engine === e.id
         list.push({
@@ -212,7 +222,8 @@ export function bench(host, pack) {
     }
     const a = figures(own().build, pack.garage.kind)
     const b = figures(build, pack.garage.kind)
-    const about = ABOUT[group]
+    const lastGrip = group === 'engine' && { v6: 'wet', v10: 'corner', v12: 'bumps' }[build.engine]
+    const about = lastGrip ? [...ABOUT.engine, lastGrip] : ABOUT[group]
     const list = Object.keys(FIGURES).map(key => ({ key, ...bar(key, a[key], b[key]) }))
     return [
       ...about.map(key => list.find(x => x.key === key)),
@@ -231,7 +242,7 @@ export function bench(host, pack) {
       return button('bench-pick:' + it.first, `First: ${esc(o.first.name)}`, 'action is-first')
     return button(
       'bench-do',
-      `<span><span>${num(o.short)} more needed</span><small>Solo win ${money(placePay(1), 'gain')}</small></span>`,
+      `<span><span>${num(o.short)} more needed</span><small>View earnings</small></span>`,
       'action is-short',
     )
   }
@@ -247,7 +258,14 @@ export function bench(host, pack) {
           (it.half ? `<s>${num(it.full)}</s> ` : '') +
           num(it.price)
     const [line, step] = key.split(':')
-    const art = line === 'tires' ? tread(step) : line === 'wheels' ? rimArt(+step) : ''
+    const art =
+      line === 'tires'
+        ? tread(step)
+        : line === 'wheels'
+          ? rimArt(+step)
+          : line === 'engine'
+            ? partPicture(host, key.slice(7))
+            : ''
     return button(
       'bench-pick:' + key,
       `${art}<b>${esc(it.name)}</b><small>${foot}</small>`,
@@ -272,7 +290,9 @@ export function bench(host, pack) {
           ? '<p class="hint">Owned on another rover · −50%</p>'
           : ''
     const it = spoken(o.it, tracked())
-    return `<h1 class="title">${esc(it.name)}</h1><p class="note">${esc(it.text)}</p>${note}<div class="figures">${bars(o.it)}</div>${action(o)}`
+    const title =
+      it.group === 'engine' ? engineLabel(engine(it.build.engine).name, it.build.stage) : it.name
+    return `<h1 class="title">${esc(title)}</h1><p class="note">${esc(it.text)}</p>${note}<div class="figures">${bars(o.it)}</div>${action(o)}`
   }
   /** Keep the focus on a button while the page draws it anew. */
   function hold(work) {
@@ -663,11 +683,18 @@ export function bench(host, pack) {
     kit()?.wear?.(own().build)
   }
   pack.garage.look = name =>
-    name === 'flag'
-      ? pennant.view()
-      : name === 'repair' && at
-        ? wounds(own().damage, own().build).list.find(x => x.id === at)?.view
-        : undefined
+    name === 'engine' && page === 'upgrades'
+      ? {
+          see: mounts({ kind: pack.garage.kind }).pennant[0] < 0 ? 35 : -35,
+          far: 2.35,
+          high: 1.82,
+          aim: 0.55,
+        }
+      : name === 'flag'
+        ? pennant.view()
+        : name === 'repair' && at
+          ? wounds(own().damage, own().build).list.find(x => x.id === at)?.view
+          : undefined
   pack.garage.view = () =>
     mounts({ kind: page === 'rover' ? fleetView.kind : pack.garage.kind }).view
 
@@ -746,7 +773,11 @@ export function bench(host, pack) {
     e => e.target.matches?.('.bench-lines, .bench-steps') && edges(e.target),
     { capture: true, passive: true },
   )
-  addEventListener('resize', () => page && all('.bench-lines, .bench-steps').forEach(edges))
+  addEventListener('resize', () => {
+    if (!page) return
+    if (page === 'upgrades' && last.group === 'engine') center()
+    else all('.bench-lines, .bench-steps').forEach(edges)
+  })
   ui.addEventListener('click', e => (tapped = e.detail > 0), true)
   // With arrow keys or a controller the selection follows the focus.
   ui.addEventListener('focusin', e => {

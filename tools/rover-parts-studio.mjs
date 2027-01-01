@@ -1,4 +1,4 @@
-// Camera angles and lighting for one 9 × 9 contact sheet of actual kit parts.
+// Camera angles and lighting for a square contact sheet of actual kit parts.
 import { shape, running } from '../web/rover-pack/parts/kit.mjs'
 import { Forge, stuff } from '../web/rover-pack/parts/forge.mjs'
 import { hub } from '../web/rover-pack/parts/rims.mjs'
@@ -76,6 +76,9 @@ function arrange(key) {
   }
   if (!result.length) throw Error('Missing part ' + key)
   const angle = {
+    v6: [0.72, 0.84, -0.95],
+    v10: [0.61, 0.88, -0.84],
+    v12: [0.94, 0.89, -0.76],
     turbine: [0.56, 0.34, 1],
     tank: [0.54, 0.86, 1],
     kit: [0.52, 0.96, -1],
@@ -122,7 +125,7 @@ const unit = v => v.map(x => x / Math.hypot(...v))
 const cross = ([x, y, z], [a, b, c]) => [y * c - z * b, z * a - x * c, x * b - y * a]
 
 export function render() {
-  if (subjects.length !== SIDE * SIDE) throw Error('Atlas dimensions changed')
+  if (Math.ceil(Math.sqrt(subjects.length)) !== SIDE) throw Error('Atlas dimensions changed')
   const out = document.createElement('canvas')
   out.width = out.height = TILE * SIDE
   const ctx = out.getContext('2d')

@@ -529,3 +529,22 @@ test('the rev counters live through a race, its results and builds that say litt
   drive()
   assert.ok(pack.sound.tach(0).gear > 0)
 })
+
+test('at equal RPM every V has its own firing frequency in the rendered audio', () => {
+  for (const [engine, order] of [
+    ['v6', 3],
+    ['v8', 4],
+    ['v10', 5],
+    ['v12', 6],
+  ])
+    for (const stage of [0, 3]) {
+      const x = steady({ engine, stage }, { rpm: 3600, seconds: 0.8 })
+      const powers = orders(x, 3600, [3, 4, 5, 6])
+      assert.ok(powers.every(Number.isFinite))
+      assert.equal(
+        powers.indexOf(Math.max(...powers)) + 3,
+        order,
+        engine + ' ' + stage + ' ' + powers,
+      )
+    }
+})

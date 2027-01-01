@@ -11,7 +11,13 @@ uses its own volume setting so a preview can play even if you muted the race.
   **Deep mud** for the diesel six or **Snow drift** for the electric rover.
 - Use **A → B** to copy a sound into B. Tweak one setting and switch back
   and forth. Both drafts belong to the active driver. A device transfer includes both
-  drafts and any tones applied to the four engine types.
+  drafts and any tones applied to the seven engine types.
+- **Undo** restores the overwritten slot for five seconds after a copy or
+  reset. Ctrl+Z or Command+Z works inside the lab. Starting another edit
+  on that slot ends the earlier undo window.
+- Try **Rally V6** for two compact three-port banks, **Formula V10** for
+  ten short headers or **Touring V12** for twelve longer runners. Each has
+  its own valve timings, resonances, gearing and four tuning stages.
 - **Drive cycle** accelerates, shifts, coasts and brakes. **Steady** holds
   speed. **Pass by** and **Orbit** move the source around your listening point.
 - Under **Engine**, try lifting off under load, a turbine burst or a worn
@@ -58,6 +64,18 @@ lets the garage play a motor without taking a rival's place. The game
 keeps its original sample fallback if a browser lacks AudioWorklet.
 For the full lab use HTTPS or a loopback preview.
 
+A foreground combustion rover uses a matching starter, a single rise in
+RPM and a quiet looping idle. Thumbnails, electric vehicles and parked
+neighbours remain silent. A worklet follows a short precomputed control
+curve and then holds the idle without a timer on the main thread.
+A decoded recording stays only for the current engine. A stale decode
+cannot attach to another rover. The six 93,068-byte MP3 files load on
+demand. The optional offline cache stores all six. The exhaust layer in
+a race and in replay export shares one 96 KiB PCM table of paired textures.
+The dry source is independent of the two reflected paths down the garage.
+
+[Source recordings and edits](recordings.md).
+
 `road.mjs` mixes the six contact patches according to wheel load, reads
 the simulation's weather deposits and triggers surface transitions.
 `spatial.mjs` projects each source onto the camera axes. The motor reaches
@@ -93,4 +111,5 @@ node tools/rover-sound-test.mjs --from=site
 node tools/rover-sound-test.mjs --from=site --webkit
 node tools/rover-room-test.mjs --from=site --shots=room-check
 node tools/rover-room-test.mjs --from=site --webkit --shots=room-check-apple
+node tools/rover-engine-test.mjs --from=site --desktop --audio --shots=engine-check
 ```

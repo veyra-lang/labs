@@ -1,0 +1,51 @@
+/* The native overlay is always an explicit alternative. No Steam controls
+   are rendered in regular browser, Telegram or isolated preview sessions. */
+.steam-app #ui .steam-entry {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6em;
+  padding: 0.55em 0.85em;
+  min-height: 48px;
+  color: #f5fbff;
+  background: linear-gradient(105deg, #144065, #19344c);
+  border-inline-start: 3px solid #66ceff;
+  font: var(--font);
+  font-size: clamp(18px, 2.7vmin, 27px);
+  text-transform: uppercase;
+  text-align: start;
+  white-space: normal;
+}
+.steam-app #ui .steam-entry[hidden] {
+  display: none;
+}
+.steam-app #ui .steam-entry:is(:hover, :focus-visible) {
+  color: #fff;
+  background: #145889;
+}
+.steam-app #ui .steam-entry:disabled {
+  opacity: 0.65;
+}
+.steam-app #ui .steam-entry .icon {
+  flex: none;
+}
+.steam-app #ui .steam-entry .icon:last-child {
+  margin-inline-start: auto;
+}
+.steam-app #ui .friend-picker .steam-entry {
+  flex: none;
+  margin: 0 13px 10px;
+}
+.steam-call {
+  background: linear-gradient(140deg, #3387ba, #14314a);
+  display: grid;
+  place-items: center;
+  width: 2.8em;
+  height: 2.8em;
+  border-radius: 50%;
+}
+#ui .friend-invite [data-invite-toggle] .steam-call .icon {
+  transform: none;
+  color: #eaf8ff;
+  font-size: 1.5em;
+}

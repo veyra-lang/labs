@@ -1,7 +1,7 @@
 // Written by make.mjs from motors.vey. Do not edit.
 export const AT = {
   V: 8,
-  CYL: 8,
+  CYL: 12,
   QUANTUM: 128,
   SPEC: 64,
   P_KIND: 0,
@@ -52,7 +52,10 @@ export const AT = {
   P_JET_LEVEL: 46,
   P_SIMPLE: 47,
   P_QUIET: 45,
-  AIM: 40,
+  P_RESONANCE: 48,
+  P_ORDER: 49,
+  P_PARTIAL: 50,
+  AIM: 41,
   A_REV: 0,
   A_AIR: 1,
   A_LOAD: 2,
@@ -88,7 +91,8 @@ export const AT = {
   A_CRACKLE: 37,
   A_VANE: 38,
   A_BOOM: 39,
+  A_BRAKE: 40,
   MODES: 6,
 }
-export const MAP = { spec: 0, aim: 2048, out: 5888, contact: 9984 }
-export const SOURCE = '4d1fe1425478cafb0dd4fea6363b651ced38976c4bde3f2fa2d5aa49cc0ddaa9'
+export const MAP = { spec: 0, aim: 2048, out: 5984, contact: 10080 }
+export const SOURCE = '341530f589a304a6a0443546c6f48f0a66eb6b56c67907840505c83e9a51e784'

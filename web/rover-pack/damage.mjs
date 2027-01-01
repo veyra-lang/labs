@@ -57,6 +57,7 @@ export const FLIERS = [
 ]
 // Parts from the garage. `take` finds their models by name, see parts/kit.mjs.
 const pipes = { type: 'box', half: [0.035, 0.12, 0.035], mass: 0.8, of: 'metal', hop: 0.3 }
+const sidePipes = new Set(['v8', 'v6', 'v10', 'v12'])
 export const SPARES = [
   {
     name: 'wing',
@@ -86,7 +87,7 @@ export const SPARES = [
   },
   {
     name: 'engine-left',
-    has: b => b.engine === 'v8',
+    has: b => sidePipes.has(b.engine),
     take: /^exhaust-left$/,
     breaks: 5.4,
     where: 'left',
@@ -95,7 +96,7 @@ export const SPARES = [
   },
   {
     name: 'engine-right',
-    has: b => b.engine === 'v8' || b.engine === 'diesel',
+    has: b => sidePipes.has(b.engine) || b.engine === 'diesel',
     take: /^(exhaust|stack)-right$/,
     breaks: 5.4,
     where: 'right',

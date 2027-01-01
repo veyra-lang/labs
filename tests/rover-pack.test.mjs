@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
+import { raceQuote } from '../web/rover-pack/earnings.mjs'
 import { TURBO, HZ, layout, tuned } from '../web/rover-pack/race.mjs'
-import {
-  GLOWS,
-  HORNS,
-  PRIZE,
-  TRAILS,
-  blank,
-  coinPay,
-  levelOf,
-  revive,
-} from '../web/rover-pack/driver.mjs'
+import { GLOWS, HORNS, TRAILS, blank, coinPay, levelOf, revive } from '../web/rover-pack/driver.mjs'
 import { decode, encode, line } from '../web/rover-pack/duel.mjs'
 import { places, skies } from '../web/rover-pack/places.mjs'
 import { ride } from '../web/rover-pack/ride.mjs'
@@ -124,7 +116,8 @@ test('cells and nuts have fixed places that never touch the start or a boost pad
   const items = layout(track)
   assert.deepEqual(items, layout(track))
   assert.equal(items.filter(i => i.kind === 'nut').length, 3)
-  assert.ok(items.filter(i => i.kind === 'cell').length >= 12)
+  assert.equal(items.filter(i => i.kind === 'cell').length, 3)
+  assert.ok(layout(track, { legacy: true }).filter(i => i.kind === 'cell').length >= 12)
   for (const i of items.filter(i => i.kind === 'cell')) {
     assert.ok(Math.min(i.s, LENGTH - i.s) > 4)
     assert.ok(Math.abs(i.s - 60) > 2)
@@ -186,10 +179,10 @@ test('a row without a gap pays more, and every rover has coins of its own', () =
 })
 
 test('gold coins pay one credit each on top of the finishing position', () => {
-  assert.deepEqual(
-    PRIZE.map(n => n + coinPay(60)),
-    [120, 105, 95, 86, 82, 81],
-  )
+  for (let place = 1; place <= 6; place++) {
+    const run = { mode: 'bots', track: 0, field: 6, laps: 3, skill: 1, finished: 65, place }
+    assert.equal(raceQuote({ ...run, count: { cell: 6 } }).credits - raceQuote(run).credits, 6)
+  }
   for (const n of [-1, 0, null, Infinity, NaN, 5.9]) assert.equal(coinPay(n), 0)
   assert.equal(coinPay(9999), 9999)
 })

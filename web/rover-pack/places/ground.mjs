@@ -97,6 +97,11 @@ export const places = [
     'V=Math.cos(L.yaw),k=Math.sin(L.yaw),still=RP.stillWater(v.s);still===void 0?(g.set(-V*N-k*C,1,-k*N+V*C).normalize(),L.y=.5*(R.y+E.y)-.016):(g.set(0,1,0),L.y=still),',
   ],
   ['spray from the wheels', 'p=Ym(r,C,i),', 'p=RP.spray(r,C,i),'],
+  [
+    'history of wheel contacts for replay and video',
+    'it>0&&!U&&p.update(Te,de,it)',
+    '!U&&(RP.reviewSpray(p)||it>0&&p.update(Te,de,it))',
+  ],
 ]
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.

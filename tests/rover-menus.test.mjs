@@ -44,6 +44,7 @@ import {
 import { decal, drawn, medalArt } from '../web/rover-pack/decals.mjs'
 import {
   DAILY_PAY,
+  LEVEL_PAY,
   MEDAL_PAY,
   attend,
   blank,
@@ -307,16 +308,17 @@ test('a day of the week can be a race with rivals', () => {
   assert.ok(new Set(races.map(d => d.track)).size > 5)
   assert.ok(week.every(d => d.rule === 'survival' || RULES[d.rule]))
 
-  // The place gives the medal, only a win gives a time.
+  // Elimination pays distance and pickups. Only a finisher earns a medal.
   const p = blank()
   const run = more => lap({ mode: 'daily', day: DAY, field: 6, laps: 5, ...more })
   const out = settle(p, run({ finished: 0, out: 4, place: 3, medal: 'bronze' }), world, DAY)
-  assert.equal(out.entry.first, true)
-  assert.equal(p.dailyMedal[DAY], 1)
+  assert.equal(out.entry, null)
+  assert.equal(p.dailyMedal[DAY], undefined)
+  assert.ok(!out.quote.lines.some(x => x.id === 'place'))
   assert.equal(p.dailyBest[DAY], undefined)
   assert.deepEqual(p.tries, [])
-  assert.equal(p.today.tries, 1)
-  settle(p, run({ finished: 140, medal: 'gold' }), world, DAY)
+  assert.equal(p.today.tries, 0)
+  assert.ok(settle(p, run({ finished: 140, medal: 'gold' }), world, DAY).entry.first)
   assert.equal(p.dailyMedal[DAY], 3)
   assert.equal(p.dailyBest[DAY], 140)
   assert.equal(p.stats.wins, 1)
@@ -369,12 +371,12 @@ test('the daily challenge: any number of tries, the best stays, a medal pays onc
   assert.equal(first.entry.medal, 'bronze')
   assert.equal(
     first.credits,
-    DAILY_PAY[1] + first.entry.pay + (first.after.level - first.before.level) * 120,
+    DAILY_PAY[1] + first.entry.pay + (first.after.level - first.before.level) * LEVEL_PAY,
   )
   const second = settle(p, run({ finished: 38, medal: 'gold' }), world, DAY)
   assert.equal(second.entry.first, false)
   assert.equal(
-    second.credits - (second.after.level - second.before.level) * 120,
+    second.credits - (second.after.level - second.before.level) * LEVEL_PAY,
     DAILY_PAY[3] - DAILY_PAY[1],
   )
   const third = settle(p, run({ finished: 39, medal: 'silver' }), world, DAY)
@@ -393,7 +395,7 @@ test('the daily challenge: any number of tries, the best stays, a medal pays onc
 
 test('a medal of a circuit pays the difference to the last one', () => {
   const p = blank()
-  const pay = s => s.credits - (s.after.level - s.before.level) * 120
+  const pay = s => s.credits - (s.after.level - s.before.level) * LEVEL_PAY
   assert.equal(pay(settle(p, lap({ medal: 'silver' }), world, DAY)), MEDAL_PAY[2])
   assert.equal(pay(settle(p, lap({ medal: 'silver' }), world, DAY)), 0)
   const up = settle(p, lap({ finished: 28, medal: 'author' }), world, DAY)

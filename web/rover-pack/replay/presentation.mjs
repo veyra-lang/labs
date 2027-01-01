@@ -55,13 +55,13 @@ export const kmh = car => Math.round(Math.abs(car.speed || 0) * 3.6)
 const placeOf = (r, i) => r.players[i]?.name || 'Driver ' + (i + 1)
 const plateOf = (host, p) => p.loadout?.plate ?? host.plates?.[p.loadout?.skin]
 const btn = (act, text, title, cls = '') =>
-  `<button type="button" class="${cls}" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}">${text}</button>`
+  `<button type="button" class="${cls}" data-act="${act}" aria-label="${esc(title)}">${text}</button>`
 const play = () => btn('toggle-play', playIcon(true), 'Play or pause', 'rv-play')
 const options = (rows, key, action) =>
   rows
     .map(
       ([value, text, hint]) =>
-        `<button type="button" data-act="${action}:${value}" aria-pressed="${key === value}" title="${esc(hint ?? text)}">${esc(text)}${hint ? `<small>${esc(hint)}</small>` : ''}</button>`,
+        `<button type="button" data-act="${action}:${value}" aria-pressed="${key === value}" aria-label="${esc(hint ?? text)}">${esc(text)}${hint ? `<small>${esc(hint)}</small>` : ''}</button>`,
     )
     .join('')
 
@@ -97,7 +97,10 @@ export function markup({ race, mode, shot }, supported) {
         <span class="rv-portrait"></span><span class="rv-driver"><b dir="auto"></b><small></small></span>
         ${glyph('grid')}
       </button>
-      <div class="rv-metric"><span data-speed>0</span><small>km/h</small></div>
+      <div class="rv-speed">
+        <div class="rv-metric"><span data-speed>0</span><small>km/h</small></div>
+        <strong class="rv-nitro" data-nitro hidden><svg aria-hidden="true" viewBox="0 0 18 18"><path d="M10 0 2 10h6l-1 8L16 7h-6z"/></svg>Nitro</strong>
+      </div>
     </div>
     <aside id="rv-field" class="rv-field" hidden>
        <div class="rv-field-head"><b>${many ? 'Drivers' : 'Split times'}</b>
@@ -287,6 +290,7 @@ export function transport(root, session, host) {
   const title = root.querySelector('.rv-driver b')
   const info = root.querySelector('.rv-driver small')
   const metric = root.querySelector('[data-speed]')
+  const nitro = root.querySelector('[data-nitro]')
   const stamp = root.querySelector('#stamp')
   const input = root.querySelector('#seek')
   const total = root.querySelector('.rv-track time')
@@ -408,6 +412,7 @@ export function transport(root, session, host) {
             : lap
     paint(info, text)
     paint(metric, kmh(c))
+    if (nitro.hidden === frame.nitro) nitro.hidden = !frame.nitro
     if (extent !== race.to) {
       extent = race.to
       input.max = race.to

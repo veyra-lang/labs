@@ -2,7 +2,15 @@
 // surroundings. It never contains code, audio samples, or a garage build.
 import { VENUES } from './locations.mjs'
 import { SOUNDS, slotName } from '../slots.mjs'
-export const ENGINES = { electric: 'Electric', petrol: 'Petrol', diesel: 'Diesel', v8: 'V8' }
+export const ENGINES = {
+  electric: 'Electric',
+  petrol: 'Petrol',
+  diesel: 'Diesel',
+  v8: 'V8',
+  v6: 'V6',
+  v10: 'V10',
+  v12: 'V12',
+}
 export const MOTIONS = { run: 'Drive cycle', hold: 'Steady', pass: 'Pass by', orbit: 'Orbit' }
 export const WEATHER = {
   clear: 'Clear',
@@ -110,6 +118,18 @@ export const SCENES = {
       motion: 'pass',
       speed: 71,
     },
+  ],
+  rallySix: [
+    'Rally V6',
+    { engine: 'v6', stage: 3, place: 'street', weather: 'rain', surface: 7, slip: 23, speed: 41 },
+  ],
+  formula: [
+    'Formula V10',
+    { engine: 'v10', stage: 3, place: 'tour', motion: 'pass', distance: 3, speed: 76 },
+  ],
+  grandTour: [
+    'Touring V12',
+    { engine: 'v12', stage: 1, place: 'gallery', motion: 'run', surface: 8, speed: 43 },
   ],
   crossing: [
     'Portal drive',

@@ -592,6 +592,18 @@
   margin-inline: 3px;
   touch-action: none;
 }
+/* Keep the same anchor throughout the fade, even after .shown is removed. */
+#notice {
+  top: max(10vh, calc(1.2em + env(safe-area-inset-top)));
+  bottom: auto;
+  transition: opacity 0.16s ease;
+  transform: translate(-50%, 0);
+}
+:is([data-screen='race'], [data-screen='replay']) #notice {
+  top: 26vh;
+  bottom: auto;
+}
+.handheld[data-screen='replay'] #notice,
 .handheld[data-screen='replay'] #notice.shown {
   top: auto;
   bottom: calc(var(--foot) + 68px);

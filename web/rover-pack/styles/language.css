@@ -1,0 +1,270 @@
+/* Preserve the physical side of the wheel, pedals, course and camera.
+   Persian labels stay RTL, while player names and signed race times
+   establish their own direction. Only locally installed fonts are used. */
+html[lang='fa'] body {
+  direction: ltr;
+}
+html[lang='fa']
+  :is(h1, h2, h3, p, label, button:not(.pedal), small, li, strong, q, [role='status'], #notice) {
+  direction: rtl;
+  unicode-bidi: plaintext;
+  letter-spacing: normal;
+  line-height: 1.35;
+}
+html[lang='fa']
+  :is(
+    input,
+    code,
+    kbd,
+    [data-tag],
+    .record-time,
+    .record-driver,
+    .tags,
+    .hud,
+    .seat,
+    .rover-rename,
+    .cm-art
+  ) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html:is([lang='ru'], [lang='kk'], [lang='fa'], [lang='ja'], [lang^='zh']) {
+  --font:
+    italic 800 clamp(21px, 4.7vh, 68px)/1.09 'Arial Narrow', 'Helvetica Neue', 'Noto Sans', Arial,
+    sans-serif;
+}
+html:is([lang='ru'], [lang='kk'], [lang='fa'], [lang='ja'], [lang^='zh'])
+  :is(.title, .door b, .side, .action, .tab, .subhead, .top, .shop, .kicker) {
+  font-weight: 900;
+  letter-spacing: 0;
+}
+html:is([lang='fa'], [lang='ja'], [lang^='zh']) :is(button, .title, small, p) {
+  font-style: normal;
+}
+.rr-settings-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rr-settings-title > span {
+  min-width: 0;
+  white-space: nowrap;
+}
+.rr-language {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  font:
+    700 clamp(13px, 1.5vw, 17px)/1.3 system-ui,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--paper);
+  pointer-events: auto;
+}
+.rr-language select {
+  cursor: pointer;
+  max-width: min(42vw, 13em);
+  min-height: 44px;
+  padding: 4px 9px;
+  border: 1px solid #ffffff68;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--acid);
+  font: inherit;
+  text-transform: none;
+}
+.rr-language select:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: 2px;
+}
+[data-locale-size] {
+  font-size: var(--locale-size) !important;
+}
+@media (max-width: 660px), (max-height: 480px) {
+  .rr-language > span {
+    display: none;
+  }
+  .rr-language select {
+    font-size: 16px;
+    max-width: 40vw;
+  }
+}
+@media (max-height: 410px) {
+  .rr-language select {
+    min-height: 36px;
+  }
+}
+html:not([lang='en']) .grid-start .door > b {
+  min-width: 0;
+  width: 100%;
+  white-space: nowrap;
+}
+html:not([lang='en']) .grid-start .side {
+  line-height: 1.06;
+  overflow-wrap: normal;
+}
+@media (min-aspect-ratio: 13/10) and (min-width: 548px) {
+  .handheld[data-screen='settings'] #ui .options .rr-settings-title {
+    display: contents;
+  }
+  .handheld[data-screen='settings'] #ui .options .rr-settings-title > span,
+  .handheld[data-screen='settings'] #ui .options .rr-language > span {
+    display: none;
+  }
+  .handheld[data-screen='settings'] .rr-language {
+    position: fixed;
+    top: var(--y);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+  }
+}
+html:not([lang='en']) .solo-start .race-setup span {
+  min-width: 0;
+  width: 100%;
+  white-space: nowrap;
+  text-align: center;
+}
+html[lang='fa']
+  #ui
+  :is(
+    .wallet,
+    .funds,
+    .money,
+    .me,
+    .me *,
+    .door,
+    .race-now small,
+    .home-day,
+    .door small,
+    .edition,
+    .touch-pad,
+    .top .back,
+    .tabs,
+    .hud,
+    .grid-lap,
+    .seat,
+    .rover-rename
+  ) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[lang='fa'] #ui :is(.door b, .home-day strong, .home-day small) {
+  direction: rtl;
+  text-align: right;
+}
+html:is([lang='fa'], [lang='ja'], [lang^='zh'])
+  #ui
+  :is(.grid-start button, .door b, .action, .side, .tab, .title, .small, .text, .row label) {
+  font-style: normal;
+}
+/* A long label may borrow room from a short one but never shrink
+   its touch target. Leave space for the angled edge of each tab. */
+html:not([lang='en']).handheld[data-screen='settings'] #ui .options .tabs .tab {
+  flex: 1 1 auto;
+  min-width: 44px;
+  white-space: nowrap;
+  padding-inline: 0.3em;
+}
+html:not([lang='en']) #ui .quick-keys .race-key b {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: normal;
+}
+html[lang='fa'] #ui .quick-keys .race-key {
+  direction: ltr;
+}
+html[lang='fa'] #ui .quick-keys .race-key b {
+  direction: rtl;
+  text-align: right;
+}
+html[lang='fa'] #ui .quick-keys .race-key small {
+  justify-self: end;
+}
+html:not([lang='en']) .home-day [data-day-leader] > span:only-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.12;
+}
+html:not([lang='en']) .home-day > b {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 660px) {
+  html:not([lang='en']) #ui .cm-sort .cm-switch {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.12;
+    padding-inline: 5px;
+  }
+  html[lang='kk'] #ui .cm-sort .cm-switch {
+    font-size: clamp(13px, 3.65vw, 19px);
+  }
+}
+
+/* Keep the opponent count visible even when a long track name is elided. */
+#ui .solo-start .race-now small {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+}
+#ui .race-now [data-track-name] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ui .race-now [data-bot-count] {
+  flex: none;
+  white-space: pre;
+}
+html:not([lang='en']) #ui .grid-start .side {
+  min-width: 0;
+  padding-inline: 3px;
+  text-wrap: balance;
+}
+html:not([lang='en']) #ui .community-entry span {
+  line-height: 1.06;
+  text-wrap: balance;
+}
+html:not([lang='en']) #ui .home-day > b {
+  width: 100%;
+  white-space: nowrap;
+}
+html:not([lang='en']) #ui .home-day > b .icon {
+  flex: none;
+}
+
+/* Descriptions can wrap. The measurement, its units and the bar never
+   occupy the same column as translated text. Starters have no comparison,
+   so their single result leaves more space for the name of each spec. */
+html:not([lang='en']) #ui .bench[data-page='rover'] .figure > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+}
+@media (max-aspect-ratio: 91/100) {
+  #ui .bench[data-first-rover] .figure {
+    grid-template-columns: minmax(0, min(13em, 51%)) minmax(2em, 1fr) minmax(4.8em, max-content);
+    column-gap: 0.68em;
+  }
+}
+/* The stock chassis names are the same short, Latin words in every language. */
+#ui [data-fleet-tab='showroom'] .rover-rack .gear b,
+#ui [data-fleet-tab='showroom'] .rover-rack .money {
+  font-family: Sprint, Impact, sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+html[lang='ja'] #ui .community-entry span {
+  white-space: nowrap;
+  font-size: 0.84em;
+  padding-inline: 0;
+}

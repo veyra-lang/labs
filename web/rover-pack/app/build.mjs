@@ -42,7 +42,11 @@ export function app(out) {
   const assets = ['index.html', 'manifest.webmanifest', 'rally.wasm']
   for (const dir of ['pack', 'assets/road', 'assets/pit', 'assets/scout', 'assets/audio']) {
     for (const name of fs.readdirSync(path.join(out, dir)).sort()) {
-      if (/^[\w.-]+\.(?:png|webp|jpg|js|wasm|wav)$/.test(name)) assets.push(dir + '/' + name)
+      if (
+        /^[\w.-]+\.(?:png|webp|jpg|js|wasm|wav|mp3)$/.test(name) ||
+        (dir === 'pack' && /^i18n-[a-zA-Z-]+\.json$/.test(name))
+      )
+        assets.push(dir + '/' + name)
     }
   }
   let bytes = 0

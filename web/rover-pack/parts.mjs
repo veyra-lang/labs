@@ -2,6 +2,7 @@
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { clip, ease, geometry, kit3d, running } from './parts/kit.mjs'
 import { COURIER } from './parts/mounts.mjs'
+import { guardRise } from './parts/belt-shield.mjs'
 import { air } from './air.mjs'
 import { blaze } from './blaze.mjs'
 import { faults } from './faults.mjs'
@@ -188,6 +189,7 @@ export function parts(host, pack) {
       levels,
       accent: accentOf(loadout),
       shadows: hero || quality > 0,
+      Depth: quality > 0 ? host.yard3d?.Depth : null,
     })
     const state = { spin: 0, heat: 0, burn: 0, turns: 0, fans: 0, squat: 0, rate: 0 }
     Object.assign(kit, { root, body, lid, hero, material, mounts, state })
@@ -201,13 +203,18 @@ export function parts(host, pack) {
     body.add(fire.mesh)
     kit.fire = fire
     const damage = (kit.faults = faults(T, kit))
+    let shields = null
     const holes = () => {
       root.userData.play = kit.play
       fire.nozzles()
       pipes.pipes()
+      const at = kit.at()
+      shields = kit.build.kit >= 2 && (at.track || kit.build.tire === 'tracks') ? at : null
+      // The shadow or first posed frame can run before the colour shader
+      // creates its uniforms. Both passes must receive the same object.
+      if (shields) material.userData.rig ??= pack.rig()
       const u = material.userData.rig
       if (!u) return
-      const at = kit.at()
       // The skin of the body: its material, where its bare edges begin, and its nose.
       u.crust.value.set(kit.build.shell, at.arch.y + 0.012, at.lid.w * 0.78, at.hull.z0)
       u.snout.value.set(kit.build.nose, at.id === 'courier' ? -0.15 : at.hull.z0 + 0.07, 0, 0)
@@ -225,6 +232,7 @@ export function parts(host, pack) {
     let up = mounts.up ?? 0 // how high the body has to stand
     let high = up
     let track = null
+    const guide = root.userData.track?.afterBody?.()
     const change = (mesh, g) => {
       if (!g) return
       mesh.geometry.dispose()
@@ -368,6 +376,7 @@ export function parts(host, pack) {
       high = hero ? high + (up - high) * ease(dt, 7) : up
       if (!dt || Math.abs(up - high) < 0.0004) high = up
       body.position.y = high - 0.12 * lean
+      guide?.(car, high, lean, pipes.state.roll)
       // The game puts a lid that flew off into the frame of the wheels.
       if (car.lid === 2 && car.cargo) lid.position.y -= high
       const hurt = damage.active
@@ -384,6 +393,11 @@ export function parts(host, pack) {
       const u = material.userData.rig
       if (!u) return
       const e = pipes.state
+      if (shields) {
+        const n = u.snout.value
+        n.z = guardRise(shields, car.wheels, 0, high, lean, e.roll)
+        n.w = guardRise(shields, car.wheels, 1, high, lean, e.roll)
+      }
       u.rig.value.set(s.turns, s.fans, e.crank, e.shake)
       u.glow.value.set(s.heat, e.coil, e.pipe, time % 600)
       const c = fire.colours.light

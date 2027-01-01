@@ -263,6 +263,8 @@ async function menus(p) {
   await wait(p, 'garage')
   await act(p, 'home')
   await act(p, 'workshop')
+  await wait(p, 'workshop')
+  await act(p, 'build')
   await wait(p, 'editor')
   const toggle = p.locator('[data-desk=tray]')
   await toggle.tap()
@@ -333,7 +335,7 @@ async function finish(p) {
   }
   await wait(p, 'award')
   if (await p.locator('[data-act=grid-results]').count()) {
-    await reachable(p, '.earnings')
+    await reachable(p, '.race-pay')
     assert.ok(await p.locator('.finish .mine').isVisible())
     await p.locator('.grid-results[aria-expanded=false]').waitFor()
     await act(p, 'grid-results')
@@ -345,7 +347,7 @@ async function finish(p) {
     await act(p, 'grid-results')
     await p.locator('.grid-results[aria-expanded=false]').waitFor()
     await act(p, 'wallet')
-    await p.locator('.wallet-sheet[open] .balance-now').waitFor()
+    await p.locator('.wallet-sheet[open] .balance-now[data-bank-balance]').waitFor()
     await shot(p, 'earnings')
     await p.locator('.wallet-sheet .action').tap()
   }
@@ -390,7 +392,7 @@ async function modes(a) {
   await act(a, 'wallet')
   await a.locator('.wallet-sheet .next-part:not(.active-job)').waitFor()
   assert.match(await a.locator('.wallet-sheet .active-job').textContent(), /first race/i)
-  assert.match(await a.locator('.wallet-sheet .active-job .money').textContent(), /^\+45$/)
+  assert.match(await a.locator('.wallet-sheet .active-job .money').textContent(), /^\+16$/)
   assert.equal(
     await a
       .locator('.wallet-sheet .money')
@@ -579,7 +581,9 @@ async function modes(a) {
   await a.waitForFunction(() => rally.pack.net.room?.searching)
   await act(a, 'leave-net')
   await wait(a, 'online')
-  await act(a, 'race-offline')
+  await act(a, 'home')
+  await wait(a, 'home')
+  await act(a, 'race-now')
   await wait(a, 'race')
   assert.equal(await a.evaluate(() => rally.race.mode), 'bots')
   assert.equal(await a.evaluate(() => rally.pack.net.room), null)

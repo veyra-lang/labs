@@ -446,7 +446,7 @@ export function pilots(track, race, options = {}) {
   }
   return drive
 
-  function drive(i, ticks = 1) {
+  function drive(i, ticks = 1, traffic = null) {
     const s = body.s[i]
     const speed = body.speed[i]
     const time = race.tick * DT
@@ -585,7 +585,9 @@ export function pilots(track, race, options = {}) {
 
     // Somebody stands in the lane: around them then, over the steps or the rough side.
     let jam = false
-    for (let j = 0; j < n; j++) {
+    const count = traffic ? traffic.candidates(s, speed) : n
+    for (let q = 0; q < count; q++) {
+      const j = count === n ? q : traffic.ids[q]
       if (j === i || body.finished[j] || body.speed[j] > 0.7) continue
       const gap = wrap(body.s[j] - s)
       if (gap >= 0.4 && gap <= 4 && Math.abs(body.d[j] - mine) < 0.9) {
@@ -609,7 +611,8 @@ export function pilots(track, race, options = {}) {
     // A bridge that is wide enough for two still asks for care: wind and a late turn-in.
     if (!brave && hi - lo < 2.2 && here.real.length) limit = Math.min(limit, 6.5)
     let push = 0
-    for (let j = 0; j < n; j++) {
+    for (let q = 0; q < count; q++) {
+      const j = count === n ? q : traffic.ids[q]
       if (j === i || body.finished[j]) continue
       const gap = wrap(body.s[j] - s)
       if (gap < -0.7 || gap > 1.2 + speed * 0.5) continue

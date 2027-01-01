@@ -1,5 +1,7 @@
 // Moving through menus with arrow keys or a controller: the focus goes to the
 // nearest control in that direction, as the eye expects.
+import { controlHints } from './control-hints.mjs'
+
 const LIST = 'button:not(:disabled),select,input:not([type=hidden]),a[href]'
 const seen = node =>
   node.offsetWidth > 0 && node.offsetHeight > 0 && !node.closest('[inert],[hidden]')
@@ -26,8 +28,32 @@ export function nearest(from, boxes, way) {
 }
 
 export function focus(host, pack) {
+  controlHints(host, pack)
   const { ui } = host
   const root = document.documentElement
+  // Dialog.close() restores focus even after a tap. The browser's keyboard
+  // hint may stick around, so track actual input without blurring the button.
+  addEventListener(
+    'pointerdown',
+    () => {
+      root.classList.remove('pad')
+      root.classList.add('pointing')
+    },
+    { capture: true, passive: true },
+  )
+  addEventListener(
+    'keydown',
+    event => {
+      if (
+        event.key === 'Tab' ||
+        event.key.startsWith('Arrow') ||
+        event.key === 'Enter' ||
+        event.key === ' '
+      )
+        root.classList.remove('pointing')
+    },
+    true,
+  )
   const all = () => [...ui.querySelectorAll(LIST)].filter(seen)
   const box = node => {
     const r = node.getBoundingClientRect()
@@ -114,6 +140,7 @@ export function focus(host, pack) {
       for (const name of Object.keys(state)) {
         const turn = name.length > 2 && name !== 'start'
         if (!state[name] || (held[name] && !(turn && now > next))) continue
+        root.classList.remove('pointing')
         root.classList.add('pad')
         host.keyboard()
         press(name, now)

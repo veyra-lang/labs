@@ -5,6 +5,8 @@ import { blank, levelOf } from './driver.mjs'
 import { money } from './decals.mjs'
 import { esc } from './hud.mjs'
 import { rallyQR } from './invite.mjs'
+import { clientAccount, platformName, localPreview } from './mini/identity.mjs'
+import { miniDriver, forgetMini } from './mini/driver.mjs'
 import {
   codeFromLink,
   codeOf,
@@ -51,7 +53,7 @@ function incoming() {
   }
   return code || ''
 }
-let landing = incoming()
+let landing = clientAccount || localPreview ? null : incoming()
 const timerText = ms =>
   Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0')
 const localError = 'Enable browser storage and try again. Your current driver stays here.'
@@ -130,6 +132,20 @@ export function accounts(host, pack) {
           : 'Connect to transfer. You can still switch drivers on this device.'
   }
   function list() {
+    if (clientAccount) {
+      content(
+        'list',
+        platformName,
+        `
+       <div class="acct-eyebrow"><span>Active driver</span><span data-status></span></div>
+       ${driver({ ...net.me, xp: pack.profile.xp, credits: host.profile().credits }, true)}
+       <details><summary>Online data</summary>
+        <p class="acct-note">This profile belongs to ${platformName}.</p>
+        ${button('review-erase', 'Delete online data', 'danger')}</details>`,
+      )
+      status()
+      return
+    }
     let other = []
     let available = true
     let previous
@@ -567,7 +583,7 @@ export function accounts(host, pack) {
       'Delete online data',
       `
       ${driver(net.me, true)}
-      <p class="acct-note">Permanently delete your online driver, rating, records and synced save on all devices. This cannot be undone. Your garage on this device stays here.</p>
+      <p class="acct-note">${clientAccount ? `Permanently delete your ${platformName} garage, rating and records on every device. This cannot be undone.` : 'Permanently delete your online driver, rating, records and synced save on all devices. This cannot be undone. Your garage on this device stays here.'}</p>
       <label for="acct-delete">Type <strong>#${esc(tag)}</strong> to confirm</label>
       <input id="acct-delete" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12">
       <div class="acct-actions">${button('back', 'Keep my driver', 'primary')}${button('erase', 'Delete forever', 'danger')}</div>`,
@@ -594,6 +610,7 @@ export function accounts(host, pack) {
         if (!result.ok) throw Error()
         pack.sync?.erased()
         box.close()
+        if (clientAccount) return forgetMini(clientAccount)
         host.notice('Online data deleted. Garage kept on this device.')
         if (host.screen() === 'player') pack.screens.player()
       } catch (e) {
@@ -686,6 +703,8 @@ export function accounts(host, pack) {
       e.stopPropagation()
       const target = e.target.closest('button')
       if (!target || target.disabled) return
+      if (clientAccount && !['review-erase', 'back', 'close'].includes(target.dataset.account))
+        return
       if (target.dataset.slot) useSlot(target.dataset.slot)
       else tasks[target.dataset.account]?.()
     }
@@ -701,6 +720,16 @@ export function accounts(host, pack) {
     list()
     if (code) void peek(code)
     else if (code === '') notice(invalid)
+  }
+  if (localPreview) {
+    pack.onFirstRover = () => pack.home()
+    return
+  }
+  if (clientAccount) {
+    miniDriver(host, pack, clientAccount)
+    pack.acts['mini-data'] = () => open()
+    pack.sync?.on(status)
+    return
   }
   let pending = 0
   function arrive() {

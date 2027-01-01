@@ -104,14 +104,16 @@
   gap: 0.12em;
   white-space: nowrap;
 }
-.race-heading .place > span {
+.place > span.finishing-place {
   display: inline-flex;
   align-items: flex-start;
   line-height: 1;
   letter-spacing: 0;
-  gap: 0.085em;
+  gap: 0.1em;
+  padding-inline-end: 0.12em;
+  white-space: nowrap;
 }
-.race-heading .place sup {
+.place > .finishing-place sup {
   font-size: 0.48em;
   line-height: 1;
   margin-top: 0.12em;

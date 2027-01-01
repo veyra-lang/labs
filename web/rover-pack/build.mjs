@@ -15,10 +15,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, transform } from 'esbuild'
 import { SERVER } from './address.mjs'
+import { RULES } from './arena.mjs'
 import { extras, places, skies } from './places.mjs'
 import { module } from '../rover-server/extract.mjs'
 import { fingerprint } from '../rover-server/print.mjs'
 import { app, head } from './app/build.mjs'
+import { writeLanguages } from './i18n/build.mjs'
 import { integrity, scriptPolicy } from './app/integrity.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -45,7 +47,7 @@ RP=RoverPack.create({${extras}
   profile:()=>we,settings:()=>fi,race:()=>ye,screen:()=>Mt,stage:()=>Zt,
   menu:(html,name,shot)=>Tr(html,name,shot),garage:(html,name,view)=>Er(html,name,view),
   leaveRace:()=>{ye=null,At.pause(),ic?.clear(),Un=we.track},
-  start:(mode,kit)=>ud(mode,kit),credit:n=>{we.credits+=n,Xi()},redraw:()=>Vh(0,!0)${lab ? ',now:()=>globalThis.roverNow??Date.now()' : ''}
+  start:(mode,kit)=>ud(mode,kit),credit:n=>{we.credits+=n,Xi()},redraw:()=>Vh(0,!0)${lab ? ',now:()=>globalThis.roverNow' : ''}
 });`
 
 const tools = `
@@ -116,10 +118,45 @@ async function main() {
   const print = await fingerprint(await module(html))
   if (count(code, MARK) !== 1) throw Error('The pack has no place for its fingerprint.')
   code = code.replace(MARK, print)
+  // The prelude holds the game factory until Telegram confirms its own
+  // account. Neither the base game's save nor the pack has loaded yet.
+  const entry = await build({
+    entryPoints: [path.join(here, 'mini/launch.mjs')],
+    bundle: true,
+    minify: !lab,
+    format: 'iife',
+    globalName: 'entry',
+    target: 'es2022',
+    write: false,
+    charset: 'utf8',
+  })
+  // Reuse the same address so a signed portable preview still replaces
+  // exactly the CSP destination and one JS string for its local socket.
+  swap('single relay address', 'eS="' + server + '"', 'eS=ROVER_SERVER')
+  html = html.replace(/<style>[\s\S]*?<\/style>/, sheet =>
+    sheet.replace(
+      /env\(safe-area-inset-(top|right|bottom|left)\)/g,
+      (base, side) => 'var(--mini-' + side + ',' + base + ')',
+    ),
+  )
   const open = '<script>(()=>{'
   const start = html.indexOf(open)
   if (start < 0) throw Error('The game changed: cannot find its script.')
-  html = html.slice(0, start) + '<script>' + code + ';' + html.slice(start + '<script>'.length)
+  const end = html.indexOf('</script>', start)
+  const entryCode = entry.outputFiles[0].text.replaceAll('</script', '<\\/script')
+  const args = [server, print, RULES].map(s => JSON.stringify(s)).join(',')
+  html =
+    html.slice(0, start) +
+    '<script>(()=>{' +
+    entryCode +
+    ';entry.start(' +
+    args +
+    ',function(ROVER_MINI,ROVER_SERVER){' +
+    code +
+    ';globalThis.RoverPack=RoverPack;' +
+    html.slice(start + '<script>'.length, end) +
+    '\n})})()' +
+    html.slice(end)
   html = scriptPolicy(html)
   fs.mkdirSync(out, { recursive: true })
   fs.writeFileSync(path.join(out, 'index.html'), html)
@@ -133,6 +170,7 @@ async function main() {
   // New pictures and models of the pack: files/x becomes pack/x beside the page.
   fs.rmSync(path.join(out, 'pack'), { recursive: true, force: true })
   fs.cpSync(path.join(here, 'files'), path.join(out, 'pack'), { recursive: true })
+  await writeLanguages(out)
   app(out)
   console.log(
     `rover-pack: ${places.length + skies.length + 1} places, ${(code.length / 1024).toFixed(0)} KB of code, ${(html.length / 1024).toFixed(0)} KB page, fingerprint ${print} -> ${out}`,

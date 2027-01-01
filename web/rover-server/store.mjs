@@ -4,10 +4,17 @@
 //
 // No e-mail, no address, no key of a player is in here: only the SHA-256 of a
 // key that the browser made up. `erase` removes a player and all that is theirs.
+import { miniAccounts } from './telegram.mjs'
 import { randomInt } from 'node:crypto'
+import { packBytes, readBytes } from './archive.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { look } from './names.mjs'
 import { visibleKit, standardCode } from '../rover-pack/public-rover.mjs'
+import { history } from './rematches.mjs'
+import { limits } from './ranked-access.mjs'
+import { communityStore } from './community.mjs'
+import { mapClaims } from './map-claims.mjs'
+import { countries } from './countries.mjs'
 import { progressStore, PROGRESS_SCHEMA } from './progress/store.mjs'
 
 const DAY = 864e5
@@ -75,20 +82,8 @@ const DIVISIONS = [
 export const division = (rating, rated) =>
   rated < PLACED ? null : DIVISIONS.find(([from]) => rating >= from)[1]
 
-/** New ratings after a race: every pair of people is one game of Elo. */
-export function rate(field) {
-  const n = field.length
-  return field.map(a => {
-    if (n < 2) return a.rating
-    let sum = 0
-    for (const b of field) {
-      if (a === b) continue
-      const won = a.place < b.place ? 1 : a.place > b.place ? 0 : 0.5
-      sum += (a.weights?.[b.player] ?? 1) * (won - 1 / (1 + 10 ** ((b.rating - a.rating) / 400)))
-    }
-    return Math.max(100, a.rating + ((a.rated < 10 ? 56 : 32) * sum) / (n - 1))
-  })
-}
+import { result as eloResult, explain } from './rating.mjs'
+export { rate } from './rating.mjs'
 
 // What came after the first version of the file. Each step runs once.
 const STEPS = [
@@ -156,6 +151,11 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   }
 
   const progress = progressStore({ one, all, run, together, now })
+  const HIDDEN = 5 // reports by other players remove a course from public listings
+  const flags = countries({ db, one, all, run, rules, now, hidden: HIDDEN })
+
+  const rivals = history({ db, one, run, now })
+  const rankedLimits = limits({ db, one, run, now })
 
   // ---- players ----
   const byKey = hash =>
@@ -202,6 +202,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     const p = byId(id)
     if (p.name === name) return null
     if (p.named && now() - p.named < RENAME) return p.named + RENAME
+    flags.invalidate()
     run(
       'UPDATE players SET name = ?, look = ?, named = ? WHERE id = ?',
       name,
@@ -287,12 +288,21 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       return byId(p.id)
     })
   }
+  const mini = miniAccounts({ db, one, run, together, now, create, addDevice, byId, progress })
   function erase(id) {
+    flags.invalidate()
+    if (mini.platform(id)) mini.revoked()
     together(() => {
       for (const c of all('SELECT id FROM circuits WHERE player = ?', id)) unpublish(c.id)
       for (const m of all('SELECT * FROM marks WHERE player = ?', id))
         mark(m.circuit, m.kind, id, 0)
+      const played = all(
+        "SELECT track FROM best WHERE player=? AND track>=1000 AND kind='lap' AND rules=? AND span='a'",
+        id,
+        rules,
+      )
       run('DELETE FROM players WHERE id = ?', id)
+      for (const { track } of played) maps.count(track)
     })
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
   }
@@ -372,6 +382,9 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     time,
     loadout,
     inputs,
+    stamp,
+    claim,
+    onMapFinish,
     // What else the race needs to be driven again: a challenge against bots.
     mode,
     count,
@@ -388,6 +401,24 @@ export function store(file, { now = Date.now, rules, print = '' }) {
         rules,
         player,
       )?.time
+      const published = kind === 'lap' && track > 999
+      if (published && !maps.accept(track, player, stamp)) {
+        // Only a still-authorized local driver may recover a missed reply.
+        // No progress callback, rank write, notification or drive counter here.
+        const restored =
+          onMapFinish && claim && !progress.head(player)
+            ? claims.retry(player, track, stamp, claim)
+            : null
+        return {
+          rank: rankOf(track, kind, 'a', player),
+          before: before ?? null,
+          best: false,
+          run: null,
+          duplicate: true,
+          ...restored,
+        }
+      }
+      const crossed = published ? maps.passed(track, player, time, before) : []
       drove(player, real)
       const id = Number(
         run(
@@ -400,7 +431,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
           rules,
           time,
           JSON.stringify(loadout),
-          inputs,
+          packBytes(inputs),
           at,
           mode ? JSON.stringify({ mode, count, seed, skill, sky }) : null,
           print,
@@ -410,6 +441,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       const kept = spans.map(span =>
         put(track, kind, rules, span, player, time, at, id, loadout.kind),
       )
+      if (kept[0] && kind === 'lap') flags.invalidate()
       if (kept.some(Boolean))
         run(
           `DELETE FROM runs WHERE player = ? AND track = ? AND NOT EXISTS
@@ -418,16 +450,37 @@ export function store(file, { now = Date.now, rules, print = '' }) {
           real,
         )
       else run('DELETE FROM runs WHERE id = ?', id)
-      return {
-        rank: rankOf(track, kind, 'a', player),
+      if (published) maps.finish(track, player, time, before, crossed)
+      const rank = rankOf(track, kind, 'a', player)
+      const result = {
+        rank,
         before: before ?? null,
         best: kept[0],
         run: kept.some(Boolean) ? id : null,
       }
+      if (published && stamp) {
+        const mapFinish = {
+          track,
+          proof: stamp.toString('hex'),
+          time,
+          before: before ?? null,
+          rank,
+          best: !!kept[0],
+        }
+        result.mapFinish = mapFinish
+        const reward = onMapFinish?.({ ...mapFinish, player, at })
+        if (reward) {
+          result.mapReward = reward
+          claims.keep(player, stamp, claim, mapFinish, reward)
+        }
+        result.recipients = crossed.map(p => p.player)
+      }
+      return result
     })
   }
 
-  const ROW = `b.player AS id, p.tag, p.name, p.skin, b.time, b.made AS "when", b.run AS ghost,
+  const SNAPSHOT = "CASE WHEN p.flag_mode <> 'hidden' THEN b.country END AS country"
+  const ROW = `b.player AS id, p.tag, p.name, p.skin, ${SNAPSHOT}, b.time, b.made AS "when", b.run AS ghost,
     b.rover AS kind`
   function board({
     track,
@@ -445,7 +498,8 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     let where = 'WHERE b.track = ? AND b.kind = ? AND b.rules = ? AND b.span = ?'
     const args = [track, kind, rules, s]
     if (friends) {
-      where += ' AND (b.player = ? OR b.player IN (SELECT other FROM follows WHERE player = ?))'
+      where +=
+        ' AND (b.player = ? OR b.player IN (SELECT f.other FROM follows f JOIN follows mutual ON mutual.player=f.other AND mutual.other=f.player WHERE f.player=?))'
       args.push(player, player)
     }
     const total = one(`SELECT count(*) n ${from} ${where}`, ...args).n
@@ -470,17 +524,29 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       limit,
       offset,
     ).map((r, k) => ({ rank: offset + k + 1, ...r }))
-    const finish = r => ({ ...r, day: dayOf(r.when), mine: r.id === player })
+    const finish = ({ country, ...r }) => ({
+      ...r,
+      ...(country ? { country } : {}),
+      day: dayOf(r.when),
+      mine: r.id === player,
+    })
     return { rows: rows.map(finish), me: mine && finish(mine), total }
   }
-  const ghost = id =>
-    one(
-      `SELECT r.*, p.name, p.tag, p.skin FROM runs r JOIN players p ON p.id = r.player WHERE r.id = ?`,
-      id,
-    ) ?? null
+  const ghost = id => {
+    const row =
+      one(
+        `SELECT r.*, p.name, p.tag, p.skin,
+        (SELECT b.track FROM best b WHERE b.run = r.id AND b.kind = 'daily' AND b.span = 'a') AS eventDay
+        FROM runs r JOIN players p ON p.id = r.player WHERE r.id = ?`,
+        id,
+      ) ?? null
+    if (row) row.inputs = readBytes(row.inputs, 128 * 1024)
+    return row
+  }
+  const hasRun = id => !!one('SELECT 1 FROM runs WHERE id=?', id)
 
   /** The end of an online race. rows: [{ player, place, time, rover }], people only. */
-  function finished({ track, whole, rows, ranked = false, grid = rows.length }) {
+  function finished({ track, whole, rows, ranked = false, grid = rows.length, pairs }) {
     return together(() => {
       const at = now()
       const field = rows.flatMap(r => {
@@ -489,16 +555,21 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       })
       const met = field.length > 1
       const contested = ranked && met && field.some(p => p.time > 0)
-      const after = contested ? rate(field) : field.map(p => p.rating)
+      if (contested && pairs) {
+        const ids = new Set(field.map(p => p.player))
+        for (const [a, b] of pairs) if (a !== b && ids.has(a) && ids.has(b)) rivals.record(a, b, at)
+      }
+      const changes = contested ? field.map(p => eloResult(field, p)) : null
       return field.map((p, k) => {
-        const rated =
-          contested && (!p.weights || field.some(q => q !== p && p.weights[q.player] > 0))
+        const change = changes?.[k]
+        const rated = !!change?.active
+        const after = change?.value ?? p.rating
         const win = met && p.time && p.place === 1 ? 1 : 0
-        drove(p.player, track)
+        if (track <= 999 || p.time > 0) drove(p.player, track)
         run(
           `UPDATE players SET rating = ?, races = races + 1, rated = rated + ?, wins = wins + ?,
            podiums = podiums + ? WHERE id = ?`,
-          after[k],
+          after,
           +rated,
           win,
           met && p.time && p.place <= 3 ? 1 : 0,
@@ -508,7 +579,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
           for (const span of spansOf(at))
             put(track, 'race', rules, span, p.player, p.time, at, null, p.rover)
         const before = Math.round(p.rating)
-        const value = Math.round(after[k])
+        const value = Math.round(after)
         if (rated)
           run(
             `INSERT INTO driver_cards(player,peak,streak,longest,victories) VALUES(?,max(1000,?),?,?,?)
@@ -549,6 +620,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
         return {
           player: p.player,
           ranked: rated,
+          ...(rated ? { elo: explain(change) } : {}),
           before,
           after: value,
           rated: p.rated + +rated,
@@ -596,12 +668,16 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     const p = byId(id)
     if (!p) return null
     const records = all(
-      `SELECT track, time, rover AS kind, run AS ghost FROM best WHERE player = ? AND kind = 'lap' AND rules = ? AND span = 'a'
+      `SELECT track, time, rover AS kind, run AS ghost, country FROM best WHERE player = ? AND kind = 'lap' AND rules = ? AND span = 'a'
        ORDER BY track LIMIT 200`,
       id,
       rules,
     )
-      .map(r => ({ track: r.track, rank: rankOf(r.track, 'lap', 'a', id), ...r }))
+      .map(({ country, ...r }) => ({
+        ...r,
+        rank: rankOf(r.track, 'lap', 'a', id),
+        ...(country && p.flag_mode !== 'hidden' ? { country } : {}),
+      }))
       .sort((a, b) => a.rank - b.rank || a.track - b.track)
     const card = one('SELECT * FROM driver_cards WHERE player=?', id)
     const publicLook = one('SELECT kit,stickers,stamp FROM public_rovers WHERE player=?', id)
@@ -617,6 +693,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       name: p.name,
       skin: p.skin,
       avatar: avatar(id),
+      ...(p.country ? { country: p.country } : {}),
       loadout: kit,
       stickers: standardCode(shown?.stickers) || undefined,
       ...(publicLook ? { showcase: true, wrap: publicLook.stamp ?? undefined } : {}),
@@ -649,6 +726,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     tag: p.tag,
     name: p.name,
     skin: p.skin,
+    ...(p.country ? { country: p.country } : {}),
     rating: Math.round(p.rating),
     division: division(p.rating, p.rated),
     races: p.rated,
@@ -696,7 +774,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     const s = span === 'week' ? 'w' + weekOf(dayOf(at)) : 'a'
     return Array.from({ length: circuits }, (_, track) => {
       const top = one(
-        `SELECT p.name, p.tag, p.skin, b.time, b.run AS ghost, b.rover AS kind, b.made AS "when"
+        `SELECT p.name, p.tag, p.skin, ${SNAPSHOT}, b.time, b.run AS ghost, b.rover AS kind, b.made AS "when"
          FROM best b JOIN players p ON p.id = b.player
          WHERE b.track = ? AND b.kind = 'lap' AND b.rules = ? AND b.span = ?
          ORDER BY b.time, b.made, b.player LIMIT 1`,
@@ -711,6 +789,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
         rules,
         s,
       )
+      if (!top.country) delete top.country
       return { track, ...top, drivers: n }
     }).filter(Boolean)
   }
@@ -726,7 +805,42 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   }
 
   // ---- friends ----
-  const FRIEND = `p.id, p.tag, p.name, p.skin, p.rating, p.rated,
+  // Each direction is an explicit grant. Existing reciprocal grants stay
+  // friends. An older one-way grant appears as a pending invitation.
+  const follows = (player, other) =>
+    !!one('SELECT 1 FROM follows WHERE player=? AND other=?', player, other)
+  function relation(id, other) {
+    const sent = follows(id, other),
+      got = follows(other, id)
+    return sent ? (got ? 'friends' : 'outgoing') : got ? 'incoming' : 'none'
+  }
+  const pendingCount = id =>
+    one(
+      `SELECT count(*) AS n FROM follows f
+    WHERE f.other=? AND NOT EXISTS (SELECT 1 FROM follows b WHERE b.player=f.other AND b.other=f.player)`,
+      id,
+    ).n
+  function friendship(id, other, action) {
+    if (id === other) return null
+    return together(() => {
+      const before = relation(id, other)
+      const add =
+        (action === 'request' && before === 'none') ||
+        (action === 'accept' && before === 'incoming')
+      if (add) {
+        if (action === 'request' && pendingCount(other) >= 200) return null
+        if (follow(id, other, true) === false) return null
+      } else if (action === 'decline' && before === 'incoming') follow(other, id, false)
+      else if (action === 'cancel' && before === 'outgoing') follow(id, other, false)
+      else if (action === 'remove' && before === 'friends') {
+        follow(id, other, false)
+        follow(other, id, false)
+      }
+      const state = relation(id, other)
+      return { state, changed: before !== state }
+    })
+  }
+  const FRIEND = `p.id, p.tag, p.name, p.skin, p.country, p.rating, p.rated,
     EXISTS(SELECT 1 FROM follows b WHERE b.player = p.id AND b.other = f.player) AS mutual`
   const friends = id =>
     all(
@@ -737,20 +851,23 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   /** Who follows this player and is not followed back. */
   const fans = (id, limit = 20) =>
     all(
-      `SELECT p.id, p.tag, p.name, p.skin, p.rating, p.rated FROM follows f JOIN players p ON p.id = f.player
+      `SELECT p.id, p.tag, p.name, p.skin, p.country, p.rating, p.rated FROM follows f JOIN players p ON p.id = f.player
        WHERE f.other = ? AND NOT EXISTS(SELECT 1 FROM follows b WHERE b.player = f.other AND b.other = p.id)
        ORDER BY p.races DESC, p.id LIMIT ?`,
       id,
       limit,
     )
   function follow(id, other, on, most = 200) {
-    if (!on) return void run('DELETE FROM follows WHERE player = ? AND other = ?', id, other)
+    if (!on)
+      return together(() => {
+        run('DELETE FROM follows WHERE player = ? AND other = ?', id, other)
+        maps.forgetPair(id, other)
+      })
     if (one('SELECT count(*) n FROM follows WHERE player = ?', id).n >= most) return false
     run('INSERT OR IGNORE INTO follows(player, other) VALUES(?, ?)', id, other)
   }
 
   // ---- circuits of players ----
-  const HIDDEN = 5 // flags of different players that take a circuit out of the lists
   // Some older clients let an author like or flag their own publication.
   // Retain the historical rows but keep them out of visibility and ranking.
   // Only those circuits whose stored counters differ are updated.
@@ -765,6 +882,8 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     FROM own WHERE circuits.id = own.id
     AND (circuits.likes <> own.votes OR circuits.flags <> own.reports)`)
 
+  const maps = communityStore({ db, one, all, run, together, now, rules, hidden: HIDDEN })
+  const claims = mapClaims({ db, one, run, now })
   const LIST = `c.id, c.name, c.region, c.theme, c.length, c.made AS "when", c.drives, c.likes,
     c.player, p.tag, p.name AS author`
   const shape = (c, player) => {
@@ -792,8 +911,9 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   const SORTS = {
     new: 'c.id DESC',
     driven: 'c.drives DESC, c.id DESC',
-    // Likes against drives, so that a good new circuit can pass an old one.
-    rated: '(c.likes + 1.0) / (c.drives + 12.0) DESC, c.id DESC',
+    // Older pages see the same uncertainty-adjusted vote order as the catalog.
+    rated:
+      'coalesce((SELECT score FROM community_cards WHERE circuit=c.id),0) DESC, c.likes DESC, c.id DESC',
   }
   function circuits({ sort = 'new', by = null, find = '', limit, offset, player = 0 }) {
     let where = 'WHERE (c.flags < ? OR c.player = ?)'
@@ -831,23 +951,28 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   }
   const made = (player, since = 0) =>
     one('SELECT count(*) n FROM circuits WHERE player = ? AND made >= ?', player, since).n
-  function publish({ player, name, plan, region, theme, length }) {
-    return Number(
-      run(
-        `INSERT INTO circuits(player, name, find, plan, region, theme, length, made)
+  function publish({ player, name, plan, region, theme, length, description, source }) {
+    return together(() => {
+      const id = Number(
+        run(
+          `INSERT INTO circuits(player, name, find, plan, region, theme, length, made)
          VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
-        player,
-        name,
-        name.toLowerCase(),
-        JSON.stringify(plan),
-        region,
-        theme ?? null,
-        length,
-        now(),
-      ).lastInsertRowid,
-    )
+          player,
+          name,
+          name.toLowerCase(),
+          JSON.stringify(plan),
+          region,
+          theme ?? null,
+          length,
+          now(),
+        ).lastInsertRowid,
+      )
+      maps.add(id, plan, description, source)
+      return id
+    })
   }
   function unpublish(id) {
+    flags.invalidate()
     together(() => {
       run('DELETE FROM best WHERE track = ? AND kind IN (?, ?)', id, 'lap', 'race')
       run('DELETE FROM runs WHERE track = ?', id)
@@ -857,6 +982,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   }
   /** kind 'like' or 'flag'. Returns how many there are now. */
   function mark(id, kind, player, on) {
+    if (kind === 'flag') flags.invalidate()
     return together(() => {
       const owner = one('SELECT player FROM circuits WHERE id = ?', id)?.player
       if (owner === undefined) return 0
@@ -870,8 +996,10 @@ export function store(file, { now = Date.now, rules, print = '' }) {
         kind,
         owner,
       )
-      if (kind === 'like') run('UPDATE circuits SET likes = ? WHERE id = ?', n, id)
-      else run('UPDATE circuits SET flags = ? WHERE id = ?', n, id)
+      if (kind === 'like') {
+        run('UPDATE circuits SET likes = ? WHERE id = ?', n, id)
+        maps.count(id)
+      } else run('UPDATE circuits SET flags = ? WHERE id = ?', n, id)
       return n
     })
   }
@@ -886,6 +1014,10 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   /** Once a day: forget the tables of days and weeks that are over. */
   function tidy() {
     progress.tidy()
+    rivals.sweep()
+    rankedLimits.sweep()
+    maps.tidy()
+    claims.tidy()
     const day = dayOf(now())
     together(() => {
       for (const { span } of all("SELECT DISTINCT span FROM best WHERE span <> 'a'")) {
@@ -900,6 +1032,10 @@ export function store(file, { now = Date.now, rules, print = '' }) {
 
   return {
     db,
+    mini,
+    flags,
+    rivals,
+    rankedLimits,
     progress,
     byKey,
     byId,
@@ -924,18 +1060,22 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     record,
     board,
     ghost,
+    hasRun,
     rankOf,
     finished,
     profile,
     friends,
-    follows: (player, other) =>
-      !!one('SELECT 1 FROM follows WHERE player=? AND other=?', player, other),
+    follows,
+    relation,
+    friendship,
+    pendingCount,
     fans,
     follow,
     drivers,
     placeOf,
     records,
     standings,
+    maps,
     circuits,
     circuit,
     made,

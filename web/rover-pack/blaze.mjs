@@ -96,6 +96,17 @@ export function blaze(T, Data, kit, { steps, say }) {
      */
     step(dt, time, car, on, { air, near, wind, eye, level, index, much, left = 1, burst }) {
       on = on && live.length > 0
+      // A seek can land directly in either half of a burn with zero dt.
+      // Settle to that tick immediately. No residual ignition from the
+      // previous shot, and no random backfire while the cursor is paused.
+      const frame = car.replayNitro !== undefined
+      if (frame) {
+        s.on = !!on
+        s.age = on ? 0.12 : 9
+        s.off = s.bang = 9
+        s.due = -1
+        s.soot = 0
+      }
       const puff = left > 0.3 ? air : null
       const speed = Math.abs(car.speed || 0)
       if (on && !s.on) {
@@ -258,7 +269,7 @@ export function blaze(T, Data, kit, { steps, say }) {
             Math.abs(at.y - n.y) < 0.3,
         )
       }
-      s.glow += (Math.min(1.3, light) - s.glow) * ease(dt, 40)
+      s.glow += (Math.min(1.3, light) - s.glow) * (frame ? 1 : ease(dt, 40))
 
       if (!air) return s.glow
       if (on && live.length) {

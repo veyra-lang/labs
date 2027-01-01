@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { blank, FINISH_PAY, jobOf, revive, work } from '../web/rover-pack/driver.mjs'
+import { blank, FIRST_PAY, jobOf, revive, work } from '../web/rover-pack/driver.mjs'
 import { code, decode, spec, tidy, full } from '../web/rover-pack/upgrades.mjs'
 import { EMOTES, emoteName } from '../web/rover-pack/emotes.mjs'
 import { stickerArt } from '../web/rover-pack/room-stickers.mjs'
@@ -50,27 +50,27 @@ test('exact earnings and one auto-rotating job survive restarts without practice
     assert.equal(work(p, { ...run, ...patch }, scope), null)
     assert.equal(jobOf(p).id, 'first')
   }
-  assert.equal(60 + FINISH_PAY + work(p, run, scope).credits, 120)
+  assert.equal(work(p, run, scope).credits, FIRST_PAY)
   assert.equal(jobOf(p).id, 'laps')
   assert.equal(work(p, { ...run, laps: 4 }, scope), null)
   const again = revive(JSON.stringify(p))
   assert.equal(jobOf(again).count, 4)
-  assert.equal(work(again, run, scope).credits, 45)
-  assert.equal(work(again, run, scope).credits, 60)
+  assert.equal(work(again, run, scope).credits, 10)
+  assert.equal(work(again, run, scope).credits, 12)
   for (let i = 0; i < 3; i++) assert.equal(work(again, run, scope), null)
   assert.equal(jobOf(again).count, 1)
   assert.equal(work(again, { ...run, track: 16 }, scope), null)
-  assert.equal(work(again, { ...run, track: 66 }, scope).credits, 80)
-  assert.equal(work(again, { ...run, metres: 1501 }, scope).credits, 90)
+  assert.equal(work(again, { ...run, track: 66 }, scope).credits, 14)
+  assert.equal(work(again, { ...run, metres: 1501 }, scope).credits, 12)
   assert.equal(work(again, run, scope), null)
-  assert.equal(work(again, run, scope).credits, 95)
+  assert.equal(work(again, run, scope).credits, 16)
   assert.equal(jobOf(again).id, 'laps')
   assert.equal(jobOf(revive('{"stats":{"races":42}}')).id, 'laps')
   assert.match(money(15, 'gain'), /<\/svg>\+15<\/span>/)
   assert.doesNotMatch(money(15), /\+/)
 })
 
-test('ten modules, only one per chassis, finite tuning and no tuning in time attack, daily or ranked', () => {
+test('ten modules, only one per chassis, finite tuning and ranked setups retain modules and older replays stay unchanged', () => {
   const build = full('rain', 'v8')
   const baseline = spec(build, 'courier')
   const normal = trial({ track: 0, loadout: { kind: 'courier', build } })
@@ -90,6 +90,9 @@ test('ten modules, only one per chassis, finite tuning and no tuning in time att
     assert.equal(drive(kit), base)
     assert.equal(drive({ ...kit, mode: 'daily', modules: true }), base)
     assert.equal(drive({ ...kit, mode: 'race', modules: true, ranked: true }), base)
+    const ranked = { ...kit, mode: 'race', modules: true, ranked: true, trims: ['garage'] }
+    assert.ok(Math.abs(drive(ranked) / base - 1.06) < 0.0001)
+    assert.ok(Math.abs(drive({ ...ranked, trims: ['sprint'] }) / base - 1.06 * 0.95) < 0.0001)
     assert.equal(drive({ ...kit, mode: 'race' }), base)
     assert.ok(Math.abs(drive({ ...kit, mode: 'race', modules: true }) / base - 1.06) < 0.0001)
   }

@@ -5,6 +5,7 @@ import test from 'node:test'
 import { evening, TUNED } from './rover-online-kit.mjs'
 import { full } from '../web/rover-pack/upgrades.mjs'
 import { RULES } from '../web/rover-pack/arena.mjs'
+import { READY_WINDOW } from '../web/rover-pack/match-rules.mjs'
 import { store } from '../web/rover-server/store.mjs'
 import { hashOf } from '../web/rover-server/hall.mjs'
 const queue = p => p.wait(p.net.join({ ranked: true }))
@@ -34,7 +35,7 @@ test('ranked search waits for humans, rejects AFK starts and requires a new read
   assert.equal((await queue(b)).code, code)
   assert.equal(a.net.room.confirming, true)
   a.room.ready()
-  await e.run(16)
+  await e.run(READY_WINDOW / 1000 + 1)
   assert.equal(b.net.room, null)
   assert.equal(a.net.room.searching, true)
   assert.equal(a.net.room.players[0].ready, false)
@@ -51,7 +52,7 @@ test('ranked search waits for humans, rejects AFK starts and requires a new read
   assert.deepEqual(e.failures, [])
 })
 
-test('ranked races use the same kit without bots, award Elo once and publish both cards', async () => {
+test('ranked races retain each installed kit without bots, award Elo once and publish both cards', async () => {
   const e = evening({ seed: 62 })
   const [a, b, other] = await entrants(e)
   await queue(a)
@@ -66,11 +67,14 @@ test('ranked races use the same kit without bots, award Elo once and publish bot
   assert.equal(players.length, 2)
   assert.deepEqual(
     players.map(s => s.loadout.kind),
-    ['courier', 'courier'],
+    ['pebble', 'loaf'],
   )
-  assert.deepEqual(players[0].loadout.build, players[1].loadout.build)
+  assert.deepEqual(players[0].loadout.build, full('slick', 'v8'))
+  assert.equal(players[1].loadout.build.engine, 'electric')
+  assert.deepEqual(desc.trims, ['garage', 'garage'])
+  assert.ok(desc.laps >= 2)
   assert.notEqual(players[0].loadout.skin, players[1].loadout.skin)
-  assert.equal(players[0].loadout.damage, undefined)
+  assert.deepEqual(players[0].loadout.damage.lost, ['lid'])
   await e.until(() => a.log.ends.length && b.log.ends.length, 310)
   assert.deepEqual(a.log.ends[0].results, b.log.ends[0].results)
   const card = await a.wait(a.net.player(a.net.me.tag))

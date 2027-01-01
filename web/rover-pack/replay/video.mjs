@@ -207,19 +207,27 @@ export function openFilm(host, session, draw, restore) {
       previous = null
     }
   }
-  function render(t, settings, cut = false) {
+  function render(t, settings, cut = false, audioOnly = false) {
     const dt = previous == null ? 0 : t - previous
     const reset = cut || dt < 0 || dt > 0.33
     if (reset) stage.reset()
     previous = t
     const frame = draw(t * HZ, Math.max(0, dt), reset, settings)
-    const result = overlay(canvas, host.canvas, session, frame, settings.hud)
+    const result = audioOnly
+      ? {
+          car: frame.cars[frame.focus],
+          focus: frame.focus,
+          engine: race.players[frame.focus]?.loadout?.build?.engine ?? 'electric',
+        }
+      : overlay(canvas, host.canvas, session, frame, settings.hud)
     if (settings.sound) {
       result.track = race.track
       result.players = race.players
       result.cars = frame.cars
       result.matrix = stage.camera.matrixWorld.elements
       result.zone = frame.zone
+      result.angle = frame.angle
+      result.weather = race.plan?.weather?.road ? race.plan.weather : null
       result.time = t
     }
     return result
@@ -306,10 +314,19 @@ export function openFilm(host, session, draw, restore) {
     video.hidden = save.hidden = mode !== 'ready'
   }
   function report(current, total, size, live) {
-    if (live) note('Recording in real time. Keep this tab open.')
+    if (live)
+      note(
+        live === 'audio'
+          ? 'Preparing engine and road audio…'
+          : 'Recording in real time. Keep this tab open.',
+      )
     const pct = Math.floor((current / total) * 100)
     $('.rv-task strong').textContent =
-      pct === 100 ? 'Finishing video…' : 'Creating video · ' + pct + '%'
+      live === 'audio'
+        ? 'Mixing audio · ' + pct + '%'
+        : pct === 100
+          ? 'Finishing video…'
+          : 'Creating video · ' + pct + '%'
     $('.rv-task progress').value = current / total
     $('.rv-task small').textContent = current + ' / ' + total + ' frames · ' + bytes(size)
   }
@@ -336,12 +353,12 @@ export function openFilm(host, session, draw, restore) {
       stage.reset()
       previous = null
     }
-    const paint = i => {
+    const paint = (i, audioOnly = false) => {
       if (!i) {
         stage.reset()
         previous = null
       }
-      return render(s.start + (i * s.rate) / s.fps, s, i === 0)
+      return render(s.start + (i * s.rate) / s.fps, s, i === 0, audioOnly)
     }
     try {
       start()

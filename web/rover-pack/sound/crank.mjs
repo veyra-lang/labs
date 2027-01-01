@@ -182,10 +182,10 @@ export function crank(build) {
     step,
     engine: e,
     /** Turn the key, after some seconds. */
-    start(after = 0) {
+    start(after = 0, seconds) {
       if (e.electric) return
       m.wait = after
-      m.key = e.id === 'diesel' ? 0.85 : 0.62
+      m.key = seconds ?? (e.id === 'diesel' ? 0.85 : 0.62)
       at.on = false
       at.rpm = 0
       fresh = false
@@ -244,6 +244,7 @@ export function aim(
   out[i + AT.A_SPEED] = patch?.speed ?? 0
   out[i + AT.A_WEIGHT] = patch?.load ?? 0
   out[i + AT.A_SLIP] = patch?.slip ?? 0
+  out[i + AT.A_BRAKE] = patch?.brake ?? 0
   out[i + AT.A_SNOW] = patch?.snow ?? 0
   out[i + AT.A_MUD] = patch?.mud ?? 0
   out[i + AT.A_GRIT] = patch?.grit ?? 0

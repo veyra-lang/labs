@@ -69,7 +69,7 @@ export function dailyRelay({ world, date, need, put, busy }) {
   function road(day) {
     if (circuit?.day !== day) {
       const desc = daily(day, world.list.length)
-      circuit = { day, track: desc.track, road: world.track({ track: desc.track }) }
+      circuit = { day, track: desc.track, road: world.track({ track: desc.track, day }) }
     }
     return circuit
   }

@@ -1,5 +1,6 @@
 import { LINES, engine, tire } from './upgrades.mjs'
 import { full, item } from './flag.mjs'
+import { engineLabel } from './engine-label.mjs'
 import { partPicture } from './part-pictures.mjs'
 import { moduleOf } from './modules.mjs'
 import { visibleKit, checkedWrap } from './public-rover.mjs'
@@ -113,9 +114,9 @@ export function equipment(host, kit, inspect = false) {
     part(
       'engine',
       b.engine + ':' + b.stage,
-      e.name,
+      'Engine',
+      engineLabel(e.name, b.stage),
       e.steps[b.stage].name,
-      'Stage ' + (b.stage + 1),
     ) +
     part('tires', 'tires:' + b.tire, 'Tires', tire(b.tire).name) +
     (!b.springs ? part('springs', null, 'Suspension', 'Factory') : '') +

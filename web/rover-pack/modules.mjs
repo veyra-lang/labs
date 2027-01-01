@@ -18,18 +18,18 @@ const rare = (id, name, color, plus, trade, fx, goal, need, have) => ({
 const earned = table => Object.values(table ?? {}).filter(v => v > 0).length
 const snow = id => (id >= 30 && id <= 39) || id === 50
 export const MODULES = [
-  rally('launch', 'Launch relay', 240, '#ff7a48', '+6% torque', '−2% top speed', {
+  rally('launch', 'Launch relay', 125, '#ff7a48', '+6% torque', '−2% top speed', {
     torque: 1.06,
     free: 0.98,
   }),
-  rally('stretch', 'Long gear', 380, '#54d5ff', '+4% top speed', '−6% torque', {
+  rally('stretch', 'Long gear', 185, '#54d5ff', '+4% top speed', '−6% torque', {
     free: 1.04,
     torque: 0.94,
   }),
-  rally('rain', 'Rain fins', 450, '#37f0d1', '+10% wet grip', '−2% asphalt grip', {
+  rally('rain', 'Rain fins', 215, '#37f0d1', '+10% wet grip', '−2% asphalt grip', {
     grip: { 7: 1.1, 0: 0.98 },
   }),
-  rally('rally', 'Gravel pack', 540, '#ffba50', '+8% grip on sand, mud & stone', '−3% top speed', {
+  rally('rally', 'Gravel pack', 245, '#ffba50', '+8% grip on sand, mud & stone', '−3% top speed', {
     grip: { 3: 1.08, 4: 1.08, 8: 1.08 },
     free: 0.97,
   }),

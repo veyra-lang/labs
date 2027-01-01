@@ -1,8 +1,13 @@
 // Everything the pack remembers about a player: level, laps, medals, days,
 // achievements and looks. Plain data in one storage key.
 import { today, week } from './calendar.mjs'
+import { mapClaims } from './map-claims.mjs'
+import { visitGlows, visitTrails, visitState } from './visits.mjs'
 import { award, nutsOf, xpOf } from './achievements.mjs'
 import { CLOSE } from './drama.mjs'
+import { historyOf, remember, withRoom } from './pay-history.mjs'
+import { raceQuote, coinPay } from './earnings.mjs'
+export { coinPay }
 import { FIRST_KIND, MEDALS, drivenBy, enter, insert, ms, worth } from './attack.mjs'
 
 export const DEFAULT_SOLO = 21 // player and twenty bots
@@ -24,6 +29,7 @@ export const TRAILS = [
     colors: ['#ffd34d', '#fff6cf'],
     from: 'Win a medal on every circuit',
   },
+  ...visitTrails,
 ]
 export const GLOWS = [
   { id: 'none', name: 'Off', level: 1, color: null },
@@ -33,6 +39,7 @@ export const GLOWS = [
   { id: 'violet', name: 'Violet', level: 11, color: '#8b5bff' },
   { id: 'ember', name: 'Ember', level: 14, color: '#ff6a21' },
   { id: 'mint', name: 'Mint', level: 18, color: '#2dffa3' },
+  ...visitGlows,
 ]
 export const HORNS = [
   { id: 'stock', name: 'Stock', level: 1 },
@@ -55,6 +62,8 @@ export function blank() {
   return {
     v: 2,
     xp: 0,
+    history: [],
+    visits: visitState(),
     days: { last: 0, streak: 0, best: 0, spare: 0 },
     laps: {}, // best lap of every circuit, in seconds
     roads: {}, // the version of each circuit that these laps belong to: see tracks.mjs
@@ -69,7 +78,7 @@ export function blank() {
     stickers: {}, // achievements by id, with the day
     tours: 0,
     looks: { trail: 'none', glow: 'none', horn: 'stock' },
-    jobs: { index: 0, count: 0, tracks: {}, first: false },
+    jobs: { index: 0, count: 0, tracks: {}, first: false, distance: 0 },
     modules: {}, // Collected types. Each rover owns its paid modules separately.
     victories: {}, // Unique circuits won, not medal times.
     flags: {}, // pennants that were bought: 'shape:duck'
@@ -144,6 +153,10 @@ export function revive(text) {
     }
   }
   walk(p, e)
+  p.visits = visitState(e.visits)
+  p.history = historyOf(e.history)
+  if (Array.isArray(e.mapClaims)) p.mapClaims = mapClaims(e.mapClaims)
+  p.xp = Math.floor(p.xp)
   // Change the old factory preset once. Keep explicitly chosen fields on later visits.
   if (p.solo.count === 31 && !p.seen.botCount) p.solo.count = DEFAULT_SOLO
   if (![0, 1, 2, 3].includes(p.diagnostics)) p.diagnostics = 1
@@ -179,7 +192,11 @@ export function revive(text) {
 }
 
 export const unlocked = (p, item) =>
-  item.from ? p.tours > 0 || !!p.stickers.all : levelOf(p.xp).level >= item.level
+  item.visit
+    ? (p.visits?.best ?? 0) >= item.visit
+    : item.from
+      ? p.tours > 0 || !!p.stickers.all
+      : levelOf(p.xp).level >= item.level
 
 /** A day of the daily challenge. One missed day in a week does not end a streak. */
 export function attend(p, day = today()) {
@@ -197,13 +214,12 @@ export function attend(p, day = today()) {
 }
 
 /** Experience for a medal. A better one pays the difference. */
-const MEDAL_XP = [0, 60, 100, 160, 240]
-const PLACE_XP = [150, 110, 80, 55, 40, 30]
+const MEDAL_XP = [0, 28, 42, 56, 80]
 /** Credits for a medal, on a circuit and in the challenge of the day. */
-export const MEDAL_PAY = [0, 40, 60, 90, 120]
-export const DAILY_PAY = [0, 60, 100, 150, 200]
+export const MEDAL_PAY = [0, 2, 4, 6, 9]
+export const DAILY_PAY = [0, 4, 8, 12, 18]
 /** Credits for the first finish of the day: more for every day in a row, up to a week. */
-export const streakPay = streak => 10 * Math.min(7, streak)
+export const streakPay = streak => 4 + 2 * Math.min(7, streak)
 const YEAR = 370
 
 /** Turn to the challenge of a day. Yesterday's tries go, its best time stays. */
@@ -239,30 +255,30 @@ function enterDay(p, day, lap, now, kind) {
   return { best, before, had, first: attend(p, day) }
 }
 
-// One denomination throughout the game. Race credits include the finish.
-export const PRIZE = [60, 45, 35, 26, 22, 21]
-export const FINISH_PAY = 15
-export const FIRST_PAY = 45
-export const placePay = place => PRIZE[place - 1] ?? FINISH_PAY
-export const LEVEL_PAY = 120
-export const coinPay = (n = 0) => (Number.isSafeInteger(n) && n > 0 ? n : 0)
+export const FIRST_PAY = 16
+export const LEVEL_PAY = 12
+export const PODIUM_METRES = 1800
 
-// Advance a single goal automatically. One finish may complete exactly one job.
-// Goals need neither an online connection nor a claim button or daily reset.
 export const JOBS = [
-  { id: 'laps', name: 'Complete 5 laps', goal: 5, pay: 45 },
-  { id: 'collect', name: 'Collect 30 gold coins', goal: 30, pay: 60 },
-  { id: 'visit', name: 'Finish on 3 circuits', goal: 3, pay: 80 },
-  { id: 'distance', name: 'Drive 1,500 m', goal: 1500, pay: 90 },
-  { id: 'podium', name: 'Take 2 podiums', goal: 2, pay: 95 },
+  { id: 'laps', name: 'Complete 5 laps', goal: 5, pay: 10 },
+  { id: 'collect', name: 'Collect 20 gold coins', goal: 20, pay: 12 },
+  { id: 'visit', name: 'Finish on 3 circuits', goal: 3, pay: 14 },
+  { id: 'distance', name: 'Drive 1,500 m', goal: 1500, pay: 12 },
+  { id: 'podium', name: 'Take 2 podiums or drive 1,800 m', goal: 2, pay: 16 },
 ]
 export function jobOf(p) {
   if (!p.jobs.first)
     return { id: 'first', name: 'Finish your first race', count: 0, goal: 1, pay: FIRST_PAY }
   const job = JOBS[p.jobs.index % JOBS.length]
-  return { ...job, count: Math.min(job.goal, p.jobs.count) }
+  return {
+    ...job,
+    count: Math.min(job.goal, p.jobs.count),
+    ...(job.id === 'podium'
+      ? { distance: Math.floor(p.jobs.distance || 0), metres: PODIUM_METRES }
+      : {}),
+  }
 }
-// A driver out in survival only receives the place award and XP. A quit, a
+// An eliminated Survival driver keeps coins and distance pay. A quit, a
 // test drive, a bot takeover and a user-created circuit never advance a job.
 export function work(p, run, world) {
   const j = jobOf(p)
@@ -285,12 +301,16 @@ export function work(p, run, world) {
     job.tracks[run.track] = true
   }
   if (j.id === 'distance') points = Math.floor(run.metres || 0)
-  if (j.id === 'podium') points = run.field >= 3 && run.place > 0 && run.place <= 3 ? 1 : 0
+  if (j.id === 'podium') {
+    points = run.field >= 3 && run.place > 0 && run.place <= 3 ? 1 : 0
+    job.distance = Math.min(PODIUM_METRES, (job.distance || 0) + Math.max(0, run.metres || 0))
+  }
   job.count = Math.min(j.goal, j.count + Math.max(0, Math.trunc(points) || 0))
-  if (job.count < j.goal) return null
+  if (job.count < j.goal && !(j.id === 'podium' && job.distance >= PODIUM_METRES)) return null
   if (j.id === 'first') job.first = true
   else job.index++
   job.count = 0
+  job.distance = 0
   job.tracks = {}
   return { name: j.id === 'first' ? 'First finish' : 'Goal completed', credits: j.pay }
 }
@@ -317,17 +337,28 @@ export function settle(p, run, world, day = today()) {
   const payout = []
   const earn = (name, credits) => credits > 0 && payout.push({ name, credits })
 
+  if (!through || run.helped)
+    return {
+      payout,
+      lines,
+      gained: 0,
+      before,
+      after: before,
+      entry: null,
+      stickers: [],
+      gifts: [],
+      credits: 0,
+    }
+  const quote = raceQuote(run)
+  for (const line of quote.lines) pay(line.name, line.xp)
   for (const key of ['drift', 'air', 'draft', 'pass', 'cell', 'launch'])
     s[key] = Math.round((s[key] + (run.count[key] || 0)) * 100) / 100
   s.metres = Math.round(s.metres + (run.metres || 0))
   for (const key of ['drift', 'air', 'draft', 'near']) most(key, run.count[key] || 0)
-  if (through) {
-    more('finish')
-    pay(alone ? 'Lap' : 'Race', alone ? 40 : 80)
-  }
+  if (run.finished) more('finish')
 
   let entry = null
-  if (run.mode === 'daily' && through) {
+  if (run.mode === 'daily' && run.finished) {
     const now = worth(run.medal)
     const { had, ...rest } = enterDay(p, run.day, run.finished, now, run.kind)
     entry = rest
@@ -345,7 +376,7 @@ export function settle(p, run, world, day = today()) {
     entry = enter(p, run.track, run.finished, run.kind)
     if (entry.best && entry.before) {
       more('faster')
-      pay('New best lap', 60)
+      pay('New best lap', 20)
     }
     const now = worth(run.medal)
     const had = p.tops[run.track] || 0
@@ -370,8 +401,7 @@ export function settle(p, run, world, day = today()) {
       if (run.track < world.circuits) p.victories[run.track] = true
       p.won[run.kind ?? FIRST_KIND] = (p.won[run.kind ?? FIRST_KIND] || 0) + 1
     }
-    if (through) pay('Place ' + run.place, PLACE_XP[run.place - 1] ?? 20)
-    if (through && run.place <= 3 && run.field > 3) more('podium')
+    if (run.finished && run.place <= 3 && run.field > 3) more('podium')
     feats.row = won ? (feats.row || 0) + 1 : 0
     most('rowBest', feats.row)
     if (won && run.comeback) more('last')
@@ -391,20 +421,16 @@ export function settle(p, run, world, day = today()) {
 
   const stickers = award(p, world, day)
   for (const item of stickers) pay(item.name, xpOf(item))
+  const total = lines.reduce((n, l) => n + l.xp, 0)
+  if (before.level === 1 && run.finished && total < 250)
+    pay('First laps', Math.min(250 - total, need(1) - p.xp - total))
   const gained = lines.reduce((n, l) => n + l.xp, 0)
   p.xp += gained
   const after = levelOf(p.xp)
-  const gifts =
-    after.level > before.level
-      ? [...TRAILS, ...GLOWS, ...HORNS]
-          .filter(x => x.level > before.level && x.level <= after.level)
-          .map(
-            x =>
-              x.name + (TRAILS.includes(x) ? ' trail' : GLOWS.includes(x) ? ' underglow' : ' horn'),
-          )
-      : []
+  const gifts = unlockedAt(before, after)
   earn('Level up', (after.level - before.level) * LEVEL_PAY)
   return {
+    quote,
     payout,
     lines,
     gained,
@@ -417,4 +443,61 @@ export function settle(p, run, world, day = today()) {
   }
 }
 
+// One credit calculation for the browser, linked accounts and later imports.
+export function earnings(p, run, world, settled) {
+  if (!settled.quote) return []
+  const payout = settled.quote.lines
+    .filter(l => l.credits)
+    .map(({ name, credits }) => ({ name, credits }))
+  const task = work(p, run, world)
+  if (task) payout.push(task)
+  return [...payout, ...settled.payout]
+}
 export { nutsOf }
+
+function unlockedAt(before, after) {
+  if (after.level <= before.level) return []
+  const gained = item => item.level > before.level && item.level <= after.level
+  return [
+    [TRAILS, ' trail'],
+    [GLOWS, ' underglow'],
+    [HORNS, ' horn'],
+  ].flatMap(([items, suffix]) => items.filter(gained).map(i => i.name + suffix))
+}
+
+// An external event can only be settled from the server's verified race
+// or daily visit. No browser API accepts arbitrary credit or XP values.
+export function grantEvent(
+  p,
+  startingBalance,
+  { mode, track = 0, time = 0, place = 0, credits = 0, xp = 0, bonus = 0, items = [] },
+) {
+  if (
+    !['visit', 'map'].includes(mode) ||
+    ![credits, xp, bonus].every(n => Number.isSafeInteger(n) && n >= 0) ||
+    bonus > credits
+  )
+    return null
+  const before = levelOf(p.xp)
+  p.xp += xp
+  const after = levelOf(p.xp)
+  const name = mode === 'visit' ? 'Daily visit' : 'Community lap'
+  const payout = withRoom(
+    [
+      { name, credits: credits - bonus },
+      { name: 'Personal best', credits: bonus },
+      { name: 'Level up', credits: (after.level - before.level) * LEVEL_PAY },
+    ],
+    1e9 - startingBalance,
+  )
+  const balance = startingBalance + payout.reduce((s, row) => s + row.credits, 0)
+  const settled = {
+    before,
+    after,
+    gained: xp,
+    lines: xp ? [{ name, xp }] : [],
+    gifts: [...unlockedAt(before, after), ...items],
+    stickers: [],
+  }
+  return remember(p, { mode, track, place, finished: time }, payout, settled, balance)
+}

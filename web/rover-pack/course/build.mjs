@@ -83,6 +83,7 @@ export function build(plan) {
   )
   const heights = new Float32Array(n * WIDE)
   const codes = new Uint8Array(n * WIDE)
+  const groomed = plan.groomed === true
   const here = layers.map(() => 0)
   const o = { y: 0, g: 0 }
   for (let k = 0; k < n; k++) {
@@ -100,7 +101,7 @@ export function build(plan) {
       if (busy)
         for (let i = 0; i < layers.length; i++)
           if (here[i] !== -1) layers[i].f(Math.max(0, here[i]), d, a.width, o, a)
-      const rough = ROUGH[o.g]
+      const rough = groomed ? 0 : ROUGH[o.g]
       if (rough) {
         // Soft ground has long waves only: a rover that stands must be able to drive off.
         o.y +=

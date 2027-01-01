@@ -141,7 +141,7 @@ test('friend invitations, presence and public-room joins are separate, escaped a
         { ...alice, online: false },
         { ...bob, online: true, room: { code: 'ABC22', track: 14 } },
       ],
-      fans: [{ tag: 'FIX22', name: 'A < B' }],
+      received: [{ tag: 'FIX22', name: 'A < B' }],
     },
     { me },
   )

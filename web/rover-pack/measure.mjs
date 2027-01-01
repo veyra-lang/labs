@@ -6,7 +6,8 @@
 // --every=3 takes every third circuit (two minutes), --every=1 all of them.
 // --only=... measures only these: lines and engines by their id, homes (what
 // tires and engines save where they are at home), feel (the bars of the
-// screen) and paces (tires on every road). The other numbers stay.
+// screen) and paces (tires on every road). Named engines also measure
+// the base engine price, preserving the old calibration for other items.
 // --old measures the simulation and the circuits that the game had before the
 // pack: --site is a folder with that game. --dry writes nothing.
 import fs from 'node:fs'
@@ -54,7 +55,10 @@ const part = (id, measure) => {
 
 const sums = part('feel', () => feel(run))
 const speed = part('paces', () => paces(run))
-const at = part('homes', () => homes(run, tracks))
+// A new engine needs its base price as well as the three step prices.
+const at = want('homes')
+  ? part('homes', () => homes(run, tracks))
+  : { ...GAINS.homes, ...homes(run, tracks, want) }
 const steps = { ...GAINS.steps, ...gains(run, tracks, want, tell) }
 if (!process.argv.includes('--dry')) {
   const file = path.join(here, 'gains.mjs')

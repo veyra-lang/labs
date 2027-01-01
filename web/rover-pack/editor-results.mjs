@@ -1,6 +1,6 @@
 // A community leaderboard owns its rows. No indices into the last open
 // Time Attack, no invitation to chase a ghost on a different road.
-import { avatar } from './avatar.mjs'
+import { driverRow } from './roster.mjs'
 import { esc } from './hud.mjs'
 import { watchButton } from './replay/record.mjs'
 
@@ -21,15 +21,14 @@ export function standings(host, pack, net, active) {
           ? 'Tied'
           : '+' + (driver.time - first).toFixed(3)
         : ''
-    const detail = [mine ? 'You' : '', model, gap].filter(Boolean).join(' · ')
+    const detail = [mine ? 'You' : '', gap].filter(Boolean).join(' · ')
     const profile = safeTag(driver.tag)
       ? `data-act="card:${driver.tag}" data-name="${name}" data-skin="${Number(driver.skin) || 0}"`
       : 'disabled'
     return `<li class="posted-row${mine ? ' mine' : ''}">
       <button type="button" class="posted-driver" ${profile} aria-label="${name}, place ${number}, ${time}">
-         <b>${number}</b>${avatar(driver)}
-         <span><strong>${name}</strong>${detail ? `<small>${esc(detail)}</small>` : ''}</span>
-         <time>${time}</time>
+         <b>${number}</b>${driverRow(driver, '', model)}
+         <time>${time}${detail ? `<span class="cm-record-diff">${esc(detail)}</span>` : ''}</time>
       </button>
       ${watchButton(driver.ghost, driver.name)}
     </li>`
@@ -45,8 +44,9 @@ export function standings(host, pack, net, active) {
     node.innerHTML = rows.length
       ? `<ol>${rows.map(driver => row(driver, first)).join('')}${extra ? row(me, first) : ''}</ol>
        ${total > rows.length ? `<button type="button" class="posted-more" data-act="posted-load">More · ${total - rows.length}</button>` : ''}`
-      : '<p>No laps yet.</p>'
+      : '<p>No times yet. Set the first record.</p>'
     node.scrollTop = top
+    pack.roster?.mount(node)
     state.restoreScroll = 0
     const count = host.ui.querySelector('.posted-count')
     if (count) count.textContent = String(total)

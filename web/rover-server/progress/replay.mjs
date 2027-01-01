@@ -2,6 +2,8 @@
 // Setup come from the client. Gold, position, medals, laps and damage are
 // observed on the server. This generator runs on the existing check worker.
 import { createHash } from 'node:crypto'
+import { PRINT } from '../game/print.mjs'
+import { matchesRecording, playback } from '../recording.mjs'
 import { soloRivals } from '../../rover-pack/bot-field.mjs'
 import { RULES, loadout, trial } from '../../rover-pack/arena.mjs'
 import { medal, ms, splitsOf, splitsFrom, watch } from '../../rover-pack/attack.mjs'
@@ -107,6 +109,7 @@ export function describe(state, op, today, ghost) {
             time: row.time,
             loadout: JSON.parse(row.loadout),
             inputs: row.inputs,
+            earlier: row.print !== PRINT,
           }
       } catch {
         // A missing opponent or an unreadable older ghost never invalidates a lap.
@@ -163,12 +166,14 @@ function* compare(game, run, reference, time, marks, times) {
   let splits = chase.splits
   if (chase.id === 'rival') {
     try {
-      const other = yield* game.driving(
-        { track: run.track, laps: 1, loadout: chase.loadout, inputs: takeDrive(chase.inputs) },
-        { path: true },
-      )
-      if (!other || Math.abs(other.time - chase.time) > 0.0006) return null
-      splits = splitsFrom(takePath(putPath(other.path)), marks)
+      const inputs = takeDrive(chase.inputs)
+      const rival = { track: run.track, laps: 1, loadout: chase.loadout, inputs }
+      for (const choice of playback(rival, chase.earlier)) {
+        const other = yield* game.driving(choice, { path: true })
+        if (!matchesRecording(other, chase.time)) continue
+        splits = splitsFrom(takePath(putPath(other.path)), marks)
+        break
+      }
     } catch {
       return null
     }
@@ -247,7 +252,7 @@ export function* driveCareer(game, { run, bytes, time }) {
   const desc = trial(run)
   if (mode === 'daily') {
     const own = loadout(dayKit(daily(day, COURSE_COUNT), run.loadout, road))
-    desc.players = count > 1 ? game.grid({ track, own, count, seed, skill }) : [own]
+    desc.players = count > 1 ? game.grid({ track, day, own, count, seed, skill }) : [own]
   }
   if (mode === 'bots') {
     desc.weatherSeed = weatherSeed
@@ -298,6 +303,7 @@ export function* driveCareer(game, { run, bytes, time }) {
     kind: desc.players[0].kind,
     track,
     mode,
+    skill: skill ?? 1,
     field: count,
     players: 0,
     laps,

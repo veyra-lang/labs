@@ -19,6 +19,7 @@ const types = {
   '.js': 'application/javascript',
   '.wasm': 'application/wasm',
   '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
   '.png': 'image/png',
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
@@ -68,6 +69,9 @@ export async function preview({
   wifi = false,
   lab = false,
   dailyCrowd = false,
+  country = null,
+  telegram = null,
+  steam = null,
   port = 0,
   unavailable = () => false,
 }) {
@@ -119,6 +123,9 @@ export async function preview({
       port: 0,
       threads: 1,
       origins: [origin],
+      ...(lab && country ? { country } : {}),
+      ...(lab && telegram ? { telegram } : {}),
+      ...(lab && steam ? { steam } : {}),
       // A single loopback host simulates the whole daily field in this test.
       ...(lab && dailyCrowd ? { perAddress: 105 } : {}),
       data: path.join(tmp, 'data'),

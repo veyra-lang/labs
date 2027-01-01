@@ -181,6 +181,8 @@ test('friends: a division, who added me, and a room only for those who may know 
     ['Ana'],
   )
   assert.deepEqual(await a.wait(a.net.fans()), [])
+  assert.deepEqual(await a.wait(a.net.friends()), [])
+  await b.wait(b.net.friendship(a.net.me.tag, 'accept'))
   const { code } = await b.wait(b.net.host({ track: 5, laps: 1, fill: false, equal: true }))
   const seen = async () => (await a.wait(a.net.friends()))[0]
   assert.equal((await seen()).room, undefined, 'a private room stays private')

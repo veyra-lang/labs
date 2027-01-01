@@ -1,0 +1,145 @@
+/* One quiet line in the owner's existing profile. The week and prize list
+   stay in the same scroll pane and open only on an explicit tap. */
+#ui .driver-file.personal .daily-visit {
+  margin: 0 0 10px;
+  padding: 0;
+  min-width: 0;
+  font: inherit;
+  color: var(--paper);
+  background: linear-gradient(106deg, #222c35, #171e24);
+}
+#ui .daily-visit summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: clamp(7px, 1.3vmin, 13px);
+  align-items: center;
+  min-height: 50px;
+  padding: 0.44em 0.8em;
+  list-style: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-transform: none;
+}
+#ui .daily-visit summary::-webkit-details-marker {
+  display: none;
+}
+#ui .daily-visit summary > .icon:first-child,
+#ui .daily-visit summary b {
+  color: var(--acid);
+}
+#ui .daily-visit summary b {
+  font: var(--font);
+  font-size: clamp(20px, 3.1vmin, 30px);
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+#ui .daily-visit summary > .icon:last-child {
+  width: 0.85em;
+  transform: rotate(90deg);
+}
+#ui .daily-visit[open] summary > .icon:last-child {
+  transform: rotate(-90deg);
+}
+#ui .daily-visit summary:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  #ui .daily-visit summary:hover {
+    background-color: #ffffff0c;
+  }
+}
+#ui .daily-visit > section {
+  border-top: 1px solid #ffffff20;
+  padding: 0.8em;
+  color: #c8d1d7;
+  font-size: max(13px, 0.92em);
+}
+#ui .daily-visit :is(p, ol) {
+  padding: 0;
+  margin: 0 0 0.88em;
+  text-transform: none;
+  font: inherit;
+  line-height: 1.27;
+}
+#ui .daily-visit ol {
+  list-style: none;
+}
+#ui .daily-visit .visit-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+#ui .visit-week li {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  background: #0d141a;
+  padding-block: 0.42em;
+  align-items: end;
+  min-width: 0;
+}
+#ui .visit-week li span {
+  font-size: clamp(11px, 1.4vmin, 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ui .visit-week li b {
+  font-weight: 800;
+  line-height: 1;
+}
+#ui .visit-week li.logged {
+  color: var(--acid);
+  background: #384128;
+}
+#ui .visit-week li.skipped {
+  color: #71dbff;
+  background: #193747;
+}
+#ui .visit-week li[aria-current] {
+  box-shadow: 0 2px currentColor;
+}
+#ui .daily-visit .visit-pay {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--paper);
+  margin-block: 0.8em;
+}
+#ui .visit-pay > span:first-child {
+  margin-inline-end: auto;
+}
+#ui .visit-gifts li {
+  display: grid;
+  grid-template-columns: 1.65em 1.7em 1fr 1.25em;
+  gap: 0.45em;
+  min-height: 2.75em;
+  padding: 0.35em 0;
+  align-items: center;
+  border-top: 1px solid #ffffff19;
+}
+#ui .visit-gifts li i {
+  transform: skew(-12deg);
+  height: 1.32em;
+  background: linear-gradient(130deg, var(--start) 10%, var(--end) 92%);
+  opacity: 0.65;
+}
+#ui .visit-gifts .won i {
+  opacity: 1;
+}
+#ui .visit-gifts li b {
+  text-align: center;
+  color: #cbd4de;
+  font: var(--font);
+  font-size: 1.3em;
+}
+#ui .visit-gifts li.won b,
+#ui .visit-gifts li.won .icon {
+  color: var(--acid);
+}
+#ui .daily-visit section small {
+  font-size: inherit;
+  color: #c5cfda;
+}

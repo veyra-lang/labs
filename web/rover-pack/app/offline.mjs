@@ -2,10 +2,12 @@
 // accounts, room traffic or personal artwork. Keep the last complete game if
 // storage fills up, the release changes, or the connection is lost mid-save.
 import { VERSION, releasePath } from '../version.mjs'
+import { clientAccount, localPreview } from '../mini/identity.mjs'
 
 const MB = bytes => Math.ceil(bytes / 1e6) + ' MB'
 
 export function offline(host, pack) {
+  if (clientAccount || localPreview) return { panel: () => '', open() {} }
   const base = /^https?:/.test(location.protocol) ? new URL('./', location.href).href : ''
   const book = 'rover-rally:' + base
   const index = base + 'offline.json'

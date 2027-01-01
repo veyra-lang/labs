@@ -3,11 +3,13 @@
 import { DAILY_GRID, daily, ruleOf, today } from './calendar.mjs'
 import { FIRST_GP } from './course/catalog.mjs'
 import { esc } from './hud.mjs'
+import { countInbox } from './friends.mjs'
 import { avatar } from './avatar.mjs'
+import { flag } from './country.mjs'
 
 export function dailyLeader(leader, time, status) {
   if (!leader) return `<span>${esc(status)}</span>`
-  return `${avatar(leader)}<span class="record-driver" dir="auto">${esc(leader.name)}</span> <strong class="record-time">${time(leader.time)}</strong>`
+  return `${avatar(leader)}<span class="record-driver" dir="auto">${flag(leader.country)}${esc(leader.name)}</span> <strong class="record-time">${time(leader.time)}</strong>`
 }
 
 // A local ghost is useful as a target. Only the server's own row can
@@ -68,7 +70,7 @@ function target(got, time) {
   if (!leader) return '<p class="day-notice">Set the first verified time</p>'
   const name = leader.mine ? 'You lead today' : 'Verified leader'
   return `<div class="day-fastest"><span><small>${name}</small><b>${time(leader.time)}</b></span>
-    <span class="day-who">${avatar(leader)}<strong>${esc(leader.name)}</strong></span></div>`
+    <span class="day-who">${avatar(leader)}<strong>${flag(leader.country)}${esc(leader.name)}</strong></span></div>`
 }
 
 function paintStanding(badge, rank) {
@@ -78,7 +80,6 @@ function paintStanding(badge, rank) {
   const button = badge.closest('button')
   const label = text ? 'Rankings, your world rank ' + text : 'Rankings'
   button.setAttribute('aria-label', label)
-  button.title = label
 }
 
 export function dayLeaders(host, pack, net) {
@@ -161,6 +162,7 @@ export function dayLeaders(host, pack, net) {
       })
   }
   function paintRank() {
+    countInbox(host, pack)
     const badge = ui.querySelector('[data-home-rank]')
     if (badge) paintStanding(badge, net.link === 'on' ? net.me?.rank : null)
   }

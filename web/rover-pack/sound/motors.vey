@@ -14,7 +14,7 @@
 // P_ and A_ for it.
 
 const V = 8
-const CYL = 8
+const CYL = 12
 const QUANTUM = 128
 const TAU = 6.2831853
 
@@ -69,8 +69,13 @@ const P_JET_LEVEL = 46
 const P_SIMPLE = 47 // how loud the simple form of a voice is, to match the full one
 const P_QUIET = 45 // how much louder the quiet moments are than in life
 
+// Relative weight and pitch of the secondary collector resonance.
+const P_RESONANCE = 48
+const P_ORDER = 49
+const P_PARTIAL = 50
+
 // ---- what it does now ----
-const AIM = 40
+const AIM = 41
 const A_REV = 0 // turns a second
 const A_AIR = 1 // throttle
 const A_LOAD = 2 // how hard it works
@@ -106,6 +111,7 @@ const A_WAKE = 36 // entry into water
 const A_CRACKLE = 37 // exhaust burble, -1..1
 const A_VANE = 38 // turbine imbalance
 const A_BOOM = 39 // transmission impulse at a gear change
+const A_BRAKE = 40 // dry, forward tire shear under braking
 
 const HEAD = 256
 const PIPE = 512
@@ -122,6 +128,7 @@ field road[V] {
     seed: int, deep: real, mid: real, top: real, dc: real,
     pitch: real, bubble: real, throat: real, grain: real, board: real,
     beat: real, seam: real, turn1: real, gain: real, pitch2: real,
+    rub: real, voice1: real, voice2: real, grip: real,
 }
 
 field cyl[V * CYL] {
@@ -286,6 +293,10 @@ pub fn clear(v: int) {
     road[v].turn1 = 0.0
     road[v].gain = 0.0
     road[v].pitch2 = 0.0
+    road[v].rub = 0.0
+    road[v].voice1 = 0.0
+    road[v].voice2 = 0.0
+    road[v].grip = 0.0
     voice[v].regen = 0.0
     voice[v].knockTone = 0.0
     voice[v].phase = chance()
@@ -370,16 +381,19 @@ fn burning(v: int) {
     let body = clamp(now[a + A_BODY], -1.0, 1.0)
     let bite = clamp(now[a + A_EDGE], -1.0, 1.0)
     let eight = count == 8
-    let diesel = count == 6
+    let diesel = count == 6 && spec[s + P_KNOCK] > 0.5
+    let tuned = spec[s + P_RESONANCE] > 0.0
+    let orderRatio = tuned ? spec[s + P_ORDER] : 2.0
+    let colour = tuned ? spec[s + P_PARTIAL] : (eight ? 0.89 : 0.27)
     let rough = mix(spec[s + P_ROUGH], spec[s + P_EVEN], calm) + 0.19 * hurt
     let late = spec[s + P_LATE] * (0.35 + 0.65 * idle)
     let miss = spec[s + P_SKIP] * idle + hurt * hurt * 0.21
     let power = (0.15 + 0.85 * pow(air, 1.25)) * (1.0 + surge * 0.26 + load * 0.12)
     // The plenum rings at the interval between power strokes. A cross-plane
     // V8 has a second, uneven order from the opposite bank.
-    let weight = (eight ? 0.085 : (diesel ? 0.076 : 0.052)) * (1.0 + body * 0.88)
-    let throatTone = weight * (0.03 + 0.98 * load * load +
-            0.77 * surge) * on * (spark ? 1.0 : 0.24)
+    let ringLevel = tuned ? spec[s + P_RESONANCE] : (eight ? 0.085 : (diesel ? 0.076 : 0.052))
+    let weight = ringLevel * (1.0 + body * 0.88)
+    let throatTone = weight * (0.03 + 0.98 * load * load + 0.77 * surge) * on * (spark ? 1.0 : 0.24)
     let kick = sat(now[a + A_BOOM])
     let slow = fade(spec[s + P_SOFT] * (1.2 - 0.5 * load))
     let fast = fade(mix(spec[s + P_EDGE], spec[s + P_SHARP],
@@ -741,11 +755,8 @@ fn burning(v: int) {
             let order = bodyPhase * real(count)
             let resonant = turn(order + 0.03)
             if !lite {
-                let second = eight ? turn(3.0 * bodyPhase +
-                        0.21) : turn(2.0 * order + 0.17)
-                y += throatTone * (1.0 + 0.56 * voice[v].wander +
-                        0.18 * voice[v].sway) * (resonant +
-                        second * (eight ? 0.89 : 0.27))
+                let second = eight ? turn(3.0 * bodyPhase + 0.21) : turn(orderRatio * order + 0.17)
+                y += throatTone * (1.0 + 0.56 * voice[v].wander + 0.18 * voice[v].sway) * (resonant + second * colour)
                 knockTone = fract(knockTone + (96.0 + 70.0 * high) / rate)
                 y += (kick * 0.14 + hurt * 0.039 * load) * turn(knockTone)
                 y += hurt * 0.085 * soft16[n] * max(0.0,
@@ -1035,6 +1046,9 @@ fn rolling(v: int) {
         road[v].gain = 0.0
         road[v].bubble = 0.0
         road[v].board = 0.0
+        road[v].rub = 0.0
+        road[v].voice1 = 0.0
+        road[v].voice2 = 0.0
         return
     }
     let speed = clamp(now[a + A_SPEED], 0.0, 29.0)
@@ -1089,6 +1103,32 @@ fn rolling(v: int) {
     var turn1 = road[v].turn1
     var gain = road[v].gain
     var pitch2 = road[v].pitch2
+    // A dry tread sticks and releases under braking. Excite its damped
+    // resonance with the same road noise; a quieter, uneven upper mode
+    // carries the short squeak. Leave the engine and its RNG untouched.
+    var rub = road[v].rub
+    var ring1 = road[v].voice1
+    var ring2 = road[v].voice2
+    var grip = road[v].grip
+    let braking = sat(now[a + A_BRAKE])
+    let rubbing = max(rub, braking) > 0.0004
+    var fall = 0.0
+    var pole = 0.0
+    var force = 0.0
+    var bend = 0.0
+    var pressure = 0.0
+    if rubbing {
+        let baseTone = 650.0 + 31.0 * speed + 125.0 * braking + 63.0 * tread
+        let omega = TAU * baseTone / rate
+        let loss = exp(-TAU * (53.0 - 25.0 * braking) / rate)
+        pole = 2.0 * cos(omega) * loss
+        fall = loss * loss
+        force = sin(omega) * sqrt(2.0 * (1.0 - fall))
+        bend = (1.75 * baseTone + 186.0 + 91.0 * slip) / rate
+        // glide() already rounds the pedal edge over two 9 ms stages.
+        let release = exp(-real(QUANTUM) / (0.028 * rate))
+        pressure = (max(braking, rub * release) - rub) / real(QUANTUM)
+    }
     let level = sqrt(fast) * sat(speed * 1.6) * load * now[a + A_GAIN]
     let up = (level - gain) / real(QUANTUM)
     for n in 0..QUANTUM {
@@ -1143,6 +1183,15 @@ fn rolling(v: int) {
         } else {
             y += 0.54 * mud * rumble + 0.07 * grab * hiss
         }
+        if rubbing {
+            rub += pressure
+            let ring = pole * ring1 - fall * ring2 + force * noise
+            ring2 = ring1
+            ring1 = ring
+            grip = fract(grip + bend * (1.0 + 0.29 * deep + 0.13 * mid1))
+            let gritTone = 0.039 * ring + 0.024 * turn(grip) + 0.016 * hiss
+            y += rub * gritTone * (lite ? 0.60 : 1.0)
+        }
         dc += (y - dc) * kOut
         gain += up
         let x = clamp((y - dc) * 2.4, -3.0, 3.0)
@@ -1163,6 +1212,10 @@ fn rolling(v: int) {
     road[v].turn1 = turn1
     road[v].gain = level
     road[v].pitch2 = pitch2
+    road[v].rub = rubbing ? rub : 0.0
+    road[v].voice1 = rubbing ? ring1 : 0.0
+    road[v].voice2 = rubbing ? ring2 : 0.0
+    road[v].grip = grip
 }
 
 /// 128 samples of voice v into out[v * 128 ..].

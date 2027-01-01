@@ -40,12 +40,18 @@ test('an old player keeps everything, on the first rover', () => {
   assert.deepEqual(shop.adopt({ ...kit, gear: 0, springs: 1, bias: 0 }, owns, true), g)
   const spec = U.spec(g.build)
   assert.equal(spec.bias, 0.5)
-  // What they own is worth at least what they paid in the first garage.
-  const paid = { 'tires:1': 240, 'tires:2': 480, 'motor:1': 400, 'battery:1': 200, 'wing:1': 180 }
-  const worth = every
-    .filter(k => shop.has(g, k))
-    .reduce((sum, k) => sum + shop.item(shop.empty(), k).full, 0)
-  assert.ok(worth > Object.values(paid).reduce((a, b) => a + b, 0), String(worth))
+  // Preserve every actual entitlement at the new prices, including a
+  // turbine for a veteran. Prices do not determine legacy ownership.
+  assert.deepEqual(g.lines, { wing: 2, kit: 2, turbine: 1 })
+  for (const key of [
+    'tires:mud',
+    'tires:studs',
+    'engine:electric:3',
+    'wing:2',
+    'kit:2',
+    'turbine:1',
+  ])
+    assert.ok(shop.has(g, key), key)
 })
 
 test('a new player starts with nothing on the rover', () => {
@@ -103,11 +109,11 @@ test('a broken save becomes a clean garage', () => {
 test('buying takes the price once and puts the part on', () => {
   const g = shop.empty()
   assert.equal(shop.offer(g, 'turbine:1', 60).act, 'short')
-  assert.equal(shop.offer(g, 'turbine:1', 60).short, 60)
+  assert.equal(shop.offer(g, 'turbine:1', 60).short, 25)
   assert.equal(shop.buy(g, 'turbine:1', 60), 0)
   assert.equal(shop.offer(g, 'tank:1', 9999).act, 'first')
   assert.equal(shop.offer(g, 'turbine:3', 9999).act, 'first')
-  assert.equal(shop.buy(g, 'turbine:1', 130), 120)
+  assert.equal(shop.buy(g, 'turbine:1', 130), 85)
   assert.equal(g.build.turbine, 1)
   assert.equal(shop.offer(g, 'turbine:1', 9999).act, 'worn')
   assert.equal(shop.buy(g, 'turbine:1', 9999), 0)
@@ -184,12 +190,12 @@ test('everything can be bought, step by step', () => {
   assert.equal(shop.next(g), null)
   assert.ok(shop.complete(g))
   assert.equal(shop.count(g), every.length)
-  assert.ok(sum > 15000 && sum < 40000, `the whole shop costs ${sum}`)
+  assert.ok(sum > 13500 && sum < 15300, `the whole shop costs ${sum}`)
 })
 
 test('prices follow the measured gain', () => {
-  // A race brings about 85 credits. The first turbine comes after one or two.
-  assert.equal(shop.item(shop.empty(), 'turbine:1').price, 120)
+  // The starting balance plus one standard finish covers a turbine.
+  assert.equal(shop.item(shop.empty(), 'turbine:1').price, 85)
   for (const list of [
     ...U.LINES.map(l => [l.id, l.steps]),
     ...U.ENGINES.map(e => [e.id, e.steps.slice(1)]),

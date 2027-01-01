@@ -94,6 +94,7 @@ export function link({
   shareDecal = false,
   decal = v => v,
   key = null,
+  clientAccount = null,
   hold = false,
   print = '',
   modern = () => true,
@@ -103,6 +104,7 @@ export function link({
   onError = nothing,
   onEvent = nothing,
   onHello = nothing,
+  onUTC = null,
   socket: open = u => new WebSocket(u),
   timers = globalThis,
   now = () => performance.now(),
@@ -116,6 +118,7 @@ export function link({
   let waiting = null // what to ask for as soon as the server is there
   let tries = 0
   let rtt = 0
+  let lastUTC = -Infinity
   let silent = null // when the first ping without an answer went out
   let shownAt = now()
   let retry
@@ -155,7 +158,17 @@ export function link({
     }
     const { share, ...plain } = message
     if (share !== undefined) plain.player = who(share)
+    if (plain.player?.paint && (plain.op === 'quick' || plain.op === 'tune'))
+      plain.player.paint = { code: plain.player.paint.code, pics: [] }
+    if (
+      server.features.matchSetup &&
+      plain.player &&
+      (plain.ranked || plain.op === 'tune') &&
+      player.vehicle
+    )
+      plain.player.vehicle = player.vehicle
     if (!server.features.choice) delete plain.wish
+    if (!server.features.matchSetup) delete plain.match
     if (!server.features.matchmaking) delete plain.rival
     if (plain.ranked && !server.features.ranked) return onError('Update the game to race for Elo.')
     if (plain.settings && server.protocol === 1) plain.settings = only(plain.settings, FIRST)
@@ -173,7 +186,7 @@ export function link({
         answers.delete(id)
         reject(new No('offline', 'The server did not answer.'))
       }, limit)
-      answers.set(id, { resolve, reject, timer })
+      answers.set(id, { resolve, reject, timer, what })
       if (!say({ ...body, op: 'ask', id, what })) {
         answers.delete(id)
         timers.clearTimeout(timer)
@@ -562,10 +575,28 @@ export function link({
   function ping() {
     // V1 only accepts stamp. V2 uses the previous sample for the room list.
     const stamp = now()
+    const utc = onUTC && server.protocol === 2 && !race && stamp - lastUTC >= 45000
     if (
-      say({ op: 'ping', stamp, ...(server.protocol === 2 && rtt ? { rtt: Math.round(rtt) } : {}) })
+      say({
+        op: 'ping',
+        stamp,
+        ...(server.protocol === 2 && rtt ? { rtt: Math.round(rtt) } : {}),
+        ...(utc ? { utc: true } : {}),
+      })
     )
       silent ??= stamp
+  }
+  function revoked() {
+    clientAccount.expire()
+    close()
+  }
+  function approved(who) {
+    return (
+      who?.mini === true &&
+      who.platform === clientAccount.platform &&
+      who.id === clientAccount.id &&
+      who.tag === clientAccount.tag
+    )
   }
   function hello(m) {
     if (m.protocol !== 1) throw Error('Incompatible game.')
@@ -577,6 +608,7 @@ export function link({
       online: Number.isInteger(m.online) ? m.online : null,
       other: other ? String(m.print ?? '?') : null, // a newer or older version of the game
     }
+    if (clientAccount && (!(m.upto >= 2) || other || !modern())) return revoked()
     ping()
     if (m.upto >= 2 && !other && modern()) {
       // The upgrade completed. Give the server a fresh deadline to accept the driver.
@@ -624,6 +656,11 @@ export function link({
         hello(m)
         break
       case 'ready':
+        if (
+          clientAccount &&
+          (!approved(m.me) || !m.features?.[clientAccount.platform] || !m.features.progress)
+        )
+          return revoked()
         server = {
           protocol: 2,
           features: m.features ?? {},
@@ -652,6 +689,10 @@ export function link({
         rtt = rtt && rtt < 900 ? rtt * 0.78 + Math.min(trip, 2000) * 0.22 : trip
         state.rtt = Math.max(1, Math.round(trip))
         if (Number.isFinite(m.now)) wall.sample(time, trip, m.now)
+        if (onUTC && Number.isSafeInteger(m.utc) && trip <= 1800) {
+          lastUTC = time
+          onUTC(m.utc, trip)
+        }
         race?.clock.trip?.(trip)
         if (Number.isInteger(m.online) && m.online !== server.online) {
           server.online = m.online
@@ -699,6 +740,13 @@ export function link({
         end(m)
         break
       case 'error':
+        if (
+          clientAccount &&
+          ['Reopen the game in Telegram.', 'Restart the game from your Steam Library.'].includes(
+            m.message,
+          )
+        )
+          return revoked()
         onError(m.message)
         break
       case 'answer': {
@@ -711,6 +759,11 @@ export function link({
         break
       }
       case 'event':
+        if (m.event.type === 'me' && clientAccount && !approved(m.event.me)) {
+          // erase announces the deletion before its direct answer arrives.
+          if (m.event.me === null && [...answers.values()].some(q => q.what === 'erase')) return
+          return revoked()
+        }
         if (m.event.type === 'me') server.me = m.event.me
         onEvent(m.event)
         break
@@ -730,7 +783,8 @@ export function link({
     drop('The connection was lost.')
     if (was) onEvent({ type: 'link' })
     timers.clearTimeout(retry)
-    if (token && tries < 9)
+    const ranked = token && race?.desc.ranked && !race.ended && server.features.rankAccess
+    if (token && (tries < 9 || ranked))
       show({ ...state, status: 'reconnecting', message: 'Restoring your grid position\u2026' })
     else {
       const message = 'Unable to connect. Try again.'
@@ -745,8 +799,10 @@ export function link({
       if (!hold) return
     }
     // A server that starts again must not meet everybody in the same moment.
-    const pause = Math.min(token ? 2900 : 60000, 180 * 2 ** tries++)
-    retry = timers.setTimeout(connect, pause * (token ? 1 : 0.7 + 0.6 * Math.random()))
+    const delayed = ranked && tries >= 6
+    const pause = Math.min(delayed ? 5600 : token ? 2900 : 60000, 180 * 2 ** tries++)
+    const spread = delayed ? 0.8 + 0.4 * Math.random() : token ? 1 : 0.7 + 0.6 * Math.random()
+    retry = timers.setTimeout(connect, pause * spread)
   }
   function watchHandshake(mine, s) {
     timers.clearTimeout(patience)
@@ -765,6 +821,7 @@ export function link({
     timers.clearTimeout(retry)
     const mine = ++serial
     rtt = 0
+    lastUTC = -Infinity
     live = false
     let s
     try {
@@ -786,7 +843,11 @@ export function link({
       }
     }
     s.onerror = nothing
-    s.onclose = () => mine === serial && lost()
+    s.onclose = e => {
+      if (mine !== serial) return
+      if (clientAccount && e?.code === 4003) return revoked()
+      lost()
+    }
   }
 
   /**
@@ -930,12 +991,13 @@ export function link({
       }
     },
     /** `wish` is a circuit to race on. Only a server with the feature `choice` hears of it. */
-    quick: ({ wish, rival, ranked, ...settings } = {}) =>
+    quick: ({ wish, rival, ranked, match, ...settings } = {}) =>
       ask({
         op: 'quick',
         settings: only(settings, SETTINGS),
         ...(rival ? { rival: true } : {}),
         ...(ranked ? { ranked: true } : {}),
+        ...(match ? { match } : {}),
         ...(Number.isInteger(wish) ? { wish } : {}),
         share: false,
       }),
@@ -946,7 +1008,25 @@ export function link({
     watch: code => ask({ op: 'watch', code }),
     configure: settings =>
       ask({ op: 'configure', settings: only(settings, [...SETTINGS, 'shuffle']) }),
-    ready: (value = true) => ask({ op: 'ready', value }),
+    returnRanked: () => server.features.rankAccess && ask({ op: 'recoverRace' }),
+    suspend: () => socket?.close(),
+    refine: match =>
+      state.searching &&
+      server.features.matchSetup &&
+      ask({ op: 'refine', round: state.round, match }),
+    tune: setup =>
+      state.ranked &&
+      state.confirming &&
+      server.features.matchSetup &&
+      ask({ op: 'tune', round: state.round, setup, ...(setup.vehicle ? { share: false } : {}) }),
+    ready: (value = true, setup) =>
+      ask({
+        op: 'ready',
+        value,
+        ...(state.ranked && server.features.matchSetup
+          ? { round: state.round, ...(setup ? { setup } : {}) }
+          : {}),
+      }),
     /** false calls it off again, as long as the countdown of the room runs. */
     start: (go = true) => ask({ op: 'start', ...(go ? {} : { value: false }) }),
     /** The host of a room: send somebody away, or make somebody else the host. */
@@ -988,6 +1068,9 @@ export function replay({ ps, Fs, Xf }, r, results) {
   const drawn = ps(race)
   const before = ps(race)
   const total = field.sure.tick
+  // Capture the last whole tick before stepping into the interpolated
+  // pose. This is exact even when the background index isn't ready yet.
+  const lit = typeof race.burning === 'function' ? new Uint8Array(n) : null
   const anchors = new Map(field.checks)
   anchors.set(0, race.save())
   const list = r.players.map(() => ({}))
@@ -1015,6 +1098,7 @@ export function replay({ ps, Fs, Xf }, r, results) {
         step()
         if (race.tick % 480 === 0 && !anchors.has(race.tick)) anchors.set(race.tick, race.save())
       }
+      if (lit) for (let i = 0; i < n; i++) lit[i] = race.burning(i) && !race.cars[i].out ? 1 : 0
       if (part > 0) {
         half = whole
         for (let j = 0; j < n; j++) Fs(before.cars[j], race.cars[j])
@@ -1030,6 +1114,7 @@ export function replay({ ps, Fs, Xf }, r, results) {
   }
   return {
     tick: total,
+    nitro: lit ? i => !!lit[i] : null,
     photoStart: Math.max(0, Math.floor(flag) - 228),
     photoEnd: Math.min(total, Math.ceil(flag) + 119),
     // Index only when someone watches. This simulator is independent of

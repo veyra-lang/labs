@@ -1,6 +1,7 @@
 // The room stays authoritative while a driver is in the garage or warming up.
 // Keep one socket, one seat and one reconnect token throughout.
 import { queueTime } from './match.mjs'
+import { liveRange } from './match-controls.mjs'
 
 export function pitlane(host, pack) {
   const { net, acts, plans } = pack
@@ -34,7 +35,7 @@ export function pitlane(host, pack) {
   pack.leavePit = clear
   pack.queueScreen = room => {
     if (bay && !room?.players[room.me]?.garage) bay = null
-    if (!room?.ranked) {
+    if (!room?.ranked && !room?.match) {
       warm = false
       started = 0
       readyCheck = false
@@ -52,7 +53,13 @@ export function pitlane(host, pack) {
     started = performance.now() - room.queued
   }
   acts['accept-race'] = () => {
-    if (net.room?.confirming) host.net()?.ready(true)
+    const room = net.room
+    if (!room?.confirming || pack.garage.switching) return
+    if (room.match && room.match.vehicle !== pack.garage.current && !room.players[room.me]?.ready) {
+      host.notice('Confirm your active rover in Your garage.')
+      return
+    }
+    host.net()?.ready(!room.players[room.me]?.ready)
   }
   acts['warm-up'] = async () => {
     const room = net.room
@@ -116,6 +123,8 @@ export function pitlane(host, pack) {
     const timer = ui.querySelector('[data-queue]')
     if (!timer) return
     const text = queueTime(now - started)
+    const section = timer.closest('.mp-search')
+    if (section) liveRange(section, net.room, now - started)
     if (timer.textContent !== text) timer.textContent = text
   }
   setInterval(clock, 500)

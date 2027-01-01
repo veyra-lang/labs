@@ -106,6 +106,7 @@ export function snowField(track, { cols = 72 } = {}) {
   const rows = Math.max(8, Math.round(track.length / cell))
   const cs = track.length / rows
   const size = cols * rows
+  const groomed = track.plan?.groomed === true
   const taste = track.snow ?? {}
   const thaw = thawOf(track)
   const amount = (taste.depth ?? 1) * (1 - 0.45 * thaw)
@@ -208,6 +209,12 @@ export function snowField(track, { cols = 72 } = {}) {
         0.42 * lump +
         0.1 * small
       if (on[i] === 2 || edge <= 0 || outside[i] > 0.62) continue
+      // On a ploughed road this texture is just a snow coverage mask.
+      // Leave soft colour edges but do not grow mounds or arch the sides.
+      if (groomed) {
+        deep[i] = 0.013 * soft(0, 0.16, edge)
+        continue
+      }
       const u = d / width[r]
       const side = Math.abs(u)
       let h = 0.026 + 0.052 * soft(0.42, 0.95, side + 0.2 * (wave[i] - 0.5))
@@ -284,10 +291,12 @@ export function snowField(track, { cols = 72 } = {}) {
     cols,
     rows,
     thaw,
+    groomed,
     /** 1 when some part of the circuit runs through a town. */
     town: track.nodes.some(node => town(node.s) > 0.5) ? 1 : 0,
     /** Metres of snow at a place. */
     at(s, d) {
+      if (groomed) return 0 // no lift at the wheels or the road-to-bank seam
       const y = (s / track.length) * rows - 0.5
       const x = clamp((d + HALF) / cell - 0.5, 0, cols - 1.001)
       const r = Math.floor(y)

@@ -1,4 +1,4 @@
-// The engines. Petrol, diesel and V8 stand level in a cut-out of the lid; the
+// The engines. Combustion units stand level in a cut-out of the lid; the
 // electric motor stays under it until it is tuned. In here y = 0 is the lid
 // under the middle of the engine, the crankshaft lies along z, its front at -z.
 import {
@@ -22,6 +22,7 @@ import {
   temper,
 } from './metal.mjs'
 import { stuff } from './forge.mjs'
+import { vee } from './vee.mjs'
 
 const BACK = Math.PI / 2
 const MAGNESIUM = stuff('#8d8674', 0.5, 0.6)
@@ -1107,8 +1108,10 @@ export function engines(body, lid, top, build) {
   top.k = roof
   const { y, z } = top.places.onLid(top.zc)
   const make = { petrol, diesel, v8 }[build.engine]
-  if (!make) return
   const capped = top.plan.blown || top.plan.perched
-  top.grown(0, y, z, roof, () => make(top, build.stage, own, capped))
+  top.grown(0, y, z, roof, () => {
+    if (make) make(top, build.stage, own, capped)
+    else vee(top, build, own, capped, { well, pulley, belt, fan, trumpet, scoopTop, exhaust, hot })
+  })
   if (top.plan.cooler) cooler(body, own)
 }

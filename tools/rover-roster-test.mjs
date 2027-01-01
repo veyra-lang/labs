@@ -58,7 +58,7 @@ function seed(s) {
     if (i === 5) s.display(id, fixture(i), sticker)
     else if (i !== 6) s.showcase(id, fixture(i), i % 2 ? '' : sticker, 'model' + i)
     if (i !== 39 && i < 100) s.follow(people[39].id, id, true)
-    if (i < 3 || i === 107) s.follow(id, people[39].id, true)
+    if ((i < 100 && i !== 39) || i === 107) s.follow(id, people[39].id, true)
     if (i < 71) {
       const base = {
         player: id,
@@ -376,6 +376,27 @@ try {
     await tab('friends')
     await photos()
     await pages('friends')
+    const start = p.locator('.rk-friends .grid-driver').first()
+    const end = p.locator('.rk-friends .grid-driver').last()
+    const art = row => row.locator('.grid-model>img[src]')
+    await art(start).waitFor()
+    const poster = await art(start).getAttribute('src')
+    await end.scrollIntoViewIfNeeded()
+    await art(end).waitFor()
+    await art(start).waitFor({ state: 'detached' })
+    const allocated = await p.locator('.rk-friends .grid-model>img[src]').count()
+    assert.ok(allocated < 15 && allocated > 0)
+    await start.scrollIntoViewIfNeeded()
+    await art(start).waitFor()
+    await art(end).waitFor({ state: 'detached' })
+    assert.equal(await art(start).getAttribute('src'), poster)
+    console.log(
+      'posters',
+      allocated,
+      'for',
+      await p.locator('.rk-friends .grid-driver').count(),
+      'friends',
+    )
     await tab('circuits')
     await photos()
     await pages('tracks')

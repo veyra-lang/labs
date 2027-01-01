@@ -4,6 +4,7 @@ import { bigCoinIcon, coinIcon } from './decals.mjs'
 import { TURBO, HZ } from './race.mjs'
 import { avatar } from './avatar.mjs'
 import { dense } from './field-map.mjs'
+import { translated } from './i18n/runtime.mjs'
 export { fieldMap } from './field-map.mjs'
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
@@ -132,7 +133,7 @@ export function caller(node) {
     call(message, tone = '', now = 0, hold = 1.7) {
       node.hidden = false
       node.className = 'call ' + tone
-      node.textContent = message
+      node.textContent = translated(message)
       node.style.animation = 'none'
       void node.offsetWidth
       node.style.animation = ''
@@ -290,6 +291,7 @@ export function hud(host, race, pack) {
     height = 0
   const nuts = [...wrap.querySelectorAll('[data-nut]')]
   const word = caller($('.call'))
+  pack.language?.scan(wrap)
   const purse = $('.purse')
   if (!many && race.players.length > 10) {
     // Keep the focus arrow, but use dots for a crowded pack.

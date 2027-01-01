@@ -134,7 +134,10 @@ export function latency(ui, label, pack) {
     const warning = alert || auto || gap
     if (!meter && (mode >= 2 || online)) mount()
     if (!meter) return
-    if (!read && mode >= 2) read = graphs(meter, online)
+    if (!read && mode >= 2) {
+      read = graphs(meter, online)
+      pack.language?.scan(meter)
+    }
     read?.(pack.perf.stats, net, mode)
     const ms = net?.rtt ?? 0
     const level = alert
@@ -157,6 +160,12 @@ export function latency(ui, label, pack) {
     visible(label, !auto && !gap)
     visible(stall, !!auto || !!gap)
     visible(title, !warning)
-    if (auto || gap) put(stall, auto ? 'Autopilot' : 'No updates · ' + (gap / 10).toFixed(1) + ' s')
+    if (auto || gap) {
+      const word = auto ? 'Autopilot' : 'No updates'
+      put(
+        stall,
+        (pack.language?.t(word) ?? word) + (auto ? '' : ' · ' + (gap / 10).toFixed(1) + ' s'),
+      )
+    }
   }
 }

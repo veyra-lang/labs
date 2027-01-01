@@ -1,6 +1,8 @@
 // The same livery and running lights at a distance, without uploading every
 // wheel matrix and every vertex of a bending mast for a two-pixel movement.
 // A single fixed mesh uses the actual shell, kit, pennant and wheel placement.
+import { GUARD_UV } from './parts/belt-shield.mjs'
+
 const CHANNELS = { position: 3, normal: 3, color: 3, finish: 4, uv: 2 }
 const SHELL = 'Chassis, optics and cargo tub'
 
@@ -61,6 +63,8 @@ export function together(T, root, kit, maximum = 14000) {
       attributes.normal.setXYZ(v, point.x, point.y, point.z)
       // The flag's vertices are now relative to the rover, not the mast.
       if (attributes.finish.getW(v) === 30) attributes.finish.setY(v, 0)
+      // Frozen wheels and guards must keep their shared pose after LOD changes.
+      if (attributes.uv.array[2 * v] === GUARD_UV) attributes.uv.array[2 * v] = -1
     }
   }
   result.setIndex(new T.Attribute(index, 1))

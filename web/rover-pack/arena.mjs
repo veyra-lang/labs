@@ -12,8 +12,10 @@
 //
 // An area adds what it knows about to the lists below, in rules.mjs.
 import { HZ, layout, tuned } from './race.mjs'
+import { nitroLog } from './replay/nitro-log.mjs'
+import { contactLog } from './replay/contact.mjs'
 import { BOT, REST, unpack } from './wire.mjs'
-import { circuit, known } from './course/index.mjs'
+import { archivedMelt, circuit, known, oldRoad } from './course/index.mjs'
 
 export const RULES = 2 // 2: the fifty circuits have new roads
 export const CLASSIC = 'classic' // the race of the server that runs since version 1.0
@@ -177,16 +179,20 @@ export const trial = ({
   seed = 7,
   skill = 2,
   sky, // some skies wet the road
+  day,
+  legacyMelt,
+  legacyCoins,
 }) => ({
   rules: RULES,
   mode,
   track,
   ...(plan ? { plan } : {}),
+  ...(oldRoad({ track, day, legacyMelt, plan }) ? { legacyMelt: true } : {}),
   laps,
   seed,
   skill,
   turbo: true,
-  items: { cells: true, nuts: true },
+  items: { cells: true, nuts: true, ...(legacyCoins === true ? { legacy: true } : {}) },
   ...(rule ? { rule } : {}),
   ...(sky ? { sky } : {}),
   players: [parts],
@@ -203,6 +209,7 @@ export function arena({ sim, wasm, old = null, build = null }) {
   const roads = new Map()
   function track(desc) {
     if (desc.rules === CLASSIC) return (old ?? sim).So(desc.track)
+    if (oldRoad(desc)) return archivedMelt()
     const key = desc.plan ? JSON.stringify(desc.plan) : desc.track
     let road = roads.get(key)
     if (road) roads.delete(key)
@@ -232,6 +239,7 @@ export function arena({ sim, wasm, old = null, build = null }) {
       turbo: desc.turbo !== false,
       rule: desc.rule ?? null,
       items: layout(road, desc.items ?? {}),
+      legacyPlaces: !!desc.items?.legacy,
       ...more,
     })
   }
@@ -254,12 +262,19 @@ export function arena({ sim, wasm, old = null, build = null }) {
     const input = {}
     const list = desc.players.map(() => null)
     const { inputs } = run
+    // The server can request the visual state for an existing verified
+    // ghost. Normal record verification and races allocate nothing here.
+    const heat = path && run.nitro === true ? nitroLog(1, inputs.length) : null
+    const ground = path && run.contact === true ? contactLog() : null
+    ground?.sample(car, it.tick)
     while (!car.finished && !car.out && it.tick < inputs.length) {
       const word = inputs[it.tick]
       // Only people get into the tables: the bot of the simulation does not.
       if (word === BOT) return null
       list[0] = unpack(word, input)
       it.step(list)
+      heat?.sample(it)
+      ground?.sample(car, it.tick)
       it.harm?.events() // Nobody listens.
       it.harm?.struck()
       if (path && it.tick % 4 === 0)
@@ -267,7 +282,14 @@ export function arena({ sim, wasm, old = null, build = null }) {
       if (it.tick % HZ === 0) yield it.tick
     }
     if (!car.finished) return null
-    return { time: car.finished, bestLap: car.bestLap, ticks: it.tick, path: line }
+    return {
+      time: car.finished,
+      bestLap: car.bestLap,
+      ticks: it.tick,
+      path: line,
+      ...(heat ? { nitro: heat.trace() } : {}),
+      ...(ground ? { contact: ground.trace() } : {}),
+    }
   }
   const finish = steps => {
     for (;;) {

@@ -3,6 +3,7 @@
 // Never replace an in-progress race, editor, or another tab's pinned save.
 import { ACTIVE, LEGACY, BOOK, FLEET, SYNC, slotName, freshSlot } from '../slots.mjs'
 import { snapshot } from '../account-save.mjs'
+import { clientAccount } from '../mini/identity.mjs'
 import {
   appearance,
   changes,
@@ -15,6 +16,7 @@ import {
 } from './model.mjs'
 import { validManifest } from './index-files.mjs'
 import { raceProof } from './proof.mjs'
+import { visitSession } from '../visit-session.mjs'
 import {
   files,
   write,
@@ -51,6 +53,7 @@ const labels = {
 export function progress(host, pack) {
   const { net, garage } = pack
   const store = garage.store
+  const visits = (pack.visits = visitSession(host, pack, MARK))
   if (!store || !net?.progress || !globalThis.crypto?.subtle) return
   const me = host.profile()
   let meta = null
@@ -98,13 +101,14 @@ export function progress(host, pack) {
   const listeners = new Set()
   const active = () => !!(net.state.features.progress && net.me?.tag && net.state.link === 'on')
   const local = () => readCareer(career(me, pack.profile, garage.all))
-  const ready = () => !garage.first && !garage.switching && !store.stale
+  const ready = () => (!garage.first || clientAccount?.pending) && !garage.switching && !store.stale
   const canChange = () =>
-    ['home', 'player', 'online', 'circuits', 'circuit', 'tables', 'award', 'standings'].includes(
+    clientAccount?.pending ||
+    (['home', 'player', 'online', 'circuits', 'circuit', 'tables', 'award', 'standings'].includes(
       host.screen(),
     ) &&
-    !host.ui.querySelector('dialog[open]:not(.account-sheet)') &&
-    !net.room
+      !host.ui.querySelector('dialog[open]:not(.account-sheet)') &&
+      !net.room)
   const busy = () =>
     ['race', 'loading', 'pause', 'replay', 'photo'].includes(host.screen()) ||
     net.room?.status === 'racing'
@@ -115,6 +119,7 @@ export function progress(host, pack) {
   }
   function schedule(ms = 320) {
     clearTimeout(scheduled)
+    if (clientAccount?.pending) return // the explicit opening flush owns this transaction
     if (!active() || !ready()) {
       if (meta && !active()) report('offline')
       return
@@ -218,10 +223,23 @@ export function progress(host, pack) {
         throw Object.assign(Error('Progress is queued.'), { why: out.why })
       return out
     }
-    const head = await call('head')
-    if (!force && !meta && !head.rev && !head.linked) {
-      caughtUp = true
-      return report('local')
+    const head = await call('head', { visit: !document.hidden })
+    visits.confirm(head)
+    // A new WebView can have an empty local garage even when the player
+    // owns many vehicles elsewhere. Never import an empty starter in its place.
+    const restoring = clientAccount?.pending && garage.first
+    if (clientAccount && (!head.linked || !number(head.rev) || head.rev < clientAccount.rev))
+      throw stale()
+    if (restoring && !head.rev) {
+      if (meta?.rev || meta?.queue?.length) throw stale()
+      return
+    }
+    if (!meta && !head.rev && !head.linked && !head.requireSync) {
+      visits.local(true)
+      if (!force) {
+        caughtUp = true
+        return report('local')
+      }
     }
     if (
       !force &&
@@ -259,6 +277,9 @@ export function progress(host, pack) {
       if (!got.ok && got.why !== 'exists')
         throw Object.assign(Error('Couldn’t link this save.'), got)
       importLocal = got.why === 'exists'
+      // New linked and mini-app careers had no row at the first lookup.
+      if (!document.hidden && (head.linked || head.requireSync || importLocal))
+        visits.confirm(await call('head', { visit: true }))
     }
     if (!meta) {
       importLocal = true
@@ -305,9 +326,9 @@ export function progress(host, pack) {
     if (!remote?.rev || remote.rev < meta.rev) throw stale()
     if (meta.queue.length !== count) throw stale()
     const when = updated
-    const here = local()
+    const here = restoring ? null : local()
     const theirs = appearance(remote.state.garage)
-    const from = appearance(here.garage)
+    const from = here ? appearance(here.garage) : {}
     const ours = {}
     for (const [key, v] of Object.entries(from)) {
       if (key === 'current') {
@@ -365,11 +386,12 @@ export function progress(host, pack) {
     const confirmed = readCareer(final.state)
     const different = !equal(here, confirmed)
     const risk =
-      denied.length ||
-      warnings.length ||
-      look.conflicts.some(k => !k.endsWith('/damage') && !k.endsWith('/wear')) ||
-      (importLocal && different) ||
-      (here.credits > confirmed.credits && count === 0 && meta.rev === final.rev)
+      !restoring &&
+      (denied.length ||
+        warnings.length ||
+        look.conflicts.some(k => !k.endsWith('/damage') && !k.endsWith('/wear')) ||
+        (importLocal && different) ||
+        (here.credits > confirmed.credits && count === 0 && meta.rev === final.rev))
     if ((different || restore.size) && !canChange()) throw stopped()
     if (risk) await backup(await snapshot(tag))
     if (when !== updated || !ready()) throw stale()
@@ -381,6 +403,9 @@ export function progress(host, pack) {
       saved: final.updated,
       backup: !!(risk || meta.backup),
     }
+    const waiting = restoring
+      ? { garage: copy(garage.all), driver: copy(me), profile: copy(pack.profile) }
+      : null
     const installed = await stageFiles(restore, next.marker)
     const last = meta,
       previousChoices = me.choices
@@ -397,7 +422,11 @@ export function progress(host, pack) {
       if (quiet) {
         meta = last
         me.choices = previousChoices
-        if (different) installCareer(here, me, pack.profile, garage.all)
+        if (waiting) {
+          Object.assign(garage.all, waiting.garage)
+          Object.assign(me, waiting.driver)
+          Object.assign(pack.profile, waiting.profile)
+        } else if (different) installCareer(here, me, pack.profile, garage.all)
       }
       await installed.undo?.()
       throw e
@@ -425,7 +454,7 @@ export function progress(host, pack) {
       if (art === me.selected && when === updated && !busy()) {
         host.paint3d?.wear(worn)
         if (!host.ui.querySelector('dialog[open]')) {
-          if (host.screen() === 'home') pack.home()
+          if (host.screen() === 'home' && !clientAccount?.pending) pack.home()
           if (host.screen() === 'player' && document.activeElement?.id !== 'call-sign')
             pack.screens.player()
         }
@@ -433,9 +462,11 @@ export function progress(host, pack) {
     }
     if (risk)
       host.notice(
-        denied.length
-          ? 'Some changes could not be confirmed. Local copy in Accounts.'
-          : 'Both saves kept. Local copy in Accounts.',
+        clientAccount
+          ? 'Progress changed.'
+          : denied.length
+            ? 'Some changes could not be confirmed. Local copy in Accounts.'
+            : 'Both saves kept. Local copy in Accounts.',
         6500,
       )
     delay = 1000
@@ -502,8 +533,11 @@ export function progress(host, pack) {
       return () => listeners.delete(fn)
     },
     flush,
+    visit() {
+      if (!working) schedule(120)
+    },
     resume() {
-      if (waitingForScreen) schedule(180)
+      if (waitingForScreen || (!meta && !caughtUp)) schedule(180)
     },
     async pair(signal) {
       if (!net.state.features.progress) return null

@@ -2,6 +2,7 @@
 // The game calls these hooks. See README.md for the list of places.
 import { tuned, layout, HZ } from './race.mjs'
 import { unlockModules, withoutModule } from './modules.mjs'
+import { trimRace } from './match-trim.mjs'
 import { moves } from './moves.mjs'
 import { PALETTES, KIN, GRADES } from './skies.mjs'
 import { loan, today } from './calendar.mjs'
@@ -13,10 +14,8 @@ import {
   TRAILS,
   GLOWS,
   HORNS,
-  placePay,
-  FINISH_PAY,
+  earnings,
   coinPay,
-  work,
   jobOf,
   levelOf,
   unlocked,
@@ -45,6 +44,7 @@ import { online } from './online.mjs'
 import { accounts } from './accounts.mjs'
 import { progress } from './progress/sync.mjs'
 import { invites } from './invitations.mjs'
+import { social } from './friends.mjs'
 import { LEGACY, slotName, readProgress } from './slots.mjs'
 export { LEGACY, slotName, readProgress }
 export { releasePath } from './version.mjs'
@@ -53,6 +53,7 @@ import { paint } from './paint.mjs'
 import { parts } from './parts.mjs'
 import { smash } from './smash.mjs'
 import { circuit, entry, known, tracks } from './tracks.mjs'
+import { archivedMelt, oldRoad } from './course/index.mjs'
 import { extraCourses } from './course/index.mjs'
 import { physics } from './physics.mjs'
 import { light } from './light.mjs'
@@ -66,8 +67,12 @@ import { types } from './types.mjs'
 import { scout } from './scout.mjs'
 import { survival } from './survival.mjs'
 import { touch } from './touch.mjs'
+import { language } from './i18n/runtime.mjs'
+export { refreshLanguage, setLanguage, locale, t } from './i18n/runtime.mjs'
 import { diagnostics } from './debug.mjs'
 import { wallet } from './wallet.mjs'
+import { remember, withRoom } from './pay-history.mjs'
+import { MAX_CREDITS } from './progress/model.mjs'
 import { avatars } from './avatar.mjs'
 import { pitlane } from './pitlane.mjs'
 
@@ -79,8 +84,12 @@ export { circuit, entry, known }
 const BOTH = { cells: true, nuts: true }
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 
+import { dailyClock } from './day-clock.mjs'
 export function create(host) {
-  host.now ??= () => Date.now()
+  const calendar = dailyClock()
+  const scripted = host.now
+  host.now = () => scripted?.() ?? calendar.now()
+  host.onUTC = calendar.sync
   const read = () => {
     try {
       return readProgress(localStorage, KEY) ?? '{}'
@@ -136,9 +145,10 @@ export function create(host) {
       rule = null,
       sky = null,
     } = typeof what === 'object' ? what : { track: what }
-    const key = JSON.stringify([id, laps, loadout, rule, sky])
+    const legacy = oldRoad(what)
+    const key = JSON.stringify([id, laps, loadout, rule, sky, legacy])
     if (references.has(key)) return references.get(key)
-    const track = host.circuit(id)
+    const track = legacy ? archivedMelt() : host.circuit(id)
     // Always the same rover, whatever the player drives and however broken it is.
     const kit = loadout ?? loan({ kind: FIRST_KIND, build: author(track) }, host.kit())
     const bare = pack.sim(host.wasm(), track, { players: [kit], laps, skill: 2, seed: 7 })
@@ -191,18 +201,24 @@ export function create(host) {
     const apply =
       p.mode === 'bots' ||
       (p.mode === 'test' && !p.warm) ||
-      (p.mode === 'online' && p.modules && !p.ranked)
+      (p.mode === 'online' && p.modules && (!p.ranked || Array.isArray(p.trims)))
     const specs = pack.builds?.(
       race,
       apply
         ? players
         : players?.map(r => (r?.build?.module ? { ...r, build: withoutModule(r.build) } : r)),
     )
-    const goods = layout(track, { cells: !!p.items?.cells, nuts: !!p.items?.nuts })
+    if (p.mode === 'online' && p.ranked) trimRace(race, specs, p.trims)
+    const goods = layout(track, {
+      cells: !!p.items?.cells,
+      nuts: !!p.items?.nuts,
+      legacy: p.record && p.legacyCoins,
+    })
     const items = race.survival?.goods?.(goods) ?? goods
     const all = tuned(race, track, {
       skill,
       turbo: p.turbo,
+      legacyPlaces: !!(p.record && p.legacyCoins),
       items,
       rule: p.rule,
       weather: p.weather,
@@ -316,7 +332,11 @@ export function create(host) {
     const items = !race?.plan
       ? []
       : (race.local?.actual?.items ??
-        layout(stage.track, { cells: !!race.plan.items?.cells, nuts: !!race.plan.items?.nuts }))
+        layout(stage.track, {
+          cells: !!race.plan.items?.cells,
+          nuts: !!race.plan.items?.nuts,
+          legacy: !!(race.plan.record && race.plan.legacyCoins),
+        }))
     fx = scenery(host.T, host.W, {
       ...stage,
       items,
@@ -456,8 +476,17 @@ export function create(host) {
       !!result?.helped || !result || !(race.track.id >= 0 && race.track.id < pack.facts.circuits)
     const valid = !closed && !!(result.finished || (result.out && car.progress > 0))
     if (valid) pack.sync?.finish(race)
-    const reward = mode === 'bots' || !valid ? blank : base()
-    const paidByBase = reward.credits
+    const me = host.profile()
+    const balance = me.credits
+    // Only the legacy championship owns stars. Do not write a temporary
+    // fixed payout before settling the same finish a second time.
+    const reward = mode === 'championship' && valid ? base() : blank
+    if (valid && mode === 'trial' && result.finished) {
+      const id = race.track.id
+      me.pace ??= {}
+      reward.improved = !me.pace[id] || result.finished < me.pace[id]
+      if (reward.improved) me.pace[id] = result.finished
+    }
     paidRaces.set(race.results, reward)
     const coins = coinPay(
       race.net ? result?.coins : (actual?.creditsOf?.(race.me) ?? actual?.moves?.count.cell),
@@ -467,6 +496,8 @@ export function create(host) {
       mode,
       track: race.track.id,
       laps: race.laps,
+      ranked: !!race.plan?.ranked,
+      skill: race.skill ?? race.plan?.skill ?? 1,
       place: result?.place ?? 0,
       field: race.players.length,
       players: race.players.filter((p, i) => i !== race.me && !p.bot).length,
@@ -476,7 +507,9 @@ export function create(host) {
       count: { ...actual?.moves?.count, cell: coins },
       nuts: actual?.found?.() ?? [],
       margin:
-        result.place === 1 && second?.finished && car.finished ? second.finished - car.finished : 0,
+        result?.place === 1 && second?.finished && car.finished
+          ? second.finished - car.finished
+          : 0,
       comeback: race.laps > 1 && race.players.length > 3 && lastOnFinalLap(race),
     }
     if (mode === 'trial' || mode === 'daily') run.players = 0
@@ -484,39 +517,25 @@ export function create(host) {
     if (!valid) {
       race.close = null
       race.run = { ...run, count: {}, nuts: [] }
-      reward.notice = result?.helped
-        ? 'Autopilot took over · No rewards'
-        : 'Finish to keep your coins'
+      race.settled = null
       return reward
-    }
-    if (mode === 'bots') {
-      const place = placePay(run.place)
-      reward.payout.push({ name: result.out ? 'Survival' : 'Finish', credits: FINISH_PAY })
-      if (place > FINISH_PAY)
-        reward.payout.push({ name: 'Place ' + run.place, credits: place - FINISH_PAY })
-    } else if (reward.credits) {
-      const name =
-        mode === 'trial'
-          ? reward.improved
-            ? 'Personal best'
-            : 'Lap'
-          : run.place === 1
-            ? 'Win'
-            : 'Finish'
-      reward.payout.push({ name, credits: reward.credits })
     }
     pack.finish?.(race, run, reward)
     race.run = run
-    race.settled = settle(profile, run, pack.facts, today(host.now()))
-    if (coins && run.finished) reward.payout.push({ name: 'Track coins', credits: coins })
-    const task = work(profile, run, pack.facts)
-    if (task) reward.payout.push(task)
+    const settled = (race.settled = settle(profile, run, pack.facts, today(host.now())))
+    reward.payout = withRoom(earnings(profile, run, pack.facts, settled), MAX_CREDITS - balance)
     reward.job = jobOf(profile)
     reward.unlocks = unlockModules(profile, pack.facts.circuits)
-    if (reward.extra) reward.payout.push({ name: 'Bonus', credits: reward.extra })
-    reward.payout.push(...race.settled.payout)
     reward.credits = reward.payout.reduce((n, l) => n + l.credits, 0)
-    host.credit(reward.credits - paidByBase)
+    reward.receipt = remember(
+      profile,
+      run,
+      reward.payout,
+      settled,
+      balance + reward.credits,
+      reward.unlocks,
+    )
+    host.credit(balance + reward.credits - me.credits)
     if (race.settled.after.level > race.settled.before.level) music?.cue('level')
     else if (race.settled.stickers.length) music?.cue('sticker')
     finish = { party: run.place === 1 && run.field > 1 }
@@ -720,6 +739,7 @@ export function create(host) {
     online,
     menus,
     invites,
+    social,
     paint,
     parts,
     smash,
@@ -743,6 +763,7 @@ export function create(host) {
     pitlane,
     progress,
     accounts,
+    language,
   ])
     area(host, pack)
   return pack

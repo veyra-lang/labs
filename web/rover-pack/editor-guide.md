@@ -1,6 +1,28 @@
-# Circuit Studio
+# Community Maps
 
-Open **Workshop → New circuit**. The first visit opens a ready-to-drive example.
+Choose **New**, **Top rated** or **Most played**. Search for a creator or
+a map in **Filters**, or narrow the field by world record pace, location,
+weather and whether you have finished a lap. Each card shows the route and
+its start line over a picture of the setting. Select the map for details or
+press **Play** to drive a timed lap immediately.
+
+- Your first start has no ghost. Later starts chase the nearest faster
+  verified lap. Lead the board and you’ll see your own best. The buttons on
+  the map let you change that target or turn it off.
+- Save a map with the star. **Favorites** holds up to 100 maps. You can
+  like a map by another creator after the server verifies your first finish.
+  Top rated uses the share of finishers who liked a map and accounts for
+  sample size. Replaying a favorite does not dilute its rating.
+- **Challenges** shows when a mutual friend passes you or a driver takes
+  your overall record. The game keeps the latest challenge on each map,
+  up to 24 challenges from the last 30 days, entirely in the game.
+- **Share** copies a link to the public map. Choose **Challenge friends**
+  to include your public driver tag. The game looks up your verified best
+  when a friend opens the link.
+
+## Circuit Studio
+
+Open **Community Maps → Create** to start with a ready-to-drive example.
 The name at the top is editable. Tap **Save** to keep the example as it is.
 Changes to a valid circuit save automatically. **Undo** and **Redo** work during
 the editing session. A change to the road has its own best time. Undoing the
@@ -44,15 +66,18 @@ its end handle to change its length.
 **Drive** starts a test run. The small rover on the map marks the start of
 a practice session. Drag it to a place you want to test. Use the flag beside
 Drive to run a timed lap from the actual start. **Edit** or Tab takes you
-back to your work. The bot checks your route in the background. Publishing
-still requires your own finished lap and a server-side check.
+back to your work. The bot checks your route in the background. Choose **Share** to publish. You can include a description of up to
+150 characters. A server-side test rover must complete the course. Its test
+does not set a record or count as a play. You may include your own verified
+lap when you publish or set a time later.
 
 ## Published circuits
 
-**My circuits → Published** lists the projects published by the active
+**My Maps → Published** lists the projects published by the active
 online driver, including those from another device. **Open a copy** creates
 a new editable project and leaves the published version and its times
-untouched. Only other drivers can like or report your circuit.
+untouched. The new copy credits its source. Editing an already published
+map creates a separate draft. Only other drivers can like or report your map.
 
 In **Lap times**, tap a driver to open the matching profile or tap the
 adjacent play button to watch the verified lap. Scroll the rows for more
@@ -64,7 +89,7 @@ in **Place**. Change back to those conditions to race against it again.
 
 ## Import a route you own
 
-Open **Line → Import** or **My circuits → Import route**. Choose a file, drop it
+Open **Line → Import** or **My Maps → Import route**. Choose a file, drop it
 on the panel or paste the data. Use routes you created or have permission to
 use. Imports read coordinates locally. The file, GPS origin and source metadata
 are discarded. A linked account can sync the resulting Rover circuit. Its

@@ -5,6 +5,7 @@
 // With the new server one connection stays open while the page is open. The
 // first server knows only rooms: there the page looks once whether it is there,
 // and connects again when somebody wants to race.
+import { CODEC, pathBytes } from './ghost-line.mjs'
 import { RULES, loadout as tidy } from './arena.mjs'
 import { No, link } from './link.mjs'
 import { recordQueue } from './record-queue.mjs'
@@ -14,10 +15,12 @@ import { fromText, putDrive, takePath, toText } from './wire.mjs'
 const FEATURES = [
   'boards',
   'profiles',
+  'countries',
   'showcase',
   'roster',
   'progress',
   'friends',
+  'requests',
   'invites',
   'turbo',
   'winter',
@@ -25,11 +28,14 @@ const FEATURES = [
   'dayLive',
   'transfers',
   'circuits',
+  'community',
   'reactions',
   'survival',
   'choice',
   'rooms',
   'matchmaking',
+  'matchSetup',
+  'rankAccess',
   'ranked',
   'avatars',
   'garage',
@@ -52,7 +58,7 @@ const SET = [
 const only = (from, keys) => Object.fromEntries(keys.map(k => [k, from[k]]))
 const OFFLINE = 'No connection.'
 const OLD = 'This server keeps no records yet.'
-const KINDS = { quick: 'queue', code: 'code', watch: 'code', host: 'host' }
+const KINDS = { recover: 'recover', quick: 'queue', code: 'code', watch: 'code', host: 'host' }
 const PATIENCE = 25 // seconds in a public room without a start
 const KEPT = 60 // laps that wait for a connection
 
@@ -82,6 +88,7 @@ export function network({
   keys,
   shelf = { read: () => ({}), write() {} },
   driver,
+  kitPending,
   enter,
   quit,
   print = '',
@@ -152,6 +159,8 @@ export function network({
           return
         }
         if (event.type === 'me') me = event.me
+        if (event.type === 'social' && me)
+          me = { ...me, requests: event.requests, challenges: event.challenges }
         if (event.type === 'pings')
           for (const [id, ping] of event.pings) {
             const p = self.state.players.find(p => p.id === id)
@@ -185,7 +194,11 @@ export function network({
           void laps
           const actual = u.play.ahead
           if (actual.weather) plan.weather = actual.weather
-          u = { ...u, plan: { ...plan, mode: 'online' }, local: { actual, hits: u.play.hits } }
+          u = {
+            ...u,
+            plan: { ...plan, mode: 'online', ranked: plan.ranked === true },
+            local: { actual, hits: u.play.hits },
+          }
         }
         // The page keeps circuits. This one may still have the sky of another race.
         u.track.sky = u.desc.sky ?? null
@@ -199,9 +212,10 @@ export function network({
   // Only before the first race: after it a player may look at the results for long.
   const raced = new WeakSet()
   let waiting = null // { owner, timer } of a public room that has not started
-  function search({ status: now, private: closed, wait, searching }) {
-    const open = !!owner && now === 'lobby' && !closed && !searching && !raced.has(owner)
-    if (open && waiting?.owner === owner) return
+  function search({ status: now, private: closed, wait, searching, waitingForGrid, match, round }) {
+    const open =
+      !!owner && now === 'lobby' && !closed && !searching && !waitingForGrid && !raced.has(owner)
+    if (open && waiting?.owner === owner && (!match || waiting.round === round)) return
     if (waiting) timers.clearTimeout(waiting.timer)
     waiting = null
     if (!open) return
@@ -213,7 +227,7 @@ export function network({
     }
     // A little longer than the server itself says.
     const seconds = Math.max(PATIENCE, (wait > 0 ? Math.min(wait, 60) : 0) + 10)
-    waiting = { owner, timer: timers.setTimeout(late, seconds * 1000) }
+    waiting = { owner, round, timer: timers.setTimeout(late, seconds * 1000) }
   }
   function shut() {
     const old = main
@@ -316,6 +330,13 @@ export function network({
 
   // ---- questions ----
   async function ask(what, body, limit) {
+    if (rest.clientAccount && ['transfer', 'legacyDevice', 'recovery', 'recover'].includes(what))
+      throw new No(
+        'separate',
+        rest.clientAccount.platform === 'steam'
+          ? 'This profile belongs to Steam.'
+          : 'This profile belongs to Telegram.',
+      )
     if (kind === 1) throw new No('old', OLD)
     if (!main?.live) throw new No('offline', OFFLINE)
     const driver = me
@@ -339,6 +360,7 @@ export function network({
   const { submit, deliver, pendingRun } = recordQueue({
     shelf,
     capacity: KEPT,
+    kitPending,
     timers,
     tell,
     player: () => me?.tag ?? '',
@@ -352,7 +374,9 @@ export function network({
       return {
         link: status,
         server: kind,
-        features: Object.fromEntries(FEATURES.map(k => [k, !!has[k]])),
+        features: Object.fromEntries(
+          FEATURES.map(k => [k, !!has[k] && !(rest.clientAccount && k === 'transfers')]),
+        ),
         rtt: main?.state.rtt ?? 0,
         online: activity?.online ?? people,
         activity: status === 'on' ? activity : null,
@@ -391,6 +415,7 @@ export function network({
         ...(s.waitingForGrid ? { waitingForGrid: true } : {}),
         searching: !!s.searching,
         ranked: !!s.ranked,
+        match: s.match ?? null,
         confirming: !!s.confirming,
         impact: s.impact ?? 1,
         queued: s.queued ?? 0,
@@ -401,8 +426,10 @@ export function network({
           name: p.name,
           id: p.id,
           tag: p.tag,
+          ...(p.country ? { country: p.country } : {}),
           level: p.level,
           division: p.division ?? null,
+          rated: p.rated,
           rating: p.rating ?? null,
           garage: !!p.garage,
           sheet: Number.isInteger(p.paint) ? p.paint : null,
@@ -427,6 +454,10 @@ export function network({
       else if (!main.live) main.reconnect()
     },
     /** The page goes away or sleeps. */
+    suspend() {
+      if (owner && main?.state.ranked && main.race) return main.suspend()
+      net.disconnect()
+    },
     disconnect() {
       shut()
       turn('off')
@@ -455,17 +486,22 @@ export function network({
     submit: run => submit(wireRun(run, print)),
     pendingRun,
     async ghost(id) {
-      const { path, ...more } = await ask('ghost', { ghost: id })
-      return { ...more, path: takePath(fromText(path)) }
+      const encoding = typeof DecompressionStream === 'function' ? CODEC : undefined
+      const { path, encoding: used, ...more } = await ask('ghost', { ghost: id, encoding })
+      return { ...more, path: takePath(await pathBytes(fromText(path), used)) }
     },
     player: tag => ask('player', { tag }),
     showcase: body => ask('showcase', body),
     publicWrap: (tag, stamp) => ask('publicWrap', { tag, stamp }),
     invitation: body => ask('invitation', body),
-    friends: () => ask('friends'),
+    friends: () => ask('friends', { mutual: true }),
+    requests: () => ask('requests'),
+    friendship: (tag, action) => ask('friendship', { tag, action }),
     fans: () => ask('fans'),
     /** Who I am. The server makes the player when there is none yet. */
     self: () => ask('self'),
+    country: (query = {}) => ask('country', query),
+    countries: (query = {}) => ask('countries', query),
     drivers: (query = {}) => ask('drivers', query),
     /** span: 'all' or 'week'. */
     records: (query = {}) => ask('records', query),
@@ -475,6 +511,13 @@ export function network({
     roster: tags => ask('roster', { tags }),
     avatars: tags => ask('avatars', { tags }),
     setAvatar: value => ask('avatar', { value }),
+    selectRover(id) {
+      if (!owner || !main?.live || !main.server.features.matchSetup || !main.state.confirming)
+        return false
+      main.dress(driver(), false)
+      main.tune({ vehicle: id })
+      return true
+    },
     garage(open) {
       if (!owner || !main?.live || !main.server.features.garage) return false
       if (!open) main.dress(driver(), false)
@@ -491,6 +534,11 @@ export function network({
       if (tag !== undefined && (kind !== 2 || tag !== me?.tag))
         throw new No('who', 'Driver changed.')
       if (kind !== 1) await ask('erase', { tag })
+      if (rest.clientAccount) {
+        shut()
+        me = null
+        return { ok: true }
+      }
       keys.renew()
       shelf.write({})
       me = null
@@ -502,10 +550,16 @@ export function network({
       return { ok: true }
     },
 
+    community: query => ask('community', query),
     circuits: (query = {}) => ask('circuits', query),
     circuit: id => ask('circuit', { circuit: id }),
-    publish: ({ plan, run }) =>
-      ask('publish', { plan, run: wireRun({ ...run, track: 1000 }, print) }),
+    publish: ({ plan, run, description, source }) =>
+      ask('publish', {
+        plan,
+        description,
+        source,
+        ...(run ? { run: wireRun({ ...run, track: 1000 }, print) } : { rules: RULES }),
+      }),
     unpublish: id => ask('unpublish', { circuit: id }),
     like: (id, on = true) => ask('like', { circuit: id, on: !!on }),
     flag: id => ask('flag', { circuit: id }),
@@ -520,6 +574,9 @@ const PASS = [
   'watch',
   'configure',
   'ready',
+  'tune',
+  'refine',
+  'returnRanked',
   'start',
   'kick',
   'crown',

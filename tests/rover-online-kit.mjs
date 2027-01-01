@@ -32,10 +32,12 @@ const FEATURES = {
   choice: true,
   rooms: true,
   ranked: true,
+  rankAccess: true,
   avatars: true,
   garage: true,
   chat: true,
   matchmaking: true,
+  matchSetup: true,
   tables: true,
 }
 
@@ -229,6 +231,8 @@ export function evening({
     delay = 40,
     loadout = {},
     paint = null,
+    vehicle,
+    device,
     drive = follow,
     address,
     print = PRINT, // of this page
@@ -253,11 +257,11 @@ export function evening({
       arena: here,
       print,
       keys: {
-        get: () => String(face * 1000 + secret).padStart(40, 'k'),
+        get: () => device ?? String(face * 1000 + secret).padStart(40, 'k'),
         renew: () => secret++,
       },
       shelf: { read: () => structuredClone(shelf), write: v => (shelf = structuredClone(v)) },
-      driver: () => ({ name, loadout, paint }),
+      driver: () => ({ name, loadout, paint, vehicle }),
       timers: w.timers,
       now: () => w.now,
       tune: { timer: () => 0 },
@@ -286,6 +290,7 @@ export function evening({
         room = mine
         if (kind === 'host') mine.create(o)
         else if (kind === 'queue') mine.quick(o)
+        else if (kind === 'recover') mine.returnRanked()
         else mine.join(o.code, { watch: o.watch })
       },
       socket() {
@@ -374,6 +379,7 @@ export function evening({
 /** A driven lap, as Time attack hands it in. `hold` drives slower. */
 export function lap({
   track = 0,
+  day,
   plan,
   laps = 1,
   rule,
@@ -383,8 +389,9 @@ export function lap({
   hold = 1,
   seconds = 200,
 } = {}) {
-  const race = game.race(trial({ track, plan, laps, loadout: tidy(loadout), rule, sky, mode }))
-  const road = game.track({ track, plan })
+  const desc = trial({ track, plan, day, laps, loadout: tidy(loadout), rule, sky, mode })
+  const race = game.race(desc)
+  const road = game.track(desc)
   const inputs = []
   const [car] = race.cars
   while (!car.finished) {

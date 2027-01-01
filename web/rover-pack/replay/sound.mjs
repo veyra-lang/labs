@@ -5,6 +5,8 @@ import { AT } from '../sound/layout.mjs'
 import { aim, crank } from '../sound/crank.mjs'
 import { contact, footprint } from '../sound/road.mjs'
 import { bearing } from '../sound/spatial.mjs'
+import { Exhaust } from '../sound/exhaust.mjs'
+import { recordings } from '../sound/recordings.mjs'
 import { offlineRack } from '../sound/offline.mjs'
 import { soundMap, roomState } from '../sound/locations.mjs'
 import { Reflections } from '../files/room.js'
@@ -79,13 +81,14 @@ export async function prepareTrack(signal) {
   } catch (error) {
     if (signal?.aborted) throw error
   }
-  return engineTrack(module)
+  return engineTrack(module, module ? await recordings() : null)
 }
 
 const step = AT.QUANTUM
 const limit = x =>
   Math.abs(x) > 0.68 ? Math.sign(x) * (0.68 + 0.28 * Math.tanh((Math.abs(x) - 0.68) / 0.28)) : x
-function voice(rack, slot) {
+function voice(rack, slot, bank = null) {
+  const colour = bank ? new Exhaust(SAMPLE_RATE) : null
   const where = {
     gain: 1,
     far: 2,
@@ -96,6 +99,15 @@ function voice(rack, slot) {
     patch: footprint(),
   }
   const source = {}
+  let low = 0,
+    dark = 0,
+    dust = 0,
+    dc = 0,
+    lastL = 0,
+    lastR = 0,
+    releaseL = 0,
+    releaseR = 0,
+    angle = null
   let index = -1,
     motor = null,
     build = null,
@@ -112,16 +124,29 @@ function voice(rack, slot) {
     },
     mix(frame, driver, ear, room, seconds, l, r) {
       const car = driver === frame.focus ? frame.car : frame.cars?.[driver]
+      // Never truncate a non-zero waveform on a hard cut, or when the
+      // nearest rival swaps. Let the previous sample decay under the attack.
+      if (!car || driver !== index) {
+        releaseL += lastL
+        releaseR += lastR
+        lastL = lastR = left = right = low = dark = dust = dc = 0
+      }
       if (!car) {
         index = -1
-        left = right = 0
+        for (let i = 0; i < step; i++) {
+          l[i] += releaseL
+          r[i] += releaseR
+          releaseL *= 0.984
+          releaseR *= 0.984
+        }
         return
       }
-      if (driver !== index) {
+      const changed = driver !== index
+      if (changed) {
         index = driver
         build = frame.players?.[index]?.loadout?.build ?? { engine: frame.engine }
         motor = crank(build)
-        rack.fit(slot, build)
+        colour?.fit(build.engine)
         previous = car.bump || 0
         where.patch = footprint()
         impulse = thump = start = where.spin = 0
@@ -145,14 +170,34 @@ function voice(rack, slot) {
       const targetLeft = Math.sqrt(0.5 * (1 - pan)) * gate,
         targetRight = Math.sqrt(0.5 * (1 + pan)) * gate
       const dt = step / SAMPLE_RATE
-      where.far = clamp(b.distance, 0.15, 28)
-      where.ground = (Math.hypot(where.far, 0.7) - where.far) / 343
+      const range = clamp(b.distance, 0.15, 28)
+      const cut = changed || angle !== frame.angle
+      // Do not turn a camera cut or a bouncing chase camera into a Doppler
+      // spike. Keep path changes within the speed of a passing rover.
+      angle = frame.angle
+      if (changed) where.far = range
+      else if (!cut) where.far += clamp((range - where.far) * 0.092, -dt * 22, dt * 22)
+      const flat = Math.hypot((car.x || 0) - ear.x, (car.z || 0) - ear.z)
+      const tall = clamp(ear.y - (car.y || 0), 0.4, 6)
+      const bounce = (Math.hypot(flat, tall + 0.3) - Math.hypot(flat, tall - 0.3)) / 343
+      where.ground += (bounce - where.ground) * 0.08
       where.burn = car.boost > 0 && build.turbine ? 1 : 0
       where.spin += (where.burn - where.spin) * (where.burn ? 0.035 : 0.004)
-      contact(where.patch, car, null, seconds, frame.players?.[index]?.loadout?.tires ?? 0, dt)
+      contact(
+        where.patch,
+        car,
+        frame.weather,
+        frame.time ?? seconds,
+        frame.players?.[index]?.loadout?.tires ?? 0,
+        dt,
+      )
       where.patch.speed *= b.pitch
       aim(rack.aims, slot, AT, motor.step(dt, car), where)
+      if (changed) rack.fit(slot, build)
       rack.lib.render(slot)
+      colour?.mix(bank, rack.out, slot * step, rack.aims, slot * AT.AIM, AT, motor.engine.top / 60)
+      // Match the distance-dependent air absorption of the live mixer.
+      const high = 1 - Math.exp((-turn * clamp(b.hz, 1600, 11000)) / SAMPLE_RATE)
       const offset = slot * step
       for (let i = 0; i < step; i++) {
         left += (targetLeft - left) * 0.0019
@@ -163,9 +208,20 @@ function voice(rack, slot) {
         const body = impulse * (thump * 1.12 + fresh * 0.073)
         impulse *= 0.99921
         start = Math.min(1, start + 0.002)
-        const value = (rack.out[offset + i] * 0.91 + rack.contact[offset + i] * 0.86 + body) * start
-        l[i] += value * left
-        r[i] += value * right
+        // Road contact is a separate, lower bus in the game. In a clip
+        // it should leave room for the firing cadence and the gear change.
+        dust += 0.49 * (rack.contact[offset + i] - dust)
+        const raw = rack.out[offset + i] * 0.96 + dust * 0.47 + body * 0.78
+        dc += 0.003 * (raw - dc)
+        low += high * (raw - dc - low)
+        dark += 0.31 * (low - dark)
+        const value = (0.53 * low + 0.47 * dark) * start
+        lastL = value * left
+        lastR = value * right
+        l[i] += lastL + releaseL
+        r[i] += lastR + releaseR
+        releaseL *= 0.984
+        releaseR *= 0.984
       }
     },
   }
@@ -189,9 +245,9 @@ function nearest(frame, ear, previous) {
 
 /** Stereo, planar Float32. Retain the unused part of every 128-sample
  * quantum across video frames, including 24 fps and variable-rate capture. */
-export function engineTrack(module) {
+export function engineTrack(module, bank = null) {
   const rack = module ? offlineRack(module, SAMPLE_RATE) : null
-  const main = rack ? voice(rack, 0) : null
+  const main = rack ? voice(rack, 0, bank) : null
   const rival = rack ? voice(rack, 1) : null
   const simple = rack ? null : fallback()
   const echo = new Reflections(SAMPLE_RATE)

@@ -5,7 +5,7 @@ import { thumbs } from '../web/rover-pack/thumbs.mjs'
 import { words } from '../web/rover-pack/teach.mjs'
 import { botName, MOST } from '../web/rover-pack/arena.mjs'
 import { CLOSING } from '../web/rover-pack/calendar.mjs'
-import { blank, coinPay, LEVEL_PAY, placePay, revive, settle } from '../web/rover-pack/driver.mjs'
+import { blank, coinPay, LEVEL_PAY, revive, settle } from '../web/rover-pack/driver.mjs'
 import { lightSlots } from '../web/rover-pack/light/stand.mjs'
 import { statusLine } from '../web/rover-pack/match.mjs'
 import { releasePath, VERSION } from '../web/rover-pack/version.mjs'
@@ -92,9 +92,6 @@ test('the first tap is a local race, old profiles keep pedals, and only valid pr
 })
 
 test('solo rewards show only what is credited, with level gains and each coin paid at face value', () => {
-  assert.equal(placePay(1), 60)
-  assert.equal(placePay(6), 21)
-  assert.equal(placePay(30), 15)
   assert.equal(coinPay(5), 5)
   assert.equal(coinPay(23), 23)
   assert.equal(coinPay(411), 411)
@@ -115,6 +112,7 @@ test('solo rewards show only what is credited, with level gains and each coin pa
     },
     { circuits: 51, region: () => 0, kinds: 10, full: () => false },
   )
+  assert.ok(result.quote.credits > 0)
   assert.equal(result.credits, (result.after.level - result.before.level) * LEVEL_PAY)
   assert.equal(
     result.payout.reduce((s, line) => s + line.credits, 0),

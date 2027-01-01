@@ -2,7 +2,11 @@
 // command accepts a target player id. The tag guards against a stale tab.
 import { PART_BYTES, SEALED_BYTES } from '../../rover-pack/account-code.mjs'
 import { HZ } from '../../rover-pack/wire.mjs'
+import { starter } from '../telegram.mjs'
 import { plain } from '../../rover-pack/progress/model.mjs'
+import { grantEvent } from '../../rover-pack/driver.mjs'
+import { markVisit } from '../../rover-pack/visits.mjs'
+import { communityQuote } from '../../rover-pack/earnings.mjs'
 import { purchase, settleRace, customize } from './career.mjs'
 import { describe } from './replay.mjs'
 import { addVehicle } from '../../rover-pack/collection.mjs'
@@ -152,7 +156,7 @@ export function progressAPI({ store, races, clock, no, notify }) {
       limit(id, 'begin', 1, 8)
       if (!plain(m.state) || Buffer.byteLength(JSON.stringify(m.state)) > MAX_STATE) invalid()
       try {
-        result = db.begin(id, m.state)
+        result = db.begin(id, c.mini ? starter(m.state) : m.state)
       } catch (e) {
         if (e.code?.startsWith('ERR_SQLITE')) throw e
         invalid()
@@ -179,7 +183,25 @@ export function progressAPI({ store, races, clock, no, notify }) {
     if (c.room?.status === 'racing') busy()
     if (m.task === 'head') {
       limit(id, 'head', 1, 150)
-      return { ...(db.head(id) ?? { rev: 0 }), linked: db.linked(id) }
+      let head = db.head(id)
+      const visitAt = m.visit === true && head ? clock() : null
+      if (visitAt !== null) {
+        // Use a reserved, server-generated receipt. The career update and
+        // the receipt commit together, even on concurrent device sign-ins.
+        const day = Math.floor(visitAt / 86400000)
+        const saved = db.apply(id, 'visit/' + day, null, state =>
+          markVisit(state.book, state, day, grantEvent) ? { ok: true } : error('visited'),
+        )
+        if (saved.ok && !saved.again) {
+          notify(id, saved.rev)
+          head = db.head(id)
+        }
+      }
+      return {
+        ...(head ?? { rev: 0 }),
+        linked: !!c.mini || db.linked(id),
+        ...(visitAt !== null ? { visitAt } : {}),
+      }
     }
     if (m.task === 'read') {
       limit(id, 'read', 1, 90)
@@ -212,8 +234,27 @@ export function progressAPI({ store, races, clock, no, notify }) {
     }
     return execute(c, id, m)
   }
+  // Invoked only by store.record, inside the same transaction as accepting
+  // a unique, verified finish. No network method dispatches to mapFinish.
+  function mapFinish(facts) {
+    const { player, key, proof, time, track, rank } = facts
+    if (!db.allowed(player, key)) return null
+    const amounts = communityQuote(facts)
+    if (!amounts) return null
+    const award = { ...amounts, mode: 'map', track, time, place: rank }
+    if (!db.head(player)) return { local: true, award }
+    let row = null
+    const saved = db.apply(player, 'map/' + track + '/' + proof, null, state => {
+      row = grantEvent(state.book, state.credits, award)
+      if (!row) return { ok: false, why: 'race' }
+      state.credits = row.balance
+      return { ok: true, earned: row.credits }
+    })
+    return saved.ok && row ? { row, rev: saved.rev } : null
+  }
   return {
     request,
+    mapFinish,
     leave,
     uploading,
     sweep,

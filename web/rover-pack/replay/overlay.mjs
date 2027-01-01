@@ -59,6 +59,10 @@ export function overlay(canvas, source, session, frame, hud) {
     text(n > 1 ? 'P' + car.place : 'TT', pad + 31, base + 26, 30, true, dark, 50, 'center')
     text(name, pad + 73, base + 15, 24, true, light, 193)
     text(lap + (metric ? '    ' + metric : ''), pad + 73, base + 36, 14, false, '#d2dce0', 191)
+    if (frame.nitro) {
+      panel(width - pad - 158, base - 30, 158, 30, '#51edff')
+      text('NITRO', width - pad - 78, base - 14, 22, true, '#051820', 125, 'center')
+    }
     panel(width - pad - 158, base, 158, 50)
     text(kmh(car), width - pad - 74, base + 26, 29, true, acid, 76, 'right')
     text('km/h', width - pad - 61, base + 26, 17, false, light, 52)

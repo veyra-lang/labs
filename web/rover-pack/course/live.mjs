@@ -12,6 +12,7 @@
 import { around, clamp, cos, far, sin } from './math.mjs'
 import { WIDE } from './build.mjs'
 import { guide, pilots } from './pilot.mjs'
+import { neighbours } from './traffic.mjs'
 
 const HZ = 120
 const DT = 1 / HZ
@@ -76,6 +77,7 @@ export function live(race, track, options = {}) {
   // weather and progress still run at 120 Hz. Held commands are race state:
   // a seek between two decisions must resume the same steering input.
   const large = n > 31
+  const nearby = large ? neighbours(body.s, n, track.length) : null
   const held = n * FIELDS
   const state = new Float32Array(held + (large ? 5 * n : 0))
   const commands = large ? Array.from({ length: n }, () => ({ ...REST })) : null
@@ -90,6 +92,7 @@ export function live(race, track, options = {}) {
           memo: (i, k, v) =>
             v === undefined ? state[i * FIELDS + 4 + k] : (state[i * FIELDS + 4 + k] = v),
           help(i) {
+            nearby?.reset()
             if (!race.aid) return place(i, body.s[i], guide(track, body.s[i], body.d[i]))
             race.aid(i)
           },
@@ -113,7 +116,10 @@ export function live(race, track, options = {}) {
       let near = false
       for (let i = 0; i < n; i++) {
         const q = wrap(body.s[i] - l.s - l.length / 2)
-        near ||= Math.abs(q) < l.length / 2 + 6
+        if (Math.abs(q) < l.length / 2 + 6) {
+          near = true
+          break
+        }
       }
       if (!near) continue
       const key = l.up ? l.up(t) : t
@@ -286,6 +292,7 @@ export function live(race, track, options = {}) {
 
   /** Put the rover i on the road at s, d: at rest and straight. */
   function place(i, s, d) {
+    nearby?.reset()
     s = around(s, track.length)
     if (race.place) {
       const done = race.place(i, s, d)
@@ -319,7 +326,7 @@ export function live(race, track, options = {}) {
     const close = Math.abs(wrap(body.s[i] - body.s[0])) < 7
     const spacing = close || body.speed[i] > 11 ? 3 : 6
     if (!last || age >= spacing || (tick + i) % spacing === 0) {
-      const next = drive(i, last ? age : 1)
+      const next = drive(i, last ? age : 1, nearby)
       state[at] = tick + 1
       state[at + 1] = next.steer
       state[at + 2] = next.throttle
@@ -337,6 +344,7 @@ export function live(race, track, options = {}) {
   function step(list = race.inputs) {
     const t = race.tick * DT
     lift(t + DT)
+    nearby?.reset()
     for (let i = 0; i < n; i++) {
       const at = i * FIELDS
       let input = list?.[i] ?? null

@@ -140,6 +140,8 @@ try {
     rally.profile.settings.quality = 0
   })
   await hit('act', 'workshop')
+  await wait('workshop')
+  await hit('act', 'build')
   await wait('editor')
   await frames()
   const initial = await state()

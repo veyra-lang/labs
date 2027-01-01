@@ -1,6 +1,8 @@
 // The kit of one rover: builds the models of a build into one mesh (and one
 // more for what sits on the lid), moves it, and takes single parts off.
 import { COURIER, places } from './mounts.mjs'
+import { GUARD_UV } from './belt-shield.mjs'
+import { SLIDE } from './shade.mjs'
 import { turbines } from './turbo.mjs'
 import { engines } from './engines.mjs'
 import { intakes, tanks } from './air3d.mjs'
@@ -221,9 +223,32 @@ function cover(T, lid) {
  */
 export function kit3d(
   T,
-  { build, body, lid, material, mounts = COURIER, accent = null, levels = [2], shadows = true },
+  {
+    build,
+    body,
+    lid,
+    material,
+    mounts = COURIER,
+    accent = null,
+    levels = [2],
+    shadows = true,
+    Depth,
+  },
 ) {
   const roof = cover(T, lid)
+  let shade = null
+  function movingShadow() {
+    if (shade) return shade
+    shade = new Depth({ depthPacking: 3201 })
+    shade.onBeforeCompile = shader => {
+      shader.uniforms.snout = material.userData.rig.snout
+      shader.vertexShader =
+        'uniform vec4 snout;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SLIDE)
+    }
+    shade.customProgramCacheKey = () => 'track-guard'
+    return shade
+  }
   let wearing = null
   let made = []
   let meshes = [] // { side, level, mesh }
@@ -282,6 +307,14 @@ export function kit3d(
         const one = mesh(m[side], side, dark)
         one.visible = level === near
         one.castShadow = shadows && !level
+        if (
+          Depth &&
+          one.castShadow &&
+          side === 'body' &&
+          wearing.kit >= 2 &&
+          (mounts.track || wearing.tire === 'tracks')
+        )
+          one.customDepthMaterial = movingShadow()
         ;(side === 'lid' ? lid : body).add(one)
         meshes.push({ side, level, mesh: one, dark })
       }
@@ -401,6 +434,13 @@ export function kit3d(
     // Things that turn keep the point they turn around.
     for (let k = 0; k < p.length; k++) p[k] -= c.middle[k % 3]
     for (let k = 3; k < c.cut.finish.length; k += 4) if (c.cut.finish[k] < -0.5) c.cut.finish[k] = 8
+    // Freeze the last suspension pose on a detached guard. Its material
+    // is shared with the rover, but its flight no longer follows the axle.
+    if (c.cut.uv[0] === GUARD_UV) {
+      const lift = material.userData?.rig?.snout?.value
+      if (lift) c.middle[1] += c.cut.uv[1] < 0 ? lift.z : lift.w
+      c.cut.uv.fill(-1)
+    }
     const m = mesh(c.cut, c.side)
     const on = c.side === 'lid' ? lid : body
     on.updateWorldMatrix(true, false)
@@ -434,6 +474,7 @@ export function kit3d(
   kit.dispose = () => {
     land()
     clear()
+    shade?.dispose()
   }
   Object.defineProperty(kit, 'flying', { get: () => !!flying })
   kit.wear(build)

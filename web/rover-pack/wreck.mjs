@@ -265,6 +265,9 @@ export function wreck(race, track, options = {}) {
       if (dx * dx + dz * dz > near * near) continue
       const over = y - p.y
       if (over > p.h * 0.92 || over < -0.7) continue
+      // Most rovers have no nearby prop at all. Only a survivor of
+      // the broad phase needs its local axes for a box test.
+      axes(i)
       // Both boxes on the ground plane, in the frame of the rover.
       const l = Math.sqrt(right[0] * right[0] + right[2] * right[2]) || 1
       const c = right[0] / l
@@ -458,7 +461,7 @@ export function wreck(race, track, options = {}) {
   /** What touched rover i in this tick. The old simulation only shows a jump of its speed. */
   function touch(i, tick) {
     const r = row(i)
-    if (race.contacts) return
+    axes(i)
     const dx = body.vx[i] - state[r + VX]
     const dy = (body.vy?.[i] ?? 0) - state[r + VY]
     const dz = body.vz[i] - state[r + VZ]
@@ -485,13 +488,13 @@ export function wreck(race, track, options = {}) {
   }
 
   function step(tick) {
+    const contacts = damage && race.contacts
     for (let i = 0; i < n; i++) {
-      axes(i)
       meet(i, tick)
-      if (damage) touch(i, tick)
+      if (damage && !contacts) touch(i, tick)
     }
-    if (damage && race.contacts)
-      for (const c of race.contacts) {
+    if (contacts)
+      for (const c of contacts) {
         const p = c.power ?? c.speed
         // A wall touches the box of the simulation at its foot. The skin of the hull
         // begins higher, and a hard hit reaches further up.

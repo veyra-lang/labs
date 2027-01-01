@@ -58,6 +58,7 @@ await write(
   `// Written by sound/make.mjs from sound/worklet.js. Do not edit.
 const AT = ${JSON.stringify(at)}
 const MAP = ${JSON.stringify(map)}
+${fs.readFileSync(path.join(here, 'exhaust.mjs'), 'utf8').replace('export class Exhaust', 'class Exhaust')}
 ${fs.readFileSync(path.join(here, 'worklet.js'), 'utf8')}`,
 )
 await write(

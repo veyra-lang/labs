@@ -52,7 +52,7 @@ const full = engine => ({
   lights: 4,
   lidar: 4,
 })
-const ENGINES = ['electric', 'petrol', 'diesel', 'v8']
+const ENGINES = ['electric', 'petrol', 'diesel', 'v8', 'v6', 'v10', 'v12']
 // The kinds of rovers, as soon as that area is there.
 const bodies = types.MOUNTS ? Object.values(types.MOUNTS) : [COURIER]
 

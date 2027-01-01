@@ -1,6 +1,7 @@
 // What changes the outline: wings, bumpers, skirts, arches, armour, light frame.
 import { ALLOY, BLACK, CARBON, CHROME, DARK, IRON, RED, SOOT, STEEL, YELLOW } from './metal.mjs'
 import { stuff } from './forge.mjs'
+import { guard } from './belt-shield.mjs'
 
 const BACK = Math.PI / 2
 const PLASTIC = stuff('#1b1d20', 0.6, 0.05)
@@ -213,10 +214,11 @@ export function wings(body, lid, top, build, accent) {
           body.places.arch.y + 0.045,
           how.hump && how.hump + 0.028,
         )
+        const gap = how.shield ? Math.max(0.022, Math.min(0.065, hull.y1 - low - 0.01)) : 0.065
         const plated = how.armour ? 0.012 : 0
         for (const [y, w, c] of [
           [low, 0.082, 0.085],
-          [low + 0.065, 0.062, 0.066],
+          [low + gap, 0.062, 0.066],
         ])
           body.at(s * (hull.w - 0.012 + plated), y, hull.z0 + 0.03, 0.28, 0, s * 0.12, () => {
             const o = [
@@ -333,20 +335,27 @@ export function bodykit(f, build, accent) {
     f.both(s =>
       f.part(
         'skirt-' + side(s),
-        { ...own, where: side(s), title: 'Side skirt', mass: 0.9, breaks: 5 },
-        () => skirt(f, s, wide, accent, belts),
+        {
+          ...own,
+          where: side(s),
+          title: belts ? 'Track guard' : 'Side skirt',
+          mass: 0.9,
+          breaks: 5,
+        },
+        () => (belts ? guard(f, s, accent, wide) : skirt(f, s, wide, accent)),
       ),
     )
   if (wide) {
-    f.both(s =>
-      axles.forEach((z, k) =>
-        f.part(
-          `arch-${side(s)}-${k + 1}`,
-          { ...own, where: side(s), title: 'Wide arch', mass: 0.35, breaks: 4.5 },
-          () => flare(f, s, z, accent),
+    if (!belts)
+      f.both(s =>
+        axles.forEach((z, k) =>
+          f.part(
+            `arch-${side(s)}-${k + 1}`,
+            { ...own, where: side(s), title: 'Wide arch', mass: 0.35, breaks: 4.5 },
+            () => flare(f, s, z, accent),
+          ),
         ),
-      ),
-    )
+      )
     f.part('splitter', { ...own, where: 'front', title: 'Splitter', mass: 0.7, breaks: 5 }, () => {
       const y = Math.max(0.062, floor - 0.022)
       const w = wheel.x + wheel.w - 0.012
@@ -513,7 +522,7 @@ function shield(f, list, s, m, accent) {
     }
 }
 // A sharp step along the side. Between the wheels it reaches down.
-function skirt(f, s, wide, accent, belts) {
+function skirt(f, s, wide, accent) {
   const { hull, axles, wheel, arch, floor } = f.places
   const x = s * (hull.w - 0.004)
   const y = arch.y + 0.002
@@ -538,23 +547,6 @@ function skirt(f, s, wide, accent, belts) {
         accent,
       ),
     )
-  }
-  // Belts run where the wedges between the wheels would hang.
-  if (belts) {
-    if (wide) {
-      const [z0, z1] = [axles[0] - 0.02, axles.at(-1) + 0.02]
-      f.box(
-        x + out * 0.4,
-        y + 0.004,
-        (z0 + z1) / 2,
-        Math.abs(out) * 0.8,
-        0.008,
-        z1 - z0,
-        CARBON,
-        0.002,
-      )
-    }
-    return
   }
   for (let k = 0; k + 1 < axles.length; k++) {
     const gap = axles[k + 1] - axles[k]
@@ -791,7 +783,8 @@ export function frames(body, lid, top, build) {
           const p = body.places
           const x = s * (p.hull.w + 0.0035)
           const lift = how.arches ? 0.03 : 0
-          const [y0, y1] = [p.arch.y + 0.008 + lift, p.number.y0 + 0.03 + lift]
+          const y0 = Math.max(p.arch.y + 0.008 + lift, how.shield ?? 0)
+          const y1 = Math.max(p.number.y0 + 0.03 + lift, how.shield ? y0 + 0.02 : 0)
           const a = p.hull.z0 + (p.hull.z1 - p.hull.z0) * 0.32
           const b = p.hull.z1 - (how.pods ? 0.19 : how.armour ? 0.09 : 0.03)
           const rod = (from, to, r = 0.0032) =>

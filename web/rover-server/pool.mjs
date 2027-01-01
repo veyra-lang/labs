@@ -37,6 +37,7 @@ export async function pool({ threads = Math.max(1, os.availableParallelism() - 1
         if (m.op === 'all') race.on.all(m.data)
         else if (m.op === 'one') race.on.one(m.to, m.data)
         else if (m.op === 'bad') race.on.bad(m.seat)
+        else if (m.op === 'crossed') race.on.crossed?.(m.index, m.seconds)
         else if (m.op === 'over') {
           end(m.id)
           race.on.over(m.results, m.tick)
@@ -142,6 +143,7 @@ export function inline(racer, options = {}) {
       if (m.op === 'all') on?.all(m.data)
       else if (m.op === 'one') on?.one(m.to, m.data)
       else if (m.op === 'bad') on?.bad(m.seat)
+      else if (m.op === 'crossed') on?.crossed?.(m.index, m.seconds)
       else if (m.op === 'over') {
         races.delete(m.id)
         on?.over(m.results, m.tick)

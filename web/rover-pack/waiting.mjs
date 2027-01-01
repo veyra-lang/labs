@@ -11,6 +11,7 @@ import { roomLink, showInvite } from './invite.mjs'
 
 import { chatLabel, roomChat } from './chat.mjs'
 import { avatar } from './avatar.mjs'
+import { flag } from './country.mjs'
 import { slotName } from './slots.mjs'
 const KEPT = slotName('rover-rally-room')
 const COUNTS = [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 30]
@@ -240,7 +241,7 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const url = compact || k === room.me || r.sheet != null ? null : pictureOf(look)
     const words = r.division ?? (r.level ? 'Level ' + r.level : '')
     const mine = k === room.me
-    return `<li class="seat ${mine ? 'mine' : ''} ${r.away && !r.results ? 'away' : ''} ${fresh.has(r.id) ? 'came' : ''}" data-ready="${r.away ? 'away' : r.garage ? 'shop' : r.host ? 'host' : r.ready ? 'yes' : 'no'}" data-seat="${r.id}" ${page.paint(r.skin)}><button data-act="room-seat:${r.id}" aria-label="${esc(r.name)}${r.host ? ', host' : r.ready ? ', ready' : ''}">${compact ? '' : `<i class="stand" ${url ? 'data-done' : ''} data-seat-portrait="${r.id}" data-look='${esc(look)}'>${url ? `<img alt="" src="${url}">` : ''}</i>`}<b>${avatar(r)}<span>${esc(r.name)}</span></b><small>${esc(pack.kindName(r.loadout?.kind) || words)}</small>${state(r)}<em data-ping="${r.id}">${r.ping === null ? '' : r.ping + ' ms'}</em></button></li>`
+    return `<li class="seat ${mine ? 'mine' : ''} ${r.away && !r.results ? 'away' : ''} ${fresh.has(r.id) ? 'came' : ''}" data-ready="${r.away ? 'away' : r.garage ? 'shop' : r.host ? 'host' : r.ready ? 'yes' : 'no'}" data-seat="${r.id}" ${page.paint(r.skin)}><button data-act="room-seat:${r.id}" aria-label="${esc(r.name)}${r.host ? ', host' : r.ready ? ', ready' : ''}">${compact ? '' : `<i class="stand" ${url ? 'data-done' : ''} data-seat-portrait="${r.id}" data-look='${esc(look)}'>${url ? `<img alt="" src="${url}">` : ''}</i>`}<b>${avatar(r)}<span>${flag(r.country)}${esc(r.name)}</span></b><small>${esc(pack.kindName(r.loadout?.kind) || words)}</small>${state(r)}<em data-ping="${r.id}">${r.ping === null ? '' : r.ping + ' ms'}</em></button></li>`
   }
   function crew(room) {
     const { players, set } = room

@@ -7,6 +7,7 @@
 //   editor-link.mjs    a circuit as a short text      editor-shelf.mjs   where they are kept
 //   editor-map.mjs     the drawing                    editor-shapes.mjs, editor-starts.mjs
 import { build } from './course/build.mjs'
+import { shared } from './community/meta.mjs'
 import { decode } from './editor-link.mjs'
 import { idOf, planOf, roadOf } from './editor-sketch.mjs'
 import { begin } from './editor-starts.mjs'
@@ -51,20 +52,18 @@ export function editor(host, pack) {
   }
   /** For races with others on a circuit of a player. */
   pack.buildCircuit ??= build
-  // An empty shelf has nothing to show: go and build.
-  pack.screens.workshop = () => (shelf.list.length ? pages.home() : pack.editor.open())
+  pack.screens.workshop = () => pages.home('new')
 
   /** A link with a circuit: show it, whoever sent it. */
   function arrive(first) {
-    const text = /[#&]circuit=([\w-]+)/.exec(location.hash)?.[1]
-    // A circuit that the server has: its number is enough.
-    const number = Number(/[#&]world=(\d{4,13})(?!\d)/.exec(location.hash)?.[1] ?? 0)
-    if (!text && !number) return false
-    history.replaceState(null, '', location.pathname + location.search)
+    const from = shared(location.href)
+    if (!from) return false
+    const { id: number, code: text, challenge } = from
+    history.replaceState(null, '', from.clean)
     if (number) {
       if (first === true) boot()
       host.leaveRace()
-      pages.world(number)
+      pages.world(number, { challenge })
       return true
     }
     try {

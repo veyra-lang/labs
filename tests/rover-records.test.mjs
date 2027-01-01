@@ -226,3 +226,16 @@ test('an old entry with only a time is never uploaded', async () => {
   assert.deepEqual(a.calls, [])
   assert.equal(a.pendingRun({ daily: day }), null)
 })
+
+test('A lap is retained if the purchase acknowledgement crossed its submission', async () => {
+  let n = 0
+  const page = client(() => (++n === 1 ? { ok: false, why: 'garage' } : { ok: true, rank: 1 }))
+  const run = packet(45)
+  await page.submit(run)
+  assert.deepEqual(page.pendingRun(run), { time: 45 })
+  await page.wake()
+  assert.equal(page.calls.length, 2)
+  assert.deepEqual(page.calls[0], page.calls[1])
+  assert.equal(page.events.at(-1).phase, 'accepted')
+  assert.equal(page.pendingRun(run), null)
+})

@@ -29,6 +29,36 @@ const KINDS = {
     shake: 0.0016,
     rate: 13,
   },
+  v6: {
+    gas: [0.5, 0.51, 0.54],
+    idle: 0.19,
+    puff: 0.38,
+    soot: 0,
+    pops: [0.07, 0.16, 0.29, 0.64],
+    shake: 0.00068,
+    rate: 25,
+    roll: 0.0085,
+  },
+  v10: {
+    gas: [0.56, 0.57, 0.59],
+    idle: 0.175,
+    puff: 0.4,
+    soot: 0,
+    pops: [0.11, 0.3, 0.62, 0.89],
+    shake: 0.00087,
+    rate: 34,
+    roll: 0.0096,
+  },
+  v12: {
+    gas: [0.43, 0.46, 0.47],
+    idle: 0.15,
+    puff: 0.37,
+    soot: 0,
+    pops: [0.02, 0.04, 0.11, 0.35],
+    shake: 0.00042,
+    rate: 23,
+    roll: 0.005,
+  },
   v8: {
     gas: [0.42, 0.43, 0.46],
     idle: 0.24,
@@ -141,7 +171,8 @@ export function exhaust(T, kit, { say, tach }) {
       s.shake = kind.shake * (1.1 - 0.65 * s.revs + 0.5 * s.load) * lump * Math.sin(s.beat)
       // The body leans against the crank when the throttle opens.
       s.roll +=
-        ((engine === 'v8' ? 0.013 : 0.007) * s.load * (1 - 0.6 * s.revs) - s.roll) * ease(dt, 9)
+        ((kind.roll ?? (engine === 'v8' ? 0.013 : 0.007)) * s.load * (1 - 0.6 * s.revs) - s.roll) *
+        ease(dt, 9)
 
       s.wait -= dt
       const spits = kind.pops[stage] ?? 0

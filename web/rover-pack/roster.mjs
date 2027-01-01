@@ -1,6 +1,7 @@
 // Leaderboards show the currently shared rover beside a driver. A lap's
 // historical model is a separate fact and never supplies a missing portrait.
 import { avatar } from './avatar.mjs'
+import { flag } from './country.mjs'
 import { esc } from './hud.mjs'
 import { KINDS } from './kinds.mjs'
 import { checkedWrap, standardCode, visibleKit } from './public-rover.mjs'
@@ -14,7 +15,7 @@ export function driverRow(row, detail = '', lap = '', timed = !!lap) {
   const tag = valid(row.tag) ? row.tag : ''
   return `<span class="grid-driver" data-grid-driver="${tag}" ${timed ? 'data-set-with' : ''}>
     <span class="grid-model"><img alt="" hidden>${avatar(row)}</span>
-    <span class="grid-name"><strong>${esc(row.name)}</strong>
+    <span class="grid-name"><strong>${flag(row.country)}${esc(row.name)}</strong>
       <span class="grid-tune">—</span>
       ${detail ? '<small>' + esc(detail) + '</small>' : ''}
       ${lap ? '<small class="grid-lap">Set with ' + esc(lap) + '</small>' : ''}
@@ -102,7 +103,9 @@ export function roster(host, pack) {
   function present(view, tag) {
     const look = view.looks.get(tag)
     const source = look && (view.private.get(look.stamp) || publicShots.get(look.key))
-    for (const node of view.nodes.get(tag) ?? []) if (node.isConnected) show(node, look, source)
+    for (const node of view.nodes.get(tag) ?? [])
+      if (node.isConnected)
+        show(node, look, !view.observer || view.onScreen.has(node) ? source : null)
   }
   // Public previews always have priority. A distant friend's large wrap
   // must not delay every other driver's basic picture by a round trip.
@@ -261,6 +264,7 @@ export function roster(host, pack) {
       viewer: net.me?.tag,
       looks: new Map(),
       private: new Map(),
+      onScreen: new Set(),
       visible: new Set(),
       tags: new Set(),
       work: new Set(),
@@ -278,13 +282,14 @@ export function roster(host, pack) {
         recheck.add(tag)
         if (look.stamp && retained.has(look.stamp))
           view.private.set(look.stamp, retained.get(look.stamp))
-        present(view, tag)
       }
     previous = null
     retained?.clear()
     view.leave.observe(host.ui, { childList: true })
+    if (root.parentElement && root.parentElement !== host.ui)
+      view.leave.observe(root.parentElement, { childList: true })
     if (globalThis.IntersectionObserver) {
-      const active = new Set()
+      const active = view.onScreen
       view.observer = new IntersectionObserver(
         entries => {
           if (current !== view) return
@@ -295,6 +300,9 @@ export function roster(host, pack) {
             tags.add(target.dataset.gridDriver)
           }
           for (const tag of tags) {
+            // A scroll through 100 friends must not leave a decoded texture
+            // attached to every row. Keep the lightweight equipment facts.
+            if (view.looks.has(tag)) present(view, tag)
             if (nodes.get(tag).some(node => active.has(node))) {
               view.visible.add(tag)
               pack.watchPortrait?.(nodes.get(tag)[0].querySelector('.avatar'))

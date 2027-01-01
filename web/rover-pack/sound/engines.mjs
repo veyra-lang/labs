@@ -1,6 +1,8 @@
 // What the engines of the garage are made of: cylinders, pipes, sizes.
 // `spec` turns a build into numbers for motors.vey.
 
+import { V_BANKS } from './vbanks.mjs'
+
 const turn = 1 / 720
 // One firing every 180 degrees, in the order 1-3-4-2.
 const FOUR = { fire: [0, 540, 180, 360], bank: [0, 0, 0, 0] }
@@ -271,6 +273,7 @@ export const ENGINES = {
       },
     ],
   },
+  ...V_BANKS,
 }
 
 /** The engine of a build with the parts of its stage. */
@@ -316,6 +319,9 @@ export function spec(build, at, rate = 48000) {
     Object.assign(out, {
       [at.P_KIND]: 2,
       [at.P_CYL]: e.fire.length,
+      [at.P_RESONANCE]: e.resonance?.[0] ?? 0,
+      [at.P_ORDER]: e.resonance?.[1] ?? 0,
+      [at.P_PARTIAL]: e.resonance?.[2] ?? 0,
       [at.P_BANKS]: e.banks ?? 1,
       [at.P_OPENS]: e.opens,
       [at.P_SOFT]: e.soft / 1000,
@@ -355,7 +361,7 @@ export function spec(build, at, rate = 48000) {
       [at.P_QUIET]: e.quiet,
     })
     e.fire.forEach((angle, k) => {
-      const half = e.banks === 2 && e.fire.length === 6 ? +(k > 2) : e.bank[k]
+      const half = e.banks === 2 && e.id === 'diesel' ? +(k > 2) : e.bank[k]
       seats.push([angle * turn, half, e.header[k]])
     })
   }

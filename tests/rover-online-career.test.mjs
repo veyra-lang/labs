@@ -14,7 +14,8 @@ import {
 } from '../web/rover-pack/collection.mjs'
 import { COURSE_COUNT, regionOf } from '../web/rover-pack/course/catalog.mjs'
 import { pilots } from '../web/rover-pack/course/pilot.mjs'
-import { blank, placePay, settle, work } from '../web/rover-pack/driver.mjs'
+import { remember } from '../web/rover-pack/pay-history.mjs'
+import { blank, earnings, settle } from '../web/rover-pack/driver.mjs'
 import { moment } from '../web/rover-pack/drama.mjs'
 import { KINDS } from '../web/rover-pack/kinds.mjs'
 import { MODULES, unlockModules } from '../web/rover-pack/modules.mjs'
@@ -124,11 +125,21 @@ function drive(
     seed = 7
     skill = 2
   }
-  const road = game.track({ track })
+  const road = game.track(event ?? { track })
   const dailyRide = event && count === 1 ? dayKit(event, own, road) : null
   const show = event?.loaner >= 0 ? dayKit(event, own, road) : copy(own)
   if (rule === 'endless' && !show.build.turbine) show.build.turbine = 1
-  const desc = trial({ mode, track, laps, seed, skill, rule, sky, loadout: dailyRide || show })
+  const desc = trial({
+    mode,
+    track,
+    day: event?.day,
+    laps,
+    seed,
+    skill,
+    rule,
+    sky,
+    loadout: dailyRide || show,
+  })
   if (mode === 'bots') {
     desc.weatherSeed = weatherSeed
     desc.players.push(...soloRivals(count - 1, skill, seed, show, road, weather(road, desc)))
@@ -230,7 +241,7 @@ function verify(state, page, receipt, { day = page.op.day ?? TODAY, medal } = {}
   assert.equal(remote.vehicle, state.garage.current)
   const driver = copy(state)
   const s = driver.book
-  const fromGame = { ...run, medal }
+  const fromGame = { ...run, medal, skill: page.race.skill }
   if (run.mode === 'bots')
     s.rivals = Math.max(
       0,
@@ -238,15 +249,10 @@ function verify(state, page, receipt, { day = page.op.day ?? TODAY, medal } = {}
     )
   const world = facts(driver)
   const reward = settle(s, fromGame, world, day)
-  const task = work(s, fromGame, world)
-  unlockModules(s, COURSE_COUNT)
-  const base = run.mode === 'bots' ? placePay(run.place) : run.mode === 'trial' ? 55 : 0
-  const expected =
-    base +
-    (run.finished ? run.count.cell : 0) +
-    reward.credits +
-    (task?.credits ?? 0) +
-    (run.close?.credits ?? 0)
+  const payout = earnings(s, fromGame, world, reward)
+  const unlocks = unlockModules(s, COURSE_COUNT)
+  const expected = payout.reduce((total, item) => total + item.credits, 0)
+  remember(s, fromGame, payout, reward, driver.credits + expected, unlocks)
   assert.deepEqual(settleRace(state, remote, day), { ok: true, earned: expected })
   assert.equal(state.credits, driver.credits + expected)
   assert.deepEqual(state.book, s)
@@ -295,7 +301,8 @@ test('local proof survives repeated delivery but one set of controls pays only o
   assert.equal(result.run.chase, null)
   const original = copy(state)
   const earned = verify(state, page, result, { medal: 'bronze' })
-  assert.equal(earned, 169)
+  assert.equal(earned, 41)
+  assert.equal(state.book.history[0].credits, earned)
   assert.equal(state.pace[0], page.run.finished)
   assert.equal(state.book.laps[0], ms(page.run.finished))
   assert.equal(state.sections[0].splits.length, page.sectors.length)
@@ -358,9 +365,9 @@ test('late pass in a 201-rover field, wet grid with 20 bots and borrowed Endless
     if (setup.rule === 'endless') assert.equal(current(state).build.turbine, 0)
     if (setup.count === 201) {
       assert.equal(receipt.run.close.kind, 'pass')
-      assert.equal(receipt.run.close.credits, 60)
-      assert.equal(receipt.run.place, 76)
-      assert.equal(receipt.run.count.cell, 30)
+      assert.equal(receipt.run.close.credits, 3)
+      assert.equal(receipt.run.place, 60)
+      assert.equal(receipt.run.count.cell, 2)
     }
   }
 })
@@ -396,9 +403,9 @@ test('both generations of Daily, assigned loaner, Endless and elimination pay ex
       assert.ok(receipt.run.out)
     }
     verify(state, page, receipt, { day, medal })
-    assert.equal(state.book.days.last, day)
+    assert.equal(state.book.days.last, page.run.finished ? day : 0)
     if (day === 20820) assert.deepEqual(current(state).damage, sample)
-    assert.equal(state.book.today.tries, 1)
+    assert.equal(state.book.today.tries, page.run.finished ? 1 : 0)
     if (page.run.finished) assert.equal(state.book.triedBy[0], receipt.run.kind)
     assert.equal(
       describe(state, { ...page.op, track: (event.track + 1) % COURSE_COUNT }, day),
@@ -429,7 +436,7 @@ test('backdated verified attempts do not reset the current streak or earn repeat
   assert.ok(slow.run.finished > a.run.finished)
   const xp = state.book.xp
   assert.ok(settleRace(state, slow.run, TODAY).ok)
-  assert.equal(state.book.xp - xp, 40, 'no duplicated streak, medal or collectible')
+  assert.equal(state.book.xp - xp, 103, 'no duplicated streak, medal or collectible')
   assert.equal(state.book.dailyBest[TODAY - 1], ms(a.run.finished))
   assert.deepEqual(state.book.days, preserve.days)
 })
@@ -441,7 +448,11 @@ test('Survival eliminates a human once, without post-exit coins or a free first-
   const result = await checkCareer(game, page.input)
   assert.equal(result.run.finished, 0)
   const earned = verify(state, page, result)
-  assert.equal(earned % 120, placePay(page.run.place))
+  const last = state.book.history[0]
+  assert.equal(last.credits, earned)
+  assert.ok(last.payout.some(p => p.name === 'Distance driven' && p.credits > 0))
+  assert.ok(!last.payout.some(p => p.name.startsWith('Place ')))
+  assert.equal(last.payout.find(p => p.name === 'Track coins')?.credits ?? 0, result.run.count.cell)
   assert.equal(state.book.jobs.first, false)
   const spectator = copy(page.input.run)
   const words = new Uint32Array(page.ticks + 2 * HZ).fill(REST)
@@ -640,7 +651,7 @@ test('two copies buy all real part and module steps independently, at the shop p
   assert.deepEqual(state, saved)
 })
 
-test('credits earned on a real lap immediately buy a part, a flag and no more', async () => {
+test('real laps buy a part and flag, never beyond the confirmed balance', async () => {
   const state = stateOf()
   const flags = { type: 'flag', id: 'courier', key: 'shape:disc', price: 0 }
   assert.equal(action(state, 'turbine:1').ok, false)
@@ -650,9 +661,16 @@ test('credits earned on a real lap immediately buy a part, a flag and no more', 
   const quote = offer(current(state), 'turbine:1', state.credits)
   assert.equal(quote.act, 'buy')
   assert.equal(action(state, 'turbine:1').spent, quote.it.price)
+  assert.equal(purchase(state, flags, TODAY).ok, false)
+  let more = 0
+  for (let i = 1; state.credits < 30 && i <= 3; i++) {
+    const next = drive(state, { mode: 'trial', delay: i * HZ })
+    const accepted = await checkCareer(game, next.input)
+    more += verify(state, next, accepted, { medal: accepted.run.medal })
+  }
   assert.equal(purchase(state, flags, TODAY).spent, 30)
   assert.equal(purchase(state, flags, TODAY).spent, 0)
-  assert.equal(state.credits, 60 + earned - quote.it.price - 30)
+  assert.equal(state.credits, 60 + earned + more - quote.it.price - 30)
   assert.ok(customize(state, { 'courier/flag': { shape: 'disc' } }))
   const saved = copy(state)
   for (const key of [
@@ -698,7 +716,7 @@ test('wear on four and six wheels, 40 vehicles and unlocked style survive accoun
   )
   const { book } = state
   book.xp = 9000
-  book.jobs = { index: 3, count: 300, first: true, tracks: {} }
+  book.jobs = { index: 3, count: 300, first: true, tracks: {}, distance: 0 }
   book.victories = { 30: true, 35: true, 50: true }
   for (let n = Object.keys(state.garage.fleet).length; n < GARAGE_SIZE; n++) {
     const id = 'pip-' + (n - KINDS.length + 2)
@@ -890,7 +908,7 @@ test('server online result handles overlapping offline wear and never trusts a q
   const earned = settle(eligible.book, online, facts(eligible), TODAY).credits
   assert.deepEqual(settleRace(state, online, TODAY), {
     ok: true,
-    earned: 65 + 45 + 30 + 13 + earned,
+    earned: 48 + earned,
   })
   assert.equal(state.book.stats.wins, 1)
   assert.equal(state.book.feats.online, 1)
@@ -933,7 +951,7 @@ test('fast Pip on the long mountain section earns the same verified author split
   assert.equal(run.wear.wheels.length, 4)
   assert.equal(run.medal, 'author')
   assert.equal(run.chase.id, 'author')
-  assert.deepEqual(run.chase.gaps, [-0.793, -1.293, -1.916, -2.32, -4.605])
+  assert.deepEqual(run.chase.gaps, [-0.218, -1.03, -2.146, -3.381, -6.583])
   assert.ok(settleRace(state, run, TODAY).ok)
   assert.equal(state.book.feats.green, 1)
 })
