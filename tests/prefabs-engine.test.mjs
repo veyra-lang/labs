@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { make } from './prefabs-fixture.mjs'
-import { node, ordered } from '../packages/engine/scene.mjs'
+import { limit, node, ordered } from '../packages/engine/scene.mjs'
 import { Stage } from '../packages/engine/runtime.mjs'
 import { sampleScene } from '../packages/engine/templates.mjs'
 import { importAsset, assetBytes } from '../packages/engine/assets/index.mjs'
@@ -344,7 +344,11 @@ test('Batch creation supports hundreds of editable nodes within the scene ceilin
   const key = p.templates[0].id
   p = place(p, key, { at: { x: -120 }, step: { x: 6 }, count: 60 })
   assert.equal(p.level.nodes.length, 502)
-  assert.throws(() => place(p, key, { count: 2 }), { code: 'nodes' })
+  const full = change(p, l => {
+    while (l.nodes.length < limit - 15) l.nodes.push(node('grass', { id: 'g' + l.nodes.length }))
+  })
+  assert.throws(() => place(full, key, { count: 2 }), { code: 'nodes' })
+  assert.equal(place(full, key, { count: 1 }).level.nodes.length, limit - 7)
   const edit = change(p, l => {
     l.nodes.find(n => n.id === 'maple').color = '#994400'
   })

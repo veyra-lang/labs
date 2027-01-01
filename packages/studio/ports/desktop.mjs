@@ -206,6 +206,8 @@ export function artwork(input, code) {
             value(n.height),
             value(n.width),
             value(n.depth),
+            Number(!!n.basis),
+            ...[0, 3, 6].map(k => row(...(n.basis?.slice(k, k + 3) ?? [0, 0, 0]).map(value))),
           ),
         ),
       ),

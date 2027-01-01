@@ -1,6 +1,7 @@
 // The compiler reports a stable low-level status through compile(). A
 // language client can also read a source diagnostic, its UTF-16 span and
-// an optional suggestion. Only the first error survives stack unwinding.
+// an optional suggestion. Each body keeps its first error. Diagnostic
+// selection never needs a second parse or a second copy of the source.
 const NAME_MISSING = 2102
 const NAME_SHADOW = 1
 const CALL_REQUIRED = 2
@@ -113,6 +114,21 @@ const MATCH_ELSE = 108
 const WRAP_INTEGER = 109
 const WRAP_PREFIX = 110
 const CONSTANT_RANGE = 111
+const VECTOR_REQUIRED = 112
+const VECTOR_SCALE = 113
+const PATTERN_NAMES = 114
+const RANGE_INT = 115
+const EMPTY_PATTERN = 116
+const OPTIONAL_NEEDED = 117
+const OPTIONAL_READ = 118
+const GENERIC_FORM = 119
+const GENERIC_INFER = 120
+const EXTENDED_RANGE = 121
+const EXTENDED_CAST = 122
+const EXPECT_TYPE = 123
+const EXPECT_MISSING = 124
+const EXPECT_LITERAL = 125
+const EXPECT_REPEAT = 126
 
 state issueToken = 0
 state issueReason = 0
@@ -399,22 +415,22 @@ fn issuePayloads(row: int) {
 
 fn describeTypeIssue() {
     if issueReason == RECORD_PUBLIC && enumNamed(issueExpected) {
-        append(writeText(output, used, "An exported function or kernel takes scalar parameters. Take an int, choose the "))
+        append(writeText(output, used, "An enum cannot cross the host boundary. Take scalar parameters and choose the "))
         issueName(issueExpected)
         append(writeText(output, used, " inside, or remove pub."))
     }
     else if issueReason == RECORD_PUBLIC {
-        append(writeText(output, used, "An exported function or kernel takes scalar parameters. Take each member of "))
+        append(writeText(output, used, "A public struct needs only int, bool, real or double leaves. Take each member of "))
         issueName(issueExpected)
         append(writeText(output, used, " as its own parameter and build the record inside, or remove pub."))
     }
     else if issueReason == RECORD_RESULT && enumNamed(issueExpected) {
-        append(writeText(output, used, "An exported function returns one scalar. Use match to return a number for each case, store the "))
+        append(writeText(output, used, "A public function cannot return an enum directly. Use a wrapper that returns one scalar, store the "))
         issueName(issueExpected)
         append(writeText(output, used, " in a field row for the host, or remove pub."))
     }
     else if issueReason == RECORD_RESULT {
-        append(writeText(output, used, "An exported function returns one scalar. Return a member of "))
+        append(writeText(output, used, "A public struct needs only int, bool, real or double leaves. Return a member of "))
         issueName(issueExpected)
         append(writeText(output, used, ", store the record in a field row for the host, or remove pub."))
     }
@@ -439,7 +455,7 @@ fn describeTypeIssue() {
     else if issueReason == RECORD_SCALAR {
         issueName(issueToken)
         append(writeText(output, used, " is a type with several values"))
-        append(writeText(output, used, ". Use it for a field, a local value, a private parameter or a result. Keep one persistent value in a field with a single row."))
+        append(writeText(output, used, ". Use it in a state, constant, buffer, field, local value or private signature. Choose a scalar type here."))
     }
     else if issueReason == CASE_NEEDED {
         issueName(symbol[issueExpected].key)
@@ -493,9 +509,9 @@ fn describeTypeIssue() {
         append(writeText(output, used, "(value: int)."))
     }
     else if issueReason == PAYLOAD_SCALAR {
-        append(writeText(output, used, "A payload is int, bool, real or double. Carry the members of "))
+        append(writeText(output, used, "A payload cannot contain its own unfinished type "))
         issueName(issueToken)
-        append(writeText(output, used, " as separate payloads, or a row index."))
+        append(writeText(output, used, ". Use a previously declared type or a row index."))
     }
     else if issueReason == PAYLOAD_TAG {
         append(writeText(output, used, "The column of case numbers is called tag. Choose another payload name."))
@@ -565,9 +581,7 @@ fn describeTypeIssue() {
         append(writeText(output, used, "An arm above already handles this value."))
     }
     else if issueReason == MEMBER_SCALAR {
-        append(writeText(output, used, "A member is int, bool, real or double. Keep the "))
-        issueName(issueToken)
-        append(writeText(output, used, " in a field of its own with the same length."))
+        append(writeText(output, used, "Define the nested type before its parent. Use a named struct for a row with nested members."))
     }
     else if issueReason == MATCH_ELSE {
         append(writeText(output, used, "Constants do not cover every value. End the match with else => {}."))
@@ -609,6 +623,56 @@ fn describeSuggestion() {
     put(63)
 }
 
+fn describeExtendedIssue() {
+    if issueReason == EXPECT_TYPE {
+        append(writeText(output, used, "A snapshot needs an int or bool. Use assert with a tolerance for floating-point values."))
+    }
+    else if issueReason == EXPECT_MISSING {
+        append(writeText(output, used, "Missing expected value. Preview with veyra test FILE --update or add == and a literal."))
+    }
+    else if issueReason == EXPECT_LITERAL {
+        append(writeText(output, used, "Use a plain int or boolean literal after ==. For an expression, use assert."))
+    }
+    else if issueReason == EXPECT_REPEAT {
+        append(writeText(output, used, "A snapshot must run once. Move it outside loops and sampled tests."))
+    }
+    else if issueReason == EXTENDED_RANGE {
+        append(writeText(output, used, "This integer literal is outside the range of "))
+        printIntegerType(issueExpected)
+        put(46)
+    }
+    else if issueReason == EXTENDED_CAST {
+        append(writeText(output, used, "Use an integer operand. Convert a floating-point value to int before widening."))
+    }
+    else if issueReason == GENERIC_FORM {
+        append(writeText(output, used, "Declare a private function with one fresh type parameter, as in fn largest<T: number>(a: T[]) -> T."))
+    }
+    else if issueReason == GENERIC_INFER {
+        append(writeText(output, used, "Use the same number type for every T. Pass an int, real or double value or a view of that element type."))
+    }
+    else if issueReason == OPTIONAL_NEEDED {
+        append(writeText(output, used, "A guard let binding needs an int? value. Use guard for a boolean condition."))
+    }
+    else if issueReason == OPTIONAL_READ {
+        append(writeText(output, used, "Unwrap the int? first. Use guard let i = find() else { return } or let i = find() else 0."))
+    }
+    else if issueReason == PATTERN_NAMES {
+        append(writeText(output, used, "Put patterns that bind payload names in separate arms. Use _ to ignore a payload."))
+    }
+    else if issueReason == RANGE_INT {
+        append(writeText(output, used, "Use integer bounds of the same type as the matched int, u32, i64 or u64."))
+    }
+    else if issueReason == EMPTY_PATTERN {
+        append(writeText(output, used, "An empty range never matches. Use lo..hi with lo < hi, or lo..=hi to include the end."))
+    }
+    else if issueReason == VECTOR_REQUIRED {
+        append(writeText(output, used, "Use a flat struct with all real or all double members. A cross product needs exactly three members."))
+    }
+    else if issueReason == VECTOR_SCALE {
+        append(writeText(output, used, "Multiply a vector by one scalar or divide a vector by a scalar. Use dot(a, b) for a scalar product."))
+    }
+}
+
 fn describeIssue() {
     if issueReason == MEASURE_ERROR {
         append(writeText(output, used, "Incompatible units. Expected "))
@@ -616,6 +680,10 @@ fn describeIssue() {
         append(writeText(output, used, ", got "))
         printMeasure(issueActual)
         put(46)
+        return
+    }
+    if issueReason >= VECTOR_REQUIRED && issueReason <= EXPECT_REPEAT {
+        describeExtendedIssue()
         return
     }
     if issueReason == NAME_MISSING || issueReason == PARAM_MISSING {
@@ -668,14 +736,14 @@ fn describeIssue() {
         append(writeText(output, used, "This name is already bound here. Choose a different alias with as."))
     }
     else if issueReason == MOD_CONTENT {
-        append(writeText(output, used, "A module can declare functions, constants, structures, enums, imports and tests. Put persistent data in the application and pass it to a function."))
+        append(writeText(output, used, "A module can declare private state, functions, constants, structures, enums, imports and tests. Expose persistent data through functions."))
     }
     else if issueReason == MOD_OUTSIDE {
         issueName(issueToken)
         append(writeText(output, used, " belongs to a different scope. Import a public declaration or pass a value explicitly."))
     }
     else if issueReason == MOD_PATH {
-        append(writeText(output, used, "Import a module by name. Supply source files explicitly before compiling."))
+        append(writeText(output, used, "Import a module by name. Use a relative .vey path after from, without parent directories or a URL."))
     }
     else if issueReason == MOD_LOCAL {
         append(writeText(output, used, "Place an import at the top level or directly inside a named module."))
@@ -801,8 +869,7 @@ fn describeIssue() {
         append(writeText(output, used, "A field column takes int, bool, real or double. Use a separate byte buffer for packed data."))
     }
     else if issueReason == WIDE_COUNTER {
-        issueName(issueToken)
-        append(writeText(output, used, " is not a scalar type. Use two int words for a 64-bit value or pass a bounded difference."))
+        append(writeText(output, used, "Use i64, u64 and u32 in private functions, locals, constants and buffers. At a host entry point use two int words for a 64-bit value."))
     }
     else if issueReason == UNSUPPORTED_SCALAR {
         append(writeText(output, used, "Unknown scalar type "))
@@ -970,4 +1037,101 @@ pub fn errorText(part: int) -> int {
         describeSuggestion()
     }
     return used
+}
+
+// The declarations pass already delimits every body. Store token references
+// while those immutable declarations are alive. Older clients continue to
+// see the first error at errorOffset() and the original compile status.
+const ISSUE_LIMIT = 20
+state issueCount = 0
+field issues[ISSUE_LIMIT] {
+    code: int, offset: int, token: int, reason: int, expected: int, actual: int, suggestion: int
+}
+
+pub fn diagnosticCount() -> int = issueCount > 0 ? issueCount : int(failure != 0)
+
+pub fn selectDiagnostic(index: int) -> int {
+    if index < 0 || index >= issueCount {
+        return index == 0 && issueCount == 0 ? failure : 0
+    }
+    failure = issues[index].code
+    location = issues[index].offset
+    issueToken = issues[index].token
+    issueReason = issues[index].reason
+    issueExpected = issues[index].expected
+    issueActual = issues[index].actual
+    issueSuggestion = issues[index].suggestion
+    if issueReason == CASE_MISSING {
+        for j in 0..caseCount(issueExpected) {
+            armMark[issueActual + j] = savedCoverage[index * CASE_LIMIT + j] ? 1.0f64 : 0.0f64
+        }
+    }
+    return failure
+}
+
+fn saveIssue() {
+    issues[issueCount].code = failure
+    issues[issueCount].offset = location
+    issues[issueCount].token = issueToken
+    issues[issueCount].reason = issueReason
+    issues[issueCount].expected = issueExpected
+    issues[issueCount].actual = issueActual
+    issues[issueCount].suggestion = issueSuggestion
+    if issueReason == CASE_MISSING {
+        for j in 0..caseCount(issueExpected) {
+            savedCoverage[issueCount * CASE_LIMIT + j] = armMark[issueActual + j] != 0
+        }
+    }
+    issueCount += 1
+}
+
+fn bodyIssue() -> bool =
+    location < originalSize && failure != LIMIT && failure != MEMORY_LIMIT &&
+    failure != TARGET && failure != TRACE_OPTION
+
+// Never emit an artifact after recovery. Function-local bindings have
+// already unwound. Discard code and disable speculative passes, including
+// forward inlining, before inspecting the next independent declaration.
+fn remainingIssues(first: int) {
+    if !bodyIssue() || afActive != 0 || first + 1 >= functions {
+        return
+    }
+    saveIssue()
+    traceActive = false
+    callGraph = false
+    optimizeLevel = 0
+    wasmLevel = 0
+    var reported = routine[first].key
+    for i in first + 1..functions {
+        if issueCount == ISSUE_LIMIT {
+            break
+        }
+        // Numeric specializations share one source declaration.
+        if routine[i].key == reported || testBuild && i >= trialBase ||
+            tok[routine[i].key].start >= originalSize ||
+            routine[i].reserve != 0 || routine[i].motion != 0 || dispatches != 0 && dispatchRole[i] != 0 {
+            continue
+        }
+        resetIssue()
+        failure = 0
+        location = 0
+        labels = 0
+        loopDepth = 0
+        nesting = 0
+        checking = 0
+        parsing = 0
+        enumScope[0].arms = 0
+        nodes = 0
+        used = 0
+        serial = 0
+        functionBody(i)
+        if failure != 0 {
+            if !bodyIssue() {
+                break
+            }
+            saveIssue()
+            reported = routine[i].key
+        }
+    }
+    selectDiagnostic(0)
 }

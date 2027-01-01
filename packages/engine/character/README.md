@@ -12,6 +12,8 @@ import { mountCharacter } from '@veyra-lang/engine/character/view'
 const flight = mountCharacter(document.querySelector('canvas'))
 ```
 
+The character motor expects axis-aligned scenery with its own floor rise controls. Use the Stage controller for scenes with node rotation and scale.
+
 Pass a Studio 3D scene as `{ scene }` to use your own layout. Call `flight.dispose()` when removing the view. A focused canvas accepts WASD, Shift to run, C to crouch, Space to jump and hold for flight, Q to face the next destination and a drag to look. The left side of a touch canvas controls motion. You can also bind your own buttons through `flight.input.set('Space', pressed)`.
 
 ## Test the movement before drawing it

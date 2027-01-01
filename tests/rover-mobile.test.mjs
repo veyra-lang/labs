@@ -86,9 +86,9 @@ test('the first tap is a local race, old profiles keep pedals, and only valid pr
   assert.equal(survival.count, 6)
   assert.equal(survival.laps, CLOSING[track.id])
   assert.equal(new Set(Array.from({ length: 200 }, (_, i) => botName(142, i))).size, 200)
-  assert.equal(revive('{"solo":{"count":31}}').solo.count,21)
-  assert.equal(revive('{"seen":{"botCount":true},"solo":{"count":31}}').solo.count,31)
-  assert.equal(soloOptions({...base,count:201},game.list).count,201)
+  assert.equal(revive('{"solo":{"count":31}}').solo.count, 21)
+  assert.equal(revive('{"seen":{"botCount":true},"solo":{"count":31}}').solo.count, 31)
+  assert.equal(soloOptions({ ...base, count: 201 }, game.list).count, 201)
 })
 
 test('solo rewards show only what is credited, with level gains and each coin paid at face value', () => {

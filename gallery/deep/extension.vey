@@ -44,7 +44,7 @@ state portraits = 0
 fn dip(n: int) -> int = (abyss.next() >>> 1) % n
 
 fn openKit() {
-    abyss.seed(max(1, (descentNo ^ (rung * 1299709 + 77)) & 1073741823))
+    abyss.seed(max(1, (descentNo ^ (rung *% 1299709 +% 77)) & 1073741823))
     for i in 0..3 {
         var k = dip(6)
         // Three different pieces. The cage is only carried once.
@@ -71,7 +71,7 @@ fn write(what: int, value: int, extra: int) {
 // 0 portrait, 1 pair of one species, 2 a wave in the dark, 3 a close-up,
 // 4 a crowd.
 fn nextOrder() {
-    abyss.seed(max(1, (descentNo ^ (rung * 7368787 + 31)) & 1073741823))
+    abyss.seed(max(1, (descentNo ^ (rung *% 7368787 +% 31)) & 1073741823))
     let roll = dip(10)
     var kind = rung < 2 ? 0 : roll < 3 ? 0 : roll < 5 ? 3 : roll < 7 ? 1 : roll <
     9 ? 4 : 2

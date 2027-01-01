@@ -2495,7 +2495,7 @@ pub fn openWinter(seed: int) {
     init()
     winterLong = true
     winterSeed = max(1, seed)
-    winterDraw.seed(winterSeed * 48271 | 1)
+    winterDraw.seed(winterSeed *% 48271 | 1)
     repeat 5 {
         winterDraw.next()
     }
@@ -2527,7 +2527,7 @@ fn twistOf(n: int) -> int {
 
 fn winterDeal() {
     let n = wave + 1
-    winterDraw.seed((winterSeed ^ n * 7919) | 1)
+    winterDraw.seed((winterSeed ^ n *% 7919) | 1)
     repeat 3 {
         winterDraw.next()
     }
@@ -2690,7 +2690,7 @@ pub fn winterBuild(kind: int) -> bool {
 
 // Three different relics. A lost letter can be found only if one is lost.
 pub fn winterOffer() {
-    winterGift.seed((winterSeed ^ wave * 104729) + winterRolls * 31 | 1)
+    winterGift.seed((winterSeed ^ wave *% 104729) +% winterRolls *% 31 | 1)
     repeat 3 {
         winterGift.next()
     }

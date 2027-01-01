@@ -43,7 +43,7 @@ state spotless = 0
 fn toss(n: int) -> int = (tide.next() >>> 1) % n
 
 fn tideSeed(salt: int) {
-    tide.seed(max(1, (ground ^ (leg * 92821 + salt * 7919)) & 1073741823))
+    tide.seed(max(1, (ground ^ (leg *% 92821 +% salt *% 7919)) & 1073741823))
 }
 
 fn enter(what: int, kind: int, mark: int, value: int) {

@@ -104,3 +104,34 @@ export class Timeline {
     return n
   }
 }
+
+// Canonicalization belongs at an explicit protocol boundary. Rewinding or
+// copying live memory must preserve the payload of a stored NaN.
+export function canonicalFloatBytes(values) {
+  const kind = Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(Float32Array.prototype),
+    Symbol.toStringTag,
+  ).get.call(values)
+  if (kind !== 'Float32Array' && kind !== 'Float64Array')
+    throw new TypeError('Expected Float32Array or Float64Array.')
+  const words = new Uint32Array(values.buffer, values.byteOffset, values.byteLength / 4)
+  const bytes = new Uint8Array(values.byteLength)
+  const output = new DataView(bytes.buffer)
+  if (kind === 'Float32Array') {
+    for (let i = 0; i < words.length; i++) {
+      const v = words[i]
+      output.setUint32(i * 4, (v & 0x7fffffff) > 0x7f800000 ? 0x7fc00000 : v, true)
+    }
+  } else {
+    const upper = new Uint8Array(Uint16Array.of(1).buffer)[0]
+    for (let i = 0; i < words.length; i += 2) {
+      const hi = words[i + upper],
+        lo = words[i + 1 - upper]
+      const magnitude = hi & 0x7fffffff
+      const nan = magnitude > 0x7ff00000 || (magnitude === 0x7ff00000 && lo !== 0)
+      output.setUint32(i * 4, nan ? 0 : lo, true)
+      output.setUint32(i * 4 + 4, nan ? 0x7ff80000 : hi, true)
+    }
+  }
+  return bytes
+}

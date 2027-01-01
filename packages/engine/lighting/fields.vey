@@ -23,9 +23,9 @@ buffer mountains: real[ROW * 3]
 buffer sky: real[16]
 
 fn hashUnit(x: int, y: int) -> real {
-    var n = (x * 733337) ^ (y * 257371) ^ 43758
-    n = (n ^ (n >>> 16)) * 0x7feb352d
-    n = (n ^ (n >>> 15)) * 0x846ca68b
+    var n = (x *% 733337) ^ (y *% 257371) ^ 43758
+    n = (n ^ (n >>> 16)) *% 0x7feb352d
+    n = (n ^ (n >>> 15)) *% 0x846ca68b
     return real((n ^ (n >>> 16)) >>> 8) * (1.0 / 16777216.0)
 }
 

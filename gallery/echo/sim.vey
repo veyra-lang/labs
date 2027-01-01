@@ -114,7 +114,7 @@ pub fn takeLimit() -> int =
 
 pub fn crewLimit() -> int =
     night() ? (stage == 6 ? 612 : stage == 5 ? 372 : 299) :
-gates == 3 ? 450 : gates == 2 ? 300 : 240
+    gates == 3 ? 450 : gates == 2 ? 300 : 240
 
 pub fn crewTime() -> int {
     var high = 0

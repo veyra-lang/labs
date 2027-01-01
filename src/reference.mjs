@@ -80,8 +80,8 @@ add(
 )
 add(
   'state',
-  'Keep a mutable scalar between calls to one program instance.',
-  'The Wasm module exports a mutable global. The native backend stores it in the instance structure. A second instance has its own value.',
+  'Keep a scalar, record or enum between calls on one program instance.',
+  'The host sees one slot per leaf. A module state name is qualified. A second instance has its own values.',
   'Rust · a field in a State struct',
   'storage',
 )
@@ -272,7 +272,7 @@ add(
 add(
   'match',
   'Choose a value by comparing one input with constant cases.',
-  'The input is evaluated once. Duplicate patterns are rejected. The last arm must be the default _ and every arm returns the same type.',
+  'The input runs once. Integer ranges and unguarded enum alternatives contribute to coverage. A default handles any cases left open.',
   'Rust · match n { 0 => 10, _ => 20 }',
 )
 add(
@@ -324,7 +324,7 @@ add(
 add(
   'int',
   'A signed 32-bit integer, or an explicit conversion to that type.',
-  'Addition and multiplication wrap. Integer division truncates toward zero. Float conversion saturates at the limits and maps NaN to zero.',
+  'Run and test stop on overflow. Use +%, -% and *% for explicit wrapping. Integer division truncates toward zero.',
   'Rust · i32',
   'numbers',
 )
@@ -338,8 +338,47 @@ add(
 add(
   'double',
   'A 64-bit floating-point number, or a conversion to one.',
-  'Wasm uses f64. The native type is double. A buffer uses eight bytes per element.',
+  'An untyped fraction in double(0.1) rounds directly to f64. An existing real still widens from f32. A buffer uses eight bytes per element.',
   'JavaScript · Number',
+  'numbers',
+)
+for (const [type, detail, view] of [
+  ['i64', 'A signed 64-bit integer.', 'BigInt64Array'],
+  ['u64', 'An unsigned 64-bit integer.', 'BigUint64Array'],
+  ['u32', 'An unsigned 32-bit integer.', 'Uint32Array'],
+])
+  add(
+    type,
+    detail,
+    'Use in locals, private helpers, constants and buffers. JavaScript reads a ' + view + '.',
+    'JavaScript · ' + view,
+    'numbers',
+  )
+add(
+  'none',
+  'Return an absent int? value.',
+  'Unwrap with guard let or let value = find() else 0. Every int remains a valid result.',
+  'Swift · nil',
+)
+add(
+  'expect',
+  'Compare a test expression with an int or bool literal.',
+  'Use test --update to preview snapshots and -o to write a verified copy.',
+  'Veyra · expect total() == 12',
+  'debugging',
+)
+add(
+  'length',
+  'Compute the Euclidean length of a vector record.',
+  'All fields must be real or all double. The argument runs once.',
+  'GLSL · length(v)',
+  'numbers',
+)
+add(
+  'cross',
+  'Compute a vector perpendicular to two three-component vectors.',
+  'Both operands must have the same record type and precision.',
+  'GLSL · cross(a, b)',
   'numbers',
 )
 add(
@@ -351,7 +390,7 @@ add(
 add(
   'byte',
   'An unsigned eight-bit buffer element.',
-  'A load produces an int in 0…255. A store keeps the low eight bits. Use bytes for encoded text or small IDs.',
+  'A load produces an int in 0…255. A checked store rejects values outside this range. Use value & 255 to keep the low byte.',
   'TypeScript · Uint8Array',
   'storage',
 )
@@ -584,8 +623,8 @@ add(
 for (const [key, meaning, op, analog] of [
   [
     'dot',
-    'Sum products at matching positions of two Float32 vectors.',
-    'Four independent sums are combined in pairs. A short tail handles leftover values. Slices are checked before the reduction.',
+    'Sum products at matching positions of two Float32 buffers or two vectors of the same struct type.',
+    'The buffer form combines four partial sums. The record form evaluates its operands once and adds the products in member order.',
     'NumPy · np.dot(a, b)',
   ],
   [

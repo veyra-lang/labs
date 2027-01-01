@@ -1,27 +1,51 @@
 // Stop on the condition already tested by the program. No operand is
 // evaluated twice, including expressions which mutate globals or memory.
-fn traceBuffer(col: int, axis: int) {
-    append(writeText(output, used, ",\"buffer\":\""))
-    if col < -1 {
-        printName(symbol[-2 - col].key)
-    } else if col < 0 {
-        append(writeText(output, used, "slice"))
+// A negative axis distinguishes a fill (-1) from a case check (-2).
+const CHECK_TAG = -2
+
+fn bufferToken(col: int) -> int =
+    col < -1 ? symbol[-2 - col].key : col == -1 ? 0 : column[col].key
+
+fn bufferPrefix(col: int) -> int = col < 0 ? 0 : shaderOwner[col]
+
+fn printStorageName(key: int, prefix: int, axis: int) {
+    if prefix != 0 {
+        printName(prefix)
+        put(46)
     }
-    else {
-        if shaderOwner[col] != 0 {
-            printName(shaderOwner[col])
-            put(46)
-        }
-        printName(column[col].key)
+    if key != 0 {
+        printName(key)
+    } else {
+        append(writeText(output, used, "slice"))
     }
     if axis > 0 {
         append(writeText(output, used, " axis "))
         decimal(axis - 1)
     }
+}
+
+fn faultBuffer(key: int, prefix: int, axis: int) {
+    append(writeText(output, used, ",\"buffer\":\""))
+    printStorageName(key, prefix, axis)
     put(34)
+    if axis == CHECK_TAG {
+        append(writeText(output, used, ",\"enumTag\":true"))
+    }
 }
 
 fn traceBounds(t: int, col: int, index: int, length: int, axis: int = 0) {
+    if !traceActive {
+        runSite(t, 3001, bufferToken(col), bufferPrefix(col), axis)
+        localGet(index)
+        setFaultFlag(leftFlag)
+        if col >= 0 && column[col].flex != 0 {
+            readSymbol(sequence[column[col].flex - 1].room)
+        } else {
+            intLiteral(length)
+        }
+        setFaultFlag(rightFlag)
+        return
+    }
     let spot = t > 0 ? t : traceSpot
     let id = traceSite(spot, 3001, col, axis)
     traceValues(traceVisible)
@@ -54,7 +78,12 @@ fn traceDivision(t: int, op: int) {
     }
     put(4)
     put(0x40)
-    traceTrap(traceSite(t, 3002, 0, op), lhs, rhs)
+    if traceActive {
+        traceTrap(traceSite(t, 3002, 0, op), lhs, rhs)
+    } else {
+        runSite(t, 3002)
+        runInputs(lhs, rhs)
+    }
     put(0)
     put(0x0b)
 }
@@ -221,7 +250,7 @@ field traceTransfer[FUNCTION_LIMIT] { token: int, action: int }
 
 fn traceGlobals() -> int =
     traceActive && (sequences > 0 || wideCount > 0) ? TRACE_LOCALS + 2 :
-int(collectionFlag >= 0 || decimalFlag >= 0)
+    int(collectionFlag >= 0 || decimalFlag >= 0)
 
 fn traceContext(i: int) -> int = states + controlCount() + i
 
@@ -257,12 +286,24 @@ fn traceClearCall() {
 fn traceRemember(id: int) {
     intLiteral(id)
     traceSet(0)
-    intLiteral(traceVisible)
-    traceSet(1)
+    var slots = 0
     for j in 0..traceVisible {
-        traceVariable(traceVars[j])
-        traceSet(j + 2)
+        let s = traceVars[j]
+        let pair = s > 0 && longWord(symbol[s].ty)
+        if slots + 1 + int(pair) > TRACE_LOCALS {
+            break
+        }
+        traceVariable(s)
+        traceSet(slots + 2)
+        slots += 1
+        if pair {
+            traceHigh(symbol[s].home)
+            traceSet(slots + 2)
+            slots += 1
+        }
     }
+    intLiteral(slots)
+    traceSet(1)
 }
 
 fn rememberOperation(t: int, code: int, id: int, op: int) {

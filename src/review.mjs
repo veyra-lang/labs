@@ -139,6 +139,12 @@ function receipt(error) {
     'expected',
     'operator',
     'index',
+    'tag',
+    'caseCount',
+    'left',
+    'right',
+    'start',
+    'end',
     'buffer',
     'stream',
     'operation',
@@ -167,14 +173,16 @@ function publicLayout(manifest) {
     // A CPU function can keep its signature while losing the GPU entry.
     // Its WGSL and workgroup implementation may change freely.
     compute: manifest.compute.map(({ name, kind }) => ({ name, kind })),
-    arrays: manifest.arrays.map(({ name, kind, ty, size, storage, shape }) => ({
+    arrays: manifest.arrays.map(({ name, kind, ty, size, storage, shape, enum: tag }) => ({
       name,
       kind,
       ty,
       size,
       storage,
       shape,
+      ...(tag ? { enum: tag } : {}),
     })),
+    enums: manifest.enums ?? [],
     globals: state(manifest.globals),
     curves: (manifest.curves ?? []).map(({ name }) => ({ name })),
     // A view's unique title is its host-visible identity. Its channels

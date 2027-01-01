@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { executablePath } from './native-file.mjs'
 import { load } from '../src/index.mjs'
 import { buildNative } from '../src/native-build.mjs'
 import {
@@ -95,7 +96,7 @@ pub fn testSide() -> int {
   assert.equal(load(source).call('testSide'), 60)
   const dir = mkdtempSync(join(tmpdir(), 'veyra-side-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const program = join(dir, 'side')
+  const program = executablePath(dir, 'side')
   buildNative(source, program, { entry: 'testSide' })
   assert.equal(Number(execFileSync(program)), 60)
 })

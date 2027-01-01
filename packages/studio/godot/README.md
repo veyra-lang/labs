@@ -10,7 +10,11 @@ The `source` directory contains the project input, C11 emitted by Veyra, the gen
 
 For a project built from a .vey file, put `var vm := VeyraBinding.new()` in a script. Call the public functions with the prefix `vy_` and pass all the arguments, including any with a Veyra default. Read `vm.status()` immediately afterwards. Zero means success. On failure check `vm.error_line()` and `vm.error_column()`, then call `vm.restart()`. A return value of zero alone cannot distinguish a valid answer from a failed call.
 
-Use `read_NAME()` to get a copy of a fixed buffer. `write_NAME(data)` accepts a PackedFloat64Array with exactly the declared length. It validates the entire input before changing the first element. Fields and non-ASCII names use an encoded spelling shown in `api.json`.
+For a record argument, supply its scalar fields in the order listed in `api.json`. A record result is a PackedFloat64Array. Read the `results` list in order for field names and types. A boolean value is 0 or 1.
+
+Use `read_NAME()` to get a copy of a fixed buffer. `write_NAME(data)` accepts a PackedFloat64Array with exactly the channel length listed in `api.json`. It validates the entire input before changing the first element. Fields and non-ASCII names use an encoded spelling shown in `api.json`.
+
+Each i64 or u64 element uses two slots, the low unsigned 32-bit word followed by the high unsigned word. This representation preserves every bit above 2^53. In `api.json`, `wordOrder` is `low-high`, `size` counts the two slots per value and `elementType` specifies signedness. An i64 uses two's complement. Each u32 occupies one slot.
 
 ## Run a game
 

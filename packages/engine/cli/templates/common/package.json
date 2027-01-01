@@ -1,0 +1,14 @@
+{
+  "name": "__ID__",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "veyra-engine run",
+    "test": "veyra-engine verify",
+    "build": "veyra-engine build"
+  },
+  "dependencies": {
+    "@veyra-lang/engine": "__ENGINE__"
+  }
+}

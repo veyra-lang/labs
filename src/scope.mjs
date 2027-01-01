@@ -81,10 +81,15 @@ export function sourceScopes(defs, { references, tests = false } = {}) {
     if (x.kind === 'match') {
       expression(x.key)
       for (const arm of x.arms)
-        if (arm.body) body(arm.body, () => payloads(arm.pat))
+        if (arm.body)
+          body(arm.body, () => {
+            payloads(arm.pat)
+            if (arm.condition) expression(arm.condition)
+          })
         else {
           scopes.push(new Map())
           payloads(arm.pat)
+          if (arm.condition) expression(arm.condition)
           expression(arm.value)
           scopes.pop()
         }
@@ -124,6 +129,7 @@ export function sourceScopes(defs, { references, tests = false } = {}) {
             )
         })
       if (s.yes) body(s.yes)
+      if (s.kind === 'guardLet') bind(s.id, 'let', 'int')
       if (s.no) body(s.no)
     }
     scopes.pop()

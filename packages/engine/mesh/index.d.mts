@@ -43,6 +43,9 @@ export interface MeshTexture {
   wrapT: TextureWrap
 }
 export interface BakedScene {
+  /** Column-major 3 by 3 matrix per ordered node. Null or absent means identity.
+   * Apply after the part's local animation, before adding the world origin. */
+  bases?: (number[] | null)[]
   /** Triangle list of 40-byte little-endian records. */
   vertices: Uint8Array
   parts: MeshPart[]

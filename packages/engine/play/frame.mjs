@@ -152,16 +152,19 @@ function compileReader(p, vm) {
     }
     return out
   }
+  const clock = e.playTick
+  const messages = e.playCount
+  const objects = e.playObjects
+  const checks = values.map(v => ({ cell: e[v.read], name: v.read }))
   function validate(tick) {
-    if (
-      e.playTick.value !== tick ||
-      e.playCount.value < 0 ||
-      e.playObjects.value !== p.objects.length
-    )
+    const n = messages.value
+    if (clock.value !== tick || n < 0 || objects.value !== p.objects.length)
       throw RangeError('The script changed a reserved clock, event count or object count.')
     if (status) status()
-    for (const v of values) v.access()
-    const n = e.playCount.value
+    for (let i = 0; i < checks.length; i++) {
+      const v = checks[i]
+      finite(v.cell.value, v.name)
+    }
     for (let i = n - 1; i >= Math.max(0, n - gameLimits.messages); i--) {
       const index = i & (gameLimits.messages - 1)
       if (a['playMessage.tick'][index] !== tick) break

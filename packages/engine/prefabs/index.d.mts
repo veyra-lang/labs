@@ -64,6 +64,7 @@ export interface Change {
     | 'depth'
     | 'force'
     | 'channel'
+    | 'transform'
     | 'motion'
     | 'artwork'
     | 'actions'

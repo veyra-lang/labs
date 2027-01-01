@@ -263,9 +263,9 @@ fn begin() {
         // Reset at each audience. Reaching the knight one round earlier
         // changes your health, but both challengers still get the same deal.
         let key = trial + act * 1000
-        seed.seed(key * 9701 + 52)
-        draws.seed(key * 16381 + 77)
-        rival.seed(key * 7919 + 2)
+        seed.seed(key *% 9701 +% 52)
+        draws.seed(key *% 16381 +% 77)
+        rival.seed(key *% 7919 +% 2)
         if act == 0 {
             edict = 1 + (draws.next() >>> 1) % 3
         }

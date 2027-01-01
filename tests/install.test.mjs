@@ -48,7 +48,9 @@ test('each installation preserves its complete dependency closure without unrela
     const pkg = graph.get(id)
     assert.equal(pkg.dependencies.fflate, graph.get('studio').dependencies.fflate)
     assert.match(pkg.dependencies.fflate, /^\d+\.\d+\.\d+$/)
-    assert.deepEqual(Object.keys(pkg.peerDependencies ?? {}), [])
+    const peers = Object.keys(pkg.peerDependencies ?? {}).sort()
+    assert.deepEqual(peers, id === 'engine' ? ['esbuild', 'playwright-core'] : [])
+    for (const name of peers) assert.equal(pkg.peerDependenciesMeta[name].optional, true)
   }
   assert.deepEqual(plan(info, ['react']).extras.sort(), ['react', 'react-dom'])
 })

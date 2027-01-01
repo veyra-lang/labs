@@ -104,7 +104,7 @@ fn spawn() {
 fn openWave(n: int) {
     wave = n
     phase = 0
-    moon.seed(max(1, (nightNo ^ (n * 86028157 + 5)) & 1073741823))
+    moon.seed(max(1, (nightNo ^ (n *% 86028157 +% 5)) & 1073741823))
     toCome = min(44, 3 + 2 * n)
     nextIn = 50
     sent = 0
@@ -209,7 +209,7 @@ fn peel(i: int) {
 
 // A veiled spirit shows nothing before it has come a third of the way.
 pub fn shows(i: int) -> int = spirit[i].kind == 3 && spirit[i].way < 330.0 ? -1 :
-spirit[i].chain & 3
+    spirit[i].chain & 3
 
 // Strikes the spirits that shows this sign. Answers how many were hit.
 pub fn strike(sign: int) -> int {
@@ -331,7 +331,7 @@ pub fn charmFits(kind: int) -> bool = match kind {
 }
 
 fn offerCharms() {
-    moon.seed(max(1, (nightNo ^ (wave * 49979687 + 11)) & 1073741823))
+    moon.seed(max(1, (nightNo ^ (wave *% 49979687 +% 11)) & 1073741823))
     var k = deal(CHARMS)
     for i in 0..3 {
         repeat CHARMS {

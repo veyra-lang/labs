@@ -1,16 +1,7 @@
 import { bytes, layout } from './space-bytes.mjs'
+import { workspace } from './kernel.mjs'
 import { Mat4 } from './math.mjs'
 
-let module
-const views = { byte: Uint8Array, int: Int32Array, real: Float32Array }
-function createWorkspace() {
-  if (!module) module = new WebAssembly.Module(Uint8Array.from(atob(bytes), c => c.charCodeAt(0)))
-  const api = new WebAssembly.Instance(module, { math: Math }).exports
-  const store = { api }
-  for (const [name, [kind, start, count]] of Object.entries(layout))
-    store[name] = new views[kind](api.memory.buffer, start, count)
-  return store
-}
 function copyMatrix(to, from, k) {
   const a = to.elements
   for (let j = 0; j < 16; j++) a[j] = from[k + j]
@@ -21,7 +12,7 @@ const local = new Mat4()
 // separate book so processing a shadow view never dirties the main camera.
 class Page {
   constructor() {
-    this.a = createWorkspace()
+    this.a = workspace(bytes, layout)
     this.items = []
     this.drawables = []
     this.flushed = false

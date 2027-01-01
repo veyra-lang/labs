@@ -4,7 +4,7 @@
 #define VEYRA_WIN32_TOOLS
 
 typedef wchar_t Path[PATH_CAP];
-static int mode;
+static int mode, cpu_native;
 static Path folder, unit, object, expanded, program, archive, header, backup, header_path;
 static Path compiler, ar;
 static int zig, zig_ar;
@@ -164,6 +164,14 @@ static int launch(const wchar_t *tool, const wchar_t *const *args, int report) {
     STARTUPINFOW startup = {0};
     PROCESS_INFORMATION process = {0};
     startup.cb = sizeof(startup);
+    if (!report && snapshot_stream) {
+        startup.dwFlags = STARTF_USESTDHANDLES;
+        startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+        startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+        startup.hStdOutput = (HANDLE)_get_osfhandle(_fileno(snapshot_stream));
+        if (!SetHandleInformation(startup.hStdOutput, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT))
+            return 1;
+    }
     if (!CreateProcessW(tool, command, NULL, NULL, TRUE, 0, NULL, NULL, &startup, &process)) {
         io_failure("Cannot run", tool, GetLastError());
         return 1;
@@ -248,6 +256,12 @@ static int cc_job(enum Phase phase) {
         args[i++] = object;
         args[i++] = L"-lm";
     } else {
+        if (cpu_native)
+#if defined(__aarch64__) || defined(_M_ARM64)
+            args[i++] = L"-mcpu=native";
+#else
+            args[i++] = L"-march=native";
+#endif
         args[i++] = L"-std=c11";
         args[i++] = L"-ffp-contract=off";
         args[i++] = L"-fno-math-errno";

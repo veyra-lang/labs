@@ -22,6 +22,7 @@ async function offlineCommand(build) {
     bundle: true,
     legalComments: 'inline',
     alias: {
+      '@veyra-lang/engine/audio': engine('audio.mjs'),
       '@veyra-lang/engine/scene': engine('scene.mjs'),
       '@veyra-lang/engine/runtime': engine('runtime.mjs'),
       '@veyra-lang/engine/play': engine('play/index.mjs'),
@@ -75,6 +76,8 @@ export async function addPortKit(files, stage, build) {
   // is bundled into ports/cli.mjs, so keep its fixed resources beside it.
   for (const name of [
     'board.h',
+    'audio.h',
+    'audio.m',
     'drawing.h',
     'drawing.m',
     'player.m',

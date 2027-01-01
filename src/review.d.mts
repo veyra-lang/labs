@@ -20,6 +20,11 @@ export interface ObservedProblem {
   column?: number
   excerpt?: string
   hint?: string
+  buffer?: string
+  index?: number
+  length?: number
+  tag?: number
+  caseCount?: number
   locals?: Record<string, number | boolean | string>
   [key: string]: unknown
 }
@@ -40,6 +45,8 @@ export interface ReplayCase {
     expected?: number | boolean | string
     operator?: string
     index?: number
+    tag?: number
+    caseCount?: number
     buffer?: string
   }
 }

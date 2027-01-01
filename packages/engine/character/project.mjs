@@ -175,6 +175,12 @@ export function readCharacter(input) {
     throw TypeError('Choose a Veyra 3D scene or Kite Post project')
   const level = readScene(fromStage ? input : input.scene)
   if (level.mode !== '3d') throw TypeError('Choose a 3D scene')
+  // POST_ITEMS in world.vey
+  if (level.nodes.length > 512) throw RangeError('Use at most 512 scene nodes')
+  if (level.nodes.some(n => n.transform))
+    throw TypeError(
+      'Use the Stage controller for node rotation and scale. The character motor requires axis-aligned scenery.',
+    )
   if (level.nodes.reduce((n, item) => n + (item.track?.keys.length ?? 0), 0) > 4096)
     throw RangeError('Use at most 4096 animation keys')
   const extras = readExtras(fromStage ? null : input.extras, level.nodes)

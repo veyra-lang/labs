@@ -121,6 +121,7 @@ const nodeKeys = [
   'force',
   'channel',
   'track',
+  'transform',
   'asset',
   'scale',
   'rotationX',

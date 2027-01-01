@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { executablePath } from './native-file.mjs'
 import { buildNative } from '../src/native-build.mjs'
 import { load } from '../src/index.mjs'
 import {
@@ -194,7 +195,7 @@ test(
     try {
       for (const key of ['estuary', 'climb', 'night']) {
         const chart = chartExample(key)
-        const name = join(out, key)
+        const name = executablePath(out, key)
         buildNative(chart.program(), name)
         assert.equal(
           Number(execFileSync(name, [], { encoding: 'utf8' })),

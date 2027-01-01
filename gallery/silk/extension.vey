@@ -35,7 +35,7 @@ fn roadLayout() {
     let level = min(12, roadValley)
     reset(2)
     roadNets = 0
-    roadDraw.seed(((roadSeed ^ roadValley * 7919) + roadTry * 104729) | 1)
+    roadDraw.seed(((roadSeed ^ roadValley *% 7919) +% roadTry *% 104729) | 1)
     repeat 3 {
         roadDraw.next()
     }
@@ -72,7 +72,7 @@ fn roadMove() {
 // catches after a delay, like a person who reacts to the cue.
 fn roadCross(error: int, hang: bool) -> bool {
     roadLayout()
-    roadHand.seed((roadSeed ^ roadValley * 31) + error * 977 | 1)
+    roadHand.seed((roadSeed ^ roadValley *% 31) +% error *% 977 | 1)
     var aim = 78.0
     var late = 0
     var glide = 0
@@ -248,7 +248,7 @@ pub fn roadRun(seed: int, valleys: int, error: int) -> int {
     openRoad(seed)
     repeat valleys {
         nextValley()
-        roadHand.seed(seed + error | 1)
+        roadHand.seed(seed +% error | 1)
         repeat 4 {
             var aim = 78.0
             var held = -1

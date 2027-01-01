@@ -1,3 +1,4 @@
+import { readSounds } from '../audio/settings.mjs'
 import { readAssets, assetLimits } from '../assets/index.mjs'
 
 // A project is data plus Veyra sources. UI strings and filenames never
@@ -264,6 +265,7 @@ export function readGame(input) {
   if (input?.format !== 'veyra.game.1')
     throw TypeError('Expected a Veyra project with format veyra.game.1.')
   const graphics = rows(input.graphics, 'graphics', graphic)
+  const events = rows(input.events, 'events', event)
   const assets = readAssets(input.assets, graphics)
   if (assets.some(asset => asset.kind !== 'png'))
     throw TypeError('Use PNG sprites on a two-dimensional game canvas.')
@@ -290,7 +292,16 @@ export function readGame(input) {
     values: rows(input.values, 'values', value),
     ...(input.outcome == null ? {} : { outcome: outcome(input.outcome) }),
     graphics,
-    events: rows(input.events, 'events', event),
+    events,
+    ...(input.sounds === undefined
+      ? {}
+      : {
+          sounds: readSounds(
+            input.sounds,
+            events.map(e => e.id),
+            input.width / 2,
+          ),
+        }),
     assets,
   }
 }

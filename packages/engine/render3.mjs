@@ -1,6 +1,7 @@
 import { colours, painting, crop } from './appearance.mjs'
 import { MeshAssets, visiblePixel } from './render/glb.mjs'
 import { actorState } from './assets/clips.mjs'
+import { bases, envelope, inverse, floorSurface, setBasis } from './transforms.mjs'
 import { instanceKey } from './assets/placement.mjs'
 import * as R from './render/index.mjs'
 import { geometrySet, harbour, makeModel } from './art.mjs'
@@ -244,6 +245,7 @@ export class HarbourView {
       this.paletteKey = key
     }
     this.assets.setup(level, nodes)
+    const frames = bases(nodes, level.mode === '2d')
     const before = this.objects ?? []
     this.nodes = nodes
     const previous = new Map(before.map(obj => [obj.id, obj]))
@@ -259,8 +261,21 @@ export class HarbourView {
         obj.id = n.id
         obj.key = key
       } else previous.delete(n.id)
-      obj.group.userData.index = i
-      this.stage.add(obj.group)
+      // Keep local artwork animation below the full world linear map.
+      // Decomposing that map into Euler angles loses inherited shear.
+      const m = frames.get(n.id)
+      obj.root = obj.group
+      obj.floor = null
+      if (m) {
+        obj.root = new R.Group()
+        obj.root.matrixAutoUpdate = false
+        setBasis(obj.root.matrix, m)
+        obj.group.position.set(0, 0, 0)
+        obj.root.add(obj.group)
+        if (n.kind === 'floor') obj.floor = { ...envelope(n, m), inv: inverse(m) }
+      }
+      obj.root.userData.index = i
+      this.stage.add(obj.root)
       return obj
     })
     for (const obj of previous.values()) if (!obj.asset) free(obj.group)
@@ -344,10 +359,23 @@ export class HarbourView {
       const part = this.objects[i],
         n = this.nodes[i]
       const obj = part.group
-      obj.position.set(xs[i], ys[i], zs[i])
-      obj.visible = Boolean(enabled[i])
+      if (part.root === obj) obj.position.set(xs[i], ys[i], zs[i])
+      else part.root.matrix.setPosition(xs[i], ys[i], zs[i])
+      part.root.visible = obj.visible = Boolean(enabled[i])
       if (!obj.visible) continue
-      if (this.sea && n.kind === 'floor' && ys[i] - n.height <= -1.9 && bankCount < 18) {
+      if (part.floor) {
+        const { center, radii, inv } = part.floor
+        if (this.sea && ys[i] + center[1] - radii[1] <= -1.9 && bankCount < 18) {
+          const banks = this.sea.material.uniforms.banks.value
+          const base = 4 * bankCount++
+          banks[base] = xs[i] + center[0]
+          banks[base + 1] = zs[i] + center[2]
+          banks[base + 2] = radii[0] + 0.045
+          banks[base + 3] = radii[2] + 0.05
+        }
+        const top = ys[i] + floorSurface(n, inv, tx - xs[i], tz - zs[i])
+        if (top <= ty + 0.01) below = Math.max(below, top)
+      } else if (this.sea && n.kind === 'floor' && ys[i] - n.height <= -1.9 && bankCount < 18) {
         const banks = this.sea.material.uniforms.banks.value
         const base = 4 * bankCount++
         banks[base] = xs[i]
@@ -357,6 +385,7 @@ export class HarbourView {
       }
       if (
         n.kind === 'floor' &&
+        !part.floor &&
         ys[i] <= ty + 0.01 &&
         Math.abs(tx - xs[i]) <= n.width * 0.5 + 0.1 &&
         Math.abs(tz - zs[i]) <= n.depth * 0.5 + 0.1
@@ -411,11 +440,7 @@ export class HarbourView {
     }
     this.grid.visible = editing && !!grid
     if (this.grid.visible)
-      this.grid.position.set(
-        Math.round(x),
-        selected ? selected.group.position.y + 0.02 : 0,
-        Math.round(z),
-      )
+      this.grid.position.set(Math.round(x), selected ? ys[selection] + 0.02 : 0, Math.round(z))
     if (editing || options.snapshot) {
       if (this.display.last) this.display.pause()
       this.renderer.render(this.scene, this.camera)

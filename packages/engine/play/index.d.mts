@@ -113,6 +113,7 @@ export interface GameEvent extends EventType {
   value: number
 }
 export interface GameProject {
+  sounds?: import('../audio.mjs').Sounds
   format: 'veyra.game.1'
   name: string
   goal: string
@@ -225,6 +226,7 @@ export class Game {
   readonly events: GameEvent[]
   frame(): Frame
   step(command?: number): boolean
+  stepRecorded(): boolean
   seek(tick: number): number
   replace(source: string): void
   undoScript(): boolean

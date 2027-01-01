@@ -14,6 +14,8 @@ import {
 import { join, dirname, resolve } from 'node:path'
 import { emitUnits } from './units.mjs'
 
+import { localSources } from './local-sources.mjs'
+
 function stamp(name) {
   const item = lstatSync(name, { throwIfNoEntry: false, bigint: true })
   return item ? [item.dev, item.ino, item.mtimeNs, item.ctimeNs, item.size].join('/') : null
@@ -24,6 +26,7 @@ export function develop(initial, path, settings, { outputPath, print, json, link
   const target = resolve(path)
   const options = {
     optimize: settings.optimize,
+    cpu: settings.cpu,
     threads: settings.threads,
     maxBytes: maxBytes ?? 256 * 1024 * 1024,
     budget,
@@ -46,6 +49,7 @@ export function develop(initial, path, settings, { outputPath, print, json, link
       inputs,
       {
         optimize: options.optimize,
+        checked: settings.checked,
         maxBytes: options.maxBytes,
         simd: !scalar,
         budget: budget || 0,
@@ -110,17 +114,35 @@ export function develop(initial, path, settings, { outputPath, print, json, link
     )
     return info
   }
-  if (!watch) return build(initial)
+  if (!watch) return build(localSources(initial, compiler))
   let timer,
     closed = false
-  const names = [...new Set(initial.map(i => i.name))]
+  const names = new Set(initial.map(i => i.name))
   function refresh(first = false) {
     if (closed) return
     try {
-      const files = first
+      const roots = first
         ? initial
         : initial.map(({ name }) => ({ name, source: read(name, 'utf8') }))
-      if (previous && files.every(({ source }, i) => previous[i].source === source)) return
+      const files = localSources(roots, compiler)
+      const current = new Set(files.map(file => file.name))
+      for (const name of names)
+        if (!current.has(name)) {
+          unwatchFile(name, dirty)
+          names.delete(name)
+        }
+      for (const name of current)
+        if (!names.has(name)) {
+          watchFile(name, { interval: 90 }, dirty)
+          names.add(name)
+        }
+      if (
+        previous?.length === files.length &&
+        files.every(
+          ({ name, source }, i) => previous[i].name === name && previous[i].source === source,
+        )
+      )
+        return
       previous = files
       build(files)
     } catch (error) {

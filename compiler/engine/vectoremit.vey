@@ -176,6 +176,29 @@ fn vectorQuotient(d: int, k: int, remainder: bool) {
 }
 
 fn vectorValue(id: int) {
+    if inputLimit != 0 && protectedInput[id] {
+        protectedInput[id] = false
+        guardInputs -= 1
+        vectorValue(id)
+        let at = used
+        duplicate(VECTOR_LOCAL)
+        simdOp(160)
+        appendOverflowMask()
+        if collectingChecks {
+            rememberMapCheck(at)
+        }
+        return
+    }
+    if checkedTerms != 0 && vectorCheck[id].status != 0 {
+        if inputLimit == 0 {
+            checkedVectorSum(id)
+            return
+        }
+        if vectorCheck[id].status == 1 {
+            vectorCheck[id].status = 2
+            emittedChecks += 1
+        }
+    }
     let tag = vTerm[id].op
     let x = vTerm[id].x
     let y = vTerm[id].y
@@ -232,7 +255,17 @@ fn vectorValue(id: int) {
         return
     }
     if tag == V_AFFINE {
+        let tap = windowStore == 0 ? 0 : windowTap[id].source
+        if tap != 0 && windowTap[tap].blockId == vBlock {
+            localGet(windowTap[tap].reg)
+            return
+        }
         vectorCells(id, x, y, vTerm[id].z)
+        if tap != 0 {
+            put(0x22)
+            unsigned(windowTap[tap].reg)
+            windowTap[tap].blockId = vBlock
+        }
         return
     }
     if tag == LOAD || tag == V_REPEAT {
@@ -302,7 +335,7 @@ fn vectorValue(id: int) {
 
 fn vectorResult(i: int) {
     let id = vStep[i].dest
-    if id < 0 || id == CURRENT_ROW {
+    if id < 0 || id == CURRENT_ROW || (windowStore != 0 && id > vIndex) {
         return
     }
     let reg = vStep[i].reg
@@ -404,8 +437,8 @@ fn vectorInputs(id: int, live: int) {
 fn vectorLiveness(tail: bool) {
     for i in 0..vSteps {
         let dest = vStep[i].dest
-        let always = dest < 0 || vStep[i].reduce != 0
-        vStep[i].live = always ? 3 : vectorSlot(dest) == i ? (tail ? 2 : 1) : 0
+        let always = dest < 0 || vStep[i].reduce != 0 || (windowStore != 0 && dest < vIndex)
+        vStep[i].live = always ? 3 : windowStore == 0 && vectorSlot(dest) == i ? (tail ? 2 : 1) : 0
     }
     var i = vSteps
     while i > 0 {
@@ -445,8 +478,14 @@ fn vectorPass(tail: int) {
                 emitPrefixStep(reg)
                 continue
             }
+            var offset = 0
             if write {
-                vectorPointer(vWrite, 0)
+                if windowStore != 0 {
+                    offset = vectorBase(windowStore, vWrite, vTerm[windowStore].y)
+                } else {
+                    vectorPointer(vWrite, 0)
+                    offset = column[vWrite].offset + group * 16
+                }
             } else if op != 0 {
                 localGet(reg)
             }
@@ -456,6 +495,22 @@ fn vectorPass(tail: int) {
                 vOptimizations |= OPT_SELECT
             }
             vectorValue(countMask ? vTerm[term].x : term)
+            if overflowMask >= 0 && (write || op != 0) {
+                let at = used
+                localGet(overflowMask)
+                if inputLimit != 0 {
+                    vectorConstant(inputLimit)
+                    simdOp(60)
+                    simdOp(83)
+                    put(0x0d)
+                    put(1)
+                } else {
+                    retryGroup()
+                }
+                if collectingChecks {
+                    rememberMapCheck(at)
+                }
+            }
             if tail != 0 && op != 0 {
                 let identity = op == MIN ? 2147483647 : op == MAX ? -2147483648 :
                 op == 38 ? -1 : op == 42 ? 1 : 0
@@ -471,7 +526,7 @@ fn vectorPass(tail: int) {
             if write {
                 simdOp(11)
                 put(2)
-                unsigned(column[vWrite].offset + group * 16)
+                unsigned(offset)
             } else {
                 if countMask {
                     simdOp(op == 43 ? 177 : 174)
@@ -489,6 +544,9 @@ fn vectorPass(tail: int) {
 }
 
 fn vectorCode(stop: int) {
+    if windowStore != 0 {
+        shareWindowReads()
+    }
     vectorLiveness(stop != vEnd && vWrite < 0 && historyRead == 0)
     for i in 0..vSteps {
         if vStep[i].live == 0 {
@@ -515,8 +573,19 @@ fn vectorCode(stop: int) {
     }
     startHistory()
     preparePointers(false)
+    if checkedTerms != 0 {
+        put(2)
+        put(0x40)
+    }
     put(3)
     put(0x40)
+    if checkedTerms != 0 && prefixSlot >= 0 {
+        // Publish the carry entering this group for the scalar retry.
+        localGet(historyCarry)
+        simdOp(27)
+        put(3)
+        localSet(vStep[prefixSlot].dest)
+    }
     vectorPass(0)
     advancePointers()
     localGet(vIndex)
@@ -535,7 +604,7 @@ fn vectorCode(stop: int) {
     put(0x0b)
     if vExtent >= 0 && repeatableTail() {
         replayLast()
-    } else if stop != vEnd && vWrite < 0 && historyRead == 0 {
+    } else if stop != vEnd && vWrite < 0 && historyRead == 0 && checkedTerms == 0 {
         // The last full group overlaps the preceding one. Every scratch
         // variable is overwritten before use, no streaming store is live,
         // and only the previously unvisited lanes may update a reduction.
@@ -557,8 +626,17 @@ fn vectorCode(stop: int) {
         localSet(vIndex)
         vOptimizations |= OPT_TAIL
     }
+    // A reduction has yet to apply the current group. Publish only the
+    // preceding results on a retry. A prefix saved its input before the
+    // group, so branch past its speculative output instead.
+    if checkedTerms != 0 && vWrite < 0 {
+        put(0x0b)
+    }
     for i in 0..vSteps {
         vectorResult(i)
+    }
+    if checkedTerms != 0 && vWrite >= 0 {
+        put(0x0b)
     }
 }
 
@@ -571,11 +649,19 @@ fn vectorFinish() {
     }
     let start = optLoop[loopDepth - 1].mark
     if nativeCode {
-        if vExtent >= 0 {
+        if checkedBuild {
+            nativeCheckedRows(start)
+        } else if vExtent >= 0 {
             nativeBoundary(start)
         } else if !gridCode(start) {
             nativeSelection(start)
         }
+        return
+    }
+    if checkedBuild && !checkedMap() {
+        return
+    }
+    if windowEdges && (windowStore == 0 && !directInterior() || used - start > 2048) {
         return
     }
     if warmEnd >= 0 && (prefixSlot < 0 || vExtent >= 0 || bestIndex >= 0 ||
@@ -586,14 +672,14 @@ fn vectorFinish() {
         runCode(start)
         return
     }
-    if indexFill(start) {
+    if !checkedBuild && indexFill(start) {
         return
     }
     if rowUpdate {
         rowCode(start)
         return
     }
-    if forwardPlan() {
+    if !checkedBuild && forwardPlan() {
         forwardCode(start)
         return
     }
@@ -603,6 +689,8 @@ fn vectorFinish() {
     let scalarEnd = used
     let savedLocals = locals
     var stop = vEnd
+    var plane = -1
+    var passSlot = -1
     if scoreGuards != 0 {
         if bestIndex < 0 || bestScratch < 0 || vExtent >= 0 {
             return
@@ -632,15 +720,24 @@ fn vectorFinish() {
         if !vectorSafe() {
             return
         }
-        if halfCode(start) {
+        if !checkedBuild && halfCode(start) {
             return
+        }
+        if windowGuard >= 0 {
+            localGet(windowGuard)
+            intLiteral(windowFirst)
+            put(0x47)
+            beginIf(0, VOID)
+        }
+        if windowEdges {
+            warmEnd = vFirst + 1
         }
         if warmEnd >= 0 {
             emitWarmup(start, scalarEnd)
         }
         vBlocks = 1
-        if !packedBits() {
-            let span = vEnd - vFirst
+        if checkedBuild || !packedBits() {
+            let span = vEnd - vFirst - int(windowEdges)
             if vSteps >= 6 {
                 for j in 0..vSteps {
                     balanceStep(j)
@@ -664,18 +761,29 @@ fn vectorFinish() {
                 vTerms >= 8 && vTerms <= 40 && vSteps <= 4 {
                 vBlocks = span >= 128 ? 4 : 2
             }
-            stop = vEnd - span % (4 * vBlocks)
+            if checkedTerms != 0 {
+                vBlocks = 1
+                planInputGuard()
+                plane = checkedPlane()
+            }
+            stop = vFirst + span - span % (4 * vBlocks)
+            collectingChecks = plane >= 0
+            mapChecks = 0
             vectorCode(stop)
-            if vWrite < 0 && historyRead == 0 {
+            if collectingChecks {
+                passSlot = guardedMap(scalarEnd)
+            }
+            collectingChecks = false
+            if vWrite < 0 && historyRead == 0 && checkedTerms == 0 {
                 stop = vEnd
             }
         }
     }
-    if scoreGuards != 0 {
+    if scoreGuards != 0 || windowGuard >= 0 {
         put(0x0b)
     }
     let length = used - scalarEnd
-    if length > 4096 {
+    if length > 4096 || checkedTerms != emittedChecks || guardInputs != 0 {
         used = scalarEnd
         locals = savedLocals
         return
@@ -703,7 +811,7 @@ fn vectorFinish() {
             optKindsHigh[running] |= vExtended
         }
     }
-    if stop == vEnd && scoreGuards == 0 {
+    if stop == vEnd && scoreGuards == 0 && windowGuard < 0 && checkedTerms == 0 {
         for i in 0..length {
             output[start + i] = output[scalarEnd + i]
         }
@@ -720,5 +828,8 @@ fn vectorFinish() {
     }
     for i in 0..length {
         output[start + i] = vTail[i]
+    }
+    if passSlot >= 0 {
+        wasmPlane(plane, passSlot)
     }
 }

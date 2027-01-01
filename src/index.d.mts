@@ -1,18 +1,30 @@
 export type Scalar = 'bool' | 'int' | 'real' | 'double'
 export type Source = string | ReadonlyArray<{ readonly name: string; readonly source: string }>
 export type Argument = number | boolean
-export type ReturnValue = Argument | undefined
-export type NumericView = Uint8Array | Int32Array | Uint32Array | Float32Array | Float64Array
+export type ReturnValue = Argument | Argument[] | undefined
+export type WordType = 'u32' | 'i64' | 'u64'
+export type NumericView =
+  | Uint8Array
+  | Int32Array
+  | Uint32Array
+  | Float32Array
+  | Float64Array
+  | BigInt64Array
+  | BigUint64Array
 export interface Options {
   file?: string
   simd?: boolean
+  /** Trap on unmarked integer overflow. Defaults to true for test artifacts only. */
+  checked?: boolean
   metadata?: boolean
-  /** true (default) favours speed. 'size' limits loop expansion. false skips the optimizer. */
-  optimize?: boolean | 'size'
+  /** "speed" also optimizes metered scalar Wasm. true keeps the baseline
+   * metered profile. "size" limits loop expansion. false disables optimization. */
+  optimize?: boolean | 'size' | 'speed'
   maxBytes?: number
   /** Count calls, loop iterations, bulk writes and scratch initialization. Set the exported $fuel before each independent call. */
   fuel?: boolean | number
   tests?: boolean
+  updateSnapshots?: boolean
   /** Scalar debug builds carry original source excerpts and require metadata. */
   debug?: boolean
 }
@@ -24,6 +36,7 @@ export interface Location {
   code: string
 }
 export class Diagnostic extends SyntaxError implements Location {
+  readonly related?: readonly Diagnostic[]
   file: string
   line: number
   column: number
@@ -41,10 +54,16 @@ export class RuntimeFault extends Error implements Location {
   step: number
   fn: string
   locals: Record<string, Argument | string>
+  left?: number | string
+  right?: number | string
   actual?: Argument | string
   expected?: Argument | string
   buffer?: string
   index?: number
+  tag?: number
+  caseCount?: number
+  start?: number
+  end?: number
   length?: number
   operator?: string
   collection?: string
@@ -116,7 +135,20 @@ export interface ViewSpec {
   width?: number
   height?: number
 }
+interface FaultSite {
+  ty?: WordType
+  file: string
+  fn: string
+  line: number
+  column: number
+  site: number
+}
 export interface Manifest {
+  snapshots?: Array<{ start: number; end: number; ty: 'int' | 'bool'; prior?: number }>
+  integerFaults?: Array<FaultSite & { operation: string }>
+  runtimeFaults?: Array<
+    FaultSite & { code: string; buffer?: string; rangeLength?: number; enumTag?: boolean }
+  >
   views?: ViewSpec[]
   big?: Array<{ name: string; index: number; precision: number; offset: number; span: number }>
   collections?: CollectionSpec[]
@@ -134,14 +166,23 @@ export interface Manifest {
   }
   functions: Array<{
     name: string
-    result: Scalar | 'void'
+    result: Scalar | 'void' | 'record'
+    results?: Array<{ name: string; type: Scalar }>
     params: Array<{ name: string; type: Scalar; default?: Argument }>
   }>
-  globals: Array<{ name: string; ty: Scalar }>
+  globals: Array<{ name: string; ty: Scalar; enum?: string }>
+  enums?: Array<{
+    name: string
+    cases: Array<{
+      name: string
+      payload: Array<{ name: string; type: Scalar; column: string; enum?: string }>
+    }>
+  }>
   arrays: Array<{
     name: string
     kind: 'buffer' | 'mask'
-    ty: Scalar
+    ty: Scalar | WordType
+    enum?: string
     size: number
     bytes: number
     offset: number
@@ -333,6 +374,8 @@ export function prepareCompute(
   name: string,
   options?: { backend?: 'auto' | 'wasm' | 'webgpu'; device?: object },
 ): Promise<Compute>
+/** Little-endian copy with one quiet NaN per format. Preserves all other bits. */
+export function canonicalFloatBytes(values: Float32Array | Float64Array): Uint8Array
 export class Timeline {
   constructor(vm: VM, options?: { steps?: number; maxBytes?: number })
   readonly capacity: number
@@ -379,6 +422,8 @@ export class LiveModule {
       budget?: number
       maxBytes?: number
       simd?: boolean
+      optimize?: Options['optimize']
+      checked?: boolean
       /** Runs synchronously on an isolated copy. Throw to reject the edit. */
       probe?: (vm: Program) => void
       /** Runs synchronously after a call. Throw to reject the result. */

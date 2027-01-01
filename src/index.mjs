@@ -12,14 +12,22 @@ export { Diagnostic, parse }
 export { densityVolume } from './volume.mjs'
 export { voxelWorld, decodeFace } from './voxel.mjs'
 export { format } from './format.mjs'
-export { Timeline } from './timeline.mjs'
+export { Timeline, canonicalFloatBytes } from './timeline.mjs'
 export { LiveModule, LiveCallError } from './live.mjs'
 export const version = '0.4.0'
-import { debuggerFor, RuntimeFault } from './debug.mjs'
+import { debuggerFor, RuntimeFault, faultWord, accessFault } from './debug.mjs'
 import { compilerInstance } from './compiler-instance.mjs'
 import { emitUnits } from './units.mjs'
 
-const typeView = { int: Int32Array, bool: Int32Array, real: Float32Array, double: Float64Array }
+const typeView = {
+  int: Int32Array,
+  bool: Int32Array,
+  real: Float32Array,
+  double: Float64Array,
+  u32: Uint32Array,
+  i64: BigInt64Array,
+  u64: BigUint64Array,
+}
 const simdTest = Uint8Array.of(
   0,
   97,
@@ -70,11 +78,20 @@ function generate(input, opts, target) {
     return emitUnits(compilerInstance(), input, options, target)
   } catch (error) {
     if (error.name !== 'CompilerDiagnostic') throw error
-    const location = { file: { name: error.file, lines: [] }, line: error.line, col: error.column }
-    location.file.lines[error.line - 1] = error.excerpt
-    const report = new Diagnostic(location, error.message, error.sourceCode, error.hint)
-    report.length = error.length
-    report.offset = error.offset
+    function asDiagnostic(error) {
+      const location = {
+        file: { name: error.file, lines: [] },
+        line: error.line,
+        col: error.column,
+      }
+      location.file.lines[error.line - 1] = error.excerpt
+      const report = new Diagnostic(location, error.message, error.sourceCode, error.hint)
+      report.length = error.length
+      report.offset = error.offset
+      return report
+    }
+    const report = asDiagnostic(error)
+    if (error.related) report.related = error.related.map(asDiagnostic)
     throw report
   }
 }
@@ -146,16 +163,63 @@ export function instantiate(artifact, imports = { math: Math }) {
   }
   const fault = exports.$collectionFault,
     invalid = exports.$randomFault,
-    overflow = exports.$bigFault
+    overflow = exports.$bigFault,
+    integer = exports.$integerFault,
+    runtime = exports.$runtimeFault
   function invoke(name, args) {
     inspector?.begin()
-    if (!fault && !invalid && !overflow) return exports[name](...args)
+    if (!fault && !invalid && !overflow && !integer && !runtime) return exports[name](...args)
+    if (integer) integer.value = 0
+    if (runtime) runtime.value = 0
     if (overflow) overflow.value = 0
     if (fault) fault.value = 0
     if (invalid) invalid.value = 0
     try {
       return exports[name](...args)
     } catch (error) {
+      const checked = manifest?.integerFaults?.[integer?.value - 1]
+      const siteInfo = checked ?? manifest?.runtimeFaults?.[runtime?.value - 1]
+      if (integer) integer.value = 0
+      if (runtime) runtime.value = 0
+      if (siteInfo && error instanceof WebAssembly.RuntimeError) {
+        const { file, line, column, fn, operation, buffer, rangeLength } = siteInfo
+        const code = checked ? 'V3009' : siteInfo.code
+        const a = faultWord(exports.$faultLeft?.value, exports.$faultLeftHigh?.value, siteInfo.ty)
+        const b = faultWord(exports.$faultRight?.value, exports.$faultRightHigh?.value, siteInfo.ty)
+        const detail = { step: 0, locals: {} }
+        let message
+        if (checked) {
+          detail.operation = operation
+          if (operation !== 'int') detail.left = a
+          if (['add', 'sub', 'mul'].includes(operation)) detail.right = b
+          message = 'Integer result out of range (' + operation + ').'
+        } else if (code === 'V3001' && rangeLength !== undefined) {
+          Object.assign(detail, { buffer, start: a, end: b, length: rangeLength })
+          message =
+            'Invalid fill range ' +
+            a +
+            '..' +
+            b +
+            ' for ' +
+            buffer +
+            ' (length ' +
+            rangeLength +
+            ').'
+        } else if (code === 'V3001') {
+          message = accessFault(detail, siteInfo, a, b)
+        } else if (code === 'V3002') {
+          Object.assign(detail, { left: a, right: b })
+          message =
+            b === 0 || b === '0'
+              ? 'Integer division or remainder by zero.'
+              : 'Signed integer division overflow.'
+        } else message = code === 'V3004' ? 'Execution budget exhausted.' : 'Assertion failed.'
+        throw new RuntimeFault(
+          { file, line, column, fn: fn ?? name, code, excerpt: '' },
+          detail,
+          message,
+        )
+      }
       const wide = manifest?.bigFaults?.[overflow?.value - 1]
       if (overflow) overflow.value = 0
       if (wide && error instanceof WebAssembly.RuntimeError) {
@@ -206,6 +270,12 @@ export function instantiate(artifact, imports = { math: Math }) {
     const fn = manifest?.functions.find(f => f.name === name)
     prepareCall(name, args, fn, exports[name].length)
     const value = invoke(name, args)
+    if (fn?.result === 'record') {
+      const slots = Array.isArray(value) ? value : [value]
+      if (!Array.isArray(fn.results) || slots.length !== fn.results.length)
+        throw TypeError('Mismatched result slots for ' + name + '.')
+      return fn.results.map((field, i) => (field.type === 'bool' ? !!slots[i] : slots[i]))
+    }
     return fn?.result === 'bool' ? !!value : value
   }
   return {

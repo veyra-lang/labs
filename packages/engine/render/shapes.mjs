@@ -1,4 +1,5 @@
-import { shapeBytes, shapeLayout } from './shapes-bytes.mjs'
+import { workspace } from './kernel.mjs'
+import { bytes, layout } from './shapes-bytes.mjs'
 const tau = 2 * Math.PI
 const MAX_VERTICES = 1048576
 const PLANE = 0,
@@ -11,15 +12,11 @@ const PLANE = 0,
   SPIN = 7
 let cache
 function kernel() {
-  if (cache) return cache
-  const bytes = Uint8Array.from(atob(shapeBytes), c => c.charCodeAt(0))
-  const api = new WebAssembly.Instance(new WebAssembly.Module(bytes), { math: Math }).exports
-  const a = {}
-  for (const [name, [start, n]] of Object.entries(shapeLayout)) {
-    const View = name === 'indices' ? Int32Array : Float32Array
-    a[name] = new View(api.memory.buffer, start, n)
+  if (!cache) {
+    const a = workspace(bytes, layout)
+    cache = { api: a.api, a, capacity: a.positions.length / 3 }
   }
-  return (cache = { api, a, capacity: a.positions.length / 3 })
+  return cache
 }
 function number(x, minimum = -1e9, max = 1e9) {
   if (!Number.isFinite(x) || x < minimum || x > max)

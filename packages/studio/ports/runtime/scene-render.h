@@ -130,9 +130,20 @@ static void sea(const DrawContext *canvas, const View *view, const vg_frame *fra
     int count = 0;
     for (int k = 0; k < frame->nodeCount && count < 18; k++) {
         vg_node n = frame->nodes[k];
-        if (n.enabled && objects[k].kind == 3 && n.y - objects[k].height <= -1.9f)
-            banks[count++] = (struct Bank){n.x, n.z, objects[k].width * .5f + .05f,
-                                           objects[k].depth * .5f + .05f};
+        NodeInfo info = objects[k];
+        if (!n.enabled || info.kind != 3)
+            continue;
+        V3 half = {info.width * .5f, info.height * .5f, info.depth * .5f};
+        V3 center = {n.x, n.y - half.y, n.z};
+        if (info.framed) {
+            center = minus((V3){n.x, n.y, n.z}, times(info.y, half.y));
+            V3 a = times(info.x, half.x), b = times(info.y, half.y), c = times(info.z, half.z);
+            half = (V3){fabsf(a.x) + fabsf(b.x) + fabsf(c.x),
+                        fabsf(a.y) + fabsf(b.y) + fabsf(c.y),
+                        fabsf(a.z) + fabsf(b.z) + fabsf(c.z)};
+        }
+        if (center.y - half.y <= -1.9f)
+            banks[count++] = (struct Bank){center.x, center.z, half.x + .05f, half.z + .05f};
     }
     for (int y = 0; y < canvas->height; y++) {
         float f = (float)y / canvas->height;
@@ -222,6 +233,11 @@ static int pose(const vg_frame *f, const Part *p, float t, V3 player, Basis body
         *axes = turn(0, 0, -t * 2.7f);
     if (info.kind == 2 && node.active)
         axes->y = times(axes->y, .25f);
+    if (info.framed) {
+        Basis basis = {info.x, info.y, info.z};
+        pivot = rotate(basis, pivot);
+        *axes = compose(basis, *axes);
+    }
     *origin = plus(world, pivot);
     return 1;
 }
@@ -258,13 +274,19 @@ static void paint(const DrawContext *canvas, const vg_frame *f) {
             V3 origin;
             if (!pose(f, p, t, player, body, stride, speed, &axes, &origin))
                 continue;
+            int framed = p->node >= 0 && objects[p->node].framed;
+            Basis normals = axes;
+            if (framed)
+                normals = (Basis){cross3(axes.y, axes.z), cross3(axes.z, axes.x), cross3(axes.x, axes.y)};
             for (int j = p->first; j < p->first + p->count; j += 3) {
                 Point pts[3];
                 for (int k = 0; k < 3; k++) {
                     Vertex src;
                     memcpy(&src, canvas->art + (size_t)(j + k) * sizeof(Vertex), sizeof src);
                     V3 world = plus(origin, rotate(axes, src.p));
-                    V3 normal = rotate(axes, src.n);
+                    V3 normal = rotate(normals, src.n);
+                    if (framed)
+                        normal = times(normal, 1 / sqrtf(fmaxf(1e-20f, dot3(normal, normal))));
                     float intensity =
                         p->unlit ? 1
                                  : (.67f + .44f * fmaxf(0, dot3(normal, light)) + .12f * normal.y);

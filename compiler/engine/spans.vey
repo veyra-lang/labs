@@ -7,7 +7,7 @@ const SPAN_INDEX = 441
 const SPAN_LENGTH = 442
 const SPAN_WINDOW = 443
 const SPAN_BYTE = -5
-const WRITE_OFFSET = 8
+const WRITE_OFFSET = 16
 
 fn spanWritable(ty: int) -> bool = ty < -WRITE_OFFSET
 
@@ -21,13 +21,17 @@ fn parameterType(exposed: bool, key: int) -> int {
     if write {
         cursor += 1
     }
+    if maybeInt != 0 && optionalType(cursor) {
+        cursor += 1
+        return recordParameter(maybeInt, exposed, write, key)
+    }
     let layout = layoutHere()
     if layout != 0 {
         return recordParameter(layout, exposed, write, key)
     }
     let packed = peek() == WORD && tokenLength(cursor) == 4 &&
         textAt(source, tok[cursor].start, "byte") && tok[cursor + 1].kind == 91
-    let ty = packed ? INT : scalar(false)
+    let ty = packed ? INT : scalar(false, !exposed)
     if packed {
         cursor += 1
     }
@@ -49,11 +53,11 @@ fn parameterType(exposed: bool, key: int) -> int {
 fn slotWidth(ty: int) -> int =
     ty >= RECORD_BASE ? symbol[ty - RECORD_BASE].width : 1
 
+fn scalarSlot(ty: int, index: int) -> int =
+    ty >= RECORD_BASE ? propertyType(ty - RECORD_BASE, index) : ty
+
 fn valueSlots(id: int) -> int {
     let count = routine[id].arity
-    if routine[id].exposed {
-        return count
-    }
     var n = 0
     for i in 0..count {
         n += slotWidth(param[routine[id].first + i].ty)
@@ -96,7 +100,7 @@ fn spanShift(s: int) -> int {
         return column[symbol[s].home].shift
     }
     let ty = symbol[s].ty
-    return ty == SPAN_BYTE ? 0 : ty == -DOUBLE ? 3 : 2
+    return ty == SPAN_BYTE ? 0 : storageShift(-ty)
 }
 
 fn bindParameters(id: int, normalize: bool) {
@@ -114,6 +118,14 @@ fn bindParameters(id: int, normalize: bool) {
             length += 1
         } else if ty >= RECORD_BASE {
             recordName(param[p].key, ty - RECORD_BASE, slot, false)
+            if normalize && routine[id].exposed {
+                for j in 0..slotWidth(ty) {
+                    if scalarSlot(ty, j) == BOOL {
+                        let value = unary(33, BOOL, BOOL, readLocal(slot + j))
+                        writeLocal(slot + j, unary(33, BOOL, BOOL, value))
+                    }
+                }
+            }
         } else {
             bind(param[p].key, LOCAL, ty, slot, false)
             if normalize && ty == BOOL {
@@ -287,6 +299,20 @@ fn spanCheck(s: int, t: int, value: int, upper: int, endpoint: bool = true) {
         put(41)
         if libraryBuild {
             libraryTrap(1, t)
+        } else if locatedProgram() {
+            append(writeText(output, used, "vy_fail(1,"))
+            cRuntimeSite(t)
+            put(44)
+            cRuntimeName(-2 - s)
+            put(44)
+            reg(value)
+            put(44)
+            if upper >= 0 {
+                reg(upper)
+            } else {
+                spanOrigin(s, true)
+            }
+            append(writeText(output, used, ",-1);"))
         } else {
             append(writeText(output, used, "stop(1);"))
         }
@@ -318,6 +344,16 @@ fn spanCheck(s: int, t: int, value: int, upper: int, endpoint: bool = true) {
             put(0xb7)
         }
         debugHook(2)
+    } else if runFlag >= 0 {
+        runSite(t, 3001, symbol[s].key)
+        localGet(value)
+        setFaultFlag(leftFlag)
+        if upper >= 0 {
+            localGet(upper)
+        } else {
+            spanOrigin(s, true)
+        }
+        setFaultFlag(rightFlag)
     }
     put(0)
     put(0x0b)
@@ -447,9 +483,9 @@ fn spanWasmAddress(s: int) {
 fn spanWasmAccess(s: int, ty: int, write: bool) {
     let shift = spanShift(s)
     if write {
-        put(shift == 0 ? 0x3a : ty == DOUBLE ? 0x39 : ty == REAL ? 0x38 : 0x36)
+        put(shift == 0 ? 0x3a : integerStore(ty))
     } else {
-        put(shift == 0 ? 0x2d : ty == DOUBLE ? 0x2b : ty == REAL ? 0x2a : 0x28)
+        put(shift == 0 ? 0x2d : integerLoad(ty))
     }
     put(shift)
     put(0)

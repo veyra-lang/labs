@@ -1,14 +1,7 @@
 // Called from the main CLI only for focus / patch. The output path uses
 // exclusive creation, including for successful edits to existing projects.
-import {
-  closeSync,
-  constants,
-  fstatSync,
-  openSync,
-  readSync,
-  lstatSync,
-  writeFileSync,
-} from 'node:fs'
+import { writeFileSync } from 'node:fs'
+import { localSources, readSource as read } from './local-sources.mjs'
 import { basename } from 'node:path'
 import { Worker } from 'node:worker_threads'
 
@@ -72,35 +65,6 @@ function parse(args) {
   }
   return { command, path, target, shared, values }
 }
-function read(path, maximum) {
-  // Check byte limits before allocating a buffer. Never wait on a pipe.
-  const info = lstatSync(path)
-  if (!info.isFile() || info.size > maximum)
-    throw Error('Choose a smaller, regular file for ' + basename(path) + '.')
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW)
-  try {
-    const before = fstatSync(fd)
-    if (!before.isFile() || before.size !== info.size)
-      throw Error('The input changed while opening it.')
-    const bytes = Buffer.alloc(before.size + 1)
-    let size = 0
-    while (size < bytes.length) {
-      const n = readSync(fd, bytes, size, bytes.length - size)
-      if (!n) break
-      size += n
-    }
-    if (size !== before.size || fstatSync(fd).mtimeMs !== before.mtimeMs)
-      throw Error('The input changed while reading it.')
-    const source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
-      bytes.subarray(0, size),
-    )
-    if (source.length > maximum) throw Error('The selected files exceed the source limit.')
-    return source
-  } finally {
-    closeSync(fd)
-  }
-}
-
 async function checked(command, source, options) {
   const task = new Worker(new URL('./agent-worker.mjs', import.meta.url), {
     workerData: { command, source, options },
@@ -135,11 +99,16 @@ export async function agentCli(args) {
   const file = basename(path)
   const source = read(path, 2097152)
   let room = 2097152 - Buffer.byteLength(source) - 3 * shared.length
-  const dependencies = shared.map(path => {
+  const roots = shared.map(path => {
     const unit = read(path, room)
     room -= Buffer.byteLength(unit)
-    return { name: basename(path), source: unit }
+    return { name: path, source: unit }
   })
+  const project = localSources([...roots, { name: path, source }], undefined, 64)
+  if (project.at(-1).name !== path) throw Error('The editable source must be the final unit.')
+  const dependencies = project
+    .slice(0, -1)
+    .map(unit => ({ name: basename(unit.name), source: unit.source }))
   const common = {
     file,
     target,
@@ -191,10 +160,7 @@ export async function agentCli(args) {
   }
   const { source: replacement, ...answer } = result
   const destination = values['-o']
-  if (
-    read(path, 2097152) !== source ||
-    shared.some((p, i) => read(p, 2097152) !== dependencies[i].source)
-  )
+  if (project.some(unit => read(unit.name, 2097152) !== unit.source))
     throw Error('The project changed during verification. Request fresh context.')
   if (destination) {
     try {

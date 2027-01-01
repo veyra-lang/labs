@@ -22,7 +22,7 @@ const help = async () => `Veyra ${(await import('./index.mjs')).version}
       --kit DIR      Local package kit   --offline    Only the npm cache
   veyra guide [topic]                     Read the language reference offline
   veyra test <file.vey> [--both] [--coverage]          Isolated tests, optionally repeat on optimized code
-      --no-shrink   Skip the search for a smaller failing input
+      --update      Preview snapshots. Add -o NEW.vey to save a checked copy\n      --no-shrink   Skip the search for a smaller failing input
   veyra view <file.vey> [entry] [args]    Plot declared views in a standalone HTML file
       -o file.html  Choose the report     --json       Print the data
       --points N    Total display limit (128 to 262144, default 65536)
@@ -51,6 +51,8 @@ const help = async () => `Veyra ${(await import('./index.mjs')).version}
 
   Use - as a source file to read UTF-8 from standard input.\n  --entry NAME  Native entry point        --with FILE  Add an earlier source file
   --threads N   Split native row kernels between 1 and 64 CPU threads
+  --checked     Stop on integer overflow (default for run and test)
+  --cpu native  Target this CPU for --native or --lib builds
   --scalar      Disable vectorization     --strip      Remove Wasm metadata
   --budget N    Meter calls and loops     --json       Machine-readable output
   --max-bytes N Limit declared storage (bytes, KiB or MiB)`
@@ -113,7 +115,15 @@ function callEntry(vm, file, name, numbers, budget, binary) {
   try {
     return vm.call(name, ...parseArguments(vm.manifest, name, numbers))
   } catch (error) {
-    if (error.code || vm.inspector) throw error
+    if (vm.inspector) throw error
+    if (error.code) {
+      if (error.name === 'VeyraFault') {
+        error.entry = name
+        if (budget) error.remainingBudget = vm.exports.$fuel.value
+        error.hint ??= 'Use veyra debug with the same source and arguments to inspect local values.'
+      }
+      throw error
+    }
     if (error instanceof WebAssembly.RuntimeError) {
       // The final charged operation can itself fail a bounds check. Zero
       // remaining work alone cannot distinguish that from an exhausted budget.
@@ -214,6 +224,13 @@ async function main() {
     emitC = !!take('--c'),
     entry = take('--entry', true),
     native = !!take('--native') || library || emitC
+  const update = !!take('--update')
+  if (update && (args[0] !== 'test' || both || coverage || strip))
+    throw Error('Use --update with test, without --both, --strip or --coverage.')
+  const checked = !!take('--checked')
+  const cpu = take('--cpu', true)
+  if (cpu !== null && (cpu !== 'native' || !native || emitC || args[0] !== 'build'))
+    throw Error('Use --cpu native with build --native or --lib.')
   const threads = take('--threads', true)
   if (
     threads !== null &&
@@ -388,24 +405,34 @@ async function main() {
     throw Error('Expected a positive signed 32-bit budget')
   const binary = file.endsWith('.wasm')
   if (binary && !['inspect', 'run'].includes(command)) throw Error('Expected a .vey file')
-  if (binary && (files.length || budget || scalar || strip || size || cap !== null))
+  if (binary && (checked || files.length || budget || scalar || strip || size || cap !== null))
     throw Error('These flags only apply to source files')
-  if ((native || (out && !record && !viewing) || entry) && command !== 'build')
+  if ((native || (out && !record && !viewing && !update) || entry) && command !== 'build')
     throw Error('Target flags require build')
   if (emitC && library) throw Error('Choose either --c or --lib')
   if (entry && (!native || library)) throw Error('--entry needs a native executable')
   if (strip && native) throw Error('--strip only applies to Wasm')
+  if (checked || ['run', 'test', 'debug'].includes(command)) limits.checked = true
+  if (cpu) limits.cpu = cpu
   if (viewing && strip) throw Error('Views need module metadata. Remove --strip.')
   if (points !== null && (!Number.isInteger(+points) || +points < 128 || +points > 262144))
     throw Error('Set --points between 128 and 262144.')
   if (show && command !== 'run' && !(command === 'build' && native && !library))
     throw Error('--show needs run or a native executable')
-  const inputs = binary
+  let inputs = binary
     ? []
     : [...files, file].map(name => ({
         name,
         source: readFileSync(name === '-' ? 0 : name, 'utf8'),
       }))
+  if (
+    !binary &&
+    command !== 'build' &&
+    inputs.some(i => i.source.includes('from') && i.source.includes('import'))
+  ) {
+    const { localSources } = await import('./local-sources.mjs')
+    inputs = localSources(inputs)
+  }
   if (record) {
     if (testTitle && args.length !== 2)
       throw Error('Use either a test name or a function and its arguments.')
@@ -481,6 +508,70 @@ async function main() {
   }
   const { compile, instantiate, readManifest, supportsSIMD, bigInteger } =
     await import('./index.mjs')
+  if (update) {
+    if (inputs.at(-1).name !== file)
+      throw Error('The file under test must be the final source unit.')
+    const options = { ...limits, tests: true, checked: true, fuel: Number(budget || 10000000) }
+    const artifact = compile(inputs, { ...options, updateSnapshots: true })
+    const sites = artifact.manifest.snapshots
+    if (!sites || !artifact.manifest.tests.length) throw Error('No tests to update.')
+    const values = new Map()
+    const module = new WebAssembly.Module(artifact.bytes)
+    for (const test of artifact.manifest.tests) {
+      const vm = instantiate(module)
+      vm.call(test.name)
+      for (let i = 0; i < sites.length; ++i) {
+        if (!vm.exports['$seen' + i].value) continue
+        if (values.has(i)) throw Error('A snapshot ran more than once.')
+        values.set(i, vm.exports['$expect' + i].value)
+      }
+    }
+    if (values.size !== sites.length) throw Error('Each snapshot must run once.')
+    const original = Buffer.from(inputs.at(-1).source)
+    const changes = []
+    const chunks = []
+    let offset = 0,
+      seen = 0,
+      line = 1
+    for (const [i, { start, end, ty, prior }] of sites.entries()) {
+      const value = values.get(i)
+      if (value === prior) continue
+      if (start < offset || end < start || end > original.length)
+        throw Error('Invalid snapshot span.')
+      const text = (start === end ? ' == ' : '') + (ty === 'bool' ? String(!!value) : String(value))
+      chunks.push(original.subarray(offset, start), Buffer.from(text))
+      while (seen < start) {
+        const c = original[seen++]
+        if (c === 13 || (c === 10 && original[seen - 2] !== 13)) line++
+      }
+      const before = original.subarray(start, end).toString('utf8')
+      changes.push({ line, start, end, before, text })
+      offset = end
+    }
+    chunks.push(original.subarray(offset))
+    const proposed = Buffer.concat(chunks)
+    if (changes.length) {
+      const files = [...inputs.slice(0, -1), { name: file, source: proposed.toString('utf8') }]
+      const verified = compile(files, options)
+      for (const test of verified.manifest.tests) instantiate(verified).call(test.name)
+    }
+    if (out) {
+      outputPath(out, inputs)
+      writeFileSync(out, proposed, { flag: 'wx' })
+    }
+    const lines = changes.map(
+      ({ line, before, text }) =>
+        file + ':' + line + '  ' + (before ? before + ' -> ' : '+') + text,
+    )
+    lines.push(
+      out
+        ? 'Checked copy written to ' + out
+        : changes.length
+          ? 'Preview only. Use --update -o NEW.vey to save a checked copy.'
+          : 'Snapshots are current.',
+    )
+    return print({ ok: true, written: !!out, file, changes }, lines.join('\n'))
+  }
   const artifact = binary
     ? readFileSync(file)
     : compile(inputs, {
@@ -509,7 +600,12 @@ async function main() {
     const module = new WebAssembly.Module(artifact.bytes)
     const optimized = both
       ? new WebAssembly.Module(
-          compile(inputs, { ...limits, tests: true, simd: !scalar && supportsSIMD() }).bytes,
+          compile(inputs, {
+            ...limits,
+            checked: false,
+            tests: true,
+            simd: !scalar && supportsSIMD(),
+          }).bytes,
         )
       : null
     const counters = new Map()
@@ -699,7 +795,11 @@ async function main() {
     )
   }
   if (show) result = bigInteger(vm, show).string()
-  if (result !== undefined || json) print({ ok: true, result: result ?? null }, result)
+  if (result !== undefined || json)
+    print(
+      { ok: true, result: result ?? null },
+      Array.isArray(result) ? JSON.stringify(result, jsonNumber) : result,
+    )
 }
 try {
   await main()
@@ -720,8 +820,33 @@ try {
         column: err.column,
         length: err.length,
         excerpt: err.excerpt,
+        index: err.index,
+        tag: err.tag,
+        caseCount: err.caseCount,
+        buffer: err.buffer,
+        operation: err.operation,
+        left: err.left,
+        right: err.right,
+        diagnostics:
+          err.related &&
+          [err, ...err.related].map(
+            ({ code, message, file, line, column, offset, length, hint }) => ({
+              code,
+              message,
+              file,
+              line,
+              column,
+              byte: offset,
+              length,
+              hint,
+            }),
+          ),
       }),
     )
-  else console.error(err.name === 'Error' && err.hint ? err.message + '\n' + err.hint : String(err))
+  else
+    for (const issue of [err, ...(err.related ?? [])])
+      console.error(
+        issue.name === 'Error' && issue.hint ? issue.message + '\n' + issue.hint : String(issue),
+      )
   process.exitCode = 1
 }

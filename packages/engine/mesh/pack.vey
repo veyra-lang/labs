@@ -1,0 +1,191 @@
+// Flat triangles for the desktop and native renderers. The host copies the
+// corners of a slice in, and `pack` writes one row of ten words per corner:
+// position, normal, texture coordinate, colour bytes and part number.
+const CORNERS = 12288
+const ROW = 10
+
+buffer points: real[CORNERS * 3]
+buffer normals: real[CORNERS * 3]
+buffer uv: real[CORNERS * 2]
+buffer tones: real[CORNERS * 4]
+buffer rows: int[CORNERS * ROW]
+// The placement of the part, its inverse transpose and the texture transform.
+buffer matrix: real[16]
+buffer upright: real[9]
+buffer sheet: real[9]
+buffer tint: double[4]
+buffer corner: real[9]
+buffer face: double[3]
+
+fn finite(v: double) -> bool = abs(real(v)) < real(1.0 / .0)
+
+fn fraction(v: double) -> double = v > 0.0 ? min(1.0, v) : 0.0
+
+fn level(v: double) -> int = int(floor(fraction(v) * 255.0 + .5))
+
+// Neighbours often share a colour, so each channel remembers its last one.
+buffer lastTone: double[3]
+buffer lastByte: int[3]
+
+fn srgb(channel: int, tone: real) -> int {
+    let v = tint[channel] * double(tone)
+    if v != lastTone[channel] {
+        lastTone[channel] = v
+        lastByte[channel] = level(v <= .0031308 ? 12.92 * v :
+            1.055 * pow(v, 1.0 / 2.4) - .055)
+    }
+    return lastByte[channel]
+}
+
+fn inverse(v: double) -> double = 1.0 / (v == 0.0 ? 1.0 : sqrt(v))
+
+// Move the three corners. False means a coordinate that is not finite.
+fn move(first: int) -> bool {
+    for j in 0..3 {
+        let k = (first + j) * 3
+        let x = double(points[k])
+        let y = double(points[k + 1])
+        let z = double(points[k + 2])
+        let w = 1.0 / (double(matrix[3]) * x + double(matrix[7]) * y +
+                double(matrix[11]) * z + double(matrix[15]))
+        for axis in 0..3 {
+            let v = (double(matrix[axis]) * x + double(matrix[axis + 4]) * y +
+                    double(matrix[axis + 8]) * z + double(matrix[axis + 12])) * w
+            if !finite(v) {
+                return false
+            }
+            corner[3 * j + axis] = real(v)
+        }
+    }
+    return true
+}
+
+fn edge(j: int, axis: int) -> double =
+    double(corner[3 * j + axis]) - double(corner[axis])
+
+// The rows start again at zero in each call. A triangle without an area is
+// left out. The result is the number of corners, or -1 for bad numbers.
+pub fn pack(n: int, shaded: bool, mapped: bool, flipped: bool, toned: bool,
+    clear: bool, part: int) -> int {
+    var out = 0
+    var first = 0
+    while first < n {
+        if !move(first) {
+            return -1
+        }
+        for axis in 0..3 {
+            let p = (axis + 1) % 3
+            let q = (axis + 2) % 3
+            face[axis] = edge(1, p) * edge(2, q) - edge(1, q) * edge(2, p)
+        }
+        let area = sqr(face[0]) + sqr(face[1]) + sqr(face[2])
+        if area != 0.0 {
+            let one = inverse(area)
+            for axis in 0..3 {
+                face[axis] = face[axis] * one
+            }
+            for j in 0..3 {
+                if !write(first + j, j, out, shaded, mapped, flipped) {
+                    return -1
+                }
+                let c = (first + j) * 4
+                var word = level(tint[3] * (clear ? double(tones[c + 3]) : 1.0))
+                for k in 0..3 {
+                    word = (word << 8) | srgb(2 - k, toned ? tones[c + 2 - k] : 1.0)
+                }
+                rows[out + 8] = word
+                rows[out + 9] = part
+                out += ROW
+            }
+        }
+        first += 3
+    }
+    return out / ROW
+}
+
+fn write(i: int, j: int, out: int, shaded: bool, mapped: bool, flipped: bool) -> bool {
+    var x = face[0]
+    var y = face[1]
+    var z = face[2]
+    if shaded {
+        let nx = double(normals[3 * i])
+        let ny = double(normals[3 * i + 1])
+        let nz = double(normals[3 * i + 2])
+        let a = double(upright[0]) * nx +
+            double(upright[3]) * ny + double(upright[6]) * nz
+        let b = double(upright[1]) * nx +
+            double(upright[4]) * ny + double(upright[7]) * nz
+        let c = double(upright[2]) * nx +
+            double(upright[5]) * ny + double(upright[8]) * nz
+        let d = a * a + b * b + c * c
+        // A normal of length zero takes the direction of the triangle.
+        if d != 0.0 {
+            let one = inverse(d)
+            x = a * one
+            y = b * one
+            z = c * one
+        }
+    }
+    var u = double(0)
+    var v = double(0)
+    if mapped {
+        let s = double(uv[2 * i])
+        let t = double(uv[2 * i + 1])
+        u = double(sheet[0]) * s + double(sheet[3]) * t + double(sheet[6])
+        v = double(sheet[1]) * s + double(sheet[4]) * t + double(sheet[7])
+        if flipped {
+            v = 1.0 - v
+        }
+    }
+    if !(finite(x) && finite(y) && finite(z) && finite(u) && finite(v)) {
+        return false
+    }
+    for axis in 0..3 {
+        rows[out + axis] = floatBits(corner[3 * j + axis])
+    }
+    rows[out + 3] = floatBits(real(x))
+    rows[out + 4] = floatBits(real(y))
+    rows[out + 5] = floatBits(real(z))
+    rows[out + 6] = floatBits(real(u))
+    rows[out + 7] = floatBits(real(v))
+    return true
+}
+
+test "a flat triangle takes its own direction and an empty one is left out" {
+    for i in 0..4 {
+        matrix[5 * i] = 1.0
+    }
+    for i in 0..4 {
+        tint[i] = 1.0
+    }
+    points[3] = 2.0
+    points[7] = 2.0
+    // The second triangle has three equal corners.
+    assert pack(6, false, false, false, false, false, 7) == 3
+    assert fromBits(rows[ROW]) == 2.0
+    assert fromBits(rows[5]) == 1.0
+    assert rows[8] == -1
+    assert rows[9] == 7
+}
+
+test "colours become sRGB bytes" {
+    for i in 0..4 {
+        matrix[5 * i] = 1.0
+    }
+    tint[0] = 1.0
+    tint[1] = .5
+    tint[2] = .001
+    tint[3] = 2.0
+    points[3] = 2.0
+    points[7] = 2.0
+    assert pack(3, false, false, false, false, false, 0) == 3
+    assert rows[8] == (0xff000000 | (3 << 16) | (188 << 8) | 255)
+}
+
+test "a coordinate that is not finite is refused" {
+    for i in 0..4 {
+        matrix[5 * i] = 1.0
+    }
+    points[4] = 1.0 / .0
+    assert pack(3, false, false, false, false, false, 0) == -1
+}

@@ -44,7 +44,17 @@ fn vectorOpen(id: int, first: int, end: int) {
         return
     }
     vectorDepth = loopDepth
+    checkedBranch = false
+    checkedTerms = 0
+    emittedChecks = 0
+    overflowMask = -1
+    inputLimit = 0
+    guardInputs = 0
     rowUpdate = false
+    windowStore = 0
+    windowEdges = false
+    windowRhs = false
+    windowGuard = -1
     forwardSecond = -1
     runPhase = 0
     warmAllowed = false
@@ -79,11 +89,16 @@ fn vectorOpen(id: int, first: int, end: int) {
 }
 
 fn vectorStatement(tag: int) {
-    if vectorSpan() != 0 && tag != VAR && tag != LET && tag != WORD {
-        vectorDepth = 0
-        return
+    if (checkedBuild || vectorSpan() != 0) && tag != VAR && tag != LET && tag != WORD {
+        if checkedBuild && tag == IF && vArms == 0 && !checkedBranch &&
+            vReductions == 0 && vWrite < 0 && historyRead == 0 {
+            checkedBranch = true
+        } else {
+            vectorDepth = 0
+            return
+        }
     }
-    if forwardSecond >= 0 || runPhase == 3 || rowUpdate || activePredicate != 0 || vCorrected || vAnchor >= 0 || bestIndex >= 0 || edgeSlot >= 0 || vectorDepth != loopDepth ||
+    if windowStore != 0 || forwardSecond >= 0 || runPhase == 3 || rowUpdate || activePredicate != 0 || vCorrected || vAnchor >= 0 || bestIndex >= 0 || edgeSlot >= 0 || vectorDepth != loopDepth ||
         vPending || vBulk != 0 || vSteps == VECTOR_ACTIONS {
         vectorDepth = 0
         return
@@ -107,6 +122,10 @@ fn vectorNode(op: int, x: int, y: int, z: int) -> int {
         return 0
     }
     vTerms += 1
+    if checkedBuild {
+        vectorCheck[vTerms].spot = 0
+        vectorCheck[vTerms].status = 0
+    }
     vTerm[vTerms].op = op
     vTerm[vTerms].x = x
     vTerm[vTerms].y = y
@@ -253,7 +272,8 @@ fn vectorAffine(id: int) -> bool {
         return proofSpan(vFirst, vEnd - 1)
     }
     if tag == READ {
-        return vTerm[id].low <= vTerm[id].high && proofSpan(vTerm[id].low, vTerm[id].high)
+        let low = windowGuard == x ? max(windowFirst + 1, vTerm[id].low) : vTerm[id].low
+        return low <= vTerm[id].high && proofSpan(low, vTerm[id].high)
     }
     if tag == V_SLOT {
         // A prefix value is not bounded by one single-row increment.
@@ -312,7 +332,8 @@ fn vectorAddress(q: int, col: int) -> int {
     let pos = vectorExpression(q)
     proofBudget = 80
     if !vectorAffine(pos) {
-        return guardedBroadcast(pos, col)
+        let inside = interiorAddress(pos, col)
+        return inside != 0 ? inside : guardedBroadcast(pos, col)
     }
     if proofLow < 0 || proofHigh >= column[col].count ||
         vStride > 65536 || ((vStride < 0 || vStride > 1) && column[col].shift != 2) {
@@ -420,7 +441,9 @@ fn vectorExpression(q: int) -> int {
         if delta == UNKNOWN_BOUND {
             return vectorAddress(x, y)
         }
-        if !canProveIndex(x, column[y].count) && !warmLoad(delta, column[y].count) {
+        let valid = checkedBuild ? checkedRange(x) && proofLow >= 0 && proofHigh < column[y].count :
+        canProveIndex(x, column[y].count)
+        if !valid && !warmLoad(delta, column[y].count) {
             return 0
         }
         vLoads += 1
@@ -433,9 +456,19 @@ fn vectorExpression(q: int) -> int {
             ((tag == CAST_BOOL || tag == CAST_INT) && tree[x].ty == ty) {
             return item
         }
-        return vectorNode(tag, item, 0, 0)
+        let unaryTerm = vectorNode(tag, item, 0, 0)
+        if checkedBuild && unaryTerm != 0 && (tag == ABS || tag == NEG) {
+            vectorCheck[unaryTerm].spot = tree[q].spot
+        }
+        return unaryTerm
     }
     if tag == CHOOSE {
+        if windowRhs {
+            let selected = windowChoice(x, y, tree[q].z)
+            if selected != 0 {
+                return vectorExpression(selected)
+            }
+        }
         let testValue = vectorExpression(x)
         let yes = vectorExpression(y)
         let no = vectorExpression(tree[q].z)
@@ -458,7 +491,11 @@ fn vectorExpression(q: int) -> int {
     if vectorOpcode(tag) == 0 {
         return 0
     }
-    return vectorOperator(tag, vectorExpression(x), vectorExpression(y))
+    let term = vectorOperator(tag, vectorExpression(x), vectorExpression(y))
+    if checkedBuild && term != 0 && (tag == 43 || tag == 45 || tag == 42) {
+        vectorCheck[term].spot = tree[q].spot
+    }
+    return term
 }
 
 fn vectorAppend(id: int, root: int, reduce: int) {
@@ -571,7 +608,7 @@ fn vectorAssignment(left: int, op: int, rhs: int) {
             vectorAppend(-1, vectorExpression(rhs), 0)
             return
         }
-        if !vectorCounter(tree[left].x) && rowPlan(left, op, rhs) {
+        if !vectorCounter(tree[left].x) && (rowPlan(left, op, rhs) || windowPlan(left, op, rhs)) {
             return
         }
         if (vWrite != -1 && !correctionStore(col)) || !vectorCounter(tree[left].x) ||

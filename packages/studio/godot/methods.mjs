@@ -72,7 +72,12 @@ function call(fn) {
   const { params, result } = fn,
     args = ['self->vm'],
     code = []
-  if (result !== 'void') {
+  const record = result === 'record'
+  if (record) {
+    // Godot already transports channels as PackedFloat64Array. Each
+    // supported scalar, including the full int domain, fits losslessly.
+    for (const [i, field] of fn.results.entries()) code.push(`${ctype[field.type]} out${i}=0;`)
+  } else if (result !== 'void') {
     code.push(`${ctype[result]} out=0;`)
     code.push(`*(${hostType[result]}*)ret=0;`)
   }
@@ -82,15 +87,82 @@ function call(fn) {
       code.push(`if (!${p.type === 'int' ? 'fits32' : 'fits'}(${raw})) {self->status=4;break;}`)
     args.push(`(${ctype[p.type]})${raw}`)
   }
-  if (result !== 'void') args.push('&out')
+  if (record) args.push(...fn.results.map((_, i) => '&out' + i))
+  else if (result !== 'void') args.push('&out')
   code.push(`self->status=vy_call_${id(fn.name)}(${args.join(', ')});`)
+  if (record) {
+    code.push('if (self->status) break;')
+    code.push('double *dest=series(ret,' + fn.results.length + ');')
+    code.push('if (!dest) {self->status=10;break;}')
+    for (const i of fn.results.keys()) code.push('dest[' + i + ']=out' + i + ';')
+    return {
+      ...fn,
+      result: 'series',
+      name: 'vy_' + id(fn.name),
+      source: fn.name,
+      body: code.join('\n'),
+    }
+  }
   if (result !== 'void') code.push(`if(!self->status) *(${hostType[result]}*)ret=out;`)
   return { ...fn, name: 'vy_' + id(fn.name), source: fn.name, body: code.join('\n') }
 }
+// A double cannot represent every 64-bit integer. Keep the same channel
+// transport and publish two exact unsigned 32-bit words, low word first.
+function wordChannels({ name, size, ty }) {
+  const access = quoted(name)
+  const open = `size_t bytes=0;
+unsigned char *values=vy_buffer(self->vm, ${access}, &bytes);
+if(!values || bytes!=8u*${size}){ self->status=4;break; }`
+  const words = size * 2
+  const meta = { source: name, size: words, elementType: ty, wordOrder: 'low-high' }
+  return [
+    {
+      ...meta,
+      name: 'read_' + id(name),
+      params: [],
+      result: 'series',
+      body: `${open}
+double *dest=series(ret,${words});
+if(!dest){self->status=10;break;}
+for(int i=0;i<${size};i++){
+    uint64_t bits;
+    memcpy(&bits, values+8*i, 8);
+    dest[2*i]=(uint32_t)bits;
+    dest[2*i+1]=(uint32_t)(bits>>32);
+}
+self->status=0;`,
+    },
+    {
+      ...meta,
+      name: 'write_' + id(name),
+      params: [{ type: 'series', name: 'data' }],
+      result: 'bool',
+      body: `*(GDExtensionBool*)ret=0;
+${open}
+if(length(args[0])!=${words}){ self->status=4;break; }
+const double *src=const_data(args[0],0);
+if(!src){ self->status=4;break; }
+int valid=1;
+for(int i=0;i<${words};i++){
+    double v=src[i];
+    if(!(v>=0 && v<=UINT32_MAX && trunc(v)==v)){valid=0;break;}
+}
+if(!valid){ self->status=4;break; }
+for(int i=0;i<${size};i++){
+    uint64_t bits=(uint64_t)src[2*i]|((uint64_t)src[2*i+1]<<32);
+    memcpy(values+8*i, &bits, 8);
+}
+self->status=0;
+*(GDExtensionBool*)ret=1;`,
+    },
+  ]
+}
+
 function channels(array) {
   const { name, ty, size } = array
   const access = quoted(name)
-  const inner = array.storage === 'byte' ? 'uint8_t' : ctype[ty]
+  if (ty === 'i64' || ty === 'u64') return wordChannels(array)
+  const inner = ty === 'u32' ? 'uint32_t' : array.storage === 'byte' ? 'uint8_t' : ctype[ty]
   const key = id(name)
   const open = `size_t bytes=0;
 ${inner} *values=vy_buffer(self->vm, ${access}, &bytes);
@@ -98,13 +170,15 @@ if(!values || bytes!=sizeof(${inner})*${size}){ self->status=4;break;}`
   const invalid =
     array.storage === 'byte'
       ? '!(v>=0 && v<=255 && trunc(v)==v)'
-      : ty === 'int'
-        ? '!(v>=INT32_MIN && v<=INT32_MAX && trunc(v)==v)'
-        : ty === 'bool'
-          ? '(v!=0 && v!=1)'
-          : ty === 'real'
-            ? '!fits(v)'
-            : null
+      : ty === 'u32'
+        ? '!(v>=0 && v<=UINT32_MAX && trunc(v)==v)'
+        : ty === 'int'
+          ? '!(v>=INT32_MIN && v<=INT32_MAX && trunc(v)==v)'
+          : ty === 'bool'
+            ? '(v!=0 && v!=1)'
+            : ty === 'real'
+              ? '!fits(v)'
+              : null
   return [
     {
       name: 'read_' + key,

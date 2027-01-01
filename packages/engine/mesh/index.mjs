@@ -1,8 +1,11 @@
-import { Group, Mat3, Mat4, Flat, Standard, Vec2, Vec3 } from '../render/index.mjs'
+import { Group, Mat3, Mat4, Flat, Standard } from '../render/index.mjs'
+import { workspace } from '../render/kernel.mjs'
 import { geometrySet, harbour, makeModel } from '../art.mjs'
-import { MeshAssets, textureUV } from '../render/glb.mjs'
+import { MeshAssets } from '../render/glb.mjs'
 import { colours } from '../appearance.mjs'
+import { bases } from '../transforms.mjs'
 import { ordered, readScene } from '../scene.mjs'
+import { bytes, layout } from './pack-bytes.mjs'
 
 export const vertexStride = 40
 export const meshLimits = Object.freeze({
@@ -19,15 +22,6 @@ const wraps = new Map([
 ])
 const identity = new Mat4()
 const clamp = x => Math.max(0, Math.min(1, x))
-const byte = x => Math.round(clamp(x) * 255)
-const srgb = value =>
-  byte(value <= 0.0031308 ? 12.92 * value : 1.055 * Math.pow(value, 1 / 2.4) - 0.055)
-function finite(v) {
-  const n = Math.fround(v)
-  if (!Number.isFinite(n))
-    throw RangeError('The scene contains a non-finite vertex or texture coordinate.')
-  return n
-}
 
 // A map owns a UV transform and a coordinate channel, both baked per
 // vertex. Its pixel data can still be reused by other maps and instances.
@@ -158,69 +152,58 @@ function collect(level, nodes, registry, solid, unlit, assets, table, geometries
   return { jobs, capacity }
 }
 
+// One corner per vertex. Shared vertices are read once for each triangle.
+function gather(to, attribute, size, index, first, n) {
+  for (let i = 0; i < n; i++) {
+    const id = index ? index.getX(first + i) : first + i
+    for (let k = 0; k < size; k++) to[size * i + k] = attribute.getComponent(id, k)
+  }
+}
+let kernel
 function pack({ jobs, capacity }) {
   // Allocate the flat stream only after all mesh and sampler counts fit.
   const data = new Uint8Array(capacity * vertexStride)
-  const out = new DataView(data.buffer)
   const parts = []
-  const positions = [new Vec3(), new Vec3(), new Vec3()]
-  const indices = [0, 0, 0]
-  const ab = new Vec3(),
-    ac = new Vec3(),
-    face = new Vec3(),
-    unit = new Vec3()
-  const uv = new Vec2()
+  const store = (kernel ??= workspace(bytes, layout)),
+    { api, points, rows } = store,
+    room = points.length / 3,
+    packed = new Uint8Array(rows.buffer, rows.byteOffset, rows.byteLength)
   let cursor = 0
   for (const job of jobs) {
     const first = cursor
-    const { node, role, origin, position, color, tint, normal, index, map } = job
-    for (let i = 0; i < job.count; i += 3) {
-      for (let j = 0; j < 3; j++) {
-        const id = (indices[j] = index ? index.getX(i + j) : i + j)
-        const v = positions[j].fromBufferAttribute(position, id).applyMatrix4(job.matrix)
-        v.set(finite(v.x), finite(v.y), finite(v.z))
-      }
-      const [a, b, c] = positions
-      face.crossVectors(ab.subVectors(b, a), ac.subVectors(c, a))
-      if (!face.lengthSq()) continue
-      face.normalize()
-      for (let j = 0; j < 3; j++) {
-        const n = indices[j],
-          p = positions[j]
-        if (normal) unit.fromBufferAttribute(normal, n).applyMatrix3(job.normals)
-        if (!normal || !unit.lengthSq()) unit.copy(face)
-        else unit.normalize()
-        if (map) {
-          textureUV(map, job.uv.getX(n), job.uv.getY(n), uv)
-        } else uv.set(0, 0)
-        const offset = cursor * vertexStride
-        out.setFloat32(offset, p.x, true)
-        out.setFloat32(offset + 4, p.y, true)
-        out.setFloat32(offset + 8, p.z, true)
-        out.setFloat32(offset + 12, finite(unit.x), true)
-        out.setFloat32(offset + 16, finite(unit.y), true)
-        out.setFloat32(offset + 20, finite(unit.z), true)
-        out.setFloat32(offset + 24, finite(uv.x), true)
-        out.setFloat32(offset + 28, finite(uv.y), true)
-        data[offset + 32] = srgb(tint.r * (color ? color.getX(n) : 1))
-        data[offset + 33] = srgb(tint.g * (color ? color.getY(n) : 1))
-        data[offset + 34] = srgb(tint.b * (color ? color.getZ(n) : 1))
-        data[offset + 35] = byte(job.opacity * (color?.itemSize === 4 ? color.getW(n) : 1))
-        out.setUint32(offset + 36, parts.length, true)
-        cursor++
-      }
+    const { node, role, origin, position, color, tint, normal, uv, index, map } = job
+    store.matrix.set(job.matrix.elements)
+    store.upright.set(job.normals.elements)
+    store.tint.set([tint.r, tint.g, tint.b, job.opacity])
+    if (map) {
+      if (map.matrixAutoUpdate) map.updateMatrix()
+      store.sheet.set(map.matrix.elements)
+    }
+    for (let i = 0; i < job.count; i += room) {
+      const n = Math.min(room, job.count - i),
+        clear = color?.itemSize === 4
+      gather(points, position, 3, index, i, n)
+      if (normal) gather(store.normals, normal, 3, index, i, n)
+      if (map) gather(store.uv, uv, 2, index, i, n)
+      // The fourth column stays unused for a colour without opacity.
+      if (color) gather(store.tones, color, 4, index, i, n)
+      const count = api.pack(n, !!normal, !!map, !!map?.flipY, !!color, clear, parts.length)
+      if (count < 0)
+        throw RangeError('The scene contains a non-finite vertex or texture coordinate.')
+      data.set(packed.subarray(0, count * vertexStride), cursor * vertexStride)
+      cursor += count
     }
     const count = cursor - first
     if (!count) throw RangeError('A mesh part contains only zero-area triangles.')
     parts.push({ node, role, first, count, origin, ...job.properties })
   }
-  const bytes = cursor * vertexStride
+  const used = cursor * vertexStride
   const vertices =
-    bytes === data.length
+    used === data.length
       ? data
       : typeof data.buffer.transferToFixedLength === 'function'
-        ? new Uint8Array(data.buffer.transferToFixedLength(bytes))
-        : data.slice(0, bytes)
+        ? new Uint8Array(data.buffer.transferToFixedLength(used))
+        : data.slice(0, used)
   return { vertices, parts }
 }
 
@@ -247,7 +230,14 @@ export function bakeScene(input) {
   try {
     const plan = collect(level, nodes, registry, solid, unlit, assets, table, geometries)
     const { vertices, parts } = pack(plan)
-    return { vertices, parts, textures: table.textures, palette }
+    const frames = bases(nodes, level.mode === '2d')
+    return {
+      vertices,
+      parts,
+      textures: table.textures,
+      palette,
+      ...(frames.size ? { bases: nodes.map(n => frames.get(n.id)?.map(Math.fround) ?? null) } : {}),
+    }
   } finally {
     for (const geometry of geometries) geometry.dispose()
     assets.dispose()

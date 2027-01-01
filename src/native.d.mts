@@ -3,13 +3,13 @@ import type { Source, Options, Manifest } from './index.mjs'
 export interface NativeManifest extends Manifest {
   /** Library entry points with their exact exported C symbol names. */
   library?: {
-    abi: 1
+    abi: 1 | 2
     prefix: string
     functions: Array<{ name: string; cName: string }>
   }
 }
 
-export type NativeOptions = Pick<Options, 'file' | 'simd' | 'optimize' | 'maxBytes'> & {
+export type NativeOptions = Pick<Options, 'file' | 'simd' | 'optimize' | 'maxBytes' | 'checked'> & {
   budget?: number
 } & (
     | {

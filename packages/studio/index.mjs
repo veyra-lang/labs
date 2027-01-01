@@ -2,7 +2,7 @@ import { Game, gameSources, gameLimits } from '@veyra-lang/engine/play'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync as read } from 'node:fs'
 import { compile, instantiate } from '@veyra-lang/veyra'
-import { readScene, sceneSources } from '@veyra-lang/engine/scene'
+import { readScene, sceneMemory, sceneSources } from '@veyra-lang/engine/scene'
 import { gamePage } from './standalone.mjs'
 
 function markup(id) {
@@ -11,7 +11,8 @@ function markup(id) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error
     throw new Error(
-      'Missing Studio template ' + id +
+      'Missing Studio template ' +
+        id +
         '. In an Engine checkout, run npm run build:studio. For an installed package, reinstall @veyra-lang/studio.',
       { cause: error },
     )
@@ -31,6 +32,7 @@ export function buildGame(input) {
       const { bytes } = compile(gameSources(project), {
         maxBytes: gameLimits.bytes,
         fuel: gameLimits.budget,
+        optimize: 'speed',
         simd: false,
       })
       return { html: gamePage(markup('flat'), project, bytes), bytes }
@@ -39,7 +41,12 @@ export function buildGame(input) {
     }
   }
   const scene = readScene(choice)
-  const { bytes } = compile(sceneSources(scene), { maxBytes: 1048576, fuel: 300000, simd: false })
+  const { bytes } = compile(sceneSources(scene), {
+    maxBytes: sceneMemory(scene),
+    fuel: 300000,
+    optimize: 'speed',
+    simd: false,
+  })
   const vm = instantiate(bytes)
   vm.call('start')
   if (vm.manifest.growth) throw TypeError('Use fixed capacities for the replayable stage.')

@@ -6,6 +6,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <Carbon/Carbon.h>
 #import "drawing.h"
+#import "audio.h"
 #ifdef VG_METAL
 #import "metal.h"
 #endif
@@ -368,7 +369,9 @@ static NSString *virtualKey(unsigned short code) {
     double _u, _v, _pressX, _pressY, _last, _carry;
     NSString *_message;
     NSView *_surface;
-    NSButton *_play, *_back, *_watch, *_restart, *_save;
+    NSButton *_play, *_back, *_watch, *_restart, *_save, *_mute;
+    VGSound *_sound;
+    BOOL _muted;
     NSSlider *_slider;
     NSTextField *_time;
     NSMutableData *_history;
@@ -399,6 +402,10 @@ static NSString *virtualKey(unsigned short code) {
         _history = [NSMutableData data];
         _paused = YES;
         _message = @"Ready\nClick to play";
+        NSArray *args = NSProcessInfo.processInfo.arguments;
+        if (VGMetadata()[@"audio"] && ![args containsObject:@"--smoke-layer"] &&
+            ![args containsObject:@"--smoke-view"])
+            _sound = [[VGSound alloc] initOffline:NO];
 #ifdef VG_METAL
         if (_frame->nodeCount &&
             ![NSProcessInfo.processInfo.arguments containsObject:@"--smoke-view"]) {
@@ -520,6 +527,8 @@ static NSString *virtualKey(unsigned short code) {
     _save = [self control:@"square.and.arrow.down"
                      text:@"Save inputs for Studio"
                    action:@selector(saveRun:)];
+    if (_sound)
+        _mute = [self control:@"speaker.wave.2.fill" text:@"Mute effects" action:@selector(mute:)];
     _slider = [NSSlider sliderWithValue:0
                                minValue:0
                                maxValue:1
@@ -545,6 +554,10 @@ static NSString *virtualKey(unsigned short code) {
     CGFloat pos = 78;
     if (_watch) {
         _watch.frame = NSMakeRect(78, y, 34, 32);
+        pos += 34;
+    }
+    if (_mute) {
+        _mute.frame = NSMakeRect(pos, y, 34, 32);
         pos += 34;
     }
     _slider.frame = NSMakeRect(pos + 6, y + 5, fmax(36, w - pos - 168), 22);
@@ -580,7 +593,16 @@ static NSString *virtualKey(unsigned short code) {
     [self updateTitle];
     self.needsDisplay = YES;
 }
+- (void)mute:(id)sender {
+    _muted = !_muted;
+    [_sound clear];
+    [self describe:_mute
+              icon:_muted ? @"speaker.slash.fill" : @"speaker.wave.2.fill"
+              text:_muted ? @"Unmute effects" : @"Mute effects"];
+    [self.window makeFirstResponder:self];
+}
 - (void)fail {
+    [_sound clear];
     _frame = NULL;
     _seeking = NO;
     _paused = YES;
@@ -601,6 +623,7 @@ static NSString *virtualKey(unsigned short code) {
     [self stateChanged];
 }
 - (void)resetGame {
+    [_sound clear];
     [self releaseInput];
     _last = _carry = 0;
     _seeking = _paused = _branch = NO;
@@ -617,11 +640,14 @@ static NSString *virtualKey(unsigned short code) {
     [self releaseInput];
     if (_frame && _frame->result == VG_RUNNING) {
         _paused = !_paused;
+        if (_paused)
+            [_sound clear];
         _message = _paused ? @"Paused\nEsc to resume" : nil;
         [self stateChanged];
     }
 }
 - (void)lostFocus {
+    [_sound clear];
     [self releaseInput];
     if (!_paused && !_seeking)
         [self pauseGame];
@@ -676,6 +702,7 @@ static NSString *virtualKey(unsigned short code) {
     }
 }
 - (void)go:(NSUInteger)target {
+    [_sound clear];
     [self releaseInput];
     _last = _carry = 0;
     _target = MIN(target, self.count);
@@ -832,6 +859,7 @@ static NSString *virtualKey(unsigned short code) {
     if (_paused || !_frame || _frame->result != VG_RUNNING)
         return;
     _carry += fmin(seconds, .1) * _frame->hz;
+    const vg_frame *sampled = NULL;
     int steps = 0;
     while (_carry >= 1) {
         if (_branch) {
@@ -857,6 +885,10 @@ static NSString *virtualKey(unsigned short code) {
             [self fail];
             return;
         }
+        if (_sound && !_muted) {
+            sampled = vg_read(_game);
+            [_sound present:sampled];
+        }
         if (!replay && _position < 36000)
             [_history appendBytes:&word length:sizeof(word)];
         _position++;
@@ -871,7 +903,13 @@ static NSString *virtualKey(unsigned short code) {
     }
     if (!steps)
         return;
-    _frame = vg_read(_game);
+    _frame = sampled ? sampled : vg_read(_game);
+    if (_sound && (_paused || (_frame && _frame->result != VG_RUNNING))) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+            if (self->_paused || !self->_frame || self->_frame->result != VG_RUNNING)
+                [self->_sound clear];
+        });
+    }
     if (!_frame || _frame->result != VG_RUNNING) {
         [self finished];
         return;
@@ -1007,6 +1045,8 @@ static NSString *virtualKey(unsigned short code) {
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
+        if (argc > 1 && !strcmp(argv[1], "--audio"))
+            return argc == 3 ? VGOfflineAudio([NSString stringWithUTF8String:argv[2]]) : 2;
         if (argc == 3 && !strcmp(argv[1], "--frames"))
             return frames([NSString stringWithUTF8String:argv[2]], nil);
         if (argc == 3 && !strcmp(argv[1], "--capture")) {

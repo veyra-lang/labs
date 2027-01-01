@@ -5,12 +5,13 @@ import { sourceScopes } from './scope.mjs'
 import { lex, parseTokens } from './parser.mjs'
 import { format } from './format.mjs'
 import { guide } from './guide.mjs'
+import { compilerInstance } from './compiler-instance.mjs'
 const keywords =
-  'fn pub kernel flow state rng big curve view const list ring text buffer tensor field mask packet world volume net if else unless match true false let var repeat each for in while break continue return guard test assert int real double bool byte void i32 f32 f64 chunk limit linear relu sigmoid struct enum module import mut'.split(
+  'fn pub kernel flow state rng big curve view const list ring text buffer tensor field mask packet world volume net if else unless match true false let var repeat each for in while break continue return guard test assert int real double bool byte void i32 f32 f64 chunk limit linear relu sigmoid struct enum module import mut u32 i64 u64 none expect'.split(
     ' ',
   )
 const builtins =
-  'sin cos tan tanh asin acos atan atan2 pow exp log log2 log10 sqrt floor ceil trunc round fract mix sat smooth abs min max clamp sqr popcnt clz ctz dot dotI8 count floatBits fromBits writeText textAt byteAt utf8len samples xorshift32 matmul affine softmax normalize cosine attention causal argmax'.split(
+  'sin cos tan tanh asin acos atan atan2 pow exp log log2 log10 sqrt floor ceil trunc round fract mix sat smooth abs min max clamp sqr popcnt clz ctz dot dotI8 count floatBits fromBits writeText textAt byteAt utf8len samples xorshift32 matmul affine softmax normalize cosine attention causal argmax length cross'.split(
     ' ',
   )
 const kind = {
@@ -50,6 +51,7 @@ function symbol(d) {
     d.kind === 'fn' && d.test === undefined
       ? 'fn ' +
         t.text +
+        (d.generic ? '<' + d.generic.parameter.text + ': ' + d.generic.constraint.text + '>' : '') +
         '(' +
         d.params.map(p => p.id.text + ': ' + p.ty + (p.init ? ' = …' : '')).join(', ') +
         ') -> ' +
@@ -137,6 +139,87 @@ function formatEdit(source, uri) {
   ]
 }
 
+// Use only the snapshots supplied by the editor. A path can order two
+// known documents, but cannot open a file, fetch a URI or join projects.
+function projectOrder(units) {
+  if (!units.some(u => u.source.includes('import') && u.source.includes('from'))) return units
+  const url = (name, base = 'file:///') => {
+    try {
+      return new URL(name, base).href
+    } catch {
+      return undefined
+    }
+  }
+  const known = new Map()
+  for (const unit of units) {
+    const key = url(unit.name)
+    if (key) known.set(key, known.has(key) ? null : unit)
+  }
+  const compiler = compilerInstance()
+  const visiting = new Set(),
+    visited = new Set(),
+    result = []
+  function visit(unit) {
+    if (visited.has(unit)) return
+    visiting.add(unit)
+    const parent = url(unit.name)
+    for (const { path, offset } of compiler.importPaths(unit.source, unit.name)) {
+      const child = parent && known.get(url(path, parent))
+      if (!child) continue
+      if (visiting.has(child)) {
+        const prefix = new TextDecoder().decode(
+          new TextEncoder().encode(unit.source).subarray(0, offset),
+        )
+        const lines = prefix.split(/\r\n?|\n/)
+        throw Object.assign(Error('Cyclic source import of ' + path), {
+          file: unit.name,
+          line: lines.length,
+          column: lines.at(-1).length + 1,
+          code: 'V8023',
+        })
+      }
+      visit(child)
+    }
+    visiting.delete(unit)
+    visited.add(unit)
+    result.push(unit)
+  }
+  for (const unit of units) visit(unit)
+  return result
+}
+
+// A module may declare private names which shadow other files. Resolve
+// aliases at the import and at subsequent uses to the exported definition.
+function moduleBindings(doc, globals) {
+  function fill(defs, names) {
+    for (const d of defs) {
+      if (d.kind !== 'import') continue
+      const owner = globals.get(d.id.text)
+      if (owner?.kind !== 'module') continue
+      doc.importNames.set(d.id.pos, owner)
+      for (const entry of d.names) {
+        const target = owner.defs.find(member => member.pub && member.id.text === entry.from.text)
+        if (!target) continue
+        doc.importNames.set(entry.from.pos, target)
+        doc.importNames.set(entry.id.pos, target)
+        names.set(entry.id.text, target)
+      }
+    }
+  }
+  fill(doc.definitions, doc.imports)
+  for (const d of doc.definitions) {
+    if (d.kind !== 'module') continue
+    const names = new Map(
+      d.defs.filter(m => m.kind !== 'import' && m.test === undefined).map(m => [m.id.text, m]),
+    )
+    fill(d.defs, names)
+    // Module declarations cannot nest. The next top-level declaration
+    // bounds every reference in this block without a second lexing pass.
+    const end = doc.definitions[doc.definitions.indexOf(d) + 1]?.t.pos ?? Infinity
+    doc.blocks.push({ start: d.id.pos + d.id.text.length, end, names })
+  }
+}
+
 export function projectInfo(units) {
   if (!Array.isArray(units) || !units.length) throw TypeError('Expected named Veyra documents.')
   let size = 0,
@@ -153,6 +236,9 @@ export function projectInfo(units) {
       definitions: [],
       symbols: [],
       refs: new Map(),
+      importNames: new Map(),
+      imports: new Map(),
+      blocks: [],
       members: new Set(),
       diagnostics: [],
     })
@@ -168,10 +254,12 @@ export function projectInfo(units) {
     // All build diagnostics come from the Veyra module. Navigation uses
     // a best-effort lexical index while the user is still editing a file.
     try {
-      manifest = analyze(units, { tests: true, optimize: false }).manifest
+      manifest = analyze(projectOrder(units), { tests: true, optimize: false }).manifest
     } catch (error) {
-      const doc = docs.get(error.file) ?? docs.values().next().value
-      doc.diagnostics.push(problem(error))
+      for (const issue of [error, ...(error.related ?? [])]) {
+        const doc = docs.get(issue.file) ?? docs.values().next().value
+        doc.diagnostics.push(problem(issue))
+      }
     }
     for (const doc of docs.values()) {
       try {
@@ -194,6 +282,7 @@ export function projectInfo(units) {
         if (!(error instanceof Diagnostic)) throw error
       }
     }
+    for (const doc of docs.values()) moduleBindings(doc, globals)
     try {
       // Lexical references only point inside their own document. Key by
       // document as well as offset, since offsets repeat across files.
@@ -214,13 +303,15 @@ export function projectInfo(units) {
       previous = doc.tokens[i - 1]
     if (!token || token.kind !== 'id' || doc.members.has(token.pos) || previous?.text === '.')
       return
-    const local = doc.refs.get(token.pos)
+    const local = doc.refs.get(token.pos) ?? doc.importNames.get(token.pos)
     if (local) return local
     // A named call argument labels a parameter. Do not confuse it
     // with an unrelated global, even when both use the same word.
     if ((previous?.text === '(' || previous?.text === ',') && doc.tokens[i + 1]?.text === ':')
       return
-    return globals.get(token.text)
+    const block = doc.blocks.find(scope => scope.start <= token.pos && token.pos < scope.end)
+    if (block) return block.names.get(token.text)
+    return doc.imports.get(token.text) ?? globals.get(token.text)
   }
   let groups
   function allReferences() {
@@ -295,6 +386,7 @@ export function projectInfo(units) {
       },
       complete() {
         const available = Array.from(globals.values(), d => symbol(d))
+        for (const [name, target] of doc.imports) available.push({ ...symbol(target), name })
         return [
           ...available.map(s => ({ label: s.name, detail: s.detail, kind: s.kind === 12 ? 3 : 6 })),
           ...completions,

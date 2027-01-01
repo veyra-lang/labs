@@ -43,6 +43,8 @@ typedef struct {
 typedef struct {
     int kind;
     float height, width, depth;
+    int framed;
+    V3 x, y, z;
 } NodeInfo;
 typedef struct {
     int side, fixed, automatic;

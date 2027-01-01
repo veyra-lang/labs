@@ -1,0 +1,276 @@
+{
+  "format": "veyra.app.1",
+  "name": "__NAME__",
+  "goal": "Gather all the pollen before dawn.",
+  "instructions": "Fly with WASD or the arrow keys. Space flutters out of reach. Three bites end the night.",
+  "width": 960,
+  "height": 540,
+  "hz": 60,
+  "background": "#2d4b66",
+  "parameters": [
+    {
+      "id": "pollenGoal",
+      "label": "Pollen to gather",
+      "type": "int",
+      "min": 1,
+      "max": 40,
+      "value": 12
+    },
+    {
+      "id": "nightSeconds",
+      "label": "Night (s)",
+      "type": "int",
+      "min": 10,
+      "max": 120,
+      "value": 45
+    },
+    {
+      "id": "flySpeed",
+      "label": "Flying speed",
+      "type": "real",
+      "min": 80,
+      "max": 400,
+      "step": 5,
+      "value": 215
+    },
+    {
+      "id": "batSpeed",
+      "label": "Bat speed",
+      "type": "real",
+      "min": 40,
+      "max": 300,
+      "step": 5,
+      "value": 112
+    }
+  ],
+  "objects": [
+    { "id": "bush1", "tag": 1, "x": 220, "y": 150, "radius": 46 },
+    { "id": "bush2", "tag": 1, "x": 470, "y": 275, "radius": 62 },
+    { "id": "bush3", "tag": 1, "x": 735, "y": 140, "radius": 50 },
+    { "id": "bush4", "tag": 1, "x": 250, "y": 400, "radius": 54 },
+    { "id": "bush5", "tag": 1, "x": 720, "y": 400, "radius": 44 }
+  ],
+  "actions": [
+    { "id": "left", "label": "Left", "touch": "left", "keys": ["ArrowLeft", "KeyA"] },
+    { "id": "right", "label": "Right", "touch": "right", "keys": ["ArrowRight", "KeyD"] },
+    { "id": "up", "label": "Up", "touch": "up", "keys": ["ArrowUp", "KeyW"] },
+    { "id": "down", "label": "Down", "touch": "down", "keys": ["ArrowDown", "KeyS"] },
+    { "id": "flutter", "label": "Flutter", "touch": "button", "keys": ["Space"] }
+  ],
+  "values": [
+    { "id": "pollen", "label": "Pollen", "read": "pollen" },
+    { "id": "left", "label": "Dawn in", "read": "left", "unit": "s" },
+    { "id": "lives", "label": "Lives", "read": "lives" },
+    { "id": "mothX", "label": "Moth X", "read": "mothX", "digits": 1, "hidden": true },
+    { "id": "mothY", "label": "Moth Y", "read": "mothY", "digits": 1, "hidden": true }
+  ],
+  "outcome": { "read": "outcome", "win": 1, "lose": 2 },
+  "events": [
+    {
+      "id": "gather",
+      "label": "Pollen gathered",
+      "effect": "burst",
+      "color": "#ffd873",
+      "duration": 0.6,
+      "count": 14
+    },
+    { "id": "bite", "label": "Bitten", "effect": "ring", "color": "#ff8a7a", "duration": 0.5 },
+    {
+      "id": "flutter",
+      "label": "Flutter",
+      "effect": "spark",
+      "color": "#d9f2ff",
+      "duration": 0.35,
+      "count": 10
+    }
+  ],
+  "graphics": [
+    {
+      "id": "glow3",
+      "kind": "disc",
+      "color": "#ffe2a0",
+      "x": "mothX",
+      "y": "mothY",
+      "radius": 190,
+      "alpha": 0.06
+    },
+    {
+      "id": "glow2",
+      "kind": "disc",
+      "color": "#ffe2a0",
+      "x": "mothX",
+      "y": "mothY",
+      "radius": 125,
+      "alpha": 0.08
+    },
+    {
+      "id": "glow1",
+      "kind": "disc",
+      "color": "#ffe9ae",
+      "x": "mothX",
+      "y": "mothY",
+      "radius": 66,
+      "alpha": 0.12
+    },
+    {
+      "id": "shade",
+      "kind": "path",
+      "color": "#20394f",
+      "field": "playObject",
+      "x": { "read": "playObject.x", "offset": 7 },
+      "y": { "read": "playObject.y", "offset": 12 },
+      "radius": { "read": "playObject.radius", "scale": 1.08 },
+      "angle": 0.2,
+      "alpha": 1,
+      "points": [
+        0.8, 0, 0.94, 0.13, 0.96, 0.27, 0.91, 0.4, 0.81, 0.51, 0.61, 0.51, 0.64, 0.71, 0.56, 0.82,
+        0.44, 0.89, 0.29, 0.91, 0.14, 0.79, 0.03, 0.95, -0.1, 0.99, -0.24, 0.97, -0.36, 0.88, -0.4,
+        0.69, -0.59, 0.75, -0.72, 0.69, -0.81, 0.58, -0.84, 0.45, -0.75, 0.27, -0.93, 0.2, -0.99,
+        0.07, -0.99, -0.07, -0.93, -0.2, -0.75, -0.27, -0.84, -0.45, -0.81, -0.58, -0.72, -0.69,
+        -0.59, -0.75, -0.4, -0.69, -0.36, -0.88, -0.24, -0.97, -0.1, -0.99, 0.03, -0.95, 0.14,
+        -0.79, 0.29, -0.91, 0.44, -0.89, 0.56, -0.82, 0.64, -0.71, 0.61, -0.51, 0.81, -0.51, 0.91,
+        -0.4, 0.96, -0.27, 0.94, -0.13
+      ]
+    },
+    {
+      "id": "bush",
+      "kind": "path",
+      "color": "#2c7466",
+      "field": "playObject",
+      "x": { "read": "playObject.x", "offset": 0 },
+      "y": { "read": "playObject.y", "offset": 0 },
+      "radius": { "read": "playObject.radius", "scale": 1.08 },
+      "angle": 0,
+      "alpha": 1,
+      "points": [
+        0.8, 0, 0.94, 0.13, 0.96, 0.27, 0.91, 0.4, 0.81, 0.51, 0.61, 0.51, 0.64, 0.71, 0.56, 0.82,
+        0.44, 0.89, 0.29, 0.91, 0.14, 0.79, 0.03, 0.95, -0.1, 0.99, -0.24, 0.97, -0.36, 0.88, -0.4,
+        0.69, -0.59, 0.75, -0.72, 0.69, -0.81, 0.58, -0.84, 0.45, -0.75, 0.27, -0.93, 0.2, -0.99,
+        0.07, -0.99, -0.07, -0.93, -0.2, -0.75, -0.27, -0.84, -0.45, -0.81, -0.58, -0.72, -0.69,
+        -0.59, -0.75, -0.4, -0.69, -0.36, -0.88, -0.24, -0.97, -0.1, -0.99, 0.03, -0.95, 0.14,
+        -0.79, 0.29, -0.91, 0.44, -0.89, 0.56, -0.82, 0.64, -0.71, 0.61, -0.51, 0.81, -0.51, 0.91,
+        -0.4, 0.96, -0.27, 0.94, -0.13
+      ]
+    },
+    {
+      "id": "leaves",
+      "kind": "path",
+      "color": "#3d927a",
+      "field": "playObject",
+      "x": { "read": "playObject.x", "offset": -5 },
+      "y": { "read": "playObject.y", "offset": -6 },
+      "radius": { "read": "playObject.radius", "scale": 0.76 },
+      "angle": 0.5,
+      "alpha": 1,
+      "points": [
+        0.76, 0, 0.92, 0.14, 0.94, 0.29, 0.9, 0.43, 0.81, 0.55, 0.68, 0.63, 0.47, 0.59, 0.46, 0.81,
+        0.36, 0.92, 0.22, 0.97, 0.07, 0.98, -0.07, 0.93, -0.17, 0.74, -0.34, 0.87, -0.49, 0.85,
+        -0.62, 0.78, -0.72, 0.67, -0.77, 0.52, -0.68, 0.33, -0.89, 0.27, -0.97, 0.15, -1, 0, -0.97,
+        -0.15, -0.89, -0.27, -0.68, -0.33, -0.77, -0.52, -0.72, -0.67, -0.62, -0.78, -0.49, -0.85,
+        -0.34, -0.87, -0.17, -0.74, -0.07, -0.93, 0.07, -0.98, 0.22, -0.97, 0.36, -0.92, 0.46,
+        -0.81, 0.47, -0.59, 0.68, -0.63, 0.81, -0.55, 0.9, -0.43, 0.94, -0.29, 0.92, -0.14
+      ]
+    },
+    {
+      "id": "crown",
+      "kind": "path",
+      "color": "#63b48f",
+      "field": "playObject",
+      "x": { "read": "playObject.x", "offset": -10 },
+      "y": { "read": "playObject.y", "offset": -13 },
+      "radius": { "read": "playObject.radius", "scale": 0.42 },
+      "angle": 0.1,
+      "alpha": 1,
+      "points": [
+        0.76, 0, 0.92, 0.14, 0.94, 0.29, 0.9, 0.43, 0.81, 0.55, 0.68, 0.63, 0.47, 0.59, 0.46, 0.81,
+        0.36, 0.92, 0.22, 0.97, 0.07, 0.98, -0.07, 0.93, -0.17, 0.74, -0.34, 0.87, -0.49, 0.85,
+        -0.62, 0.78, -0.72, 0.67, -0.77, 0.52, -0.68, 0.33, -0.89, 0.27, -0.97, 0.15, -1, 0, -0.97,
+        -0.15, -0.89, -0.27, -0.68, -0.33, -0.77, -0.52, -0.72, -0.67, -0.62, -0.78, -0.49, -0.85,
+        -0.34, -0.87, -0.17, -0.74, -0.07, -0.93, 0.07, -0.98, 0.22, -0.97, 0.36, -0.92, 0.46,
+        -0.81, 0.47, -0.59, 0.68, -0.63, 0.81, -0.55, 0.9, -0.43, 0.94, -0.29, 0.92, -0.14
+      ]
+    },
+    {
+      "id": "flower",
+      "kind": "polygon",
+      "sides": 5,
+      "color": "#e98fb0",
+      "field": "mote",
+      "x": "mote.x",
+      "y": "mote.y",
+      "radius": 13,
+      "angle": "mote.turn"
+    },
+    {
+      "id": "pollen",
+      "kind": "disc",
+      "color": "#ffd873",
+      "finish": "glow",
+      "field": "mote",
+      "x": "mote.x",
+      "y": "mote.y",
+      "radius": 6,
+      "glow": 14
+    },
+    {
+      "id": "wingLeft",
+      "kind": "path",
+      "color": "#fff3d2",
+      "stroke": "#d9b98a",
+      "strokeWidth": 2,
+      "x": "mothX",
+      "y": "mothY",
+      "width": "span",
+      "height": 44,
+      "angle": "heading",
+      "alpha": "blink",
+      "points": [
+        -0.05, -0.1, -0.55, -0.95, -1, -0.6, -0.85, 0, -0.5, 0.2, -0.7, 0.75, -0.3, 0.8, -0.05,
+        0.25, 0.05, 0.25, 0.3, 0.8, 0.7, 0.75, 0.5, 0.2, 0.85, 0, 1, -0.6, 0.55, -0.95, 0.05, -0.1
+      ]
+    },
+    {
+      "id": "body",
+      "kind": "rect",
+      "color": "#7a5a48",
+      "x": "mothX",
+      "y": "mothY",
+      "width": 8,
+      "height": 28,
+      "angle": "heading",
+      "alpha": "blink"
+    },
+    {
+      "id": "bat",
+      "kind": "path",
+      "color": "#17202f",
+      "field": "bat",
+      "x": "bat.x",
+      "y": "bat.y",
+      "width": "bat.span",
+      "height": 34,
+      "points": [
+        0, -0.45, 0.12, -0.85, 0.2, -0.4, 0.55, -0.7, 1, -0.2, 0.72, 0.05, 0.6, 0.45, 0.35, 0.2, 0,
+        0.75, -0.35, 0.2, -0.6, 0.45, -0.72, 0.05, -1, -0.2, -0.55, -0.7, -0.2, -0.4, -0.12, -0.85
+      ]
+    },
+    {
+      "id": "eyeLeft",
+      "kind": "disc",
+      "color": "#ff9f6b",
+      "field": "bat",
+      "x": { "read": "bat.x", "offset": -4 },
+      "y": { "read": "bat.y", "offset": -4 },
+      "radius": 2
+    },
+    {
+      "id": "eyeRight",
+      "kind": "disc",
+      "color": "#ff9f6b",
+      "field": "bat",
+      "x": { "read": "bat.x", "offset": 4 },
+      "y": { "read": "bat.y", "offset": -4 },
+      "radius": 2
+    }
+  ]
+}

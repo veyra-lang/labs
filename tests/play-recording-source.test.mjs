@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { executablePath } from './native-file.mjs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import '../tools/lib/studio-source.mjs'
@@ -37,7 +38,7 @@ function cli(t, { source, entry }, expected) {
     encoding: 'utf8',
   })
   assert.equal(Number(value), expected)
-  const executable = join(folder, process.platform === 'win32' ? 'attempt.exe' : 'attempt')
+  const executable = executablePath(folder, 'attempt')
   execFileSync(process.execPath, [
     cliPath,
     'build',

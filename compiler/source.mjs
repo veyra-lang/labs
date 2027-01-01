@@ -12,7 +12,9 @@ export const standardUnits = ['world', 'volume', 'decimal']
 function library(name) {
   const text = readFileSync(
     new URL(
-      name === 'pool' ? './runtime/pool.h' : '../src/standard/' + name + '.vey',
+      name === 'pool' || name === 'traps'
+        ? './runtime/' + name + '.h'
+        : '../src/standard/' + name + '.vey',
       import.meta.url,
     ),
     'utf8',
@@ -30,6 +32,6 @@ function library(name) {
 export function compilerSource() {
   return units
     .map(unit => readFileSync(new URL('./engine/' + unit + '.vey', import.meta.url), 'utf8'))
-    .concat(standardUnits.map(library), library('pool'))
+    .concat(standardUnits.map(library), library('pool'), library('traps'))
     .join('\n')
 }

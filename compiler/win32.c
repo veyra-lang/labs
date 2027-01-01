@@ -14,7 +14,6 @@
 #include <windows.h>
 
 #include "host/abi.h"
-#include "host/messages.h"
 
 enum { INPUT_SIZE = 2097152, OUTPUT_SIZE = 8388608, MAX_UNITS = 256, PATH_CAP = 32768 };
 typedef struct {
@@ -48,7 +47,9 @@ static int usage(FILE *stream) {
           "  --threads N        Run independent row kernels on up to 64 lanes\n"
           "  --scalar           Emit portable WebAssembly without SIMD\n"
           "  --no-opt           Disable loop and index optimizations\n"
-          "  --checked          Stop when an integer result does not fit (slower)\n"
+          "  --update           Preview test snapshots. Add -o NEW.vey to save a new copy\n"
+          "  --checked          Stop on integer overflow (default for run and test)\n"
+          "  --cpu native       Target this CPU for --native or --lib builds\n"
           "  --metadata         Include a veyra custom section in WebAssembly\n"
           "  --trace            Add debugger callbacks and source metadata to WebAssembly\n"
           "  --strip            Write bare WebAssembly (default)\n"
@@ -75,14 +76,16 @@ static int io_failure(const char *action, const wchar_t *path, DWORD code) {
     return 0;
 }
 
-static int diagnostic(int code, size_t offset, size_t length) {
+#include "host/messages.h"
+
+static void diagnostic_at(int code, size_t offset, size_t length) {
     if (offset > length)
         offset = length;
     int which = current;
     while (which > 0 && units[which].start > offset)
         --which;
     size_t start = units[which].start;
-    return show_diagnostic(utf8(units[which].path), input + start, offset - start, code, json);
+    show_diagnostic(utf8(units[which].path), input + start, offset - start, code, json);
 }
 
 /* Return +1 on success, 0 on I/O errors, -1 on arena overflow. */
@@ -161,7 +164,9 @@ static int safe_destination(const wchar_t *destination) {
     return 1;
 }
 
+#include "host/snapshots.h"
 #include "host/library-win32.h"
+#include "host/imports.h"
 
 static int numeric(const wchar_t *raw, int maximum, int *result) {
     if (!*raw || wcsspn(raw, L"0123456789") != wcslen(raw))
@@ -209,7 +214,8 @@ int wmain(int argc, wchar_t **argv) {
     const wchar_t *entry = NULL, *prefix = NULL, *show = NULL, *values[129] = {0};
     int target = -1, native = 0, maximum = 268435456, level = 2, budget = test ? 10000000 : 0;
     int args = 0, tests = test, max_set = 0, budget_set = 0, lanes = 0, trace = 0, checked = 0;
-    int atomic_call = 0;
+    int atomic_call = 0, update = 0;
+    const SnapshotChar *snapshot_path = NULL;
     for (int i = 2; i < argc; ++i) {
         const wchar_t *a = argv[i];
         if (!wcscmp(a, L"-o") && !dest && i + 1 < argc)
@@ -267,6 +273,12 @@ int wmain(int argc, wchar_t **argv) {
             json = 1;
         else if (!wcscmp(a, L"--scalar") && level == 2)
             level = 1;
+        else if (!wcscmp(a, L"--cpu") && !cpu_native && i + 1 < argc &&
+                 !wcscmp(argv[i + 1], L"native")) {
+            cpu_native = 1;
+            ++i;
+        } else if (!wcscmp(a, L"--update") && test && !update)
+            update = 1;
         else if (!wcscmp(a, L"--checked") && !checked)
             checked = 1;
         else if (!wcscmp(a, L"--no-opt") && level > 0)
@@ -299,6 +311,10 @@ int wmain(int argc, wchar_t **argv) {
         target = inspect ? (native ? INSPECT_C : INSPECT) : WASM;
         native = 0;
     }
+    if (update) {
+        snapshot_path = dest;
+        dest = NULL;
+    }
     if (run || (test && !dest)) {
         if (dest || target >= 0 || (run && (json || tests)))
             return usage(stderr);
@@ -307,7 +323,9 @@ int wmain(int argc, wchar_t **argv) {
     }
     if (trace && target < 0)
         target = METADATA;
-    if ((build && !dest) || (test && dest && target != METADATA && target != PROGRAM) ||
+    checked = checked || run || test || (tests && mode != 3);
+    if ((cpu_native && (!build || (!native && target != LIBRARY))) ||
+        (build && !dest) || (test && dest && target != METADATA && target != PROGRAM) ||
         (entry && (target != PROGRAM || tests)) || (cache && (!native || !*cache)) ||
         (atomic_call && (!budget || tests || (target != MODULE && target != INSPECT_C))) ||
         (tests && (target == MODULE || target == LIBRARY || prefix)) ||
@@ -321,7 +339,7 @@ int wmain(int argc, wchar_t **argv) {
         return usage(stderr);
     if (lanes && (target != PROGRAM || tests || (lanes > 1 && budget) || vx_parallelism(lanes)))
         return usage(stderr);
-    if (test && !dest && json)
+    if (test && !dest && json && !update)
         values[args++] = L"--json";
     if (dest && !file_path(dest, destination))
         return usage(stderr);
@@ -358,13 +376,14 @@ int wmain(int argc, wchar_t **argv) {
         if (status < 0)
             return diagnostic(8002, length, length);
     }
+    if (resolve_imports(&length)) return 1;
     if (dest && !safe_destination(destination))
         return 1;
     int lines = mode == 1 && (target == PROGRAM || target == MODULE);
     if (vx_tracing(trace ? 2 : lines ? 3 : 0) ||
         (trace && target != METADATA && target != INSPECT))
         return diagnostic(8020, 0, length);
-    int locations = lines || target == METADATA || target == INSPECT;
+    int locations = lines || (checked && target == PROGRAM) || target == METADATA || target == INSPECT;
     for (int j = 0; locations && j < count; ++j) {
         const wchar_t *name = units[j].path;
         if (!trace && !lines) {
@@ -377,6 +396,8 @@ int wmain(int argc, wchar_t **argv) {
         if (bytes <= 1 || vx_traceUnit(bytes - 1, (int32_t)units[j].start))
             return diagnostic(8020, units[j].start, length);
     }
+    if (update && (units[count-1].path != src ||
+                   vx_captureSnapshots((int32_t)units[count-1].start))) return 2;
     int32_t n = atomic_call ? vx_compileAtomic((int32_t)length, target, maximum)
                             : vx_compile((int32_t)length, target, maximum);
     if (n < 0)
@@ -384,6 +405,28 @@ int wmain(int argc, wchar_t **argv) {
     if (n == 0 || n > OUTPUT_SIZE) {
         fputs("Internal compiler failure.\n", stderr);
         return 1;
+    }
+    if (update) {
+        if (!begin_snapshots()) return 1;
+        int result = publish((DWORD)n, PROGRAM, tool, archiver, cache, 1, values, 0);
+        if (!result && !make_proposal(length)) {
+            fputs("Invalid or oversized snapshot update.\n", stderr);
+            result = 1;
+        }
+        end_snapshots();
+        if (result) return result;
+        if (edit_count) {
+            n = vx_compile((int32_t)proposal_size, PROGRAM, maximum);
+            if (n < 0) return diagnostic(-n, (size_t)vx_errorOffset(), proposal_size);
+            if (n == 0 || n > OUTPUT_SIZE || !begin_snapshots()) return 1;
+            result = publish((DWORD)n, PROGRAM, tool, archiver, cache, 1, values, 0);
+            end_snapshots();
+            if (result) {
+                fputs("Updated expectations failed verification. No file written.\n", stderr);
+                return result;
+            }
+        }
+        return report_proposal(snapshot_path);
     }
     if (inspect && !dest) {
         if (fwrite(output, 1, (size_t)n, stdout) != (size_t)n || putchar('\n') == EOF ||

@@ -35,11 +35,19 @@ Install the Apple command line developer tools. Run `make game` in this director
 
 ```sh
 clang -std=c11 -O3 -ffp-contract=off -c game.c board.c
-clang -std=c11 -O3 -ffp-contract=off -fobjc-arc drawing.m player.m game.o board.o -framework AppKit -framework CoreGraphics -framework CoreText -framework QuartzCore -framework ImageIO -o game
+clang -std=c11 -O3 -ffp-contract=off -fobjc-arc drawing.m audio.m player.m game.o board.o -framework AppKit -framework CoreGraphics -framework CoreText -framework QuartzCore -framework ImageIO -framework AudioToolbox -o game
 ./game
 ```
 
 Escape pauses. Option-R restarts. Drag the slider to rewind. Resume to follow the same inputs or use the controls to play a new branch. Command-S saves a compact `recording.json` for the currently open game in Studio. The player remembers the first 36,000 input words. To save a PNG use `./game --frame 0 first.png`. When you compiled a recording, run `./game --verify` to check every final observation against the expected result. The terminal program exits with a nonzero status if the outcome differs.
+
+## Check a sound recording
+
+If the project enables event sounds, the Mac window has a speaker button. The player starts Audio Queue Services on its first audible event. Pausing or dragging the timeline clears scheduled effects. Resuming follows the next tick. Headless checks and the portable C11 driver leave the device closed.
+
+Use `./game --audio take.wav` with an embedded recording up to five minutes long. The player verifies the final simulation state and writes a new 24 kHz, stereo, signed 16-bit WAV file with a one-second tail. It leaves existing files intact. The optional `audio` metadata holds only the referenced mono clips, bindings and gain settings.
+
+For a stage, optional `nodes[i].basis` metadata contains a column-major 3 × 3 matrix. Apply this to a part's animated local position before adding the world origin from the frame. Missing bases are identity. Use the inverse transpose for normals.
 
 ## Find an expensive tick
 

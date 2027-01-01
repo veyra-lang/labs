@@ -1,6 +1,7 @@
 // Input and state stay independent of frame rate. A strip of snapshots is
 // indexed by the exact simulation tick. A seek never truncates the future.
 // Supplying new input after a seek intentionally creates a new branch.
+import { audioLink } from './audio/link.mjs'
 import { LiveModule } from '@veyra-lang/veyra'
 import { recordTrace } from '@veyra-lang/veyra/trace'
 import {
@@ -12,6 +13,7 @@ import {
   standalone,
   commandList,
   expandInputs,
+  sceneMemory,
 } from './scene.mjs'
 
 const natural = (x, min, max, name) => {
@@ -26,6 +28,10 @@ function fixedLayout(vm) {
   const globals = m.globals.filter(v => !v.name.startsWith('$')).map(v => vm.exports[v.name])
   return { size, globals, width: size + 8 * globals.length }
 }
+// Two MiB hold about five minutes of a small game. A large scene gets room for
+// 32 checkpoints, up to 32 MiB.
+const historyFor = (bytes, width) =>
+  bytes ?? Math.max(2 * 1048576, Math.min(32 * 1048576, 32 * width))
 function checkProgram(vm, init, step, bytes) {
   const fn = vm.manifest.functions.find(f => f.name === step)
   if (fn?.params.length !== 1 || fn.params[0].type !== 'int')
@@ -33,7 +39,7 @@ function checkProgram(vm, init, step, bytes) {
   if (init && !vm.manifest.functions.some(f => f.name === init && !f.params.length))
     throw TypeError('Expected pub fn ' + init + '().')
   const { width } = fixedLayout(vm)
-  if (width < 1 || width * 2 > bytes)
+  if (width < 1 || width * 2 > historyFor(bytes, width))
     throw RangeError('The replay budget needs room for at least two states.')
 }
 class History {
@@ -43,7 +49,10 @@ class History {
     this.memory = size ? new Uint8Array(vm.exports.memory.buffer, 0, size) : null
     this.width = width
     this.interval = interval
-    this.blocks = Math.min(Math.ceil(historyTicks / interval) + 1, Math.floor(maxHistory / width))
+    this.blocks = Math.min(
+      Math.ceil(historyTicks / interval) + 1,
+      Math.floor(historyFor(maxHistory, width) / width),
+    )
     this.slots = new Array(this.blocks)
     this.latest = 0
     this.first = 0
@@ -96,13 +105,25 @@ export class TickLoop {
   #carry = 0
   #closed = false
   #lostPrefix = false
+  #audio
+  #listen(listener) {
+    this.#require()
+    if (this.#audio) throw Error('This clock already has an audio output.')
+    this.#audio = listener
+    return () => {
+      if (this.#audio === listener) this.#audio = undefined
+    }
+  }
   constructor(source, options = {}) {
+    // Keep the symbolic link off the class declaration. A computed
+    // method would retain the compiler in precompiled board players.
+    this[audioLink] = this.#listen
     const {
       init = 'start',
       step = 'advance',
       hz = 120,
       maxBytes = 1024 * 1024,
-      maxHistory = 2 * 1024 * 1024,
+      maxHistory,
       historyTicks = 3600,
       interval = 30,
       commandLimit = 36000,
@@ -114,7 +135,7 @@ export class TickLoop {
     natural(interval, 1, 600, 'checkpoint interval')
     natural(historyTicks, interval, 1000000, 'retained ticks')
     natural(commandLimit, historyTicks + interval, 2000000, 'recorded commands')
-    natural(maxHistory, 16, 128 * 1024 * 1024, 'history bytes')
+    if (maxHistory !== undefined) natural(maxHistory, 16, 128 * 1024 * 1024, 'history bytes')
     this.#config = {
       init,
       step,
@@ -134,6 +155,7 @@ export class TickLoop {
   #newMachine(source) {
     const { maxBytes, budget, validate, probe, init, step, maxHistory } = this.#config
     const machine = new LiveModule(source, {
+      optimize: 'speed',
       maxBytes,
       budget,
       validate,
@@ -206,6 +228,7 @@ export class TickLoop {
     this.#history.dispose()
     this.#history = new History(this.vm, this.#config)
     this.#carry = 0
+    this.#audio?.('sync', this.vm)
   }
   replace(source) {
     this.#require()
@@ -248,7 +271,19 @@ export class TickLoop {
     this.#history.latest = this.#cursor
     if (this.#cursor > this.#keys.length) this.#history.dropBefore(this.#cursor - this.#keys.length)
     this.#history.save(this.#cursor)
+    this.#audio?.('step', this.vm)
     return answer
+  }
+  // Following the next saved input commits one presentable step without
+  // truncating the tape. A random seek only reconstructs simulation state.
+  stepRecorded() {
+    this.#require()
+    if (this.#cursor >= this.#history.latest) return false
+    this.#run(this.#keys[this.#cursor % this.#keys.length])
+    this.#cursor++
+    this.#carry = 0
+    this.#audio?.('step', this.vm)
+    return true
   }
   advance(seconds, input = 0) {
     this.#require()
@@ -273,6 +308,7 @@ export class TickLoop {
       this.#cursor++
     }
     this.#carry = 0
+    this.#audio?.('sync', this.vm)
     return this.tick
   }
   commands() {
@@ -296,6 +332,8 @@ export class TickLoop {
   dispose() {
     if (this.#closed) return
     this.#closed = true
+    this.#audio?.('dispose')
+    this.#audio = undefined
     this.#history.dispose()
     this.#keys = new Int32Array()
     this.#machine = null
@@ -353,6 +391,7 @@ export class Stage {
     this.#scene = level
     this.#objects = ordered(level)
     this.#loop = new TickLoop(sceneSources(level), {
+      maxBytes: sceneMemory(level),
       ...options,
       byteInputs: true,
       hz: stepRate,
@@ -408,6 +447,13 @@ export class Stage {
       this.#failed(error)
     }
     return true
+  }
+  stepRecorded() {
+    try {
+      return this.#loop.stepRecorded()
+    } catch (error) {
+      this.#failed(error)
+    }
   }
   #failed(error) {
     if (error.reverted) {

@@ -1,6 +1,11 @@
+import { events, ordered, playerSize } from './stage-layout.mjs'
+import { readSounds } from './audio/settings.mjs'
 import { visuals } from './appearance.mjs'
 import { assetLimits, readAssets, visualFields } from './assets/index.mjs'
 import { readTrack, trackAxes, motionSource, stepRate } from './motion.mjs'
+import { bases, hasDepthTransform, readTransform, transformSource } from './transforms.mjs'
+export { hasDepthTransform, localVector, worldVector } from './transforms.mjs'
+import { stageData } from './stage-data.mjs'
 import { stage, rules } from './gen/source.mjs'
 import { recordedProgram, recordingNames, recordingBuffer } from './play/recording.mjs'
 import { objectBindings } from './play/references.mjs'
@@ -22,28 +27,22 @@ export const types = Object.freeze([
   'wall',
   'decor',
 ])
-export const events = Object.freeze([
-  '',
-  'JUMPED',
-  'LANDED',
-  'COLLECTED',
-  'RESPAWNED',
-  'LAUNCHED',
-  'SAVED',
-  'OPENED',
-  'FINISHED',
-  'LOCKED',
-])
+export { events, ordered }
 export const controls = Object.freeze({ left: 1, right: 2, up: 4, down: 8, jump: 16 })
 export const defaultRules = rules
 export { stepRate }
 export const schema = 'veyra.scene.1'
-export const limit = 512
+export const limit = 4096
+// Up to this size a scene is spelled out as one call for each object. That
+// text decides the bytes of existing exports, so it stays as it was.
+const spelledOut = 512
+// Memory ceiling for the simulation of a scene.
+export const sceneMemory = level => (level.nodes.length > spelledOut ? 4 : 1) * 1048576
 
 // Width, height, depth and tint. The player dimensions match stage.vey.
 const defaults = {
   group: [1, 1, 1, '#76827c'],
-  player: [0.58, 1.07, 0.58, '#eb582b'],
+  player: [...playerSize, '#eb582b'],
   floor: [4, 1, 3, '#85af75'],
   light: [0.56, 1, 0.56, '#ffb62e'],
   portal: [1.55, 2.2, 1.15, '#2e6a76'],
@@ -94,11 +93,15 @@ export function node(kind, data = {}) {
   const color = data.color ?? tint
   if (typeof color !== 'string' || !palette.test(color))
     throw TypeError('Invalid colour for ' + id + '.')
+  const transform = data.transform === undefined ? undefined : readTransform(data.transform, id)
+  if (transform && kind === 'player')
+    throw Error('Transform the player spawn by placing it in a group. The player stays upright.')
   const track = data.track == null ? undefined : readTrack(data.track)
   if (track && (kind === 'player' || (data.axis && data.axis !== 'none')))
     throw Error('Use a path on scenery without a separate motion axis.')
   return {
     ...(track ? { track } : {}),
+    ...(transform ? { transform } : {}),
     ...visualFields(kind, data, identifier),
     id,
     kind,
@@ -172,6 +175,8 @@ export function readScene(input) {
       if (mode === '2d' && !projected && axes.includes('z'))
         throw Error('A side view has no Z path.')
     }
+    if (mode === '2d' && !projected && hasDepthTransform(n))
+      throw Error('In a side view rotate about Z only.')
     if (mode === '2d' && !projected && n.axis === 'z') throw Error('A side view has no Z motion.')
     const path = new Set()
     let item = n
@@ -183,6 +188,11 @@ export function readScene(input) {
       item = by.get(item.parent)
       if (item.kind === 'player') throw Error('Use a group or scenery node as the parent.')
     }
+  }
+  if (nodes.some(n => n.transform)) {
+    const sorted = ordered({ nodes })
+    bases(sorted, false)
+    if (mode === '2d') bases(sorted, true)
   }
   const assets = readAssets(input.assets, nodes)
   const script = input.script ?? rules
@@ -204,6 +214,7 @@ export function readScene(input) {
     camera: finite(input.camera ?? 17, 'Camera', 4, 160),
     nodes,
     actions: actions.map(a => checkAction(a, by)),
+    ...(input.sounds === undefined ? {} : { sounds: readSounds(input.sounds, events) }),
     script,
     ...(assets.length ? { assets } : {}),
     ...visuals(input, mode),
@@ -219,8 +230,12 @@ export function hasDepthMotion(n) {
 export function withStageView(input, mode) {
   const level = readScene(input)
   level.mode = one(mode, ['2d', '3d'], 'mode')
-  if (mode === '2d' && level.nodes.some(hasDepthMotion)) level.projection = 'xy'
+  if (mode === '2d' && level.nodes.some(n => hasDepthMotion(n) || hasDepthTransform(n)))
+    level.projection = 'xy'
   else delete level.projection
+  // Removing a tilt can line up two large scale factors that were on
+  // different axes in 3D. Never return a projection the reader rejects.
+  if (mode === '2d' && level.nodes.some(hasDepthTransform)) bases(ordered(level), true)
   return level
 }
 function projectMotion(nodes) {
@@ -231,16 +246,10 @@ function projectMotion(nodes) {
     if (n.track) for (const key of n.track.keys) key.z = 0
   }
 }
-export function ordered(level) {
-  const by = new Map(level.nodes.map(o => [o.id, o]))
-  const sorted = new Map()
-  function visit(o) {
-    if (sorted.has(o.id)) return
-    if (o.parent) visit(by.get(o.parent))
-    sorted.set(o.id, o)
-  }
-  for (const o of level.nodes) visit(o)
-  return [...sorted.values()]
+// The same ordered world bases feed the Veyra simulation, browser and
+// native renderers. An absent key represents an identity matrix.
+export function worldBases(level) {
+  return bases(ordered(level), level.mode === '2d')
 }
 // Decimal source literals always carry an explicit point for real arithmetic.
 const r = x => {
@@ -289,37 +298,55 @@ export function sceneSources(input) {
     '    jumpSpeed = ' + r(level.jump),
     '    fallLimit = ' + r(level.fall),
   ]
-  for (const [i, n] of nodes.entries()) {
+  const rows = nodes.map((n, i) => {
     const path = n.track && trackAxes(n.track).length > 0
     if (path || n.axis !== 'none' || moving.has(n.parent)) moving.add(n.id)
     ids.set(n.id, i)
-    const coords = [n.x, n.y, level.mode === '2d' ? 0 : n.z, n.width, n.height, n.depth].map(r)
-    lines.push(
-      '    // ' + n.id,
-      '    place(' + [n.kind.toUpperCase(), ids.get(n.parent) ?? -1, n.channel].join(', ') + ',',
-      '          ' + coords.join(', ') + ',',
-      '          ' +
-        [
-          path ? 4 : motion.indexOf(n.axis),
-          r(n.travel),
-          r(n.duration),
-          r(n.phase),
-          moving.has(n.id),
-        ].join(', ') +
-        ')',
-    )
-    if (n.kind === 'pad') lines.push('    item[' + i + '].force = ' + r(n.force))
-  }
+    return {
+      kind: types.indexOf(n.kind),
+      parent: ids.get(n.parent) ?? -1,
+      channel: n.channel,
+      axis: path ? 4 : motion.indexOf(n.axis),
+      moving: moving.has(n.id),
+    }
+  })
+  const flat = level.mode === '2d'
+  const table = nodes.length > spelledOut ? stageData(nodes, rows, flat) : null
+  // Emit the same single-precision coefficients across browser exports
+  // and a later Node rebuild, even if host trig differs in its last bit.
+  const affine = table ?? transformSource(nodes, flat, v => r(Math.fround(v)))
+  const framed = table ? table.framed : affine.lines.size > 0
+  if (table) lines.push(...table.lines)
+  else
+    for (const [i, n] of nodes.entries()) {
+      const row = rows[i]
+      const coords = [n.x, n.y, flat ? 0 : n.z, n.width, n.height, n.depth].map(r)
+      lines.push(
+        '    // ' + n.id,
+        ...(affine.lines.get(i) ?? []),
+        '    place(' + [n.kind.toUpperCase(), row.parent, row.channel].join(', ') + ',',
+        '          ' + coords.join(', ') + ',',
+        '          ' +
+          [row.axis, r(n.travel), r(n.duration), r(n.phase), row.moving].join(', ') +
+          ')',
+      )
+      if (n.kind === 'pad') lines.push('    item[' + i + '].force = ' + r(n.force))
+    }
   lines.push('}')
   return [
     {
       name: 'stage.vey',
-      source: stage.replace('const CAPACITY = 128', 'const CAPACITY = ' + capacity),
+      source: stage
+        .replace('const CAPACITY = 128', 'const CAPACITY = ' + capacity)
+        .replace('const HAS_BASIS = false', 'const HAS_BASIS = ' + framed)
+        .replace('const FRAME_COUNT = 1', 'const FRAME_COUNT = ' + (framed ? capacity : 1))
+        .replace('const PLANE_COUNT = 1', 'const PLANE_COUNT = ' + Math.max(1, affine.count)),
     },
     {
       name: 'level.vey',
       source:
         objectBindings(nodes, [script]) +
+        (table?.source ?? '') +
         lines.join('\n') +
         '\n\n' +
         actionSource(level) +
@@ -367,8 +394,7 @@ function regressionSource(inputs, state, entry, names) {
   const head = []
   const program = ['pub fn ' + entry + '() -> int {', '    start()']
   if (commands.length <= 24) {
-    for (const [code, ticks] of commands)
-      program.push('    hold(' + code + ', ' + ticks + ')')
+    for (const [code, ticks] of commands) program.push('    hold(' + code + ', ' + ticks + ')')
   } else {
     const take = recordingBuffer(names, commands, true)
     head.push(take.source, '')

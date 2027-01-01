@@ -2,6 +2,18 @@ import { CallArgumentError } from './arguments.mjs'
 import { growthBytes } from './growth.mjs'
 import { compile, instantiate, supportsSIMD } from './index.mjs'
 
+const diagnosticControls = new Set([
+  '$collectionFault',
+  '$randomFault',
+  '$bigFault',
+  '$integerFault',
+  '$runtimeFault',
+  '$faultLeft',
+  '$faultRight',
+  '$faultLeftHigh',
+  '$faultRightHigh',
+])
+
 // Column offsets can move. A larger named column accepts old contents,
 // but attempting that copy in reverse could strand a count, cursor or
 // object ID beyond the restored capacity. Never infer usage from zeros.
@@ -10,8 +22,7 @@ function compatibility(old, next) {
   function check(list, kind, accept, key = 'name') {
     const byName = new Map((next[list] ?? []).map(x => [x[key], x]))
     for (const a of old[list] ?? []) {
-      if (list === 'globals' && ['$collectionFault', '$randomFault', '$bigFault'].includes(a.name))
-        continue
+      if (list === 'globals' && diagnosticControls.has(a.name)) continue
       const b = byName.get(a[key])
       if (!b || !accept(a, b)) throw TypeError('Incompatible ' + kind + ' ' + a[key])
     }
@@ -21,10 +32,17 @@ function compatibility(old, next) {
     'function',
     (a, b) =>
       a.result === b.result &&
+      (a.result !== 'record' ||
+        (a.results.length === b.results.length &&
+          a.results.every(
+            (field, i) => field.type === b.results[i].type && field.name === b.results[i].name,
+          ))) &&
       a.params.length === b.params.length &&
       a.params.every(
         (v, i) =>
           v.type === b.params[i].type &&
+          (!(v.name.includes('.') || b.params[i].name.includes('.')) ||
+            v.name === b.params[i].name) &&
           (v.default === undefined || b.params[i].default !== undefined),
       ),
   )
@@ -48,7 +66,7 @@ function compatibility(old, next) {
     )
       throw TypeError('Incompatible random stream ' + entry.name)
   }
-  check('globals', 'state', (a, b) => a.ty === b.ty)
+  check('globals', 'state', (a, b) => a.ty === b.ty && a.enum === b.enum)
   check('arrays', 'buffer', (a, b) => {
     // Decimal variables have separate, fixed spans verified below.
     // Extra literal banks or a new variable do not resize an old one.
@@ -57,12 +75,14 @@ function compatibility(old, next) {
     return (
       a.ty === b.ty &&
       a.kind === b.kind &&
+      a.enum === b.enum &&
       (a.name === '_wide_data' || a.size <= b.size) &&
       a.storage === b.storage &&
       JSON.stringify(a.shape) === JSON.stringify(b.shape)
     )
   })
   for (const [list, kind] of [
+    ['enums', 'enum'],
     ['packets', 'packet'],
     ['worlds', 'world'],
     ['volumes', 'volume'],
@@ -96,9 +116,7 @@ function transfer(from, to) {
     if (
       !internal.has(name) &&
       name !== '$fuel' &&
-      name !== '$collectionFault' &&
-      name !== '$randomFault' &&
-      name !== '$bigFault' &&
+      !diagnosticControls.has(name) &&
       to.exports[name]
     ) {
       to.exports[name].value = from.exports[name].value
@@ -191,7 +209,15 @@ export class LiveModule {
   #accepted = 0
   constructor(
     source,
-    { budget = 50000, maxBytes = 1 << 20, simd = supportsSIMD(), probe, validate } = {},
+    {
+      budget = 50000,
+      maxBytes = 1 << 20,
+      simd = supportsSIMD(),
+      optimize = true,
+      checked = false,
+      probe,
+      validate,
+    } = {},
   ) {
     if (!Number.isInteger(budget) || budget < 1 || budget > 2147483647)
       throw RangeError('Invalid execution budget')
@@ -207,7 +233,7 @@ export class LiveModule {
       )
         throw TypeError(name + ' must be a synchronous function.')
     }
-    this.#options = { budget, maxBytes, simd, probe, validate }
+    this.#options = { budget, maxBytes, simd, optimize, checked, probe, validate }
     this.#active = this.#stage(source)
   }
   get vm() {
@@ -235,8 +261,8 @@ export class LiveModule {
       source = Object.freeze(
         source.map(unit => Object.freeze({ name: unit?.name, source: unit?.source })),
       )
-    const { budget, maxBytes, simd, probe } = this.#options
-    const artifact = compile(source, { maxBytes, simd, fuel: true })
+    const { budget, maxBytes, simd, optimize, checked, probe } = this.#options
+    const artifact = compile(source, { maxBytes, simd, optimize, checked, fuel: true })
     const undo = this.#active ? compatibility(this.vm.manifest, artifact.manifest) : null
     const vm = instantiate(artifact)
     if (this.#active) transfer(this.vm, vm)

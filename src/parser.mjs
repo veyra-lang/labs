@@ -122,6 +122,9 @@ const aliases = new Map([
   ['f32', 'real'],
   ['f64', 'double'],
   ['int', 'int'],
+  ['u32', 'u32'],
+  ['i64', 'i64'],
+  ['u64', 'u64'],
   ['real', 'real'],
   ['double', 'double'],
   ['bool', 'bool'],
@@ -184,6 +187,11 @@ export function parseTokens(input, layout) {
   function type(voidOK = false) {
     const t = take(),
       ty = aliases.get(t.text)
+    if (t.text === 'int' && at('?')) {
+      const suffix = take()
+      layout?.tight?.add(suffix.pos)
+      return 'int?'
+    }
     if (!ty && t.kind === 'id' && !reserved.has(t.text) && t.text !== 'byte') return t.text
     if (!ty || (ty === 'void' && !voidOK)) fail(t, 'Expected int, real, double or bool.')
     return ty
@@ -242,6 +250,11 @@ export function parseTokens(input, layout) {
       return node('choose', t, { test, yes, no })
     }
     if (eat('match')) return choice(t)
+    if (eat('.')) {
+      layout?.loose?.add(t.pos)
+      const prop = name()
+      return idNode({ ...prop, text: '.' + prop.text })
+    }
     if (t.kind === 'id') return idNode(name())
     fail(t, `Expected an expression, found ${t.text}.`)
   }
@@ -253,19 +266,24 @@ export function parseTokens(input, layout) {
     const arms = []
     while (!at('}')) {
       if (asStatement) layout?.statements.add(peek().pos)
-      const pat = eat('_') || eat('else') ? null : expr()
+      let pat = eat('_') || eat('else') ? null : expr()
+      if (pat && (at('..') || at('..='))) {
+        const op = take()
+        pat = node('interval', op, { a: pat, b: expr(), closed: op.text === '..=' })
+      }
+      const condition = eat('if') ? expr() : null
       take('=>')
       if (asStatement) {
-        arms.push({ pat, body: block(false, true) })
+        arms.push({ pat, ...(condition && { condition }), body: block(false, true) })
         eat(',')
       } else {
-        arms.push({ pat, value: expr() })
+        arms.push({ pat, ...(condition && { condition }), value: expr() })
         if (!eat(',')) break
       }
     }
     take('}')
-    const cases = arms.some(a => a.pat?.kind === 'member' || a.pat?.kind === 'call')
-    if (!arms.length || arms.slice(0, -1).some(a => !a.pat) || (!cases && arms.at(-1).pat))
+    // Coverage depends on enum layouts and typed integer bounds.
+    if (!arms.length || arms.slice(0, -1).some(a => !a.pat))
       fail(t, 'End the match with a default arm like _ => 0.')
     return node('match', t, { key, arms })
   }
@@ -297,6 +315,7 @@ export function parseTokens(input, layout) {
         }
         if (a.kind !== 'id') fail(t, 'Only named functions can be called.')
         const args = list(')', () => {
+          if (eat('..')) return { spread: true, x: expr() }
           let label = null
           if (peek().kind === 'id' && peek(1).text === ':') {
             label = name()
@@ -318,7 +337,9 @@ export function parseTokens(input, layout) {
       } else break
     }
     if (!min && eat('?')) {
+      const split = peek(-1).line < peek().line
       const yes = expr()
+      if (split) layout?.splitChoice?.add(peek().pos)
       layout?.ternary.add(peek().pos)
       take(':')
       a = node('choose', a.t, { test: a, yes, no: expr() })
@@ -329,7 +350,10 @@ export function parseTokens(input, layout) {
     const id = name(),
       ty = eat(':') ? type() : null
     take('=')
-    return node(t.text, t, { id, ty, x: expr() })
+    let x = expr()
+    if ((t.text === 'let' || t.text === 'var') && eat('else'))
+      x = node('fallback', t, { a: x, b: expr() })
+    return node(t.text, t, { id, ty, x })
   }
   function readBuffer(t, id, local) {
     let byte = false,
@@ -418,6 +442,10 @@ export function parseTokens(input, layout) {
   function statement() {
     const t = peek()
     if (eat('let') || eat('var')) return binding(t)
+    if (at('expect') && peek(1).text !== '(') {
+      take()
+      return node('expect', t, { test: expr() })
+    }
     if (eat('assert')) return node('assert', t, { test: expr() })
     if (eat('return')) {
       const empty = peek().line !== t.line || at('}') || at(';')
@@ -426,6 +454,13 @@ export function parseTokens(input, layout) {
     if (eat('break') || eat('continue')) return node(t.text, t)
     if (eat('match')) return choice(t, true)
     if (eat('if') || eat('unless') || eat('guard')) {
+      if (t.text === 'guard' && eat('let')) {
+        const id = name()
+        take('=')
+        const x = expr()
+        take('else')
+        return node('guardLet', t, { id, x, yes: block() })
+      }
       const test = expr()
       if (t.text === 'guard') take('else')
       const yes = block(),
@@ -510,12 +545,14 @@ export function parseTokens(input, layout) {
     }
     if (t.text === 'import') {
       const id = name()
+      const path = eat('from') ? atom() : undefined
+      if (path && path.kind !== 'text') fail(path.t, 'Expected a quoted source path.')
       take('{')
       const names = list('}', () => {
         const from = name()
         return { from, id: eat('as') ? name() : from }
       })
-      return node('import', t, { id, names })
+      return node('import', t, { id, names, ...(path && { path }) })
     }
     if (t.text === 'struct') {
       const id = name()
@@ -713,6 +750,19 @@ export function parseTokens(input, layout) {
     if (t.text !== 'fn' && !flow)
       fail(t, 'Expected a top-level declaration such as fn, state, buffer or field.')
     const id = name()
+    let generic
+    if (at('<')) {
+      const start = take()
+      layout?.tight?.add(start.pos)
+      layout?.prefix.add(start.pos)
+      const parameter = name()
+      take(':')
+      const constraint = name()
+      const end = take('>')
+      layout?.tight?.add(end.pos)
+      layout?.prefix.add(end.pos)
+      generic = { parameter, constraint }
+    }
     take('(')
     const params = list(')', () => {
       const id = name()
@@ -723,7 +773,16 @@ export function parseTokens(input, layout) {
     })
     const ty = eat('->') ? type(true) : 'void'
     const body = eat('=') ? [node('return', t, { x: expr() })] : block(!kernel && !flow)
-    return node('fn', t, { id, pub, kernel, params, ty, body, ...(flow ? { flow } : {}) })
+    return node('fn', t, {
+      id,
+      pub,
+      kernel,
+      params,
+      ty,
+      body,
+      ...(generic && { generic }),
+      ...(flow ? { flow } : {}),
+    })
   }
   const defs = []
   while (peek().kind !== 'end') {

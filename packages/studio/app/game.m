@@ -52,7 +52,7 @@ static NSString *compile(NSURL *dir, NSURL *target, BOOL scene, BOOL universal) 
     NSError *error = nil;
     NSURL *resources = NSBundle.mainBundle.resourceURL;
     NSURL *support = at(resources, @"Host");
-    NSArray *needed = @[ @"board.h", @"drawing.h", @"drawing.m", @"player.m" ];
+    NSArray *needed = @[ @"board.h", @"drawing.h", @"drawing.m", @"audio.h", @"audio.m", @"player.m" ];
     if (scene)
         needed = [needed arrayByAddingObjectsFromArray:@[ @"metal.h", @"metal.m" ]];
     for (NSString *name in needed)
@@ -78,9 +78,9 @@ static NSString *compile(NSURL *dir, NSURL *target, BOOL scene, BOOL universal) 
         return problem;
     NSMutableArray *link = [flags mutableCopy];
     [link addObjectsFromArray:@[
-        @"-fobjc-arc", @"player.m", @"drawing.m", @"game.o", @"board.o", @"-framework", @"AppKit",
+        @"-fobjc-arc", @"player.m", @"audio.m", @"drawing.m", @"game.o", @"board.o", @"-framework", @"AppKit",
         @"-framework", @"CoreGraphics", @"-framework", @"ImageIO", @"-framework", @"QuartzCore",
-        @"-framework", @"CoreText"
+        @"-framework", @"CoreText", @"-framework", @"AudioToolbox"
     ]];
     if (scene)
         [link addObjectsFromArray:@[ @"-DVG_METAL", @"metal.m", @"-framework", @"Metal", @"-lz" ]];

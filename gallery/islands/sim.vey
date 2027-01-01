@@ -1878,8 +1878,8 @@ fn inertia(id: int) -> real {
 }
 
 fn grainAt(x: int, y: int, z: int) -> int {
-    var p = x * 19349663 + y * 83492791 + z * 73856093 + worldSeed * 26544357
-    p = (p ^ (p >>> 16)) * 73244475
+    var p = x *% 19349663 +% y *% 83492791 +% z *% 73856093 +% worldSeed *% 26544357
+    p = (p ^ (p >>> 16)) *% 73244475
     return (p ^ (p >>> 17)) & 65535
 }
 
@@ -2366,7 +2366,7 @@ fn contacts() {
         let cx = int(floor((fragment[j] + mx) * 0.5))
         let cy = int(floor((fragment[j + 1] + my) * 0.5))
         let cz = int(floor((fragment[j + 2] + mz) * 0.5))
-        let hash = (cx * 19349663 ^ cy * 83492791 ^ cz * 73856093) & 8191
+        let hash = (cx *% 19349663 ^ cy *% 83492791 ^ cz *% 73856093) & 8191
         var item = buckets[hash]
         collide[i] = item
         buckets[hash] = i

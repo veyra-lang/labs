@@ -1,0 +1,16 @@
+// Opposite buttons cancel. Diagonal movement is no faster than a straight line.
+module Motion {
+
+    pub struct Vector { x: real, y: real }
+
+    pub fn direction(x: real, y: real) -> Vector {
+        let v = Vector(x: x, y: y)
+        let size = length(v)
+        return size > 1.0 ? v / size : v
+    }
+
+    test "zero and a diagonal" {
+        assert length(direction(0.0, 0.0)) == 0.0
+        assert abs(length(direction(-1.0, 1.0)) - 1.0) < 0.00001
+    }
+}

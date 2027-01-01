@@ -45,7 +45,7 @@ fn pull(n: int) -> int = (feed.next() >>> 1) % n
 // Every shift and every offer has its own seed, so two players of one day see
 // the same packets however long they take.
 fn reseed(salt: int) {
-    feed.seed(max(1, (base ^ (shift * 104729 + salt)) & 1073741823))
+    feed.seed(max(1, (base ^ (shift *% 104729 +% salt)) & 1073741823))
 }
 
 fn tell(what: int, lane: int, size: int, value: int) {

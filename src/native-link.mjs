@@ -67,6 +67,8 @@ export function linkNative(artifact, path, settings = {}) {
     archiver = process.env.AR || (zig(cc) ? cc : 'ar'),
     sources = [],
   } = settings
+  if (settings.cpu !== undefined && (settings.cpu !== 'native' || emitC))
+    throw TypeError('Expected cpu: "native" for a native executable or library.')
   const out = resolve(path)
   const suffix = emitC ? '.c' : '.a'
   const header = library ? (out.endsWith(suffix) ? out.slice(0, -2) : out) + '.h' : null
@@ -93,6 +95,8 @@ export function linkNative(artifact, path, settings = {}) {
         '-ffp-contract=off',
         '-fno-math-errno',
       ]
+      if (settings.cpu === 'native')
+        flags.push(['arm', 'arm64'].includes(process.arch) ? '-mcpu=native' : '-march=native')
       if (!simd) {
         const clang = execFileSync(cc, [...command, '--version'], { encoding: 'utf8' })
           .toLowerCase()

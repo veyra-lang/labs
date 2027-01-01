@@ -11,7 +11,7 @@ state seed = 7
 state label = 0
 
 fn noise() -> real {
-    seed = 1664525 * seed + 1013904223
+    seed = 1664525 *% seed +% 1013904223
     return real(seed >>> 8) / 16777216.0 - .5
 }
 

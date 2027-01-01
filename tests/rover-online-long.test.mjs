@@ -309,8 +309,11 @@ test('upgrades, kinds, damage, things on the road and weather are the same for e
     bots.every(p => p.build && p.kind),
     'bots have upgrades and bodies of their own',
   )
-  assert.equal(bots.filter(p=>p.kind==='courier').length,Math.round(2*bots.length/3))
-  assert.equal(new Set(bots.filter(p=>p.kind!=='courier').map(p=>p.kind)).size,Math.round(bots.length/3))
+  assert.equal(bots.filter(p => p.kind === 'courier').length, Math.round((2 * bots.length) / 3))
+  assert.equal(
+    new Set(bots.filter(p => p.kind !== 'courier').map(p => p.kind)).size,
+    Math.round(bots.length / 3),
+  )
   const { actual, hits } = mine.local
   assert.equal(actual.harm.props.length, things(mine.track).length)
   assert.equal(actual.weather, weather(mine.track, mine.desc))

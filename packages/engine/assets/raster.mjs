@@ -1,4 +1,5 @@
-import { Box3, Mat4, Vec3 } from '../render/math.mjs'
+import { setBasis } from '../transforms.mjs'
+import { Box3, Mat3, Mat4, Vec3 } from '../render/math.mjs'
 import { decodeAsset, createPose } from './index.mjs'
 import { clipFrame } from './clips.mjs'
 import { instanceKey, placement, ResourceSet } from './placement.mjs'
@@ -59,8 +60,10 @@ function stamp(image, pixels, transform) {
   return { draw, inside, image }
 }
 
-function sprite(model, n, depth, image) {
-  const m = placement(model, n, depth).elements
+function sprite(model, n, depth, image, frame) {
+  const matrix = placement(model, n, depth)
+  if (frame) matrix.premultiply(setBasis(new Mat4(), frame))
+  const m = matrix.elements
   const k = depth ? 0.28 : 0,
     l = depth ? 0.45 : 0
   return stamp(image, model.pixels, [
@@ -97,9 +100,11 @@ function texel(map, u, v) {
 // When WebGL is unavailable, project the model once and retain the result
 // through ordinary movement and replay. A shared pixel budget also limits
 // the number of depth samples on highly overlapping triangles.
-function modelImage(model, node, cap, work, pose = null, yaw = 0, scratch = {}) {
+function modelImage(model, node, cap, work, pose = null, yaw = 0, scratch = {}, frame) {
   const matrix = placement(model, node, true)
   if (yaw) matrix.premultiply(new Mat4().makeRotationY(yaw))
+  if (frame) matrix.premultiply(setBasis(new Mat4(), frame))
+  const normals = frame ? new Mat3().getNormalMatrix(matrix) : null
   // Fitting uses the bind pose. Only the image crop follows the limbs.
   const { parts, bounds } = pose ?? model
   const box = new Box3(bounds.min.clone(), bounds.max.clone()).applyMatrix4(matrix)
@@ -170,7 +175,9 @@ function modelImage(model, node, cap, work, pose = null, yaw = 0, scratch = {}) 
       p.fromArray(attrs.POSITION, a)
       uVector.fromArray(attrs.POSITION, b).sub(p)
       vVector.fromArray(attrs.POSITION, c).sub(p)
-      normal.crossVectors(uVector, vVector).transformDirection(matrix)
+      normal.crossVectors(uVector, vVector)
+      if (normals) normal.applyMatrix3(normals).normalize()
+      else normal.transformDirection(matrix)
       if (den > 0) normal.negate()
       const light = paint.unlit
         ? 1
@@ -236,7 +243,7 @@ function modelImage(model, node, cap, work, pose = null, yaw = 0, scratch = {}) 
   ])
 }
 
-function movingImage(model, node, cap, work) {
+function movingImage(model, node, cap, work, basis) {
   const pose = createPose(model),
     scratch = {}
   let lastYaw, current
@@ -244,7 +251,7 @@ function movingImage(model, node, cap, work) {
     const frame = clipFrame(model.clips, node.clip, tick, state)
     if (!pose.seek(frame.index, frame.seconds) && lastYaw === frame.yaw) return
     lastYaw = frame.yaw
-    current = modelImage(model, node, Math.min(cap, 224), work, pose, lastYaw, scratch)
+    current = modelImage(model, node, Math.min(cap, 224), work, pose, lastYaw, scratch, basis)
   }
   sampleClip(0, { grounded: true })
   return {
@@ -257,17 +264,20 @@ function movingImage(model, node, cap, work) {
   }
 }
 
+const rasterKey = (node, basis) => instanceKey(node) + (basis ? '|' + basis.join(',') : '')
 function build(file) {
   const model = decodeAsset(file)
   const spriteImage = model.kind === 'png' ? picture(model.width, model.height, model.pixels) : null
   const variants = new Map()
-  function get(node, depth, cap, work) {
-    if (spriteImage) return sprite(model, node, depth, spriteImage)
-    const key = instanceKey(node)
+  function get(node, depth, cap, work, basis) {
+    if (spriteImage) return sprite(model, node, depth, spriteImage, basis)
+    const key = rasterKey(node, basis)
     if (!variants.has(key))
       variants.set(
         key,
-        node.clip ? movingImage(model, node, cap, work) : modelImage(model, node, cap, work),
+        node.clip
+          ? movingImage(model, node, cap, work, basis)
+          : modelImage(model, node, cap, work, null, 0, {}, basis),
       )
     return variants.get(key)
   }
@@ -293,18 +303,23 @@ export class FlatAssets extends ResourceSet {
   constructor() {
     super(build)
   }
-  setup(level, nodes, depth) {
+  setup(level, nodes, depth, frames) {
     super.setup(level, nodes)
-    const keys = new Set(
-      nodes.filter(n => n.asset && this.get(n.asset).kind === 'glb').map(instanceKey),
-    )
+    const key = n => rasterKey(n, frames?.get(n.id))
+    const keys = new Set(nodes.filter(n => n.asset && this.get(n.asset).kind === 'glb').map(key))
     const count = Math.max(1, keys.size)
     const cap = Math.min(512, Math.floor(Math.sqrt(4194304 / count)))
     for (const resource of this.entries.values()) resource.trim(keys, cap)
-    const liveCount = Math.max(1, new Set(nodes.filter(n => n.clip).map(instanceKey)).size)
+    const liveCount = Math.max(1, new Set(nodes.filter(n => n.clip).map(key)).size)
     return nodes.map(n =>
       n.asset
-        ? this.get(n.asset).get(n, depth, cap, n.clip ? 1400000 / liveCount : 16000000 / count)
+        ? this.get(n.asset).get(
+            n,
+            depth,
+            cap,
+            n.clip ? 1400000 / liveCount : 16000000 / count,
+            frames?.get(n.id),
+          )
         : null,
     )
   }

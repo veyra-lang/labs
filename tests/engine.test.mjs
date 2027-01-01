@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { executablePath } from './native-file.mjs'
 import { load, LiveModule, bigInteger } from '../src/index.mjs'
 import { buildNative } from '../src/native-build.mjs'
 import {
@@ -87,7 +88,7 @@ for (const [id, pairs] of Object.entries(routes)) {
         .slice(0, -1) + '    return score\n}\n'
     const dir = mkdtempSync(join(tmpdir(), 'veyra-level-'))
     try {
-      const out = join(dir, 'level')
+      const out = executablePath(dir, 'level')
       buildNative(native, out)
       assert.equal(Number(execFileSync(out, { encoding: 'utf8' })), final.score)
     } finally {

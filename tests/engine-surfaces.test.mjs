@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { executablePath } from './native-file.mjs'
 import { execFileSync } from 'node:child_process'
 import { Stage } from '../packages/engine/runtime.mjs'
 import { scene, node } from '../packages/engine/scene.mjs'
@@ -125,7 +126,7 @@ test('opposing surfaces close a corridor once, wait for a safe spawn and replay 
     inspect(game, 240)
     assert.equal(game.state.falls, 1)
     assert.equal(game.vm.exports.waitingForRoom.value, 0)
-    const out = join(dir, 'walls')
+    const out = executablePath(dir, 'walls')
     buildNative(game.testSource().replace('return score', 'return falls'), out)
     assert.equal(Number(execFileSync(out)), 1)
   } finally {

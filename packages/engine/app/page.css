@@ -1,0 +1,217 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+:root {
+  --ink: #f7f5ec;
+  --shade: rgb(12 18 24 / 72%);
+  --accent: #ffc46b;
+  --on-accent: #231708;
+  color-scheme: dark;
+  color: var(--ink);
+  background: var(--back, #11181d);
+  font:
+    500 15px/1.45 ui-rounded,
+    'SF Pro Rounded',
+    system-ui,
+    sans-serif;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+body {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#screen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+#values {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 194px);
+  pointer-events: none;
+}
+#values div {
+  padding: 7px 14px 8px;
+  border-radius: 12px;
+  background: var(--shade);
+}
+#values dt {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  opacity: 0.74;
+}
+#values dd {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#tools {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+#tools button {
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  background: var(--shade);
+  cursor: pointer;
+}
+#tools svg {
+  display: block;
+  width: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(430px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 30px 32px 32px;
+  border-radius: 22px;
+  background: rgb(14 21 28 / 90%);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 35%);
+}
+#card h1 {
+  margin: 0 0 10px;
+  font-size: clamp(30px, 6vw, 42px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+#card p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+#card .notes {
+  opacity: 0.76;
+  white-space: pre-wrap;
+}
+#card p:empty {
+  display: none;
+}
+#card .play {
+  margin-top: 12px;
+  min-height: 48px;
+  padding: 11px 26px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--on-accent);
+  background: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+#pad {
+  position: absolute;
+  inset: auto 0 0;
+  display: none;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 max(22px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom))
+    max(22px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+#pad .stick,
+#pad button {
+  pointer-events: auto;
+  touch-action: none;
+}
+#pad .stick {
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgb(12 18 24 / 46%);
+  border: 2px solid rgb(255 255 255 / 20%);
+}
+#pad .stick i {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.86;
+}
+#pad .keys {
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+}
+#pad button {
+  min-width: 78px;
+  height: 78px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 39px;
+  color: var(--on-accent);
+  background: var(--accent);
+  font: inherit;
+  font-weight: 700;
+}
+#toast {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  translate: -50%;
+  padding: 9px 18px;
+  border-radius: 99px;
+  background: rgb(14 21 28 / 90%);
+}
+@media (pointer: coarse) {
+  body[data-mode='run'] #pad {
+    display: flex;
+  }
+}
+@media (max-height: 460px) {
+  #card {
+    padding: 18px 24px;
+  }
+  #values dd {
+    font-size: 17px;
+  }
+}
+[data-capture] #tools,
+[data-capture] #card .play,
+[data-capture='bare'] :is(#values, #card) {
+  display: none;
+}

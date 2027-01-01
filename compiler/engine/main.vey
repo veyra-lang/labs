@@ -1,18 +1,23 @@
 // Configuration is explicit, so a reusable compiler can serve multiple
 // builds. A failed configuration leaves the previous one untouched.
 state optimizeLevel = 2
+state wasmLevel = 2
 state requestedLevel = 2
 state requestedBudget = 0
+state requestedMeteredSpeed = false
+state meteredSpeed = false
 state requestedTests = false
 state meterBudget = 0
 state testBuild = false
 state inspectBuild = false
 
 pub fn configure(level: int, budget: int, tests: bool) -> int {
-    if level < 0 || level > 2 || budget < 0 {
+    if level < 0 || level > 3 || budget < 0 || level == 3 && (budget == 0 || tests) {
         return -TARGET
     }
-    requestedLevel = level
+    // Profile 3 runs only late, scalar passes over metered Wasm.
+    requestedMeteredSpeed = level == 3
+    requestedLevel = requestedMeteredSpeed ? 2 : level
     requestedBudget = budget
     requestedTests = tests
     return 0
@@ -29,8 +34,15 @@ pub fn compile(length: int, target: int, maximum: int) -> int {
     // Keep the finished build's control globals intact for copyManifest()
     // while the host prepares the configuration for its next job.
     meterBudget = requestedBudget
+    meteredSpeed = requestedMeteredSpeed
     testBuild = requestedTests
     checkedBuild = requestedChecks
+    snapshotStart = requestSnapshot
+    requestSnapshot = -1
+    if snapshotStart >= 0 && (!testBuild || !checkedBuild || snapshotStart > length ||
+            target != 1 && target != 3 || traceMode != 0) {
+        return -TARGET
+    }
     cellDisabled = false
     cellEmitted = false
     let size = compilePass(length, target, maximum)
@@ -45,6 +57,7 @@ pub fn compile(length: int, target: int, maximum: int) -> int {
 }
 
 fn compilePass(length: int, target: int, maximum: int) -> int {
+    issueCount = 0
     resetIssue()
     hasMeasures[0] = false
     resetFaults()
@@ -88,7 +101,17 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
     scope = 0
     storageSize = 0
     trials = 0
+    snapshots = 0
+    snapshotCursor = 0
     checkingTrial = false
+    if hasTemplates {
+        for i in 0..functions {
+            generic[i].key = 0
+        }
+    }
+    typeVariable = 0
+    instanceType = 0
+    hasTemplates = false
     functions = 0
     parameters = 0
     states = 0
@@ -114,6 +137,7 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
     moduleScope[0].count = 0
     moduleScope[0].reading = 0
     resetEnums()
+    components = 0
     curves = 0
     charts = 0
     chartSyntax = false
@@ -134,7 +158,7 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
     if maximum < 0 || maximum > 2147418112 {
         return -MEMORY_LIMIT
     }
-    if target < 0 || target > 7 {
+    if target < 0 || target > 7 || meteredSpeed && nativeCode {
         return -TARGET
     }
     if atomicModule && (testBuild || meterBudget <= 0 || target != 2 && target != 5) ||
@@ -146,7 +170,10 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
     if !traceOptions(length, target) {
         return -TRACE_OPTION
     }
-    optimizeLevel = traceMode == 0 && !nativeLines && !checkedBuild ? requestedLevel : 0
+    // Source rewrites can discard trapping arithmetic. The last Wasm pass
+    // sees the checks as instructions, including their control flow.
+    wasmLevel = traceMode == 0 && !nativeLines ? requestedLevel : 0
+    optimizeLevel = checkedBuild || meteredSpeed ? 0 : wasmLevel
     if workerCount > 1 && !poolProgram {
         return -8019
     }
@@ -155,11 +182,21 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
         return -failure
     }
     sourceTokens = total
+    integerPairs = 0
+    extendedProgram = hasExtendedNames()
+    let requestedWasm = wasmLevel
+    if extendedProgram {
+        // The source optimizer and bytecode decoder model 32-bit integer
+        // lanes. Keep their assumptions away from extended arithmetic.
+        optimizeLevel = 0
+        wasmLevel = 0
+    }
     if afActive == 1 {
         for i in 0..sourceTokens + 1 {
             afBinding[i] = 0
         }
     }
+    prepareOption()
     cursor = 1
     declarations()
     if failure == 0 && target == 1 && !testBuild {
@@ -211,6 +248,7 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
         }
     }
     planStorage()
+    nameState()
     if failure == 0 && dispatches != 0 {
         planCompute(target)
     }
@@ -237,10 +275,12 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
     }
     var mark = 0
     if nativeCode {
-        nativeSites = libraryBuild || needsProgramSites()
-        if nativeLines {
+        nativeSites = libraryBuild || needsProgramSites() || locatedProgram()
+        if nativeLines || locatedProgram() {
             prepareLocations()
-            cFile = -1
+            if nativeLines {
+                cFile = -1
+            }
         } else if nativeSites || checkedBuild {
             planSites()
         }
@@ -250,7 +290,16 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
         mark = wasmHeader()
         resetInline()
     }
+    if extendedProgram && requestedWasm > 0 {
+        // Both targets can optimize an ordinary function. Resolve all
+        // globals before a caller can shadow a name in a later function.
+        for i in 0..functions {
+            ordinaryBodies[i] = ordinaryBody(i)
+        }
+    }
     for i in 0..functions {
+        let bodyMark = used
+        currentBody = -1
         if testBuild && i >= trialBase {
             emitTrial(i)
         }
@@ -258,11 +307,24 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
             (!traceActive || dispatchRole[i] < 0) {
             computeFunction(i)
         }
+        else if extendedProgram && !meteredSpeed && requestedWasm > 0 && ordinaryBodies[i] {
+            wasmLevel = requestedWasm
+            optimizeLevel = checkedBuild ? 0 : requestedWasm
+            functionBody(i)
+            wasmLevel = 0
+            optimizeLevel = 0
+        }
         else {
             functionBody(i)
         }
         if failure != 0 {
+            remainingIssues(i)
             return -failure
+        }
+        if !nativeCode {
+            finished[i].head = bodyMark
+            finished[i].first = currentBody
+            finished[i].end = used
         }
         if callGraph {
             frameCharge(i)
@@ -279,6 +341,7 @@ fn compilePass(length: int, target: int, maximum: int) -> int {
         }
     }
     if !nativeCode {
+        compactCalls()
         presetStart()
         patch(mark)
         wasmData()

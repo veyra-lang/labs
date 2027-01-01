@@ -1,0 +1,225 @@
+// The moth gathers pollen while bats follow its light. Speeds are in world
+// units per second, the world is PLAY_WIDTH by PLAY_HEIGHT.
+const MOTES = 3
+const BATS = 3
+const REACH = 24.0
+
+field mote[MOTES] { x: real, y: real, turn: real }
+field bat[BATS] { x: real, y: real, vx: real, vy: real, span: real }
+
+rng night = 42
+
+state mothX = 0.0
+state mothY = 0.0
+// Keep the two velocity slots beside the position in a replay.
+module Flight {
+
+    import Motion from "motion.vey" { Vector, direction }
+
+    state speed = Vector(x: 0.0, y: 0.0)
+
+    pub fn resetFlight() {
+        speed = Vector(x: 0.0, y: 0.0)
+    }
+
+    pub fn steer(x: real, y: real, rate: real, burst: bool, pull: real) -> Vector {
+        let target = direction(x, y) * rate
+        if burst {
+            speed = target * 3.0
+        }
+        speed = Vector(x: mix(speed.x, target.x, pull), y: mix(speed.y, target.y, pull))
+        return speed
+    }
+}
+import Flight { resetFlight, steer }
+
+state heading = 0.0
+state span = 48.0
+state blink = 1.0
+state pollen = 0
+state lives = 3
+state left = 0
+state outcome = 0
+state rest = 0 // ticks until the next flutter
+state safe = 0 // ticks without bites
+
+fn start() {
+    mothX = 480.0
+    mothY = 450.0
+    resetFlight()
+    heading = 0.0
+    pollen, outcome = 0, 0
+    lives = 3
+    rest, safe = 0, PLAY_HZ
+    left = nightSeconds
+    for i in 0..MOTES {
+        plant(i)
+    }
+    for i in 0..BATS {
+        bat[i].x = 160.0 + 320.0 * real(i)
+        bat[i].y = 90.0
+        bat[i].vx = 0.0
+        bat[i].vy = 0.0
+        bat[i].span = 64.0
+    }
+}
+
+// Flowers open beside a bush, never inside one.
+fn plant(i: int) {
+    repeat 40 {
+        mote[i].x = mix(60.0, PLAY_WIDTH - 60.0, night.real())
+        mote[i].y = mix(70.0, PLAY_HEIGHT - 50.0, night.real())
+        if clear(mote[i].x, mote[i].y, 26.0) && far(i) {
+            return
+        }
+    }
+}
+
+fn far(i: int) -> bool {
+    if sqr(mote[i].x - mothX) + sqr(mote[i].y - mothY) < sqr(120.0) {
+        return false
+    }
+    for j in 0..MOTES {
+        if j != i && sqr(mote[i].x - mote[j].x) +
+            sqr(mote[i].y - mote[j].y) < sqr(90.0) {
+            return false
+        }
+    }
+    return true
+}
+
+fn clear(x: real, y: real, space: real) -> bool {
+    for i in 0..playObjects {
+        if sqr(x - playObject[i].x) +
+            sqr(y - playObject[i].y) < sqr(playObject[i].radius + space) {
+            return false
+        }
+    }
+    return true
+}
+
+fn fly(command: int) {
+    let x = real(playHeld(command, ACT_right)) - real(playHeld(command, ACT_left))
+    let y = real(playHeld(command, ACT_down)) - real(playHeld(command, ACT_up))
+    rest = max(0, rest - 1)
+    let burst = rest == 0 && (x != 0.0 || y != 0.0) && playHeld(command, ACT_flutter)
+    if burst {
+        rest = PLAY_HZ
+        safe = max(safe, PLAY_HZ / 3)
+        playEmit(EVT_flutter, mothX, mothY)
+    }
+    let speed = steer(x, y, flySpeed, burst, rest > PLAY_HZ * 3 / 4 ? 0.05 : 0.16)
+    mothX += speed.x * PLAY_DT
+    mothY += speed.y * PLAY_DT
+    // Bushes push the moth to their edge. It slides along them.
+    for i in 0..playObjects {
+        let dx = mothX - playObject[i].x
+        let dy = mothY - playObject[i].y
+        let limit = playObject[i].radius + 12.0
+        let d = dx * dx + dy * dy
+        if d < limit * limit && d > 0.01 {
+            let push = limit / sqrt(d)
+            mothX = playObject[i].x + dx * push
+            mothY = playObject[i].y + dy * push
+        }
+    }
+    mothX = clamp(mothX, 20.0, PLAY_WIDTH - 20.0)
+    mothY = clamp(mothY, 20.0, PLAY_HEIGHT - 20.0)
+    heading = mix(heading, speed.x / flySpeed * 0.5, 0.2)
+    span = 40.0 + 14.0 * wave(playTick, 10)
+}
+// A triangle wave from -1 to 1. It needs no trigonometry.
+fn wave(tick: int, period: int) -> real =
+    abs(real(tick % period) / real(period) * 4.0 - 2.0) - 1.0
+
+// Each bat steers at the moth but turns slowly, and avoids the other bats.
+fn hunt(i: int) {
+    var dx = mothX - bat[i].x
+    var dy = mothY - bat[i].y
+    let d = max(1.0, sqrt(dx * dx + dy * dy))
+    dx, dy = dx / d, dy / d
+    for j in 0..BATS {
+        let ax = bat[i].x - bat[j].x
+        let ay = bat[i].y - bat[j].y
+        let a = ax * ax + ay * ay
+        if j != i && a < sqr(80.0) && a > 0.01 {
+            dx += ax / a * 30.0
+            dy += ay / a * 30.0
+        }
+    }
+    let speed = batSpeed * (1.0 + 0.25 * real(i))
+    bat[i].vx = mix(bat[i].vx, dx * speed, 0.03)
+    bat[i].vy = mix(bat[i].vy, dy * speed, 0.03)
+    bat[i].x += bat[i].vx * PLAY_DT
+    bat[i].y += bat[i].vy * PLAY_DT
+    bat[i].span = 56.0 + 12.0 * wave(playTick + i * 5, 16)
+    if safe == 0 && sqr(bat[i].x - mothX) + sqr(bat[i].y - mothY) < sqr(REACH) {
+        lives -= 1
+        safe = PLAY_HZ * 2
+        playEmit(EVT_bite, mothX, mothY)
+        if lives == 0 {
+            outcome = 2
+        }
+    }
+}
+
+fn advance(command: int) {
+    safe = max(0, safe - 1)
+    fly(command)
+    for i in 0..BATS {
+        hunt(i)
+    }
+    for i in 0..MOTES {
+        mote[i].turn += 0.6 * PLAY_DT
+        if sqr(mote[i].x - mothX) + sqr(mote[i].y - mothY) < sqr(REACH + 6.0) {
+            pollen += 1
+            playEmit(EVT_gather, mote[i].x, mote[i].y)
+            plant(i)
+        }
+    }
+    blink = safe > 0 && playTick % 10 < 5 ? 0.45 : 1.0
+    left = nightSeconds - playTick / PLAY_HZ
+    if outcome == 0 && pollen >= pollenGoal {
+        outcome = 1
+    }
+    if outcome == 0 && left <= 0 {
+        outcome = 2
+    }
+}
+
+test "a night starts with open flowers and three lives" {
+    playReset()
+    assert lives == 3 && pollen == 0 && outcome == 0
+    for i in 0..MOTES {
+        assert clear(mote[i].x, mote[i].y, 20.0)
+    }
+}
+
+test "the moth stays out of every bush" for seed in samples(64, seed: 5) {
+    playReset()
+    for i in 0..120 {
+        playStep((seed >>> (i / 30)) & 31)
+    }
+    for i in 0..playObjects {
+        let d = sqr(mothX - playObject[i].x) + sqr(mothY - playObject[i].y)
+        assert d > sqr(playObject[i].radius + 10.0)
+    }
+}
+
+test "the last flower wins the night" {
+    playReset()
+    pollen = pollenGoal - 1
+    mothX, mothY = mote[0].x, mote[0].y
+    playStep(0)
+    assert outcome == 1
+}
+
+test "a bite costs one life, then gives time to flee" {
+    playReset()
+    safe = 0
+    bat[0].x = mothX
+    bat[0].y = mothY
+    playStep(0)
+    playStep(0)
+    assert lives == 2
+}

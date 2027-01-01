@@ -99,3 +99,30 @@ test('formatter and editor service read records, enums, modules, slices and wrap
   const character = lines[arm].indexOf('=> worth') + 3
   assert.equal(info.lookup({ line: arm, character }).detail, 'let worth')
 })
+
+test('multiline branches keep their indentation while an optional type ends its own line', () => {
+  const text = format(`fn next(i:int)->int?
+{ return i == 3 ?
+none :
+i+1 }
+pub fn score(i:int)->int =
+i==0?1:
+i==1?
+2:3`)
+  assert.equal(
+    text,
+    `fn next(i: int) -> int?
+{
+    return i == 3 ?
+        none :
+        i + 1
+}
+pub fn score(i: int) -> int =
+    i == 0 ? 1 :
+    i == 1 ?
+    2 : 3
+`,
+  )
+  assert.equal(format(text), text)
+  assert.equal(load(text).call('score', 1), 2)
+})

@@ -16,6 +16,7 @@ const groups = {
   depth: ['depth'],
   force: ['force'],
   channel: ['channel'],
+  transform: ['transform'],
   motion: ['axis', 'travel', 'duration', 'phase', 'track'],
   artwork: ['asset', 'scale', 'rotationX', 'rotationY', 'rotationZ', 'clip'],
 }

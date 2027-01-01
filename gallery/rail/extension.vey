@@ -1157,7 +1157,7 @@ pub fn nextHour() {
     nightSeen = -1
     nightKeep = nightPerk[4] > 0
     nightTwist = twistFor(nightHour)
-    nightClock.seed((nightSeed ^ nightHour * 7919) | 1)
+    nightClock.seed((nightSeed ^ nightHour *% 7919) | 1)
     let count = min(RUNS, 6 + nightHour)
     let react = nightReact(nightHour)
     nightSlack = react
@@ -1251,7 +1251,7 @@ pub fn nightTick(dt: real) {
 // Three different offers for the break after an hour. A repair is offered
 // only when a mistake was made.
 pub fn nightBreak() {
-    nightOffer.seed((nightSeed ^ nightHour * 104729) | 1)
+    nightOffer.seed((nightSeed ^ nightHour *% 104729) | 1)
     var n = 0
     repeat 80 {
         if n < 3 {

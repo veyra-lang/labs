@@ -1040,7 +1040,7 @@ pub fn haulSettle() -> int {
         haulRoll -= spent
         haulDone += 1
         if haulDone % 3 == 0 {
-            land.seed((haulSeed ^ haulDone * 104729) | 1)
+            land.seed((haulSeed ^ haulDone *% 104729) | 1)
             for i in 0..3 {
                 var k = roll(6)
                 while i > 0 && k == haulOffer[0] || i > 1 && k == haulOffer[1] {

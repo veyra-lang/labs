@@ -52,14 +52,18 @@ pub fn decode(size: int) -> bool {
 // Deadlines are local monotonic times. Never assume that clocks agree.
 // An early timer wake-up must not fire a retry or expire a running call.
 pub fn nextWake(budget: int, first: int, sent: int, retries: int) -> int {
-    if sent >= retries {
+    if sent >= retries || first >= budget || first <= 0 {
         return budget
     }
     var at = first
-    repeat sent {
+    // Positive first and budget. At most 31 terms fit in an int.
+    repeat min(sent, 31) {
+        if at > (budget - first) / 2 {
+            return budget
+        }
         at = at * 2 + first
     }
-    return min(at, budget)
+    return at
 }
 
 pub fn due(elapsed: double, deadline: int) -> bool = elapsed >= double(deadline)
@@ -86,4 +90,13 @@ test "a capped retry schedule" {
     assert nextWake(300, 30, 3, 3) == 300
     assert !due(29.99, 30)
     assert due(30.0, 30)
+}
+
+test "a long timer saturates before multiplication" {
+    assert nextWake(2000000000, 1000000000, 1, 4) == 2000000000
+    assert nextWake(2147483647, 1, 30, 31) == 2147483647
+    assert nextWake(2147483646, 1, 30, 31) == 2147483646
+    assert nextWake(2147483647, 2, 2147483646, 2147483647) == 2147483647
+    assert nextWake(110, 37, 0, 3) == 37
+    assert nextWake(110, 37, 1, 3) == 110
 }

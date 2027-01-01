@@ -748,7 +748,7 @@ fn finishRun(why: int) {
 }
 
 fn dealGear() {
-    gale.seed(max(1, (skySeed ^ (skyNo * 1299709 + 77)) & 1073741823))
+    gale.seed(max(1, (skySeed ^ (skyNo *% 1299709 +% 77)) & 1073741823))
     for i in 0..3 {
         var k = gale100(GEARS)
         repeat GEARS * 2 {

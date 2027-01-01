@@ -144,7 +144,7 @@ pub fn drawHouse(i: int) {
         return
     }
     modelOwner = i
-    gardenSeed.seed(1789 + i * 321 + roundSeed)
+    gardenSeed.seed(1789 +% i *% 321 +% roundSeed)
     let style = house[i].style
     let wood = paintTimber(style)
     let hue = paintWall(style)

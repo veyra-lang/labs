@@ -1,0 +1,959 @@
+// Veyra Engine · paths and crowds on a grid
+// The ground plan uses X and Z in world units. A cell holds a weight from 1
+// to 64, or 0 for a wall. Costs are whole numbers: a step between two cells
+// costs 29 times both weights, a diagonal one 41 times. 58 is one plain cell.
+import NavTopology from "topology.vey" {
+    Corners as NvCorners, cornerRule as nvCornerRule,
+    dx as nvDX, dz as nvDZ
+}
+
+const NV_CELLS = 4096
+const NV_FIELDS = 2
+const NV_BLOCKERS = 64
+const NV_POINTS = 256
+const NV_FLOW = NV_CELLS * NV_FIELDS
+
+const NV_WEIGHT = 64
+const NV_NONE = -1000000.0
+const NV_FAR = 1000000.0
+const NV_UNIT = 58.0
+
+buffer nvCost: int[NV_CELLS] // weight, 0 blocks
+buffer nvBusy: int[NV_CELLS] // number of moving obstacles on the cell
+buffer nvFloor: real[NV_CELLS] // height of the ground, NV_NONE is a hole
+buffer nvG: int[NV_CELLS]
+buffer nvF: int[NV_CELLS]
+buffer nvFrom: int[NV_CELLS]
+buffer nvSeen: int[NV_CELLS]
+buffer nvHeap: int[NV_CELLS]
+buffer nvSlot: int[NV_CELLS]
+buffer nvTrail: int[NV_CELLS]
+buffer nvAway: int[NV_FLOW] // cost to the nearest goal, -1 is unreachable
+buffer nvFlow: int[NV_FLOW] // the neighbour that leads there
+buffer nvFieldAt: int[NV_FIELDS]
+
+field nvPoint[NV_POINTS] { x: real, z: real }
+field nvBlocker[NV_BLOCKERS] {
+    kind: int, x: real, z: real, hx: real, hz: real, cos: real, sin: real, grow: real
+}
+
+state nvWide = 64
+state nvDeep = 64
+state nvLeft = 0.0
+state nvTop = 0.0
+state nvSize = 1.0
+state nvDiagonal = NvCorners.Open
+state nvSmooth = true
+state nvClimb = 0.5
+state nvRadius = 0.0
+state nvReach = 4 // cells to search for a free place
+state nvVersion = 0
+state nvPoints = 0
+state nvFound = false
+state nvTotal = 0
+state nvLength = 0.0
+state nvVisited = 0
+state nvOverflow = false
+state nvToX = 0.0
+state nvToZ = 0.0
+state nvLeftCost = -1
+state nvSearch = 0
+state nvHeaped = 0
+
+// ------------------------------------------------------------------- grid
+
+fn nvNumber(x: real) -> bool = abs(x) <= NV_FAR
+
+pub fn nvReset(wide: int, deep: int, x: real, z: real, size: real) -> bool {
+    guard wide >= 1 && deep >= 1 && wide <= 1024 &&
+        deep <= 1024 && wide * deep <= NV_CELLS else {
+        return false
+    }
+    guard nvNumber(x) && nvNumber(z) && size > .0001 && size <= 1000.0 else {
+        return false
+    }
+    nvWide, nvDeep = wide, deep
+    nvLeft, nvTop = x, z
+    nvSize = size
+    for i in 0..NV_CELLS {
+        nvCost[i] = i < wide * deep ? 1 : 0
+        nvBusy[i] = 0
+        nvFloor[i] = 0.0
+        nvSeen[i] = 0
+    }
+    for i in 0..NV_BLOCKERS {
+        nvBlocker[i].kind = 0
+    }
+    for f in 0..NV_FIELDS {
+        nvFieldClear(f)
+    }
+    nvSearch, nvPoints = 0, 0
+    nvDiagonal = NvCorners.Open
+    nvSmooth = true
+    nvClimb, nvRadius = 0.5, 0.0
+    nvReach = 4
+    nvFound = false
+    nvOverflow = false
+    nvVersion += 1
+    return true
+}
+
+pub fn nvRules(diagonal: int, smooth: bool) -> bool {
+    guard diagonal >= 0 && diagonal <= 3 else {
+        return false
+    }
+    nvDiagonal = nvCornerRule(diagonal)
+    nvSmooth = smooth && diagonal > 0
+    nvVersion += 1
+    return true
+}
+
+pub fn nvCell(x: real, z: real) -> int {
+    let u = (x - nvLeft) / nvSize
+    let v = (z - nvTop) / nvSize
+    guard u >= 0.0 && v >= 0.0 && u < real(nvWide) && v < real(nvDeep) else {
+        return -1
+    }
+    return int(v) * nvWide + int(u)
+}
+
+pub fn nvCellX(i: int) -> real = nvLeft + (real(i % nvWide) + .5) * nvSize
+
+pub fn nvCellZ(i: int) -> real = nvTop + (real(i / nvWide) + .5) * nvSize
+
+pub fn nvOpen(i: int) -> bool =
+    i >= 0 && i < nvWide * nvDeep && nvCost[i] > 0 && nvBusy[i] == 0
+
+pub fn nvSet(i: int, weight: int) -> bool {
+    guard i >= 0 && i < nvWide * nvDeep && weight >= 0 && weight <= NV_WEIGHT else {
+        return false
+    }
+    if nvCost[i] != weight {
+        nvCost[i] = weight
+        nvVersion += 1
+    }
+    return true
+}
+// Give every open cell in a rectangle a weight.
+pub fn nvWeigh(x: real, z: real, hx: real, hz: real, weight: int) -> bool {
+    guard weight >= 1 && weight <= NV_WEIGHT && nvNumber(x) &&
+        nvNumber(z) && hx >= 0.0 && hz >= 0.0 else {
+        return false
+    }
+    for i in 0..NV_CELLS {
+        if i >= nvWide * nvDeep {
+            break
+        }
+        if nvCost[i] > 0 && abs(nvCellX(i) - x) <= hx && abs(nvCellZ(i) - z) <= hz {
+            nvCost[i] = weight
+        }
+    }
+    nvVersion += 1
+    return true
+}
+
+fn nvLevel(a: int, b: int) -> bool = abs(nvFloor[a] - nvFloor[b]) <= nvClimb
+
+fn nvBeside(side: int, a: int, b: int) -> bool =
+    nvOpen(side) && nvLevel(side, a) && nvLevel(side, b)
+
+// May a diagonal step from a to b pass the two cells at its sides?
+fn nvPass(a: int, b: int, one: int, two: int) -> bool {
+    return match nvDiagonal {
+        .Always => true,
+        .One => nvBeside(one, a, b) || nvBeside(two, a, b),
+        .Never | .Open => nvBeside(one, a, b) && nvBeside(two, a, b)
+    }
+}
+// The neighbour of a cell in one of eight directions, or none. x and z are the
+// column and the row of the cell. A finished cell of the search is skipped.
+fn nvNext(i: int, x: int, z: int, d: int) -> int? {
+    let nx = x + nvDX(d)
+    let nz = z + nvDZ(d)
+    if nx < 0 || nz < 0 || nx >= nvWide || nz >= nvDeep {
+        return none
+    }
+    let n = nz * nvWide + nx
+    if nvSeen[n] == nvSearch * 2 + 1 || !nvOpen(n) || !nvLevel(i, n) ||
+        d >= 4 && !nvPass(i, n, z * nvWide + nx, nz * nvWide + x) {
+        return none
+    }
+    return n
+}
+// The open cell whose centre is closest to a point.
+pub fn nvNear(x: real, z: real) -> int {
+    guard nvNumber(x) && nvNumber(z) else {
+        return -1
+    }
+    let home = nvCell(x, z)
+    if nvOpen(home) {
+        return home
+    }
+    let cx = int(floor((x - nvLeft) / nvSize))
+    let cz = int(floor((z - nvTop) / nvSize))
+    var best = -1
+    var least = NV_FAR * NV_FAR
+    for dz in -nvReach..=nvReach {
+        for dx in -nvReach..=nvReach {
+            let u = cx + dx
+            let v = cz + dz
+            if u < 0 || v < 0 || u >= nvWide || v >= nvDeep {
+                continue
+            }
+            let i = v * nvWide + u
+            if !nvOpen(i) {
+                continue
+            }
+            let d = sqr(nvCellX(i) - x) + sqr(nvCellZ(i) - z)
+            if d < least {
+                least = d
+                best = i
+            }
+        }
+    }
+    return best
+}
+
+// --------------------------------------------------------- building a grid
+
+// Remove all ground. Then add boxes from low to high.
+pub fn nvEmpty() {
+    for i in 0..NV_CELLS {
+        nvCost[i] = 0
+        nvFloor[i] = NV_NONE
+    }
+    nvVersion += 1
+}
+// The top of a box becomes ground. A box that hangs higher than `headroom`
+// above the ground leaves the way below it open. `cos` and `sin` belong to a
+// rotation around Y.
+pub fn nvBox(x: real, y: real, z: real, hx: real, hy: real, hz: real,
+    cos: real, sin: real, headroom: real) -> bool {
+    guard nvNumber(x) && nvNumber(y) && nvNumber(z) &&
+        hx >= 0.0 && hy >= 0.0 && hz >= 0.0 else {
+        return false
+    }
+    let wide = abs(cos) * hx + abs(sin) * hz
+    let deep = abs(sin) * hx + abs(cos) * hz
+    let u0 = max(0, int(floor((max(x - wide, nvLeft) - nvLeft) / nvSize)))
+    let v0 = max(0, int(floor((max(z - deep, nvTop) - nvTop) / nvSize)))
+    for v in v0..nvDeep {
+        let dz = nvTop + (real(v) + .5) * nvSize - z
+        if dz > deep {
+            break
+        }
+        for u in u0..nvWide {
+            let dx = nvLeft + (real(u) + .5) * nvSize - x
+            if dx > wide {
+                break
+            }
+            if abs(dx * cos - dz * sin) > hx || abs(dx * sin + dz * cos) > hz {
+                continue
+            }
+            let i = v * nvWide + u
+            if nvFloor[i] > NV_NONE && y - hy >= nvFloor[i] + headroom {
+                continue
+            }
+            nvFloor[i] = max(nvFloor[i], y + hy)
+        }
+    }
+    return true
+}
+// Is the border between two neighbours a wall, a ledge or a hole?
+fn nvEdge(i: int, u: int, v: int) -> bool {
+    if u < 0 || v < 0 || u >= nvWide || v >= nvDeep {
+        return true
+    }
+    return !nvLevel(i, v * nvWide + u)
+}
+// Mark the cells where an agent of this radius can stand. It climbs steps
+// up to `climb` between two cells. Returns the number of open cells.
+pub fn nvBuild(climb: real, radius: real) -> int {
+    guard climb >= 0.0 && climb < NV_FAR && radius >= 0.0 &&
+        radius <= nvSize * 32.0 else {
+        return -1
+    }
+    nvClimb, nvRadius = climb, radius
+    let reach = int(ceil(radius / nvSize))
+    let r = radius / nvSize - .0001
+    var open = 0
+    for i in 0..NV_CELLS {
+        if i >= nvWide * nvDeep {
+            break
+        }
+        nvCost[i] = 0
+        if nvFloor[i] <= NV_NONE {
+            continue
+        }
+        let x = i % nvWide
+        let z = i / nvWide
+        var free = true
+        for dz in -reach..=reach {
+            for dx in -reach..=reach {
+                let u = x + dx
+                let v = z + dz
+                if !free || u < 0 || v < 0 || u >= nvWide || v >= nvDeep {
+                    continue
+                }
+                let n = v * nvWide + u
+                // Distance to each border of this cell that is an edge.
+                for d in 0..4 {
+                    let ex = real(dx) + real(nvDX(d)) * .5
+                    let ez = real(dz) + real(nvDZ(d)) * .5
+                    let along = max(0.0, (d < 2 ? abs(ez) : abs(ex)) - .5)
+                    let across = d < 2 ? ex : ez
+                    if along * along + across * across < r * r &&
+                        nvEdge(n, u + nvDX(d), v + nvDZ(d)) {
+                        free = false
+                    }
+                }
+            }
+        }
+        if free {
+            nvCost[i] = 1
+            open += 1
+        }
+    }
+    nvVersion += 1
+    return open
+}
+// Close everything that cannot be reached from a point, such as the tops of
+// walls. Returns the number of cells that stay open.
+pub fn nvKeep(x: real, z: real) -> int {
+    let first = nvNear(x, z)
+    if first < 0 {
+        return 0
+    }
+    nvSearch += 1
+    nvHeap[0] = first
+    nvSeen[first] = nvSearch * 2 + 1
+    var count = 1
+    var at = 0
+    while at < count {
+        let i = nvHeap[at]
+        at += 1
+        let cx = i % nvWide
+        let cz = i / nvWide
+        for d in 0..(nvDiagonal == .Never ? 4 : 8) {
+            guard let n = nvNext(i, cx, cz, d) else {
+                continue
+            }
+            nvSeen[n] = nvSearch * 2 + 1
+            nvHeap[count] = n
+            count += 1
+        }
+    }
+    for i in 0..NV_CELLS {
+        if nvSeen[i] != nvSearch * 2 + 1 && nvBusy[i] == 0 {
+            nvCost[i] = 0
+        }
+    }
+    nvVersion += 1
+    return count
+}
+
+// ------------------------------------------------------- moving obstacles
+
+fn nvStamp(b: int, amount: int) {
+    let x = nvBlocker[b].x
+    let z = nvBlocker[b].z
+    let hx = nvBlocker[b].hx
+    let hz = nvBlocker[b].hz
+    let cos = nvBlocker[b].cos
+    let sin = nvBlocker[b].sin
+    let grow = nvBlocker[b].grow
+    let wide = abs(cos) * hx + abs(sin) * hz + grow
+    let deep = abs(sin) * hx + abs(cos) * hz + grow
+    let u0 = max(0, int(floor((max(x - wide, nvLeft) - nvLeft) / nvSize)))
+    let v0 = max(0, int(floor((max(z - deep, nvTop) - nvTop) / nvSize)))
+    for v in v0..nvDeep {
+        let dz = nvTop + (real(v) + .5) * nvSize - z
+        if dz > deep {
+            break
+        }
+        for u in u0..nvWide {
+            let dx = nvLeft + (real(u) + .5) * nvSize - x
+            if dx > wide {
+                break
+            }
+            let ox = max(0.0, abs(dx * cos - dz * sin) - hx)
+            let oz = max(0.0, abs(dx * sin + dz * cos) - hz)
+            if ox * ox + oz * oz <= grow * grow {
+                nvBusy[v * nvWide + u] += amount
+            }
+        }
+    }
+    nvVersion += 1
+}
+
+fn nvBlock(kind: int, x: real, z: real, hx: real, hz: real,
+    cos: real, sin: real, grow: real) -> int {
+    guard nvNumber(x) && nvNumber(z) && hx >= 0.0 && hz >= 0.0 && hx < NV_FAR &&
+        hz < NV_FAR && grow >= 0.0 && grow < NV_FAR else {
+        return -1
+    }
+    guard abs(cos * cos + sin * sin - 1.0) < .01 else {
+        return -1
+    }
+    for b in 0..NV_BLOCKERS {
+        if nvBlocker[b].kind == 0 {
+            nvBlocker[b].kind = kind
+            nvBlocker[b].x = x
+            nvBlocker[b].z = z
+            nvBlocker[b].hx = hx
+            nvBlocker[b].hz = hz
+            nvBlocker[b].cos = cos
+            nvBlocker[b].sin = sin
+            nvBlocker[b].grow = grow
+            nvStamp(b, 1)
+            return b
+        }
+    }
+    nvOverflow = true
+    return -1
+}
+// Obstacles keep the radius of the agents as distance. They may overlap.
+pub fn nvBlockBox(x: real, z: real, hx: real, hz: real, cos: real, sin: real) -> int =
+    nvBlock(1, x, z, hx, hz, cos, sin, nvRadius)
+
+pub fn nvBlockCircle(x: real, z: real, radius: real) -> int =
+    nvBlock(2, x, z, 0.0, 0.0, 1.0, 0.0, radius + nvRadius)
+
+fn nvBlocks(b: int) -> bool = b >= 0 && b < NV_BLOCKERS && nvBlocker[b].kind > 0
+
+pub fn nvUnblock(b: int) -> bool {
+    guard nvBlocks(b) else {
+        return false
+    }
+    nvStamp(b, -1)
+    nvBlocker[b].kind = 0
+    return true
+}
+// Returns false while the obstacle stays within a quarter of a cell, so
+// that a trembling crate does not renew every path.
+pub fn nvMove(b: int, x: real, z: real, cos: real, sin: real) -> bool {
+    guard nvBlocks(b) && nvNumber(x) && nvNumber(z) &&
+        abs(cos * cos + sin * sin - 1.0) < .01 else {
+        return false
+    }
+    let far = max(abs(x - nvBlocker[b].x), abs(z - nvBlocker[b].z))
+    let turn = max(abs(cos - nvBlocker[b].cos),
+        abs(sin - nvBlocker[b].sin)) * max(nvBlocker[b].hx, nvBlocker[b].hz)
+    if far + turn < nvSize * .25 {
+        return false
+    }
+    nvStamp(b, -1)
+    nvBlocker[b].x = x
+    nvBlocker[b].z = z
+    nvBlocker[b].cos = cos
+    nvBlocker[b].sin = sin
+    nvStamp(b, 1)
+    return true
+}
+
+// ----------------------------------------------------------------- search
+// A binary heap of cells. Each cell knows its slot, so a better way to it
+// moves the entry instead of adding a second one.
+
+fn nvBefore(a: int, b: int) -> bool =
+    nvF[a] < nvF[b] || (nvF[a] == nvF[b] && nvG[a] > nvG[b])
+
+fn nvLift(slot: int) {
+    var at = slot
+    let i = nvHeap[at]
+    while at > 0 {
+        let up = (at - 1) >> 1
+        let other = nvHeap[up]
+        if !nvBefore(i, other) {
+            break
+        }
+        nvHeap[at] = other
+        nvSlot[other] = at
+        at = up
+    }
+    nvHeap[at] = i
+    nvSlot[i] = at
+}
+
+fn nvPop() -> int {
+    let top = nvHeap[0]
+    nvHeaped -= 1
+    if nvHeaped == 0 {
+        return top
+    }
+    let i = nvHeap[nvHeaped]
+    var at = 0
+    while true {
+        var child = at * 2 + 1
+        if child >= nvHeaped {
+            break
+        }
+        if child + 1 < nvHeaped && nvBefore(nvHeap[child + 1], nvHeap[child]) {
+            child += 1
+        }
+        let other = nvHeap[child]
+        if !nvBefore(other, i) {
+            break
+        }
+        nvHeap[at] = other
+        nvSlot[other] = at
+        at = child
+    }
+    nvHeap[at] = i
+    nvSlot[i] = at
+    return top
+}
+
+fn nvReachCell(i: int, from: int, g: int, h: int) {
+    let open = nvSearch * 2
+    if nvSeen[i] == open {
+        if g >= nvG[i] {
+            return
+        }
+        nvG[i] = g
+        nvF[i] = g + h
+        nvFrom[i] = from
+        nvLift(nvSlot[i])
+        return
+    }
+    nvSeen[i] = open
+    nvG[i] = g
+    nvF[i] = g + h
+    nvFrom[i] = from
+    nvHeap[nvHeaped] = i
+    nvHeaped += 1
+    nvLift(nvHeaped - 1)
+}
+// The cheapest way over an empty grid. It never exceeds the real cost.
+fn nvGuess(i: int, target: int?) -> int {
+    guard let goal = target else {
+        return 0
+    }
+    let dx = abs(i % nvWide - goal % nvWide)
+    let dz = abs(i / nvWide - goal / nvWide)
+    // A diagonal replaces two plain steps, saving 116 - 82 cost units.
+    let straight = 58 * (dx + dz)
+    return nvDiagonal == .Never ? straight : straight - 34 * min(dx, dz)
+}
+// A flood has no single goal. With a goal, use the same neighbour order
+// and edge costs, plus the lower bound on the remaining distance.
+fn nvExpand(i: int, target: int?) {
+    let x = i % nvWide
+    let z = i / nvWide
+    let cost = nvG[i]
+    let weight = nvCost[i]
+    for d in 0..(nvDiagonal == .Never ? 4 : 8) {
+        guard let n = nvNext(i, x, z, d) else {
+            continue
+        }
+        let step = (d < 4 ? 29 : 41) * (weight + nvCost[n])
+        nvReachCell(n, i, cost + step, nvGuess(n, target))
+    }
+}
+
+// Returns the cell where the search ended. Without a way to the goal this
+// is the visited cell closest to it.
+fn nvSolve(start: int, goal: int) -> int {
+    nvSearch += 1
+    nvHeaped, nvVisited = 0, 0
+    var best = start
+    var least = nvGuess(start, goal)
+    nvReachCell(start, -1, 0, least)
+    while nvHeaped > 0 {
+        let i = nvPop()
+        nvSeen[i] = nvSearch * 2 + 1
+        nvVisited += 1
+        if i == goal {
+            return i
+        }
+        let h = nvGuess(i, goal)
+        if h < least {
+            least = h
+            best = i
+        }
+        nvExpand(i, goal)
+    }
+    return best
+}
+
+// Follow a straight line through the cells. Returns its cost in the units
+// of a path, or -1 if a wall, a ledge or a closed corner is in the way.
+fn nvLine(x0: real, z0: real, x1: real, z1: real) -> real {
+    let u = (x0 - nvLeft) / nvSize
+    let v = (z0 - nvTop) / nvSize
+    let du = (x1 - x0) / nvSize
+    let dv = (z1 - z0) / nvSize
+    let far = sqrt(du * du + dv * dv)
+    var i = nvCell(x0, z0)
+    if !nvOpen(i) {
+        return -1.0
+    }
+    if far < .00001 {
+        return 0.0
+    }
+    var cx = i % nvWide
+    var cz = i / nvWide
+    let sx = du > 0.0 ? 1 : -1
+    let sz = dv > 0.0 ? 1 : -1
+    // Distances along the line to the next border in each direction.
+    let ku = abs(du) < .000001 ? NV_FAR : far / abs(du)
+    let kv = abs(dv) < .000001 ? NV_FAR : far / abs(dv)
+    let bu = du > 0.0 ? real(cx + 1) - u : u - real(cx)
+    let bv = dv > 0.0 ? real(cz + 1) - v : v - real(cz)
+    var nu = 0
+    var nv = 0
+    var at = 0.0
+    var cost = 0.0
+    repeat nvWide + nvDeep + 2 {
+        let tu = abs(du) < .000001 ? NV_FAR : (bu + real(nu)) * ku
+        let tv = abs(dv) < .000001 ? NV_FAR : (bv + real(nv)) * kv
+        let t = min(tu, tv)
+        if t >= far - .0001 {
+            cost += (far - at) * real(nvCost[i])
+            return cost * NV_UNIT
+        }
+        cost += max(0.0, t - at) * real(nvCost[i])
+        at = t
+        let corner = abs(tu - tv) < .0005
+        let ox = cx
+        let oz = cz
+        if corner || tu < tv {
+            cx += sx
+            nu += 1
+        }
+        if corner || tv <= tu {
+            cz += sz
+            nv += 1
+        }
+        if cx < 0 || cz < 0 || cx >= nvWide || cz >= nvDeep {
+            return -1.0
+        }
+        let n = cz * nvWide + cx
+        if !nvOpen(n) || !nvLevel(i, n) {
+            return -1.0
+        }
+        if corner && !nvPass(i, n, oz * nvWide + cx, cz * nvWide + ox) {
+            return -1.0
+        }
+        i = n
+    }
+    return -1.0
+}
+
+pub fn nvSee(x0: real, z0: real, x1: real, z1: real) -> bool {
+    guard nvNumber(x0) && nvNumber(z0) && nvNumber(x1) && nvNumber(z1) else {
+        return false
+    }
+    return nvLine(x0, z0, x1, z1) >= 0.0
+}
+
+fn nvAdd(x: real, z: real) {
+    if nvPoints >= NV_POINTS {
+        nvOverflow = true
+        return
+    }
+    nvPoint[nvPoints].x = x
+    nvPoint[nvPoints].z = z
+    nvPoints += 1
+}
+
+fn nvLeg(a: int, b: int) -> real =
+    nvLine(nvPoint[a].x, nvPoint[a].z, nvPoint[b].x, nvPoint[b].z)
+
+fn nvDrop(k: int) {
+    for i in k..NV_POINTS - 1 {
+        if i + 1 >= nvPoints {
+            break
+        }
+        nvPoint[i].x = nvPoint[i + 1].x
+        nvPoint[i].z = nvPoint[i + 1].z
+    }
+    nvPoints -= 1
+}
+// Pull the string tight. Each inner point moves to a neighbouring cell or
+// disappears while that makes the two legs beside it cheaper.
+fn nvPull(from: int) {
+    repeat 6 {
+        var changed = false
+        var k = from + 1
+        while k < nvPoints - 1 {
+            let whole = nvLeg(k - 1, k) + nvLeg(k, k + 1)
+            let direct = nvLeg(k - 1, k + 1)
+            if direct >= 0.0 && direct <= whole + .01 {
+                nvDrop(k)
+                changed = true
+                continue
+            }
+            let x = nvPoint[k].x
+            let z = nvPoint[k].z
+            var least = whole - .05
+            var bx = x
+            var bz = z
+            for d in 0..8 {
+                let i = nvCell(x + real(nvDX(d)) * nvSize, z + real(nvDZ(d)) * nvSize)
+                if !nvOpen(i) {
+                    continue
+                }
+                nvPoint[k].x = nvCellX(i)
+                nvPoint[k].z = nvCellZ(i)
+                let one = nvLeg(k - 1, k)
+                if one < 0.0 {
+                    continue
+                }
+                let two = nvLeg(k, k + 1)
+                if two >= 0.0 && one + two < least {
+                    least = one + two
+                    bx = nvPoint[k].x
+                    bz = nvPoint[k].z
+                    changed = true
+                }
+            }
+            nvPoint[k].x = bx
+            nvPoint[k].z = bz
+            k += 1
+        }
+        if !changed {
+            return
+        }
+    }
+}
+
+fn nvWalk(x0: real, z0: real, x1: real, z1: real, partly: bool) -> int {
+    nvPoints, nvTotal = 0, 0
+    nvFound = false
+    nvLength = 0.0
+    guard nvNumber(x0) && nvNumber(z0) && nvNumber(x1) && nvNumber(z1) else {
+        return 0
+    }
+    let start = nvNear(x0, z0)
+    let goal = nvNear(x1, z1)
+    if start < 0 || goal < 0 {
+        return 0
+    }
+    let end = nvSolve(start, goal)
+    nvFound = end == goal
+    if !nvFound && !partly {
+        return 0
+    }
+    nvTotal = nvG[end]
+    // The cells of the way, from start to end.
+    var n = 1
+    var i = end
+    while nvFrom[i] >= 0 {
+        i = nvFrom[i]
+        n += 1
+    }
+    i = end
+    var k = n - 1
+    while k >= 0 {
+        nvTrail[k] = i
+        i = nvFrom[i]
+        k -= 1
+    }
+    // The path begins and ends at the exact points where they are open.
+    let inside = nvCell(x0, z0) == start
+    let exact = nvFound && nvCell(x1, z1) == goal
+    nvAdd(x0, z0)
+    if !inside {
+        nvAdd(nvCellX(start), nvCellZ(start))
+    }
+    let from = nvPoints - 1
+    var px = nvPoint[from].x
+    var pz = nvPoint[from].z
+    // Beside a corner the exact point may not see the next cell. The centre
+    // of its own cell always does.
+    if n > 1 && inside &&
+        nvLine(px, pz, nvCellX(nvTrail[1]), nvCellZ(nvTrail[1])) < 0.0 {
+        px, pz = nvCellX(start), nvCellZ(start)
+        nvAdd(px, pz)
+    }
+    var arrived = n == 1 && !exact
+    var sum = 0.0
+    for q in 1..NV_CELLS {
+        if q >= n {
+            break
+        }
+        // Cell q - 1 is passed in p. Can the last kept point see cell q for
+        // no more than the steps cost that lie between them?
+        let last = q == n - 1
+        let direct = last && exact && nvLine(px, pz, x1, z1) >= 0.0
+        let x = direct ? x1 : nvCellX(nvTrail[q])
+        let z = direct ? z1 : nvCellZ(nvTrail[q])
+        if last && (direct || !exact) {
+            arrived = true
+        }
+        let step = nvLine(px, pz, x, z)
+        sum += step < 0.0 ? NV_FAR : step
+        if q > 1 {
+            var turn = false
+            if nvSmooth {
+                let line = nvLine(nvPoint[nvPoints - 1].x,
+                    nvPoint[nvPoints - 1].z, x, z)
+                turn = line < 0.0 || line > sum + .5
+            } else {
+                turn = nvTrail[q] - nvTrail[q - 1] != nvTrail[q - 1] - nvTrail[q - 2]
+            }
+            if turn {
+                nvAdd(px, pz)
+                sum = max(0.0, step)
+            }
+        }
+        px, pz = x, z
+    }
+    if n > 1 {
+        nvAdd(px, pz)
+    }
+    if !arrived {
+        nvAdd(x1, z1)
+    }
+    if nvSmooth {
+        nvPull(from)
+    }
+    for p in 1..NV_POINTS {
+        if p >= nvPoints {
+            break
+        }
+        nvLength += sqrt(sqr(nvPoint[p].x - nvPoint[p - 1].x) +
+                sqr(nvPoint[p].z - nvPoint[p - 1].z))
+    }
+    return nvPoints
+}
+// Find the cheapest way. Returns the number of points in nvPoint, or 0. A
+// start or goal in a wall moves to the nearest open cell within nvReach.
+pub fn nvPath(x0: real, z0: real, x1: real, z1: real) -> int =
+    nvWalk(x0, z0, x1, z1, false)
+// The same, but a goal without a way gives the path to the closest cell.
+pub fn nvApproach(x0: real, z0: real, x1: real, z1: real) -> int =
+    nvWalk(x0, z0, x1, z1, true)
+
+// ------------------------------------------------------------ flow fields
+// One search from the goals serves any number of agents.
+
+fn nvFieldOK(f: int) -> bool = f >= 0 && f < NV_FIELDS
+
+pub fn nvFieldClear(f: int) {
+    if !nvFieldOK(f) {
+        return
+    }
+    for i in 0..NV_CELLS {
+        nvAway[f * NV_CELLS + i] = -1
+        nvFlow[f * NV_CELLS + i] = -1
+    }
+    nvFieldAt[f] = -1
+}
+// A goal keeps its mark until nvFieldClear. nvFieldFlood spreads all marks.
+pub fn nvFieldGoal(f: int, x: real, z: real) -> bool {
+    guard nvFieldOK(f) else {
+        return false
+    }
+    let i = nvNear(x, z)
+    if i < 0 {
+        return false
+    }
+    nvAway[f * NV_CELLS + i] = 0
+    nvFieldAt[f] = -1
+    return true
+}
+// Has the grid changed since the last flood?
+pub fn nvFieldOld(f: int) -> bool = nvFieldOK(f) && nvFieldAt[f] != nvVersion
+
+// Returns the number of cells from which a goal can be reached.
+pub fn nvFieldFlood(f: int) -> int {
+    guard nvFieldOK(f) else {
+        return 0
+    }
+    nvSearch += 1
+    nvHeaped, nvVisited = 0, 0
+    let base = f * NV_CELLS
+    for i in 0..NV_CELLS {
+        if i >= nvWide * nvDeep {
+            break
+        }
+        if nvAway[base + i] == 0 && nvOpen(i) {
+            nvReachCell(i, -1, 0, 0)
+        } else if nvAway[base + i] != 0 {
+            nvAway[base + i] = -1
+            nvFlow[base + i] = -1
+        }
+    }
+    while nvHeaped > 0 {
+        let i = nvPop()
+        nvSeen[i] = nvSearch * 2 + 1
+        nvVisited += 1
+        nvAway[base + i] = nvG[i]
+        nvFlow[base + i] = nvFrom[i]
+        nvExpand(i, none)
+    }
+    nvFieldAt[f] = nvVersion
+    return nvVisited
+}
+
+fn nvHead(x: real, z: real) -> bool {
+    let d = sqrt(x * x + z * z)
+    if d < nvSize * .001 {
+        return false
+    }
+    nvToX, nvToZ = x / d, z / d
+    return true
+}
+// The direction to walk from a point, as a unit vector in nvToX and nvToZ.
+// Returns false at the goal and where no goal can be reached. nvLeftCost is
+// the cost that remains, 58 for each plain cell.
+pub fn nvSteer(f: int, x: real, z: real) -> bool {
+    nvToX, nvToZ = 0.0, 0.0
+    nvLeftCost = -1
+    guard nvFieldOK(f) && nvNumber(x) && nvNumber(z) else {
+        return false
+    }
+    let base = f * NV_CELLS
+    let home = nvCell(x, z)
+    if !nvOpen(home) || nvAway[base + home] < 0 {
+        // Pushed into a wall or a corner. Walk back to the open.
+        let i = nvNear(x, z)
+        if i < 0 || i == home || nvAway[base + i] < 0 {
+            return false
+        }
+        nvLeftCost = nvAway[base + i]
+        return nvHead(nvCellX(i) - x, nvCellZ(i) - z)
+    }
+    nvLeftCost = nvAway[base + home]
+    if nvLeftCost == 0 {
+        return nvHead(nvCellX(home) - x, nvCellZ(home) - z)
+    }
+    // Blend the directions of the four nearest cells.
+    let u = (x - nvLeft) / nvSize - .5
+    let v = (z - nvTop) / nvSize - .5
+    let cu = int(floor(u))
+    let cv = int(floor(v))
+    let fu = u - real(cu)
+    let fv = v - real(cv)
+    var sx = 0.0
+    var sz = 0.0
+    for k in 0..4 {
+        let a = cu + (k & 1)
+        let b = cv + (k >> 1)
+        if a < 0 || b < 0 || a >= nvWide || b >= nvDeep {
+            continue
+        }
+        let i = b * nvWide + a
+        if nvAway[base + i] < 0 || !nvOpen(i) || !nvLevel(home, i) {
+            continue
+        }
+        let share = ((k & 1) == 0 ? 1.0 - fu : fu) * ((k >> 1) == 0 ? 1.0 - fv : fv)
+        let to = nvFlow[base + i]
+        let gx = to < 0 ? nvCellX(i) - x : nvCellX(to) - nvCellX(i)
+        let gz = to < 0 ? nvCellZ(i) - z : nvCellZ(to) - nvCellZ(i)
+        let d = max(.0001, sqrt(gx * gx + gz * gz))
+        sx += gx / d * share
+        sz += gz / d * share
+    }
+    if nvHead(sx, sz) {
+        let i = nvCell(x + nvToX * nvSize * .5, z + nvToZ * nvSize * .5)
+        if i == home || (nvOpen(i) && nvLevel(home, i) && nvAway[base + i] >= 0) {
+            return true
+        }
+    }
+    // The blend would touch a wall. Head for the next cell instead.
+    let to = nvFlow[base + home]
+    return nvHead(nvCellX(to) - x, nvCellZ(to) - z)
+}

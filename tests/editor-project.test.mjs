@@ -146,3 +146,49 @@ test('labels on a named call do not reference an unrelated state declaration', (
   )
   assert.equal(use.lookup({ line: 0, character: 26 }), undefined)
 })
+
+test('separate bodies and files keep their own diagnostics up to the project limit', () => {
+  const input = [library, main].map((name, i) => ({
+    name,
+    source: Array.from(
+      { length: 12 },
+      (_, j) => 'fn f' + i + '_' + j + '() -> int = missing' + i + '_' + j,
+    ).join('\r\n'),
+  }))
+  const docs = projectInfo(input)
+  assert.deepEqual(
+    [...docs.values()].map(x => x.diagnostics.length),
+    [12, 8],
+  )
+  for (const [i, { name }] of input.entries())
+    docs.get(name).diagnostics.forEach((issue, j) => {
+      assert.equal(issue.code, 'V2102')
+      assert.equal(issue.range.start.line, j)
+      assert.ok(issue.message.includes('missing' + i + '_' + j))
+    })
+})
+
+test('path imports use only supplied documents and aliases lead to their exported member', () => {
+  const a = {
+    name: 'file:///prices/demo.vey',
+    source:
+      'import Market from "lib/market.vey" { price as cost }\npub fn total(x:int)->int=cost(x)',
+  }
+  const b = {
+    name: 'file:///prices/lib/market.vey',
+    source: 'module Market {state sold=0 pub fn price(n:int)->int=n*3+sold}',
+  }
+  const docs = projectInfo([a, b])
+  const d = docs.get(a.name)
+  assert.deepEqual(d.diagnostics, [])
+  const p = { line: 1, character: 26 }
+  assert.equal(d.lookup(p).name, 'price')
+  assert.equal(d.lookup(p).uri, b.name)
+  assert.match(d.hover(p), /price\(n: int\)/)
+  assert.ok(d.complete().some(t => t.label === 'cost'))
+  assert.ok(!d.complete().some(t => t.label === 'sold'))
+  assert.ok(d.findReferences(p).some(t => t.uri === b.name))
+  assert.equal(projectInfo([a]).get(a.name).diagnostics.length, 1)
+  const cycle = { ...b, source: 'import Market from "market.vey" { price }\n' + b.source }
+  assert.equal(projectInfo([a, cycle]).get(b.name).diagnostics[0].code, 'V8023')
+})

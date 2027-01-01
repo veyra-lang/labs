@@ -453,6 +453,7 @@ test('one project can be checked without installing the previous front end, pars
       'src/agent-worker.mjs',
       'src/agent-context.mjs',
       'src/agent-cli.mjs',
+      'src/local-sources.mjs',
       'src/agent-execution.mjs',
       'src/arguments.mjs',
       'src/binary.mjs',

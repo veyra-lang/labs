@@ -9,6 +9,7 @@ const messages = {
   V3006: 'An empty random range was requested.',
   V3007: 'Large integer limit or invalid divisor.',
   V3008: 'The recursive call limit was reached.',
+  V3009: 'An integer result was outside its representable range.',
 }
 function failure(message) {
   throw Object.assign(Error(message), { code: 'A1010' })
@@ -16,7 +17,7 @@ function failure(message) {
 export function verifier(compiler, { budget, maxBytes }) {
   let remaining = 80000000,
     allocated = 0
-  function build(files, debug) {
+  function build(files, debug, checked = true) {
     let start = 0
     const encoder = new TextEncoder()
     const units = files.map(({ name, source }) => {
@@ -26,6 +27,7 @@ export function verifier(compiler, { budget, maxBytes }) {
     })
     const { bytes } = compiler.compile(files.map(f => f.source).join('\n;\n'), {
       tests: true,
+      checked,
       metadata: true,
       debug,
       simd: !debug,
@@ -121,11 +123,20 @@ export function verifier(compiler, { budget, maxBytes }) {
     const debug = build(input, true)
     if (debug.info.tests.length !== original + added)
       failure('The previous program has a different test inventory.')
+    let release
     let distinguished = 0,
       unresolved = 0,
       example
     for (let i = original; i < original + added; i++) {
-      const problem = run(debug, i)
+      let problem = run(debug, i)
+      // A checked trap alone never proves the requested behavior. When
+      // the old body overflows, also compare the shipped wrapping result.
+      // Only an actual failed assertion can count as a distinction.
+      if (problem?.code === 'V3009') {
+        release ??= build(input, true, false)
+        const previous = run(release, i)
+        if (previous?.code === 'V3003') problem = previous
+      }
       if (problem?.code === 'V3003') {
         distinguished++
         example ??= {

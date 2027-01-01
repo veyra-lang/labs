@@ -23,6 +23,7 @@ export function emitUnits(compiler, input, options = {}, target = 'wasm') {
   const { units, source } = joinUnits(input, options.file)
   const locations =
     (target === 'inspect' && !options.native) ||
+    (target === 'program' && options.checked) ||
     (target === 'wasm' && (options.debug || options.record || options.metadata || options.tests))
   if (locations) options = { ...options, units: units.map(u => ({ name: u.name, start: u.bytes })) }
   try {
@@ -34,19 +35,20 @@ export function emitUnits(compiler, input, options = {}, target = 'wasm') {
       return compiler.compileDetached(source, options)
     return compiler.compile(source, options)
   } catch (error) {
-    if (error.name === 'CompilerDiagnostic') {
+    if (error.name !== 'CompilerDiagnostic') throw error
+    for (const item of [error, ...(error.related ?? [])]) {
       // Two source snapshots can have the same display name. Position
       // identifies the unit even when transport failed before registration.
-      const offset = error.unitStart ?? error.offset
+      const offset = item.unitStart ?? item.offset
       const file = units.findLast(u => u.bytes <= offset) ?? units[0]
-      if (error.unitStart === undefined) {
-        error.line = Math.max(1, error.line - file.lines)
-        error.offset -= file.bytes
+      if (item.unitStart === undefined) {
+        item.line = Math.max(1, item.line - file.lines)
+        item.offset -= file.bytes
       }
-      error.file = file.name
-      const text = file.source.split(/\r\n?|\n/)[error.line - 1] ?? ''
-      error.excerpt = text.slice(0, Math.max(320, error.column + Math.min(error.length, 50) - 1))
-      if (/[\ud800-\udbff]$/.test(error.excerpt)) error.excerpt += text[error.excerpt.length] ?? ''
+      item.file = file.name
+      const text = file.source.split(/\r\n?|\n/)[item.line - 1] ?? ''
+      item.excerpt = text.slice(0, Math.max(320, item.column + Math.min(item.length, 50) - 1))
+      if (/[\ud800-\udbff]$/.test(item.excerpt)) item.excerpt += text[item.excerpt.length] ?? ''
     }
     throw error
   }

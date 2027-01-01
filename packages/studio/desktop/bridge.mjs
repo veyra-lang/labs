@@ -2,6 +2,7 @@
 // constructed only from checked indexes, types and finite constants. All
 // labels, sprite data and descriptions travel as base64 JSON, never C text.
 import { compileC } from '@veyra-lang/veyra/native'
+import { audioBank } from '@veyra-lang/engine/audio'
 import { assetBytes, assetLimits } from '@veyra-lang/engine/assets'
 import { gameSources, readGame, expandCommands, gameLimits } from '@veyra-lang/engine/play'
 export const utf8 = new TextEncoder()
@@ -209,6 +210,7 @@ function metadata(p, record, collect) {
     png: base64(assetBytes(a)),
   }))
   const meta = {
+    ...(p.sounds ? { audio: audioBank(p, base64) } : {}),
     name,
     goal,
     instructions,

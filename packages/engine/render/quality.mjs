@@ -1,5 +1,5 @@
-import { bytes } from './quality-bytes.mjs'
-let policy
+import { workspace } from './kernel.mjs'
+import { bytes, layout } from './quality-bytes.mjs'
 const clip = (v, l, h) => Math.max(l, Math.min(v, h))
 
 // A nonblocking GPU timer. Read completed queries only, discard the whole
@@ -57,8 +57,7 @@ export class DisplayQuality {
   } = {}) {
     if (!(target >= 10 && target <= 240) || !(maxPixels >= 1 && maxSide >= 1 && minPixels >= 0))
       throw RangeError('Check display budget')
-    if (!policy) policy = new WebAssembly.Module(Uint8Array.from(atob(bytes), c => c.charCodeAt(0)))
-    this.policy = new WebAssembly.Instance(policy, { math: Math }).exports
+    this.policy = workspace(bytes, layout).api
     this.timer = new Timer(gl)
     this.budget = 1000 / target
     this.last = 0

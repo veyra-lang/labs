@@ -26,9 +26,31 @@ state proofBudget = 0
 fn scalarProofs() -> bool =
     optimizeLevel > 0 && meterBudget == 0 && !checkingTrial && failure == 0
 
+// Checked Wasm can omit a provably redundant check after evaluating the
+// operands. A separate guard admits checked row maps with scalar replay.
+// The same i32 facts apply to indices inside word functions. Keep lane
+// rewrites separate, and never skip a traced or metered operation.
+fn checkedRanges() -> bool =
+    checkedBuild && !nativeCode && (wasmLevel > 0 || wordPass()) && meterBudget == 0 &&
+    !checkingTrial && !planning && !checkingKernel && failure == 0
+
+// Reuse scalar range proofs in C without admitting Wasm rewrites.
+fn nativeCheckFacts() -> bool =
+    checkedBuild && nativeCode && requestedLevel > 0 && meterBudget == 0 &&
+    traceMode == 0 && !nativeLines && !checkingTrial && !planning &&
+    !checkingKernel && failure == 0
+
+fn checkedRange(q: int) -> bool {
+    proofBudget = 64
+    return (checkedRanges() || nativeCheckFacts()) && proofTree(q)
+}
+
 // Whole-row updates preserve statement order. Close speculative loop
 // plans without resetting short-range expansion or earlier proof reports.
 fn stopLoopPlans() {
+    wordDepth = 0
+    byteDepth = 0
+    rankDepth = 0
     fpDepth = 0
     repeatHeader = 0
     repeatPhase = 0
@@ -54,12 +76,28 @@ fn stopLoopPlans() {
     shiftWhile = -1
     rangeFactDepth = 0
     cursorChecks = 0
+    listDepth = 0
+    listTrimId = -1
 }
 
 fn optimizerStart() {
+    fractionX = -1
     stopLoopPlans()
+    collectingChecks = false
     cellRegister = -1
     if reportOptimizations {
+        skippedBytes[running] = false
+        rankedRows[running] = false
+        listRanges[running] = false
+        wideFolds[running] = false
+        checkedWideNative[running] = false
+        checkedPlanes[running] = false
+        checkedWalks[running] = false
+        retainedCells[running] = false
+        loopState[running] = false
+        guardedDivisions[running] = false
+        changedColumns[running] = 0
+        liftedFloats[running] = false
         optKinds[running] = 0
         optKindsHigh[running] = 0
         optKindsExtra[running] = 0
@@ -101,6 +139,11 @@ fn proofLocal(s: int) -> bool {
             return proofSpan(optLoop[i].low, optLoop[i].high)
         }
     }
+    // Checked code accepts only immutable locals. A binding is recomputed
+    // each iteration from the current bounds. Writes never refine it.
+    if checkedBuild && symbol[s].mutable {
+        return false
+    }
     let slot = id & 63
     if optEpoch != 0 && optCache[slot].epoch == optEpoch && optCache[slot].slot == id &&
         (!symbol[s].mutable || optCache[slot].flow == optFlow) {
@@ -138,6 +181,14 @@ fn proofTree(q: int) -> bool {
     }
     if tag == CAST_INT && tree[x].ty == BOOL {
         return proofSpan(0, 1)
+    }
+    if tag == CHOOSE && checkedBuild {
+        if !proofTree(y) {
+            return false
+        }
+        let lo = proofLow
+        let hi = proofHigh
+        return proofTree(tree[q].z) && proofSpan(min(lo, proofLow), max(hi, proofHigh))
     }
     if tag == CLZ || tag == CTZ || tag == POPCNT {
         return proofSpan(0, 32)
@@ -266,6 +317,14 @@ fn optimizerAssignment(left: int, op: int, rhs: int) {
 
 fn optimizerBinding(id: int, q: int) {
     if !scalarProofs() {
+        // A mutable initializer is only used by checkedCounter after
+        // ruling out every competing write. proofLocal ignores it.
+        if checkedBuild && checkedRange(q) {
+            cacheRange(id)
+        }
+        if checkedBuild && vectorDepth != 0 {
+            vectorBinding(id, q)
+        }
         return
     }
     if vectorDepth != 0 {
@@ -297,12 +356,15 @@ fn rangeBound(id: int) -> int {
 }
 
 fn optimizerOpen() {
+    wordDepth = 0
+    byteDepth = 0
     if trajStage != 1 && trajStage != FP_TILE_HEADER {
         fpDepth = 0
     }
     rangeFactDepth = 0
     forgetFlow()
     vectorDepth = 0
+    mapRange[loopDepth].token = -1
     optLoop[loopDepth].slot = -1
     optLoop[loopDepth].head = -1
     optLoop[loopDepth].input = -1
@@ -310,6 +372,17 @@ fn optimizerOpen() {
 }
 
 fn optimizerRange(idx: int, first: int, end: int, inclusive: bool) {
+    if wasmLevel == 0 && requestedLevel >= 2 && wordPass() {
+        wordRange(idx, first, end, inclusive)
+    }
+    if nativeCheckFacts() && requestedLevel >= 2 && extendedProgram && !rangeBody &&
+        !traceActive && shortDepth == 0 && afActive == 0 && currentFlow < 0 {
+        wordRange(idx, first, end, inclusive)
+    }
+    if checkedRanges() || nativeCheckFacts() {
+        checkedLoop(idx, first, end, inclusive)
+        return
+    }
     if !scalarProofs() {
         return
     }
@@ -531,7 +604,9 @@ fn describeExtendedOptimization(kind: int) {
 }
 
 fn proofIndex(q: int, size: int) -> bool {
-    if !canProveIndex(q, size) {
+    let proved = checkedBuild ? checkedRange(q) && proofLow >= 0 && proofHigh < size :
+    canProveIndex(q, size)
+    if !proved {
         if rememberChecks {
             checkedRead(q, size)
         }
@@ -647,6 +722,90 @@ fn describeOptimizations() {
     var count = 0
     if reportOptimizations {
         for i in 0..functions {
+            if skippedBytes[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"byte-scan\"}"))
+                count += 1
+            }
+            if listRanges[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"native-list-range\"}"))
+                count += 1
+            }
+            if rankedRows[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"ranked-rows\"}"))
+                count += 1
+            }
+            if retainedCells[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"retained-cells\"}"))
+                count += 1
+            }
+            if checkedWalks[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"checked-bit-step\"}"))
+                count += 1
+            }
+            if guardedDivisions[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"guarded-divisions\"}"))
+                count += 1
+            }
+            if loopState[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"loop-state\"}"))
+                count += 1
+            }
+            if checkedPlanes[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"checked-plane\"}"))
+                count += 1
+            }
+            if checkedWideNative[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"native-wide-reduction\"}"))
+                count += 1
+            }
+            if wideFolds[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"i64x2-reduction\"}"))
+                count += 1
+            }
+            if liftedFloats[i] {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"loop-invariant-float\"}"))
+                count += 1
+            }
+            if changedColumns[i] != 0 {
+                comma(count)
+                append(writeText(output, used, "{\"fn\":"))
+                jsonName(routine[i].key)
+                append(writeText(output, used, ",\"kind\":\"changed-columns\"}"))
+                count += 1
+            }
             let fields = EXTRA_REAL_FIELD | EXTRA_DOUBLE_FIELD | EXTRA_SCALAR_FIELD
             let fieldFirst = (optKindsExtra[i] & fields) != 0
             for pass in 0..3 {

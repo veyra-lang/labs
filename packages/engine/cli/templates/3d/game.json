@@ -1,0 +1,95 @@
+{
+  "format": "veyra.app.1",
+  "libraries": { "physics3": { "bodies": 160 } },
+  "name": "__NAME__",
+  "goal": "Light every lamp before the sun is gone.",
+  "instructions": "Roll with WASD or the arrow keys. Space hops over the gaps. A fall returns you to the last lamp.",
+  "width": 24,
+  "height": 24,
+  "hz": 60,
+  "background": "#8fb3c9",
+  "parameters": [
+    { "id": "duskSeconds", "label": "Time (s)", "type": "int", "min": 10, "max": 180, "value": 45 },
+    {
+      "id": "push",
+      "label": "Rolling force",
+      "type": "real",
+      "min": 5,
+      "max": 60,
+      "step": 1,
+      "value": 24
+    },
+    {
+      "id": "topSpeed",
+      "label": "Top speed",
+      "type": "real",
+      "min": 3,
+      "max": 16,
+      "step": 0.5,
+      "value": 8
+    },
+    {
+      "id": "hop",
+      "label": "Hop speed",
+      "type": "real",
+      "min": 2,
+      "max": 12,
+      "step": 0.5,
+      "value": 6.5
+    }
+  ],
+  "objects": [
+    { "id": "home", "tag": 1, "x": 0, "y": 0, "width": 6, "height": 6, "value": 0 },
+    { "id": "north", "tag": 1, "x": 0, "y": -6.5, "width": 3, "height": 5, "value": 0 },
+    { "id": "east", "tag": 1, "x": 6, "y": -8, "width": 7, "height": 3, "value": 0 },
+    { "id": "corner", "tag": 1, "x": 8, "y": -13.5, "width": 4, "height": 6, "value": 0.6 },
+    { "id": "ridge", "tag": 1, "x": 1.5, "y": -15, "width": 7, "height": 3, "value": 0.6 },
+    { "id": "summit", "tag": 1, "x": -6, "y": -14, "width": 5, "height": 6, "value": 1 },
+    { "id": "west", "tag": 1, "x": -7, "y": -7, "width": 4, "height": 6, "value": 0.5 },
+    { "id": "dock", "tag": 1, "x": -7, "y": 0, "width": 5, "height": 5, "value": 0 },
+    { "id": "lamp1", "tag": 2, "x": 8.6, "y": -7.3, "value": 0 },
+    { "id": "lamp2", "tag": 2, "x": 9, "y": -15.4, "value": 0.6 },
+    { "id": "lamp3", "tag": 2, "x": -7.4, "y": -15.8, "value": 1 },
+    { "id": "lamp4", "tag": 2, "x": -8.2, "y": -6, "value": 0.5 },
+    { "id": "lamp5", "tag": 2, "x": -8.4, "y": 1.4, "value": 0 },
+    { "id": "crate1", "tag": 3, "x": 1.3, "y": -6, "width": 0.7, "height": 0.7, "value": 0 },
+    { "id": "crate2", "tag": 3, "x": 1, "y": -6.9, "width": 0.7, "height": 0.7, "value": 0 },
+    { "id": "crate3", "tag": 3, "x": 1.2, "y": -6.4, "width": 0.7, "height": 0.7, "value": 0.7 },
+    { "id": "crate4", "tag": 3, "x": 8.7, "y": -11.6, "width": 0.8, "height": 0.8, "value": 0.6 },
+    { "id": "crate5", "tag": 3, "x": 7.6, "y": -11.5, "width": 0.8, "height": 0.8, "value": 0.6 },
+    { "id": "crate6", "tag": 3, "x": 8.2, "y": -11.6, "width": 0.8, "height": 0.8, "value": 1.4 },
+    { "id": "crate7", "tag": 3, "x": -4.7, "y": -12.2, "width": 0.9, "height": 0.9, "value": 1 },
+    { "id": "crate8", "tag": 3, "x": -7, "y": -8.8, "width": 0.7, "height": 0.7, "value": 0.5 },
+    { "id": "crate9", "tag": 3, "x": -7.9, "y": -8.6, "width": 0.7, "height": 0.7, "value": 0.5 }
+  ],
+  "actions": [
+    { "id": "left", "label": "Left", "touch": "left", "keys": ["ArrowLeft", "KeyA"] },
+    { "id": "right", "label": "Right", "touch": "right", "keys": ["ArrowRight", "KeyD"] },
+    { "id": "up", "label": "Away", "touch": "up", "keys": ["ArrowUp", "KeyW"] },
+    { "id": "down", "label": "Back", "touch": "down", "keys": ["ArrowDown", "KeyS"] },
+    { "id": "jump", "label": "Hop", "touch": "button", "keys": ["Space"] }
+  ],
+  "values": [
+    { "id": "lit", "label": "Lamps", "read": "lit" },
+    { "id": "left", "label": "Sunset in", "read": "left", "unit": "s" },
+    { "id": "falls", "label": "Falls", "read": "falls" },
+    { "id": "x", "label": "X", "read": "ballX", "digits": 2, "hidden": true },
+    { "id": "y", "label": "Y", "read": "ballY", "digits": 2, "hidden": true },
+    { "id": "z", "label": "Z", "read": "ballZ", "digits": 2, "hidden": true }
+  ],
+  "outcome": { "read": "outcome", "win": 1, "lose": 2 },
+  "events": [
+    { "id": "light", "label": "Lamp lit", "effect": "burst", "color": "#ffcf7a", "duration": 0.8 },
+    { "id": "hop", "label": "Hop", "effect": "ring", "color": "#ffffff", "duration": 0.3 },
+    { "id": "land", "label": "Landed", "effect": "ring", "color": "#ffffff", "duration": 0.3 },
+    { "id": "fall", "label": "Fell", "effect": "ring", "color": "#ffffff", "duration": 0.5 }
+  ],
+  "sounds": {
+    "cues": {
+      "light": "spark",
+      "hop": "jump",
+      "land": { "effect": "land", "volume": 0.5 },
+      "fall": "return"
+    }
+  }
+}

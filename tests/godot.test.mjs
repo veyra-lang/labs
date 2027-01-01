@@ -92,3 +92,29 @@ test('a missing or invalid input cannot replace another project', () => {
   assert.equal(read(join(dir, 'project.godot'), 'utf8'), 'keep')
   assert.throws(() => buildGodot('x'.repeat(7 * 1048576 + 1), join(dir, 'new')), /7 MiB/)
 })
+
+test('record results and 64-bit channels preserve their exact public order', () => {
+  const files = kernel(`struct Sample { value: real, indexValue: int, active: bool }
+buffer stamps: u64[3]
+buffer offsets: i64[2]
+buffer flags: u32[4]
+pub fn readSample(p: Sample) -> Sample = p`)
+  const api = JSON.parse(files['api.json'])
+  const find = name => api.methods.find(m => m.name === name)
+  const entry = find('vy_readSample')
+  assert.equal(entry.result, 'series')
+  assert.deepEqual(
+    entry.results.map(field => field.type),
+    ['real', 'int', 'bool'],
+  )
+  assert.deepEqual(
+    entry.params.map(field => field.name),
+    ['p.value', 'p.indexValue', 'p.active'],
+  )
+  assert.equal(find('read_stamps').size, 6)
+  assert.equal(find('write_offsets').wordOrder, 'low-high')
+  assert.equal(find('write_offsets').elementType, 'i64')
+  assert.equal(find('write_flags').size, 4)
+  assert.match(files['methods.inc'], /&out0, &out1, &out2/)
+  assert.match(files['methods.inc'], /UINT32_MAX/)
+})

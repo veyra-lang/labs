@@ -79,6 +79,8 @@ export function buildApplication(out, qaInclude = null, options = {}) {
     for (const file of [
       'board.h',
       'drawing.m',
+      'audio.h',
+      'audio.m',
       'drawing.h',
       'player.m',
       'metal.m',

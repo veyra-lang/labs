@@ -28,7 +28,7 @@ fn checksInteger(t: int) -> bool =
     checkedBuild && t > 0 && tok[t].start < originalSize && !wraps(t)
 
 fn wrapType(t: int, ty: int) {
-    if failure == 0 && ty != INT && wraps(t) {
+    if failure == 0 && ty != INT && !extended(ty) && wraps(t) {
         explainAt(TYPE, t, WRAP_INTEGER)
     }
 }
@@ -75,6 +75,12 @@ fn checkedHeader() {
 
 fn checkedSite(t: int) {
     nativeMayTrap = true
+    if locatedProgram() {
+        put(44)
+        cRuntimeSite(t)
+        append(writeText(output, used, ");"))
+        return
+    }
     libraryLocation(t)
     put(44)
     decimal(siteLine)
@@ -115,27 +121,58 @@ fn stopOutside(t: int, op: int, a: int, b: int, ty: int) {
     put(4)
     put(0x40)
     if traceActive {
-        traceTrap(traceSite(t, OUT_OF_RANGE, 0, op), a, b, ty)
+        traceTrap(traceSite(t, OUT_OF_RANGE, 0, op, ty), a, b, ty)
     } else if numberFlag >= 0 {
-        intLiteral(addFaultSite(t, OUT_OF_RANGE, 0, op))
+        intLiteral(addFaultSite(t, OUT_OF_RANGE, extended(ty) ? ty : 0, op))
         setFaultFlag(numberFlag)
+        if ty == INT || extended(ty) {
+            runInput(a, ty, leftFlag, leftHighFlag)
+            if b >= 0 {
+                runInput(b, ty, rightFlag, rightHighFlag)
+            }
+        }
     }
     put(0)
     put(0x0b)
 }
 
 fn checkedBinary(op: int, ty: int, a: int, b: int, t: int) -> int {
+    if extended(ty) {
+        return wordArithmetic(op, ty, a, b, t)
+    }
+    if ty == INT && (op == 47 || op == 37) && locatedProgram() {
+        nativeMayTrap = true
+        let result = allocate(INT)
+        assign(result)
+        append(writeText(output, used, "vy_div("))
+        reg(a)
+        put(44)
+        reg(b)
+        put(44)
+        cRuntimeSite(t)
+        put(44)
+        decimal(int(op == 37))
+        append(writeText(output, used, ");"))
+        return result
+    }
     if ty != INT || op != 43 && op != 45 && op != 42 || !checksInteger(t) {
         return binary(op, ty, a, b)
+    }
+    if vectorDepth != 0 && !protectVectorTerm(t, op) {
+        vectorDepth = 0
     }
     let out = allocate(INT)
     if nativeCode {
         assign(out)
+        let at = used
         checkedCall(op)
         reg(a)
         put(44)
         reg(b)
         checkedSite(t)
+        if listDepth != 0 && listProof {
+            listCheckSite(at, op, a, b)
+        }
         return out
     }
     let x = allocate(INT)
@@ -174,16 +211,26 @@ fn checkedBinary(op: int, ty: int, a: int, b: int, t: int) -> int {
 }
 
 fn checkedUnary(op: int, ty: int, to: int, a: int, t: int) -> int {
+    if extended(ty) || extended(to) {
+        return wordUnary(op, ty, to, a, t)
+    }
     let cut = op == CAST_INT && (ty == REAL || ty == DOUBLE)
     if !cut && (ty != INT || op != NEG && op != ABS) || !checksInteger(t) {
         return unary(op, ty, to, a)
     }
+    if vectorDepth != 0 && (cut || !protectVectorTerm(t, op)) {
+        vectorDepth = 0
+    }
     if nativeCode {
         let out = allocate(INT)
         assign(out)
+        let at = used
         checkedCall(op)
         reg(a)
         checkedSite(t)
+        if listDepth != 0 && listProof {
+            listCheckSite(at, op, a, 0)
+        }
         return out
     }
     let x = allocate(ty)
@@ -215,6 +262,7 @@ fn storedByte(value: int, t: int, operator: int) -> int {
     if !checksInteger(t) || wraps(operator) {
         return value
     }
+    vectorDepth = 0
     if nativeCode {
         let out = allocate(INT)
         assign(out)
@@ -234,7 +282,12 @@ fn storedByte(value: int, t: int, operator: int) -> int {
 }
 
 fn overflowOperation(op: int) {
-    append(writeText(output, used, "\"operation\":\""))
+    append(writeText(output, used, "\"operation\":"))
+    operationName(op)
+}
+
+fn operationName(op: int) {
+    put(34)
     if op == 43 {
         append(writeText(output, used, "add"))
     }

@@ -72,6 +72,13 @@ export class Game {
     }
     return true
   }
+  stepRecorded() {
+    try {
+      return this.#loop.stepRecorded()
+    } catch (error) {
+      this.#failed(error)
+    }
+  }
   #failed(error) {
     if (error.reverted) {
       this.#project.source = this.#previous

@@ -53,8 +53,12 @@ pub fn prepare(n: int) {
     for j in 0..BINS * BINS {
         densityAll[j] = 0
     }
-    for i in 0..N {
-        let ok = i < rows && x[i] == x[i] && y[i] == y[i] &&
+    // Clear the old tail a word at a time before loading a shorter table.
+    if rows < N {
+        present = present ^ present
+    }
+    for i in 0..rows {
+        let ok = x[i] == x[i] && y[i] == y[i] &&
             abs(x[i]) < 1.0e150f64 && abs(y[i]) < 1.0e150f64
         present[i] = ok
         if ok {
@@ -206,4 +210,27 @@ pub fn aggregate() {
         sumY += y[i]
     }
     selected = index
+}
+
+test "preparing a smaller table removes every earlier selection" {
+    x[0] = 7.0
+    y[0] = 4.0
+    x[1] = 7.0
+    y[1] = 8.0
+    x[2] = 7.0
+    y[2] = 12.0
+    x[3] = 1.0e200f64
+    y[3] = 15.0
+    prepare(4)
+    assert valid == 3 && selected == 3
+    assert totalX[32] == 3 && sumY == 24.0
+    filterY(32, 63)
+    aggregate()
+    assert selected == 2 && selectedId[0] == 1 && selectedId[1] == 2
+    prepare(1)
+    assert count(present) == 1 && selected == 1 && selectedId[0] == 0
+    assert sumX == 7.0 && sumY == 4.0
+    prepare(-1)
+    assert rows == 0 && valid == 0 && count(keep) == 0
+    assert selected == 0 && sumX == 0.0 && sumY == 0.0
 }

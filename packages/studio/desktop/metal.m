@@ -37,6 +37,8 @@ typedef struct {
     int kind;
     BOOL asset;
     Vec size;
+    Basis basis;
+    BOOL framed;
 } Node;
 enum { Scenery, Pilot, Bank, Key };
 enum {
@@ -362,7 +364,7 @@ static MTLSamplerAddressMode address(int mode) {
     NSDictionary *data = VGMetadata(), *camera = data[@"shot"], *info = data[@"geometry"],
                  *palette = info[@"palette"];
     NSArray *nodes = data[@"nodes"];
-    if (!nodes.count || nodes.count > 512)
+    if (!nodes.count || nodes.count > 4096)
         return nil;
     _nodesCount = nodes.count;
     _nodes = calloc(nodes.count, sizeof(Node));
@@ -377,7 +379,16 @@ static MTLSamplerAddressMode address(int mode) {
             : [kind isEqual:@"switch"] ? Key
                                        : Scenery,
             [n[@"asset"] boolValue],
-            { [n[@"width"] floatValue], [n[@"height"] floatValue], [n[@"depth"] floatValue] }};
+            { [n[@"width"] floatValue], [n[@"height"] floatValue], [n[@"depth"] floatValue] },
+            matrix_identity_float3x3, NO};
+        NSArray *basis = n[@"basis"];
+        if (basis) {
+            if (basis.count != 9)
+                return nil;
+            _nodes[i].framed = YES;
+            for (int k = 0; k < 9; k++)
+                _nodes[i].basis.columns[k / 3][k % 3] = [basis[k] floatValue];
+        }
     }
     _side = [data[@"mode"] isEqual:@"2d"];
     _autoZoom = !camera;
@@ -442,9 +453,16 @@ static MTLSamplerAddressMode address(int mode) {
     for (int i = 0; i < frame->nodeCount && banks < 18; i++) {
         Node *node = _nodes + i;
         vg_node n = frame->nodes[i];
-        if (node->kind == Bank && n.enabled && n.y - node->size.y <= -1.9)
+        if (node->kind != Bank || !n.enabled)
+            continue;
+        Vec halfSize = node->size * .5f;
+        Basis a = node->basis;
+        Vec center = simd_make_float3(n.x, n.y, n.z) - a.columns[1] * halfSize.y;
+        Vec radius = simd_abs(a.columns[0]) * halfSize.x + simd_abs(a.columns[1]) * halfSize.y +
+                     simd_abs(a.columns[2]) * halfSize.z;
+        if (center.y - radius.y <= -1.9)
             camera.banks[banks++] =
-                simd_make_float4(n.x, n.z, node->size.x * .5 + .045, node->size.z * .5 + .05);
+                simd_make_float4(center.x, center.z, radius.x + .045, radius.z + .05);
     }
     camera.option.z = banks;
     float speed = hypotf(v[VX], v[VZ]);
@@ -510,12 +528,17 @@ static MTLSamplerAddressMode address(int mode) {
             }
             if (node.kind == Key && s.active)
                 axes.columns[1] *= .25;
+            if (node.framed) {
+                axes = simd_mul(node.basis, axes);
+                pivot = simd_mul(node.basis, pivot);
+                out->axisX.w = 1;
+            }
             origin =
                 world + ((item.role == LeftFoot || item.role == RightFoot || item.role == Scarf)
                              ? simd_mul(body, pivot)
                              : pivot);
         }
-        out->axisX = row(axes.columns[0], 0);
+        out->axisX = row(axes.columns[0], out->axisX.w);
         out->axisY = row(axes.columns[1], 0);
         out->axisZ = row(axes.columns[2], 0);
         out->origin = row(origin, 1);

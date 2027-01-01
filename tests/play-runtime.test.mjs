@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { Simulation } from '../packages/engine/app/simulation.mjs'
 import assert from 'node:assert/strict'
 import { compile, instantiate, load } from '../src/index.mjs'
 import {
@@ -496,4 +497,80 @@ test('a failed live change restores the game clock, project, frame and recorder 
   } finally {
     g.dispose()
   }
+})
+
+test('a bound step follows reset, restore and the current fuel cell', () => {
+  const p = machine()
+  const source = gameSources(p)
+  for (const flags of [
+    {},
+    { fuel: true, simd: false },
+    { checked: true },
+    { debug: true, checked: true },
+  ]) {
+    const sim = new Simulation(p, compile(source, flags).bytes, { fuel: 5000 })
+    const begin = sim.snapshot()
+    if (sim.vm.exports.$fuel) sim.vm.exports.$fuel.value = 0
+    assert.equal(sim.step(1), true)
+    assert.equal(sim.tick, 1)
+    assert.equal(sim.state.score, 4)
+    const turn = sim.hash
+    const before = sim.vm
+    sim.restore(begin)
+    assert.equal(sim.step(1), true)
+    assert.equal(sim.hash, turn)
+    sim.reset()
+    assert.notEqual(sim.vm, before)
+    assert.equal(sim.step(1), true)
+    assert.equal(sim.hash, turn)
+    assert.equal(before.exports.playTick.value, 1)
+    for (let i = 0; i < 9; i++) assert.equal(sim.step(1), true)
+    assert.equal(sim.state.score, 31)
+    assert.equal(sim.step(1), false)
+    assert.equal(sim.tick, 10)
+  }
+})
+
+test('direct game commands retain clock, event, finite-value and budget checks', () => {
+  for (const [replacement, message] of [
+    ['playTick += 1', /reserved clock/],
+    ['playCount = -2', /event count/],
+    ['playObjects = 0', /object count/],
+    ['playEmit(77, axisX, axisY)', /Unknown event code/],
+    ['axisX = sqrt(real(input-2))', /Non-finite game value axisX/],
+    ['playEmit(EVT_bell, sqrt(real(input-2)), axisY)', /Non-finite game value x/],
+    ['while total < 20000 { total += 1 }', WebAssembly.RuntimeError],
+  ]) {
+    const p = machine({ source: adapter.replace('turn(reward)', replacement) })
+    const sim = new Simulation(p, compile(gameSources(p), { fuel: true }).bytes, { fuel: 5000 })
+    assert.throws(() => sim.step(1), message)
+  }
+  const checked = machine({ source: adapter.replace('turn(reward)', 'turn(2147483647)') })
+  for (const debug of [false, true]) {
+    const sim = new Simulation(
+      checked,
+      compile(gameSources(checked), { checked: true, debug }).bytes,
+    )
+    assert.throws(
+      () => sim.step(1),
+      error => {
+        assert.equal(error.code, 'V3009')
+        assert.equal(error.file, 'wheel.vey')
+        assert.equal(error.left, 1)
+        assert.equal(error.right, 2147483647)
+        return true
+      },
+    )
+  }
+})
+
+test('a non-standard entry retains default arguments from its manifest', () => {
+  const p = machine()
+  const source = gameSources(p)
+  source[0].source = source[0].source
+    .replace('playStep(command: int)', 'playStep(command: int, action: int = 1)')
+    .replace('update(command)', 'update(command | action)')
+  const sim = new Simulation(p, compile(source).bytes)
+  assert.equal(sim.step(0), true)
+  assert.equal(sim.state.score, 4)
 })

@@ -59,7 +59,15 @@ inline Projected project(Vertex v, Part part, float4x4 m) {
     Projected out;
     out.position = part.surface.x > .5 ? m * float4(point, 1) : float4(3,3,3,1);
     out.world = point;
-    out.normal = axes * float3(v.normal);
+    // The cofactor matrix is a positive multiple of the inverse
+    // transpose for the orientation-preserving hierarchy.
+    if (part.axisX.w > .5f) {
+        float3x3 normals = float3x3(cross(axes[1],axes[2]),cross(axes[2],axes[0]),cross(axes[0],axes[1]));
+        float3 n = normals * float3(v.normal);
+        out.normal = n * rsqrt(max(dot(n,n),1e-20f));
+    } else {
+        out.normal = axes * float3(v.normal);
+    }
     out.uv = float2(v.texcoord);
     out.color = half4(half3(linearize(float3(v.tint.rgb) / 255)), half(v.tint.a) / 255.h);
     out.material = float4(part.surface.yzw, part.light.w);

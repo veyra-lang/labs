@@ -10,6 +10,19 @@ fn checkedExpression(want: int, openWhile: bool = false) -> int {
     nodes = 0
     let q = expression(0)
     checkValue(q, want)
+    divideArm = nativeCode && tok[token].kind == IF && pairedDivision(q)
+    if listDepth != 0 {
+        listValue(q)
+        if listDepth != 0 {
+            listCondition(token, q)
+        }
+    }
+    if byteDepth != 0 && token == byteNext {
+        byteCondition(q)
+    }
+    if rankDepth != 0 && token == rankNext && tok[token].kind == IF {
+        rankCondition(q)
+    }
     if guardDepth != 0 && guardBranches == 1 &&
         token == filterToken && tok[token].kind == IF {
         filterCondition(q)
@@ -44,6 +57,9 @@ fn checkedExpression(want: int, openWhile: bool = false) -> int {
         }
         scanPrefix(q)
         loopOpen()
+        if nativeCode && sequences > 0 {
+            listTrimCandidate(q)
+        }
         beginBitCount(q, parentVector)
         let testValue = guardValue(q)
         bodyInterval(q)
@@ -66,14 +82,23 @@ fn binding(mutable: bool) {
     var layout = 0
     var want = INTEGER
     if eat(58) {
-        if layoutHere() != 0 {
+        if maybeInt != 0 && optionalType(cursor) {
+            layout = maybeInt
+            cursor += 2
+        } else if layoutHere() != 0 {
             layout = structName()
         } else {
-            want = scalar(false)
+            want = scalar(false, true)
         }
     }
     nodes = 0
-    let q = expressionAfterEqual()
+    need(61)
+    var q = expectedRecord(layout)
+    if isOptional(q) && eat(ELSE) {
+        let spot = cursor - 1
+        let fallback = expression(0)
+        q = node(OPTIONAL_ELSE, spot, q, fallback, 0, INT)
+    }
     if failure != 0 {
         return
     }
@@ -84,6 +109,15 @@ fn binding(mutable: bool) {
     let ty = checkValue(q, want)
     let measure = hasMeasures[0] && !mutable ? nodeMeasure[q] : 0
     let id = allocate(ty)
+    if wordDepth != 0 && key - 1 == wordHead {
+        wordBinding(id, q, mutable)
+    }
+    if byteDepth != 0 && key - 1 == byteNext {
+        byteBinding(id, q, mutable)
+    }
+    if rankDepth != 0 && key - 1 == rankNext {
+        rankBinding(id, q, mutable)
+    }
     if checkingKernel && failure == 0 {
         shaderBinding(key, q)
     }
@@ -98,6 +132,9 @@ fn binding(mutable: bool) {
     }
     if fpDepth != 0 {
         fpAction(id, 0, 61, q)
+    }
+    if listDepth != 0 {
+        listBinding(id, q, mutable)
     }
     optimizerBinding(id, q)
     canReuseCell = firstCellUse(key - 1, 0, q)
@@ -140,6 +177,9 @@ fn pair(a: int) {
     }
     checkValue(x, left)
     checkValue(y, right)
+    if nativeCode && failure == 0 {
+        fractionPair(a, b, x, y)
+    }
     let one = allocate(left)
     let two = allocate(right)
     writeLocal(one, emit(x))
@@ -158,11 +198,15 @@ fn assignmentOrCall() {
     }
     nodes = 0
     if bufferFill() {
+        listDepth = 0
         return
     }
     let q = expression(0)
     if failure != 0 {
         return
+    }
+    if listDepth != 0 && (tree[q].action != 0 || aggregate(q)) {
+        listDepth = 0
     }
     let operator = cursor
     if traceActive {
@@ -174,6 +218,7 @@ fn assignmentOrCall() {
         return
     }
     if eat(44) {
+        listDepth = 0
         pair(q)
         return
     }
@@ -197,6 +242,9 @@ fn assignmentOrCall() {
             return
         }
         let ty = validate(q, INTEGER, true)
+        if listDepth != 0 {
+            listAppend(q)
+        }
         emit(q)
         if !nativeCode && ty != VOID {
             put(0x1a)
@@ -204,6 +252,9 @@ fn assignmentOrCall() {
         return
     }
     cursor += 1
+    if listDepth != 0 && tree[q].tag != LOAD && tree[q].tag != READ {
+        listDepth = 0
+    }
     if aggregate(q) {
         recordWrite(q, op)
         return
@@ -245,13 +296,22 @@ fn assignmentOrCall() {
         return
     }
     let rhs = expression(0)
-    checkValue(rhs, ty)
+    checkValue(rhs, shiftOp(op - UPDATE) ? INT : ty)
     if op != 61 {
         binaryType(op - UPDATE, ty, tree[q].spot)
         wrapType(operator, ty)
     }
     if failure != 0 {
         return
+    }
+    if listDepth != 0 {
+        listStore(q, op, rhs)
+    }
+    if rankDepth != 0 && first == rankNext {
+        rankAssignment(q, op, rhs)
+    }
+    if wordDepth != 0 && first == wordHead {
+        planWordFold(q, op, operator, rhs)
     }
     if eventActive(first) {
         eventAssignment(q, op, rhs)
@@ -291,6 +351,10 @@ fn assignmentOrCall() {
     }
     if vectorDepth != 0 {
         vectorAssignment(q, op, rhs)
+        if checkedBuild && vectorDepth != 0 && vWrite >= 0 && tree[q].tag == LOAD &&
+            op != 61 && vSteps > 0 && vStep[vSteps - 1].dest == -1 {
+            vectorCheck[vStep[vSteps - 1].root].spot = operator
+        }
     }
     if tree[q].tag == MASK_BIT {
         changeBit(q, rhs)
@@ -323,7 +387,12 @@ fn assignmentOrCall() {
     if merge {
         rememberMerge(mark)
     }
-    value = updatedValue(op, operator, rhs, ty, prev, value)
+    if checkedBuild && (op == UPDATE + 43 || op == UPDATE + 45) &&
+        checksInteger(operator) && checkedCounter(q, op, rhs) {
+        value = binary(op - UPDATE, INT, prev, value)
+    } else {
+        value = updatedValue(op, operator, rhs, ty, prev, value)
+    }
     if cell && column[tree[q].y].shift == 0 {
         value = storedByte(value, tree[q].spot, operator)
     }
@@ -345,7 +414,7 @@ fn assignmentOrCall() {
 fn updatedValue(op: int, operator: int, rhs: int, ty: int, prev: int, input: int) -> int {
     var value = input
     if op != 61 {
-        if traceActive && ty == INT && (op - UPDATE == 47 || op - UPDATE == 37) {
+        if (traceActive || runFlag >= 0) && ty == INT && (op - UPDATE == 47 || op - UPDATE == 37) {
             traceDivision(operator, op - UPDATE)
         }
         if nativeDivisor(op - UPDATE, rhs) {
@@ -391,6 +460,12 @@ fn branch(tag: int) -> bool {
         return false
     }
     nesting += 1
+    let watching = byteDepth != 0 && tag == IF && cursor - 1 == byteNext
+    if tag == GUARD && eat(LET) {
+        let done = optionalGuard()
+        nesting -= 1
+        return done
+    }
     if vectorDepth != 0 {
         vectorBranch(tag)
     }
@@ -404,12 +479,18 @@ fn branch(tag: int) -> bool {
     }
     beginMerge(tag)
     beginIf(condition, VOID)
+    if tag == IF && divideArm {
+        protectDivisions()
+    }
     if guardDepth != 0 && filterCount > 0 && guardBranches == 1 {
         filterNesting = nesting
         filterArm = used
     }
     labels += 1
     let yes = scopedBlock()
+    if watching && byteDepth != 0 {
+        byteBranchEnd()
+    }
     if guardDepth != 0 && filterCount > 0 && filterNesting == nesting {
         if peek() == ELSE || tok[following(cursor)].kind != 125 {
             filterCount = 0
@@ -419,6 +500,9 @@ fn branch(tag: int) -> bool {
     }
     if fpDepth != 0 && trajBranch == nesting {
         trajMerge()
+    }
+    if listDepth != 0 && nesting == listNesting + 1 && peek() == ELSE {
+        listBandStage = 0
     }
     var no = false
     if tag == GUARD {
@@ -441,6 +525,9 @@ fn branch(tag: int) -> bool {
     }
     labels -= 1
     endIf()
+    if listDepth != 0 {
+        listEndCondition()
+    }
     if mergeRoot == nesting {
         finishMerge()
     }
@@ -458,6 +545,7 @@ fn branch(tag: int) -> bool {
 // The innermost Wasm block is the continue destination. All paths through
 // it reach the increment exactly once. The outer block is the break target.
 fn loopOpen() {
+    listTrimId = -1
     optimizerOpen()
     if nativeCode {
         append(writeText(output, used, "for(;;){"))
@@ -509,6 +597,9 @@ fn loopBody() {
     }
     if nativeCode {
         append(writeText(output, used, "}next"))
+        if listDepth != 0 {
+            listEdit(used - 4, -2, 0)
+        }
         decimal(loops[loopDepth - 1].label)
         append(writeText(output, used, ":;"))
         cLayoutBreak()
@@ -530,6 +621,12 @@ fn loopClose() {
         put(0)
         put(0x0b)
         put(0x0b)
+    }
+    if byteDepth != 0 {
+        finishByteScan()
+    }
+    if wordDepth != 0 {
+        finishWordFold()
     }
     if guardDepth != 0 {
         finishGuardRange()
@@ -558,6 +655,15 @@ fn loopClose() {
     if lagDepth == loopDepth {
         finishOffsets()
     }
+    if rankDepth == loopDepth {
+        finishRanking()
+    }
+    if listTrimId >= 0 {
+        finishListTrim()
+    }
+    if listDepth != 0 {
+        finishListRange()
+    }
     finishRangeFacts()
     if repeatSummary == loopDepth {
         finishRepeatSummary()
@@ -583,6 +689,9 @@ fn jump(exitLoop: bool) {
         }
         else {
             append(writeText(output, used, "goto next"))
+            if listDepth != 0 {
+                listEdit(used - 4, -2, 0)
+            }
             decimal(loops[loopDepth - 1].label)
             put(59)
         }
@@ -593,6 +702,7 @@ fn jump(exitLoop: bool) {
 }
 
 fn loop(tag: int) {
+    let forToken = cursor - 1
     repeatHeader = tag == FOR && loopDepth > 0 &&
         optLoop[loopDepth - 1].head == cursor - 1 ? loopDepth + 1 : 0
     if nesting == DEPTH_LIMIT {
@@ -702,13 +812,28 @@ fn loop(tag: int) {
         }
         loopOpen()
         optimizerRange(idx, firstValue, endValue, inclusive)
+        if tag == FOR && checkedBuild {
+            fixedMapRange(forToken, firstValue, endValue, inclusive)
+        }
+        if tag == FOR && nativeCode && sequences > 0 {
+            openListRange(idx, end, inclusive)
+        }
+        if tag == FOR && wasmLevel >= 2 && !nativeCode {
+            rankRange(key, idx, firstValue, endValue, inclusive)
+        }
         if witness != 0 {
             openSpanRange(idx, witness)
         }
         fpOpen(idx, firstValue, endValue, inclusive, tag == EACH)
         let atEnd = binary(inclusive ? 62 : GE, INT, readLocal(idx), readLocal(end))
         leaveIf(atEnd)
+        if tag == FOR && wasmLevel >= 2 && !nativeCode {
+            byteRange(idx, firstValue, endValue, inclusive)
+        }
         loopBody()
+        if byteDepth == loopDepth {
+            byteBodyEnd = used
+        }
         if inclusive {
             leaveIf(binary(EQ, INT, readLocal(idx), readLocal(end)))
         }
@@ -741,6 +866,9 @@ fn statement() -> bool {
     }
     if checkingKernel && !shaderStatement(tag) {
         return false
+    }
+    if listDepth != 0 {
+        listStatement(tag)
     }
     if guardDepth != 0 {
         guardStatement(tag)
@@ -786,7 +914,11 @@ fn statement() -> bool {
         jump(tag == BREAK)
         return true
     }
+    else if snapshotTag(cursor) {
+        expectation()
+    }
     else if eat(ASSERT) {
+        let spot = cursor - 1
         if testBuild {
             countAssertion(cursor - 1)
         }
@@ -798,10 +930,16 @@ fn statement() -> bool {
         beginIf(unary(33, BOOL, BOOL, condition), VOID)
         if nativeCode {
             nativeMayTrap = true
-            append(writeText(output, used, "stop(5);"))
+            if locatedProgram() {
+                cRuntimeTrap(5, spot)
+            } else {
+                append(writeText(output, used, "stop(5);"))
+            }
         }
         else {
-            if faultControls > 0 {
+            if runFlag >= 0 && spot <= sourceTokens {
+                runSite(spot, 3003)
+            } else if faultControls > 0 {
                 publishHelperFault()
             }
             put(0)
@@ -851,6 +989,11 @@ fn scopedBlock() -> bool {
 
 fn functionBody(id: int) {
     running = id
+    let previousKey = typeVariable
+    let previousType = instanceType
+    typeVariable = hasTemplates && id < functions ? generic[id].key : 0
+    instanceType = typeVariable != 0 ? generic[id].ty : 0
+    let globalsMark = symbols
     if traceActive {
         startDebug(id)
     }
@@ -868,7 +1011,7 @@ fn functionBody(id: int) {
     nativeMayTrap = false
     let bodyStart = used
     bindParameters(id, true)
-    debit()
+    debit(routine[id].key)
     if routine[id].motion != 0 {
         emitCurve(routine[id].motion)
         cursor = routine[id].end
@@ -915,6 +1058,8 @@ fn functionBody(id: int) {
     } else {
         wasmFinish(mark)
     }
-    unwind(scope)
+    unwind(globalsMark)
+    typeVariable = previousKey
+    instanceType = previousType
     scope = 0
 }

@@ -3,6 +3,7 @@ import { FlatAssets } from './assets/raster.mjs'
 import { actorState } from './assets/clips.mjs'
 // An independent side-view renderer. Coordinates, input and events come
 // from the same Veyra stage. The drawing code never advances the game.
+import { bases, worldVector } from './transforms.mjs'
 import { dice } from './art.mjs'
 
 function rect(c, x, y, w, h, tint) {
@@ -125,6 +126,56 @@ function robot(c, shade, stride, face) {
   rect(c, -0.35, -1.09, 0.77, 0.062, shade)
   orb(c, -0.198, -0.91, 0.083, shade)
 }
+// The depth fallback projects each visible face of a transformed box.
+// Keep the same polygons for picking. A flat sprite approximation would
+// lose the long dimension when a wall turns end-on.
+function faces(n, m) {
+  const vertices = Array.from({ length: 8 }, (_, k) => {
+    const p = worldVector(m, {
+      x: (k & 1 ? 0.5 : -0.5) * n.width,
+      y: ((k & 2 ? 1 : 0) - (n.kind === 'floor' ? 1 : 0)) * n.height,
+      z: (k & 4 ? 0.5 : -0.5) * n.depth,
+    })
+    return [p.x - 0.28 * p.z, -p.y + 0.45 * p.z]
+  })
+  const planes = [
+    [0, 2, 3, 1],
+    [4, 5, 7, 6],
+    [1, 3, 7, 5],
+    [0, 4, 6, 2],
+    [0, 1, 5, 4],
+    [2, 6, 7, 3],
+  ]
+  const visible = []
+  for (const [k, plane] of planes.entries()) {
+    const points = plane.flatMap(i => vertices[i])
+    const [x, y, a, b, c, d] = points
+    if ((a - x) * (d - y) - (c - x) * (b - y) >= -1e-10) continue
+    visible.push({
+      points,
+      tint:
+        k === 5 || (k < 2 && n.kind !== 'floor')
+          ? n.color
+          : k === 4
+            ? '#27223b'
+            : k < 2
+              ? '#433253'
+              : '#765069',
+    })
+  }
+  return visible
+}
+function insideFace(points, x, y) {
+  for (let i = 0; i < 8; i += 2) {
+    const j = (i + 2) % 8
+    if (
+      (points[j] - points[i]) * (y - points[i + 1]) >
+      (points[j + 1] - points[i + 1]) * (x - points[i])
+    )
+      return false
+  }
+  return true
+}
 export class ValleyView {
   constructor(canvas, depth = false) {
     this.canvas = canvas
@@ -149,7 +200,23 @@ export class ValleyView {
     this.valley = valleyColours(level)
     this.level = level
     this.nodes = nodes
-    this.images = this.assets.setup(level, nodes, this.depth)
+    const frames = bases(nodes, level.mode === '2d')
+    this.boxes = this.depth
+      ? nodes.map(n => {
+          const m = frames.get(n.id)
+          return m && !n.asset && ['wall', 'door', 'floor'].includes(n.kind) ? faces(n, m) : null
+        })
+      : null
+    this.frames = nodes.map(n => {
+      const m = frames.get(n.id)
+      if (!m || (this.depth && n.asset)) return null
+      // Local and screen Y point in opposite directions. The fallback
+      // is the projection of the same plane used by the 3D renderer.
+      const u = this.depth ? 0.28 : 0,
+        v = this.depth ? 0.45 : 0
+      return [m[0] - u * m[2], -m[1] + v * m[2], -m[3] + u * m[5], m[4] - v * m[5]]
+    })
+    this.images = this.assets.setup(level, nodes, this.depth, this.depth ? frames : undefined)
     this.areas = []
   }
   size(w, h, dpr) {
@@ -191,11 +258,22 @@ export class ValleyView {
   }
   pick(x, y) {
     return (
-      this.areas.findLast(area =>
-        area.file
-          ? area.file.inside((x - area.x) / this.unit, (y - area.y) / this.unit)
-          : x >= area.left && x <= area.right && y >= area.top && y <= area.bottom,
-      )?.index ?? -1
+      this.areas.findLast(area => {
+        let dx = (x - area.x) / this.unit,
+          dy = (y - area.y) / this.unit
+        if (area.faces) return area.faces.some(({ points }) => insideFace(points, dx, dy))
+        if (area.frame) {
+          const [a, b, c, d] = area.frame,
+            det = a * d - b * c
+          if (Math.abs(det) < 1e-10) return false
+          const localX = (dx * d - dy * c) / det
+          dy = (dy * a - dx * b) / det
+          dx = localX
+        }
+        return area.file
+          ? area.file.inside(dx, dy)
+          : Math.abs(dx) <= area.width / 2 && dy >= area.top && dy <= area.bottom
+      })?.index ?? -1
     )
   }
   render(vm, { editing, selection, grid, follow, time }) {
@@ -246,13 +324,27 @@ export class ValleyView {
         kind === 'player'
           ? this.project(e.playerX.value, e.playerY.value, e.playerZ.value)
           : this.project(a['item.x'][i], a['item.y'][i], a['item.z'][i])
-      const file = this.images[i]
+      const file = this.images[i],
+        frame = this.frames[i]
+      c.save()
+      c.translate(x, y)
+      c.scale(u, u)
+      const box = this.boxes?.[i]
+      if (box) {
+        this.areas.push({ index: i, x, y, faces: box })
+        for (const { points, tint } of box) {
+          c.lineWidth = (selection === i && editing ? 1.8 : 0.6) / u
+          path(c, points, tint)
+          c.strokeStyle = selection === i && editing ? '#fffbab' : '#342843'
+          c.stroke()
+        }
+        c.restore()
+        continue
+      }
+      if (frame) c.transform(...frame)
       if (file) {
         if (file.sampleClip) file.sampleClip(e.tick.value, actorState(vm))
-        this.areas.push({ index: i, file, x, y })
-        c.save()
-        c.translate(x, y)
-        c.scale(u, u)
+        this.areas.push({ index: i, file, x, y, frame })
         file.draw(c, editing && selection === i, u)
         c.restore()
         continue
@@ -263,16 +355,7 @@ export class ValleyView {
         d = this.depth ? n.depth * 0.225 : 0
       const top = kind === 'floor' ? -d : -height,
         bottom = kind === 'floor' ? height + d : 0
-      this.areas.push({
-        index: i,
-        left: x - width * u * 0.5,
-        right: x + width * u * 0.5,
-        top: y + top * u,
-        bottom: y + bottom * u,
-      })
-      c.save()
-      c.translate(x, y)
-      c.scale(u, u)
+      this.areas.push({ index: i, x, y, width, top, bottom, frame })
       if (kind === 'floor' || kind === 'wall') {
         const b = kind === 'floor' ? 0 : -height
         rect(c, -width / 2, b, width, height, '#332743')

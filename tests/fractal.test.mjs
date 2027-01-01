@@ -99,17 +99,26 @@ test('generated libraries match the current Veyra sources', () => {
 for (const name of ['coral', 'bulb'])
   test(name + ' produces identical benchmark pixels in scalar and optimized Wasm', () => {
     const text = source(name)
-    const build = compile(text, { tests: true })
-    for (const check of build.manifest.tests) instantiate(build).call(check.name)
+    // Check the release SIMD kernel as well as both checked paths.
+    const build = compile(text, { tests: true, checked: false })
+    const artifacts = [
+      build,
+      compile(text, { tests: true }),
+      compile(text, { simd: false, optimize: false, tests: true }),
+    ]
+    for (const program of artifacts)
+      for (const check of program.manifest.tests) instantiate(program).call(check.name)
     const fast = instantiate(build)
-    const slow = instantiate(compile(text, { simd: false, optimize: false, tests: true }))
     const result = fast.call('benchmark')
     assert.ok(result > 1000)
-    assert.equal(result, slow.call('benchmark'))
-    assert.deepEqual(
-      new Uint8Array(fast.exports.memory.buffer),
-      new Uint8Array(slow.exports.memory.buffer),
-    )
+    for (const program of artifacts.slice(1)) {
+      const other = instantiate(program)
+      assert.equal(result, other.call('benchmark'))
+      assert.deepEqual(
+        new Uint8Array(fast.exports.memory.buffer),
+        new Uint8Array(other.exports.memory.buffer),
+      )
+    }
     if (name === 'bulb') {
       assert.ok(build.manifest.optimizations.some(o => o.kind === 'f32x4' && o.fn === 'project'))
       const args = parameters(fast.exports, models[0])

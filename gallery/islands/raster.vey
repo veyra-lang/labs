@@ -434,7 +434,7 @@ pub fn ground(n: int, step: int) -> bool {
         let h0 = peaks[clamp(at + 2 - 160, 0, 25599)]
         let h1 = peaks[min(25599, at + 1)]
         let occlusion = (h0 > y + 2 ? .145 : .0) + (h1 > y + 1 ? .124 : .0)
-        let k = (v ^ (v >>> 13)) * 0x5bd1e995
+        let k = (v ^ (v >>> 13)) *% 0x5bd1e995
         let seed = real(k >>> 24) * (.19 / 255.0)
         let albedo = rgbOf(mat, side, 0)
         let nx = side == 0 ? 1.0 : side == 1 ? -1.0 : .0

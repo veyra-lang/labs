@@ -112,7 +112,9 @@ test('budgeted fast calls omit only a redundant public recovery point', () => {
       !r.manifest.optimizations.some(o => o.kind === 'native-scalar-entry' && o.fn === 'a'),
       source,
     )
-    assert.match(r.code.split('int vy_call_a(').at(-1), /if\(setjmp\(/, source)
+    assert.match(r.code, /#define vy_setjmp _setjmp\n#define vy_longjmp _longjmp/, source)
+    assert.match(r.code, /#define vy_setjmp setjmp\n#define vy_longjmp longjmp/, source)
+    assert.match(r.code.split('int vy_call_a(').at(-1), /if\(vy_setjmp\(ctx->jump\)\)/, source)
   }
 })
 test(

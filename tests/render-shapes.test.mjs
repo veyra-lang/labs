@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync as read } from 'node:fs'
 import { compile } from '@veyra-lang/veyra'
 import { primitives as p, Path2 } from '../packages/engine/render/shapes.mjs'
-import { shapeBytes } from '../packages/engine/render/shapes-bytes.mjs'
+import { bytes as shapeBytes } from '../packages/engine/render/shapes-bytes.mjs'
 const tau = 2 * Math.PI
 const near = (x, y, tol = 1e-5) => assert.ok(Math.abs(x - y) < tol, 'Expected ' + y + ', got ' + x)
 function mesh(m, expected) {

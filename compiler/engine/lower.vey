@@ -33,7 +33,7 @@ fn writeLocal(id: int, value: int) {
 
 fn readSymbol(s: int) -> int {
     let home = symbol[s].home
-    if symbol[s].kind != STATE && symbol[s].kind != STREAM {
+    if symbol[s].kind != STATE && symbol[s].kind != STREAM && !stateSlot(s) {
         return readLocal(home)
     }
     // A host can put any i32 in an exported global. Keep boolean values
@@ -61,7 +61,7 @@ fn readSymbol(s: int) -> int {
 
 fn writeSymbol(s: int, value: int) {
     let home = symbol[s].home
-    if symbol[s].kind != STATE && symbol[s].kind != STREAM {
+    if symbol[s].kind != STATE && symbol[s].kind != STREAM && !stateSlot(s) {
         writeLocal(home, value)
     }
     else if nativeCode {
@@ -95,6 +95,10 @@ fn addressOf(q: int) -> int {
     let checked = allocate(INT)
     assign(checked)
     nativeMayTrap = true
+    if locatedProgram() {
+        cIndexCall(idx, column[col].count, tree[x].spot, col)
+        return checked
+    }
     let start = used
     append(writeText(output, used, "indexOf("))
     reg(idx)
@@ -102,6 +106,14 @@ fn addressOf(q: int) -> int {
     put(44)
     decimal(column[col].count)
     append(writeText(output, used, ");"))
+    if listDepth != 0 {
+        if listId >= 0 && col == sequence[listId].col && tree[x].tag == CALL &&
+            tree[x].y == sequence[listId].first + 1 {
+            listAddress(checked, tree[x].x)
+        } else {
+            listDepth = 0
+        }
+    }
     cursorSite(x, col, start, comma)
     return checked
 }
@@ -149,6 +161,9 @@ fn duplicate(ty: int) {
 }
 
 fn binary(op: int, ty: int, a: int, b: int) -> int {
+    if extended(ty) {
+        return wordArithmetic(op, ty, a, b, 0)
+    }
     if nativeCode {
         if ty == INT && (op == 47 || op == 37) {
             nativeMayTrap = true
@@ -296,7 +311,11 @@ fn emitCall(q: int) -> int {
             ordered[tree[item].argument] = item
             item = tree[item].next
         }
+        if listDepth != 0 {
+            listSite = used
+        }
         let site = nativeCode && nativeSites && libraryCall(q)
+        let caller = nativeCode ? cRuntimeCaller(tree[q].spot) : -1
         if callGraph {
             captureCall(id)
         }
@@ -357,8 +376,20 @@ fn emitCall(q: int) -> int {
         }
         if nativeCode {
             append(writeText(output, used, ");"))
+            if caller >= 0 {
+                append(writeText(output, used, "vy_caller=from"))
+                decimal(caller)
+                put(59)
+            }
             if site {
                 endLibraryCall()
+            }
+            if listDepth != 0 && ty == VOID {
+                if listId >= 0 && id == sequence[listId].first + 3 {
+                    listEdit(listSite, -1, tree[tree[q].x].temporary)
+                } else {
+                    listDepth = 0
+                }
             }
         }
     } else {
@@ -392,9 +423,9 @@ fn matchKey(q: int) -> int {
 
 fn armTest(q: int, arm: int, saved: int) -> int {
     if tree[q].tag == CASE_MATCH {
-        return binary(EQ, INT, readLocal(saved), emitLiteral(INT, double(tree[arm].x - 1)))
+        return choiceTest(tree[arm].x, saved, tree[arm].z)
     }
-    return binary(EQ, tree[tree[q].x].ty, readLocal(saved), emit(tree[arm].x))
+    return intervalTest(saved, tree[tree[q].x].ty, tree[tree[arm].x].value, tree[arm].value)
 }
 
 // The last arm is the default or the only case that remains.
@@ -436,6 +467,12 @@ fn emit(q: int) -> int {
     }
     if tag == READ {
         return readSymbol(x)
+    }
+    if tag == OPTIONAL_ELSE {
+        return emitOptionalElse(q)
+    }
+    if tag == VECTOR_DOT || tag == VECTOR_LENGTH {
+        return reduceVectorValue(q)
     }
     if tag == DOT {
         return emitDot(q)
@@ -518,8 +555,18 @@ fn emit(q: int) -> int {
         return divideConstant(tag, a, y)
     }
     let b = emit(y)
-    if traceActive && ty == INT && (tag == 47 || tag == 37) {
+    if (traceActive || runFlag >= 0) && ty == INT && (tag == 47 || tag == 37) {
         traceDivision(tree[q].spot, tag)
+    }
+    // Both operands, including any failing subexpression or call, are
+    // already on the stack. Only the check of this exact operation can go.
+    if checkedBuild && ty == INT && (tag == 43 || tag == 45 || tag == 42) &&
+        checksInteger(tree[q].spot) && checkedRange(q) {
+        return binary(tag, INT, a, b)
+    }
+    if checkedBuild && longWord(ty) && requestedLevel > 0 && traceMode == 0 &&
+        meterBudget == 0 && widenedArithmetic(ty, tag, x, y) {
+        return binary(tag, ty, a, b)
     }
     return checkedBinary(tag, tree[x].ty, a, b, tree[q].spot)
 }

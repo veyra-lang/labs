@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { executablePath } from './native-file.mjs'
 import { load } from '../src/index.mjs'
 import { buildNative } from '../src/native-build.mjs'
 import {
@@ -102,7 +103,7 @@ test('the exported program can replay animated sections without the editor or Ja
   assert.equal(load(text).call('pathTest'), 482)
   const folder = mkdtempSync(join(tmpdir(), 'veyra-motion-'))
   try {
-    const out = join(folder, 'motion')
+    const out = executablePath(folder, 'motion')
     buildNative(text, out, { entry: 'pathTest' })
     assert.equal(Number(execFileSync(out)), 482)
   } finally {

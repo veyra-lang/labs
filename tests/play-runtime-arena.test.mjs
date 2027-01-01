@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { executablePath } from './native-file.mjs'
 import { compile, instantiate } from '../src/index.mjs'
 import { buildNative } from '../src/native-build.mjs'
 import {
@@ -93,7 +94,7 @@ test('Tidepost survives for one minute, records events and identical positions, 
         .slice(0, -1) + '    return mail\n}\n'
     const dir = mkdtempSync(join(tmpdir(), 'veyra-arena-'))
     try {
-      const out = join(dir, 'tidepost')
+      const out = executablePath(dir, 'tidepost')
       buildNative(native, out)
       assert.equal(Number(execFileSync(out, { encoding: 'utf8' })), game.state.mail)
     } finally {

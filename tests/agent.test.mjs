@@ -8,14 +8,15 @@ import { review, task } from '../src/review.mjs'
 import { create } from '../src/create.mjs'
 import { load } from '../src/index.mjs'
 
-const original = `pub fn main(n: int) -> int = n * 3
+// The property samples every signed int. Its identity is modulo 2^32.
+const original = `pub fn main(n: int) -> int = n *% 3
 
 // Ignore } and other delimiters outside the test.
 test "three { books }" {
     if main(0) == 0 { assert main(4) == 12 }
 }
 test "samples" for x in samples(16) {
-    assert main(x) == x * 3
+    assert main(x) == x *% 3
 }
 `
 test('a change cannot validate itself by deleting, weakening or rewriting the old test', () => {
@@ -32,7 +33,7 @@ test('a change cannot validate itself by deleting, weakening or rewriting the ol
     assert.equal(r.checks[0].diagnostic.actual, 8)
     assert.equal(r.checks[0].diagnostic.file, 'original.vey')
   }
-  const good = review(original, original.replace('n * 3', 'n + n + n'))
+  const good = review(original, original.replace('n *% 3', 'n +% n +% n'))
   assert.equal(good.ok, true)
   assert.equal(good.checks.length, 4)
   assert.equal(good.checks[1].invocations, 16)
@@ -121,7 +122,7 @@ test('review compares original assertions across mixed line endings including Wi
     for (const b of ['\n', '\r\n', '\r']) {
       const proposed = original.replaceAll('\n', b)
       assert.equal(review(reference, proposed).ok, true)
-      const bad = review(reference, proposed.replaceAll('* 3', '* 2').replaceAll('12', '8'))
+      const bad = review(reference, proposed.replaceAll('*% 3', '*% 2').replaceAll('12', '8'))
       assert.equal(bad.ok, false)
       assert.equal(bad.phase, 'original tests')
     }

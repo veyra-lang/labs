@@ -33,6 +33,7 @@ const bundle = await build({
     __GAME_PAGE__: JSON.stringify(gzipSync(template).toString('base64')),
   },
   alias: {
+    '@veyra-lang/engine/audio': resolve('packages/engine/audio.mjs'),
     '@veyra-lang/engine/scene': resolve('packages/engine/scene.mjs'),
     '@veyra-lang/engine/mesh': resolve('packages/engine/mesh/index.mjs'),
     '@veyra-lang/engine/play': resolve('packages/engine/play/index.mjs'),

@@ -108,6 +108,11 @@ export function createCompiler(binary) {
     agentPlan,
     agentInfo,
     errorOffset,
+    diagnosticCount,
+    importPaths,
+    captureSnapshots,
+    selectDiagnostic,
+    integerChecks,
     errorCode,
     errorWidth,
     errorText,
@@ -161,6 +166,7 @@ export function createCompiler(binary) {
       file = '<source>',
       maxBytes = compilerLimits.defaultStorage,
       tests = false,
+      checked = tests,
       entry,
       simd = true,
       optimize = true,
@@ -174,12 +180,16 @@ export function createCompiler(binary) {
     if (trace && (!tracing || !traceUnit))
       throw new TypeError('This compiler cannot emit debugging callbacks.')
     if (tracing && tracing(trace) !== 0) throw new RangeError('Invalid trace mode.')
-    const level = optimize === false ? 0 : !simd || optimize === 'size' ? 1 : 2
     const budget =
       options.budget ??
       (options.fuel === true ? 100000 : options.fuel === false ? 0 : (options.fuel ?? 0))
-    if (typeof optimize !== 'boolean' && optimize !== 'size')
-      throw new TypeError('Expected optimize: true, false or "size".')
+    if (typeof optimize !== 'boolean' && optimize !== 'size' && optimize !== 'speed')
+      throw new TypeError('Expected optimize: true, false, "size" or "speed".')
+    // Level 3 copies complete charges with their failure sites. It never
+    // inserts SIMD instructions and retains scalar accounting on all exits.
+    const metered =
+      optimize === 'speed' && budget && !tests && !trace && [0, 3, 4, 7].includes(target)
+    const level = metered ? 3 : optimize === false ? 0 : !simd || optimize === 'size' ? 1 : 2
     if (typeof tests !== 'boolean' || typeof simd !== 'boolean')
       throw new TypeError('Expected boolean flags.')
     if (!Number.isInteger(budget) || budget < 0 || budget > 2147483647)
@@ -190,6 +200,12 @@ export function createCompiler(binary) {
     )
       throw new TypeError('A named entry requires a native program.')
     if (entry && entry.length > 1024) throw new RangeError('Entry name is too long.')
+    if (typeof checked !== 'boolean') throw new TypeError('Expected a boolean checked flag.')
+    if (checked && !integerChecks)
+      throw new TypeError('Compiler module needs integer check support.')
+    // A single module serves ordinary, checked and release builds in turn.
+    if (integerChecks && integerChecks(Number(checked)) !== 0)
+      throw new RangeError('Invalid integer check mode.')
     if (configure) {
       if (configure(level, budget, Number(tests)) !== 0)
         throw new RangeError('Invalid compiler configuration.')
@@ -233,7 +249,9 @@ export function createCompiler(binary) {
       throw new CompilerDiagnostic(8001, input, encoder.encode(source.slice(0, first)).length, file)
     }
     const units = options.units
-    const locations = trace || ((target === 3 || target === 4) && traceUnit && errorText)
+    const locations =
+      trace ||
+      ((target === 3 || target === 4 || (target === 1 && checked)) && traceUnit && errorText)
     if (locations) {
       const files = units ?? [{ name: file, start: 0 }]
       if (!Array.isArray(files) || !files.length || files.length > 256)
@@ -266,16 +284,36 @@ export function createCompiler(binary) {
       )
         throw new TypeError('Expected an index of a sampled test in a WebAssembly test build.')
     }
+    if (options.updateSnapshots) {
+      const first = units?.at(-1)?.start ?? 0
+      if (
+        !captureSnapshots ||
+        !tests ||
+        !checked ||
+        target !== 3 ||
+        trace ||
+        captureSnapshots(first) !== 0
+      )
+        throw new TypeError('Snapshot collection requires checked tests with metadata.')
+    }
     const n = compile(written, target, maxBytes)
     if (n < 0) {
-      const offset = errorOffset()
-      if (locations && units) {
+      function readIssue(code) {
+        const offset = errorOffset()
+        if (!locations || !units) return diagnostic(code, offset, file)
         let i = units.length - 1
         while (i > 0 && units[i].start > offset) i--
         const { name, start } = units[i]
-        throw diagnostic(-n, offset, name, start)
+        return diagnostic(code, offset, name, start)
       }
-      throw diagnostic(-n, offset, file)
+      const first = readIssue(-n)
+      const count = diagnosticCount?.() ?? 1
+      if (count > 1 && selectDiagnostic) {
+        first.related = []
+        for (let j = 1; j < count; j++) first.related.push(readIssue(selectDiagnostic(j)))
+        selectDiagnostic(0)
+      }
+      throw first
     }
     if (n === 0 || n > output.length) throw new Error('Invalid compiler output length.')
     return output.subarray(0, n)
@@ -290,6 +328,26 @@ export function createCompiler(binary) {
   }
   return Object.freeze({
     workspaceBytes: memory.buffer.byteLength,
+    importPaths(source, file = '<source>') {
+      if (typeof source !== 'string') throw new TypeError('Expected Veyra source text.')
+      if (!source.includes('import') || !source.includes('from')) return []
+      if (!importPaths) throw new TypeError('This compiler cannot read source paths.')
+      const { read, written } = encoder.encodeInto(source, input)
+      if (read !== source.length) throw RangeError('Source is too large.')
+      const length = importPaths(0, written)
+      if (length < 0) throw diagnostic(-length, errorOffset(), file)
+      const data = new DataView(output.buffer, output.byteOffset, length)
+      const decoder = new TextDecoder('utf-8', { fatal: true })
+      const paths = []
+      for (let at = 0; at < length;) {
+        const offset = data.getUint32(at, true)
+        const end = output.subarray(0, length).indexOf(0, at + 4)
+        if (end < 0) throw Error('Invalid compiler path record.')
+        paths.push({ offset, path: decoder.decode(output.subarray(at + 4, end)) })
+        at = end + 1
+      }
+      return paths
+    },
     // The Veyra compiler owns all declaration boundaries, name bindings,
     // selection, receipt calculation and source splicing. The host only
     // moves bounded strings. Use the context entry point to run the tests.

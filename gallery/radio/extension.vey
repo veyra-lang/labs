@@ -1055,7 +1055,7 @@ pub fn wet(x: real, y: real) -> bool {
 }
 
 fn startHour() {
-    gale.seed(max(1, (stormNo ^ (hour * 7368787 + 19)) & 1073741823))
+    gale.seed(max(1, (stormNo ^ (hour *% 7368787 +% 19)) & 1073741823))
     phase = 0
     toCall = min(16, 2 + hour + hour / 2)
     nextCall = 50
@@ -1354,7 +1354,7 @@ fn aidFits(k: int) -> bool = match k {
 }
 
 fn stock() {
-    gale.seed(max(1, (stormNo ^ (hour * 1299709 + 5)) & 1073741823))
+    gale.seed(max(1, (stormNo ^ (hour *% 1299709 +% 5)) & 1073741823))
     for i in 0..3 {
         var k = toss(7)
         repeat 14 {

@@ -164,7 +164,7 @@ fn drawStreets() {
         let n = blossomsLeft > 1600 ? 6 : 1
         let x = center(k % IX)
         let z = middle(k / IX)
-        gardenSeed.seed(roundSeed + 451 + 3539 * k)
+        gardenSeed.seed(roundSeed +% 451 +% 3539 *% k)
         blossoms(x, ground(x, z), z, n, k % 6)
         blossomsLeft -= n * 2
     }

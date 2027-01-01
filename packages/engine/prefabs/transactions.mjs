@@ -21,7 +21,7 @@ import { bySource, differences, preserve, resolve, same, variation } from './var
 
 const plans = new WeakMap()
 function nodeLimit() {
-  fail('nodes', 'This change would exceed 512 scene objects. Reduce the copy count.')
+  fail('nodes', 'This change would exceed ' + limit + ' scene objects. Reduce the copy count.')
 }
 function missing(object) {
   fail(

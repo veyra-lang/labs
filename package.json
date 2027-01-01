@@ -35,6 +35,10 @@
       "types": "./src/agent-context.d.mts",
       "import": "./src/agent-context.mjs"
     },
+    "./sources": {
+      "types": "./src/local-sources.d.mts",
+      "import": "./src/local-sources.mjs"
+    },
     "./shader-tree": "./src/shader-tree.mjs",
     "./worker": "./src/flow-worker.mjs",
     "./veyrac.wasm": "./compiler/veyrac.wasm",
