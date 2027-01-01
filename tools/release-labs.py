@@ -22,7 +22,7 @@ PACK = ROOT / 'web' / 'collection'
 ADAPTER = ROOT / 'bench' / 'ledger' / 'edition-2' / 'adapter'
 VERSION = json.loads((ROOT / 'tools' / 'npm' / 'release.json').read_bytes())['kit']
 ENGINE = '0.4.0'
-SITE_DIGEST = '32dc757147e0e407ebe6b72c4bd08fe20183aeead40befce46eef8cd9c5052d2'
+SITE_DIGEST = 'c50633be6779b9add132480f5e01345db49e0ff0fb1eb10e58e219fb9db0c8a0'
 FW = ('manrope-latin-600-normal.woff2', 'manrope-latin-800-normal.woff2')
 ENGINE_EXAMPLES = (
     ('wheel', 'Mimo & the Moonwheel', 'Balance racing', 'games', 'wheel.jpg'),
@@ -167,7 +167,9 @@ def collection(site, destination):
     files['index.html'] = body.encode()
     files['collection.json'] = json_bytes(dict(version=VERSION, engine=ENGINE,
                                                programs=list(entries.values())))
-    name = f'veyra-collection-{VERSION}.zip'
+    # The original 0.4.0 archive is immutable. Revision 2 fixes Mimo's results panel.
+    suffix = '-r2' if VERSION == '0.4.0' else ''
+    name = f'veyra-collection-{VERSION}{suffix}.zip'
     manifest = archive(destination / name, files)
     return dict(name=name, programs=len(entries), files=manifest)
 

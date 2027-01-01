@@ -28,12 +28,12 @@ The release suite includes executable examples, compiler comparisons, browser pl
 
 ## Make the downloads
 
-The collection uses the **site archive** for the [pinned Engine release](https://github.com/veyra-lang/engine/releases/tag/v0.4.0). The assembler checks its hash before reading the five examples. Build or retrieve the reviewed [optional Ledger checkpoint](bench/ledger/README.md) separately. Keep its absolute path outside the source tree. The release includes the modification notice and the original model license.
+The collection uses the **site archive** for the [pinned Engine release](https://github.com/veyra-lang/engine/releases/tag/v0.4.0). Use [the corrected site archive](https://github.com/veyra-lang/engine/releases/download/v0.4.0/veyra-engine-0.4.0-r2.zip) for the 0.4.0 collection. The assembler checks its hash before reading the five examples. The only game change in revision 2 scopes the loading artwork to the splash screen in Mimo. Keep the original downloads and checksums intact. Build or retrieve the reviewed [optional Ledger checkpoint](bench/ledger/README.md) separately. Keep its absolute path outside the source tree. The release includes the modification notice and the original model license.
 
 ```sh
 python3 -B tools/release-labs.py .tmp/candidate-a \
   --source "$(git rev-parse HEAD)" \
-  --engine-site /path/to/veyra-engine-0.4.0.zip \
+  --engine-site /path/to/veyra-engine-0.4.0-r2.zip \
   --ledger /path/to/ledger.bin
 ```
 

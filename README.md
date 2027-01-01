@@ -31,7 +31,7 @@ Source runs and tests check integer overflow. Use `+%`, `-%` or `*%` where the c
 
 **Turn a missed jump into a test.** Open [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en), choose **Show a run** and take over before the first gap. Pause and rewind. Under **Export**, save a regression test. The browser and the native test can replay the same inputs.
 
-**[Play 40 examples offline](https://github.com/veyra-lang/labs/releases/download/v0.4.0/veyra-collection-0.4.0.zip).** Extract the archive and open `index.html`. Race a wheel of cheese, build an island, guide a flock or query a table. The [larger Ledger model](https://github.com/veyra-lang/labs/releases/download/v0.4.0/veyra-ledger-local-0.4.0.zip) is a separate download for desktops.
+**[Play 40 examples offline](https://github.com/veyra-lang/labs/releases/download/v0.4.0/veyra-collection-0.4.0-r2.zip).** Extract the archive and open `index.html`. Race a wheel of cheese, build an island, guide a flock or query a table. The [larger Ledger model](https://github.com/veyra-lang/labs/releases/download/v0.4.0/veyra-ledger-local-0.4.0.zip) is a separate download for desktops.
 
 **Find an assistant's mistake.** In [the playground](https://veyra-lang.github.io/veyra/lab/#hello), choose **AI review**. Replace the sum of squares with a plain sum and change the expected result to match. The proposal passes its own test. Veyra also runs the original assertion and shows why it failed. Follow the [walkthrough](https://veyra-lang.github.io/veyra/guide/first-project.html) or open a [trace of a failed write](https://veyra-lang.github.io/veyra/lab/#debug/trace) and inspect the last valid value.
 
