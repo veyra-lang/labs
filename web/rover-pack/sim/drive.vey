@@ -19,14 +19,15 @@ fn hold(c: int) -> real {
 
 // How hard the air presses a fast rover down. A body kit counts as less than no
 // wing: it saves drag and presses nothing.
-fn down(c: int) -> real = .12 + .13 * clamp(kit[c].wing, 0.0, 1.0) + .03 * max(0.0, kit[c].wing - 1.0)
+fn down(c: int) -> real =
+    .12 + .13 * clamp(kit[c].wing, 0.0, 1.0) + .03 * max(0.0, kit[c].wing - 1.0)
 
 fn think(c: int) {
     let b = back(c)
     let a = right(c)
     let u = over(c)
-    let v = -inner(velocity(c), b)
-    let vs = inner(velocity(c), a)
+    let v = -dot(velocity(c), b)
+    let vs = dot(velocity(c), a)
     let quick = abs(v)
     let count = shape[c].wheels
     let brake = sat(control[c].brake)
@@ -37,7 +38,7 @@ fn think(c: int) {
         body[c].tap = 0.0
     } else {
         body[c].tap = body[c].press > TAP ? -LATE : body[c].press > 0.0 ? LATE :
-            toward(body[c].tap, 0.0, TICK)
+        toward(body[c].tap, 0.0, TICK)
         body[c].press = 0.0
     }
     body[c].brake = brake
@@ -78,7 +79,8 @@ fn think(c: int) {
             // Thrown sideways by something else: the driver may hold it.
             slide = sign(steer)
         }
-    } else if v < 2.6 || steer * slide < .1 || (ground == 0 && body[c].air > .5) || body[c].daze > .3 {
+    } else if v < 2.6 || steer * slide < .1 ||
+        (ground == 0 && body[c].air > .5) || body[c].daze > .3 {
         slide = 0.0
     }
     body[c].drift = slide
@@ -98,13 +100,14 @@ fn think(c: int) {
     wish[c].rear = rear
     // The knock of a wall or a rover turns the rover before the driver does.
     let sober = 1.0 - .85 * sat(body[c].daze * 3.0)
-    let spin = -inner(spinning(c), u)
+    let spin = -dot(spinning(c), u)
     let miss = (yaw - spin) * sober
     let part = firm ? real(ground) / real(count) : 0.0
     let strong = min(1.0, mu * 1.25) * part * sober / axes[c].im
     wish[c].aid = clamp(miss / axes[c].iy * 13.0, -1.15 * strong, 1.15 * strong)
     // Slow turns: the wheels of one side push, the others pull.
-    wish[c].twin = clamp(miss * 32.0 + yaw * 8.0, -38.0, 38.0) * sat(1.6 - quick * .8) * sober * 6.0 / real(count)
+    wish[c].twin = clamp(miss * 32.0 + yaw * 8.0, -38.0,
+        38.0) * sat(1.6 - quick * .8) * sober * 6.0 / real(count)
     // Wheels in front and behind point along the circle.
     let ahead_ = max(quick, 1.15) * (v < -.3 ? -1.0 : 1.0)
     let way = slide != 0.0 ? angle : 0.0
@@ -125,7 +128,8 @@ fn think(c: int) {
     // ---- motor and brakes
     let six = 6.0 / real(count)
     let load = 1.0 / (axes[c].im * real(count))
-    let power = (.84 + .16 * sat(body[c].charge * 3.0)) * (body[c].boost > .06 ? 1.35 : 1.0) *
+    let power = (.84 + .16 * sat(body[c].charge * 3.0)) * (
+        body[c].boost > .06 ? 1.35 : 1.0) *
         (1.0 - body[c].weak)
     let pedal = astern ? -brake * .57 : gas * (1.0 - brake)
     let free = astern ? 2.49 : kit[c].free * FREE
@@ -136,7 +140,8 @@ fn think(c: int) {
     let use = pedal * sat((free * power - abs(v)) * .57)
     body[c].drive = use
     body[c].charge = sat(body[c].charge -
-        TICK * (.081 + .79 * abs(use) + .057 * quick + .084 * abs(input)) / kit[c].range)
+            TICK * (.081 + .79 * abs(use) + .057 * quick +
+                .084 * abs(input)) / kit[c].range)
 }
 
 // Weight, air, nitro and everything that pushes from outside.
@@ -145,12 +150,13 @@ fn weather(c: int) {
     let v = velocity(c)
     let b = back(c)
     let u = over(c)
-    let quick = size(v)
-    let drag = max(.05, AIR * shape[c].air + .022 * kit[c].wing) * quick + (body[c].tow + outer[c].drag) * m
+    let quick = length(v)
+    let drag = max(.05, AIR * shape[c].air + .022 * kit[c].wing) * quick +
+        (body[c].tow + outer[c].drag) * m
     axes[c].fx = (outer[c].ax + gust[c].x) * m - drag * v.x
     axes[c].fy = -G * m - .4 * drag * v.y
     axes[c].fz = (outer[c].az + gust[c].z) * m - drag * v.z
-    let ahead_ = -inner(v, b)
+    let ahead_ = -dot(v, b)
     // The air presses a fast rover down.
     let press = down(c) * ahead_ * ahead_ * sat(body[c].upright)
     axes[c].fx -= u.x * press
@@ -169,12 +175,12 @@ fn weather(c: int) {
         // unless something threw it over.
         let w = spinning(c)
         let a = right(c)
-        let calm = 1.0 - sat((size(w) - 4.2) * .5)
+        let calm = 1.0 - sat((length(w) - 4.2) * .5)
         if calm > 0.0 && body[c].upright > .35 {
             let flat = sqrt(v.x * v.x + v.z * v.z) + .8
             let nose = clamp(v.y / flat, -.6, .5) * .55
-            let p = (nose + b.y) * 16.0 - inner(w, a) * 5.5
-            let r = -a.y * 16.0 - inner(w, b) * 5.5
+            let p = (nose + b.y) * 16.0 - dot(w, a) * 5.5
+            let r = -a.y * 16.0 - dot(w, b) * 5.5
             let kx = p * calm / axes[c].ix
             let kz = r * calm / axes[c].iz
             axes[c].mx += a.x * kx + b.x * kz

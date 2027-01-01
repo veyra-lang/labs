@@ -65,7 +65,7 @@ fn roll(c: int) {
         let z = hub[k].z
         let radius = hub[k].radius
         let r0 = arm(c, side, radius, z)
-        let p = add(at, r0)
+        let p = (at + r0)
         locate(p.x, p.z, s0 - z * (fh.x * rightZ - fh.z * rightX), 1)
         let s = roadS
         let d = roadD
@@ -86,7 +86,8 @@ fn roll(c: int) {
         let slope = clamp((h1 - h2) / (2.0 * e), -4.0, 4.0)
         let lean = clamp(gx * rh.x + gz * rh.z, -4.0, 4.0)
         let h = h0 + max(0.0, (h1 + h2) * .5 - h0 - .008)
-        let n = unit(V3(x: -slope * fh.x - lean * rh.x, y: 1.0, z: -slope * fh.z - lean * rh.z))
+        let n = unit(V3(x: -slope * fh.x - lean * rh.x,
+                y: 1.0, z: -slope * fh.z - lean * rh.z))
         patch[k].contactY = h
         patch[k].grade = slope
         patch[k].bank = lean
@@ -96,8 +97,8 @@ fn roll(c: int) {
         patch[k].nz = n.z
         wheel[k].surface = on
         best = max(best, h)
-        let na = inner(n, a)
-        let un = inner(n, u)
+        let na = dot(n, a)
+        let un = dot(n, u)
         let reach = radius * sqrt(max(.03, 1.0 - na * na)) + hub[k].half * abs(na)
         let gap = (p.y - h) * n.y - reach
         var travel = wheel[k].travel
@@ -113,7 +114,7 @@ fn roll(c: int) {
             // the springs and does not throw the rover up again.
             let bend = .42 + SQUASH * sat(travel / .05)
             let quick = force >= extend * bend ? 3.0 :
-                min(3.0, force / (extend - force / bend + .001))
+            min(3.0, force / (extend - force / bend + .001))
             let next = clamp(max(need, travel - quick * H), droop, full)
             let rate = (next - travel) / H
             if need > droop && next <= need + .0005 {
@@ -126,7 +127,7 @@ fn roll(c: int) {
                 load = clamp(push, 0.0, still * 16.0)
                 if need > full {
                     // Steel on steel: the body itself feels the ground.
-                    touch(c, -1, 1, more(add(r0, scale(u, full)), n, -reach), n,
+                    touch(c, -1, 1, ((r0 + (u * full)) + n * -reach), n,
                         (need - full) * un, 0.0, 0.0, V3(x: 0.0, y: 0.0, z: 0.0))
                 }
             }
@@ -135,7 +136,7 @@ fn roll(c: int) {
         } else {
             if un <= .42 && gap < .0 {
                 // The wheel meets a wall, or the rover lies on it.
-                touch(c, -1, 1, more(r0, n, -reach), n, -gap, .35, 0.0,
+                touch(c, -1, 1, (r0 + n * -reach), n, -gap, .35, 0.0,
                     V3(x: 0.0, y: 0.0, z: 0.0))
             }
             travel = toward(travel, droop, .9 * H)
@@ -155,15 +156,15 @@ fn roll(c: int) {
         var pull = 0.0
         if load > .01 {
             touching += 1
-            let r = more(add(r0, scale(u, travel)), n, -reach)
+            let r = ((r0 + (u * travel)) + n * -reach)
             var v = moving(c, r)
             v.x -= outer[c].bx
             v.z -= outer[c].bz
-            let f0 = more(scale(b, -1.0), a, wheel[k].toe + wheel[k].turn)
-            let f = unit(more(f0, n, -inner(f0, n)))
+            let f0 = ((b * -1.0) + a * (wheel[k].toe + wheel[k].turn))
+            let f = unit((f0 + n * -dot(f0, n)))
             let q = cross(f, n)
-            let vf = inner(v, f)
-            let vs = inner(v, q)
+            let vf = dot(v, f)
+            let vs = dot(v, q)
             let slip = vf - rim
             // Traction help: less power on a wheel that spins far too fast.
             drive *= 1.0 - .75 * sat((abs(rim) - abs(vf) - 1.6 - .25 * abs(vf)) * .5)
@@ -180,12 +181,13 @@ fn roll(c: int) {
             let speed = sqrt(slip * slip + vs * vs)
             let much = sat((speed / (way + 1.0) - .12) * 2.0)
             // Whoever hardly moves finds something to hold on to: no tire is stuck for good.
-            let hold = max(rubber[c * 9 + on].grip * film[k].hold, CRAWL * (1.0 - sat((abs(vf) + abs(vs)) * .26)))
+            let hold = max(rubber[c * 9 + on].grip * film[k].hold,
+                CRAWL * (1.0 - sat((abs(vf) + abs(vs)) * .26)))
             let limit = hold * GRIP * axes[c].bite * (1.0 - wheel[k].worn) * load *
                 (z > .05 ? wish[c].rear : 1.0) *
                 clamp(1.05 - .05 * load / still, .8, 1.06) * (1.0 - SLIDE[on] * much) *
                 // A tire on its edge holds less, so a rover on two wheels comes down again.
-                clamp(1.0 - 1.7 * (abs(na) - .09), .15, 1.0)
+            clamp(1.0 - 1.7 * (abs(na) - .09), .15, 1.0)
             let all = sqrt(fx * fx + fy * fy)
             if all > limit {
                 let cut = limit / all
@@ -201,8 +203,8 @@ fn roll(c: int) {
             let deep = sinks * DEEP[on] * (.45 + .55 * sat(abs(vf) * .3))
             let drag = load * (deep + kit[c].drag) *
                 clamp(vf * 3.5, -1.0, 1.0)
-            press(c, r, add(scale(n, load), scale(f, fx - drag)))
-            press(c, more(r, u, rise), scale(q, fy))
+            press(c, r, ((n * load) + (f * (fx - drag))))
+            press(c, (r + u * rise), (q * fy))
             let show = sat((abs(slip) + .8 * abs(vs)) / (1.3 + .25 * abs(vf)))
             wheel[k].slip = show
             sliding += show

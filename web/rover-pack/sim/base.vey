@@ -115,11 +115,13 @@ field cargo[CARS] {
 
 // The road, written by the host. `open` is the half width that is still there.
 field route[NODES] {
-    x: real, z: real, tx: real, tz: real, yaw: real, curve: real, width: real, open: real,
+    x: real, z: real, tx: real, tz: real, yaw: real,
+    curve: real, width: real, open: real,
     rough: int, soft: int,
     line: real, bend: real // the way round for the built-in driver, and how it curves
 }
 field ground[133120] { y: real }
+
 buffer kind: byte[133120]
 
 field kit[CARS] {
@@ -140,7 +142,8 @@ field mood[SURFACES] { grip: real }
 field gust[CARS] { x: real, z: real }
 // Upright boxes on the road. They may move, and nothing moves them.
 field solid[SOLIDS] {
-    x: real, z: real, yaw: real, hx: real, hz: real, y0: real, y1: real, vx: real, vz: real
+    x: real, z: real, yaw: real, hx: real, hz: real,
+    y0: real, y1: real, vx: real, vz: real
 }
 
 // What every wheel stands on.
@@ -150,10 +153,12 @@ field patch[WHEELS] {
 
 // Knocks of this tick, for damage and sound: the strongest per rover and thing.
 const KNOCKS = CARS * 8
+
 field knock[KNOCKS] {
     rover: int, other: int, what: int, x: real, y: real, z: real,
     nx: real, ny: real, nz: real, speed: real, slide: real, power: real
 }
+
 state knocks = 0
 
 // Worked out again on every step and after a load.
@@ -184,18 +189,12 @@ state solids = 0
 state beyond = 0 // what is past `open`: 0 nothing special, 1 a wall, 2 no ground
 state wallTop = 1.7 // a rover higher than this flies over the edge
 
-fn inner(a: V3, b: V3) -> real = a.x * b.x + a.y * b.y + a.z * b.z
-fn cross(a: V3, b: V3) -> V3 =
-    V3(x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x)
-fn add(a: V3, b: V3) -> V3 = V3(x: a.x + b.x, y: a.y + b.y, z: a.z + b.z)
-fn sub(a: V3, b: V3) -> V3 = V3(x: a.x - b.x, y: a.y - b.y, z: a.z - b.z)
-fn scale(a: V3, k: real) -> V3 = V3(x: a.x * k, y: a.y * k, z: a.z * k)
-fn more(a: V3, b: V3, k: real) -> V3 =
-    V3(x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k)
-fn size(a: V3) -> real = sqrt(inner(a, a))
-fn unit(a: V3) -> V3 = scale(a, 1.0 / sqrt(max(inner(a, a), .000000000001)))
+fn unit(a: V3) -> V3 = (a * (1.0 / sqrt(max(dot(a, a), .000000000001))))
+
 fn sign(x: real) -> real = x < 0.0 ? -1.0 : 1.0
+
 fn toward(x: real, to: real, by: real) -> real = x + clamp(to - x, -by, by)
+
 fn turn(x: real) -> real = x - TAU * floor((x + PI) / TAU)
 
 // Sine by a polynomial on half a turn. The error stays under 1e-6.
@@ -206,6 +205,7 @@ fn sinus(x: real) -> real {
     let y = r + r * q * (-.16666654 + q * (.0083321608 + q * -.00019515296))
     return (int(k) & 1) == 0 ? y : -y
 }
+
 fn cosinus(x: real) -> real = sinus(x + 1.5707964)
 
 fn angleOf(y: real, x: real) -> real {
@@ -218,7 +218,7 @@ fn angleOf(y: real, x: real) -> real {
     let t = min(a, b) / hi
     let q = t * t
     var r = t * (.99997726 + q * (-.33262347 + q * (.19354346 +
-        q * (-.11643287 + q * (.05265332 + q * -.0119719)))))
+                    q * (-.11643287 + q * (.05265332 + q * -.0119719)))))
     if b > a {
         r = 1.5707964 - r
     }
@@ -229,13 +229,19 @@ fn angleOf(y: real, x: real) -> real {
 }
 
 fn around(s: real) -> real = s - length * floor(s / length)
+
 fn apart(d: real) -> real = around(d + length * .5) - length * .5
 
 fn right(c: int) -> V3 = V3(x: axes[c].ax, y: axes[c].ay, z: axes[c].az)
+
 fn over(c: int) -> V3 = V3(x: axes[c].ux, y: axes[c].uy, z: axes[c].uz)
+
 fn back(c: int) -> V3 = V3(x: axes[c].bx, y: axes[c].by, z: axes[c].bz)
+
 fn velocity(c: int) -> V3 = V3(x: body[c].vx, y: body[c].vy, z: body[c].vz)
+
 fn spinning(c: int) -> V3 = V3(x: body[c].wx, y: body[c].wy, z: body[c].wz)
+
 fn centre(c: int) -> V3 = V3(x: body[c].gx, y: body[c].gy, z: body[c].gz)
 
 // A point given in the frame of the rover, measured from the centre of mass.
@@ -260,9 +266,9 @@ fn twist(c: int, m: V3) -> V3 {
     let a = right(c)
     let u = over(c)
     let b = back(c)
-    let p = inner(m, a) * axes[c].ix
-    let q = inner(m, u) * axes[c].iy
-    let r = inner(m, b) * axes[c].iz
+    let p = dot(m, a) * axes[c].ix
+    let q = dot(m, u) * axes[c].iy
+    let r = dot(m, b) * axes[c].iz
     return V3(x: a.x * p + u.x * q + b.x * r, y: a.y * p + u.y * q + b.y * r,
         z: a.z * p + u.z * q + b.z * r)
 }

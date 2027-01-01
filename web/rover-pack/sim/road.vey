@@ -80,7 +80,8 @@ fn land(s: real, d: real) {
 
 // The direction that points out of the ground, after `look` and `land`.
 fn normal() -> V3 = unit(V3(
-    x: -(across * rightX + ahead * rightZ), y: 1.0, z: -(across * rightZ - ahead * rightX)))
+        x: -(across * rightX + ahead * rightZ), y: 1.0,
+        z: -(across * rightZ - ahead * rightX)))
 
 // A smooth direction out of the ground under a rover: from four points.
 fn lay(s: real, d: real) -> V3 {
@@ -97,5 +98,6 @@ fn lay(s: real, d: real) -> V3 {
     let g = clamp((a - b) / (2.0 * e), -.9, .9)
     let h = clamp((r - l) / (2.0 * e), -.9, .9)
     height = max(max(a, b), max(r, l)) * .5 + (a + b + r + l) * .125
-    return unit(V3(x: -(h * rightX + g * rightZ), y: 1.0, z: -(h * rightZ - g * rightX)))
+    return unit(V3(x: -(h * rightX + g * rightZ),
+            y: 1.0, z: -(h * rightZ - g * rightX)))
 }

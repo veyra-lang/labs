@@ -111,7 +111,8 @@ pub fn place(c: int, s: real, d: real) {
     }
     body[c].progress += apart(s - body[c].s)
     // The parts of the lap that it was carried over.
-    while body[c].next < 16 && body[c].progress > length * (real(body[c].lap) + real(body[c].next) / 16.0) {
+    while body[c].next < 16 &&
+        body[c].progress > length * (real(body[c].lap) + real(body[c].next) / 16.0) {
         body[c].next += 1
     }
     // The road may be narrower than whoever asks knows.
@@ -146,7 +147,8 @@ fn vacant(c: int, x: real, y: real, z: real) -> bool {
         let ez = body[o].gz + body[o].vz * HOP - z
         let fx = body[o].gx - x
         let fz = body[o].gz - z
-        if abs(body[o].gy - y) < 1.0 && (ex * ex + ez * ez < 1.0 || fx * fx + fz * fz < .8) {
+        if abs(body[o].gy - y) < 1.0 &&
+            (ex * ex + ez * ez < 1.0 || fx * fx + fz * fz < .8) {
             return false
         }
     }
@@ -214,13 +216,13 @@ fn leap(c: int) {
     body[c].qw = w0
     stand(c)
     // The new quaternion times the old one turned round.
-    var axis = add(add(scale(q1, w0), scale(q0, -w1)), cross(q1, scale(q0, -1.0)))
-    var w = w1 * w0 + inner(q1, q0)
+    var axis = (((q1 * w0) + (q0 * -w1)) + (cross(q1, (q0 * -1.0))))
+    var w = w1 * w0 + dot(q1, q0)
     if w < 0.0 {
-        axis = scale(axis, -1.0)
+        axis = (axis * -1.0)
         w = -w
     }
-    let half = size(axis)
+    let half = length(axis)
     let spin = half < .0001 ? 0.0 : 2.0 * angleOf(half, w) / half / HOP
     body[c].hopX = axis.x * spin
     body[c].hopY = axis.y * spin
@@ -253,14 +255,14 @@ fn push(c: int) {
 
 fn move(c: int) {
     var v = velocity(c)
-    var w = scale(spinning(c), 1.0 - .35 * H)
-    let fast = size(v)
+    var w = (spinning(c) * (1.0 - .35 * H))
+    let fast = length(v)
     if fast > 34.0 {
-        v = scale(v, 34.0 / fast)
+        v = (v * (34.0 / fast))
     }
-    let quick = size(w)
+    let quick = length(w)
     if quick > 22.0 {
-        w = scale(w, 22.0 / quick)
+        w = (w * (22.0 / quick))
     }
     if body[c].hop > 0.0 {
         w = V3(x: body[c].hopX, y: body[c].hopY, z: body[c].hopZ)
@@ -306,9 +308,9 @@ fn show(c: int) {
     body[c].roll = angleOf(a.y, u.y)
     body[c].upright = u.y
     let w = spinning(c)
-    body[c].yawRate = -inner(w, u)
-    body[c].pitchRate = inner(w, a)
-    body[c].rollRate = inner(w, b)
+    body[c].yawRate = -dot(w, u)
+    body[c].pitchRate = dot(w, a)
+    body[c].rollRate = dot(w, b)
     let fx = flat > .05 ? -b.x / flat : 0.0
     let fz = flat > .05 ? -b.z / flat : 0.0
     body[c].speed = body[c].vx * fx + body[c].vz * fz
@@ -324,7 +326,7 @@ fn lap(c: int, was: real) {
     let time = real(race[0].tick) / 120.0
     let next = body[c].next
     let goal = next == 16 ? real(body[c].lap + 1) * length :
-        length * (real(body[c].lap) + real(next) / 16.0)
+    length * (real(body[c].lap) + real(next) / 16.0)
     if old <= goal && now >= goal && gone > 0.0 {
         if next == 16 {
             let when = time - (1.0 - sat((goal - old) / gone)) * TICK
@@ -360,7 +362,8 @@ fn lap(c: int, was: real) {
 }
 
 // Who is out stands behind everybody who still drives.
-fn way(c: int) -> real = body[c].out != 0 ? body[c].progress - 100000.0 : body[c].progress
+fn way(c: int) -> real =
+    body[c].out != 0 ? body[c].progress - 100000.0 : body[c].progress
 
 fn rank(c: int) -> int {
     var at = 1
@@ -393,8 +396,8 @@ fn crowded(c: int) -> bool {
         if o == c || body[o].out != 0 || apart_(c, o) {
             continue
         }
-        let gap = sub(centre(c), centre(o))
-        if inner(gap, gap) < sqr(reach(c) + reach(o)) * .8 {
+        let gap = (centre(c) - centre(o))
+        if dot(gap, gap) < sqr(reach(c) + reach(o)) * .8 {
             return true
         }
     }
@@ -432,7 +435,7 @@ fn help(c: int, ground_: real) {
         return
     }
     let now = fresh || (ask && body[c].down > .5) || body[c].down > EVER
-    if now && helpless(c) && size(velocity(c)) < 7.0 {
+    if now && helpless(c) && length(velocity(c)) < 7.0 {
         leap(c)
         return
     }
@@ -478,7 +481,8 @@ fn finish(c: int) {
     if over(c).y < .35 && abs(turn(ahead_ - body[c].heading)) > 1.9 {
         ahead_ += PI
     }
-    body[c].heading = turn(body[c].heading + clamp(turn(ahead_ - body[c].heading), -.12, .12))
+    body[c].heading = turn(body[c].heading +
+            clamp(turn(ahead_ - body[c].heading), -.12, .12))
 
     // In the air and down again.
     if ground == 0 {
@@ -488,14 +492,16 @@ fn finish(c: int) {
         if body[c].air > .09 && body[c].fall > .7 {
             let hard = body[c].fall - .7
             body[c].bump = max(body[c].bump, sat(hard * .11))
-            frame[c].hit = max(frame[c].hit, hard * .8 * (1.0 - .13 * min(2.0, kit[c].plate)))
+            frame[c].hit = max(frame[c].hit,
+                hard * .8 * (1.0 - .13 * min(2.0, kit[c].plate)))
         }
         body[c].air = 0.0
         body[c].fall = 0.0
     }
 
     // Lying on its side or roof.
-    if u.y < .42 && body[c].hop <= 0.0 && (ground == 0 || u.y < .1) && body[c].gy < floor_ + 1.1 {
+    if u.y < .42 && body[c].hop <= 0.0 && (ground == 0 || u.y < .1) &&
+        body[c].gy < floor_ + 1.1 {
         body[c].down += TICK
     } else if u.y > .6 || body[c].hop > 0.0 {
         body[c].down = 0.0
@@ -519,12 +525,13 @@ fn finish(c: int) {
     body[c].tail = max(0.0, body[c].tail - TICK)
 
     // What hangs on it.
-    let dv = scale(sub(v, old), 120.0)
+    let dv = ((v - old) * 120.0)
     let pitchup = clamp((body[c].pitchRate - frame[c].pitch) * 120.0, -400.0, 400.0)
     let rollup = clamp((body[c].rollRate - frame[c].roll) * 120.0, -400.0, 400.0)
-    let felt = V3(x: clamp(dv.x, -90.0, 90.0), y: clamp(dv.y, -90.0, 90.0), z: clamp(dv.z, -90.0, 90.0))
+    let felt = V3(x: clamp(dv.x, -90.0, 90.0),
+        y: clamp(dv.y, -90.0, 90.0), z: clamp(dv.z, -90.0, 90.0))
     swing(c, V3(x: felt.x, y: felt.y + G, z: felt.z), pitchup, rollup)
-    hatch(c, -inner(felt, back(c)), inner(felt, over(c)), pitchup)
+    hatch(c, -dot(felt, back(c)), dot(felt, over(c)), pitchup)
     if body[c].surface == 7 {
         body[c].splashLeft *= .9988
         body[c].splashRight *= .9988
@@ -545,8 +552,10 @@ fn finish(c: int) {
 
 // ---- calls from outside ---------------------------------------------------
 
-pub fn grid(count: int, rounds: int, rows: int, long: real, level: int, padCount: int, columns: int) -> int {
-    if count < 1 || count > CARS || rounds < 1 || rows < 16 || rows > 1536 || !(long > 10.0) ||
+pub fn grid(count: int, rounds: int, rows: int, long: real,
+    level: int, padCount: int, columns: int) -> int {
+    if count < 1 || count > CARS || rounds < 1 ||
+        rows < 16 || rows > 1536 || !(long > 10.0) ||
         padCount < 0 || padCount > 8 || columns < 2 || columns >= ACROSS {
         return 0
     }
@@ -595,7 +604,7 @@ pub fn survey() {
         let b = back(c)
         for w in 0..shape[c].wheels {
             let k = c * SPOKES + w
-            let p = add(centre(c), arm(c, hub[k].x, hub[k].radius, hub[k].z))
+            let p = (centre(c) + arm(c, hub[k].x, hub[k].radius, hub[k].z))
             locate(p.x, p.z, body[c].s, 2)
             land(roadS, roadD)
             let gx = across * rightX + ahead * rightZ
@@ -657,7 +666,7 @@ pub fn main() -> int {
         meet()
         for c in 0..fleet {
             push(c)
-            frame[c].spin = inner(spinning(c), over(c))
+            frame[c].spin = dot(spinning(c), over(c))
         }
         if touches > 0 {
             solve()
