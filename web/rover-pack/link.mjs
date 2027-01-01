@@ -26,6 +26,9 @@ import { clock1, clock2 } from './clock.mjs'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const nothing = () => {}
+// Below the drift threshold. Release before stopping, since holding the
+// brake at walking speed is also the command to go into reverse.
+const MENU_BRAKE = coarse(pack({ brake: 0.45 }))
 const FIRST = ['track', 'laps', 'skill', 'fill', 'equal'] // what the first server knows of a room
 const SETTINGS = [
   ...FIRST,
@@ -727,14 +730,16 @@ export function link({
 
   /**
    * The race at this moment. Called once for each picture, never waits. Without an
-   * input the player looks at a menu: nobody holds the wheel and the rover rolls to a stop.
+   * input the player looks at a menu. Slow down while the race continues.
    */
   function advance(dt, input) {
     const r = race
     if (!r || !r.loaded || r.ended) return r?.play.view ?? null
     const time = now()
     const step = Number.isFinite(dt) ? clamp(dt, 0, 0.25) : 0
-    const word = input ? coarse(pack(input)) : REST
+    const slowing =
+      input === null && r.protocol === 2 && r.me >= 0 && r.play.view.cars[r.me].speed > 0.4
+    const word = input ? coarse(pack(input)) : slowing ? MENU_BRAKE : REST
     const at = r.start && r.ready ? r.clock.tick(time, step, rtt, r.play.sure.tick) : -1
     if (r.protocol === 1 && live && r.me >= 0 && at <= 0) {
       // Before the green light the server only wants to know the pedals.

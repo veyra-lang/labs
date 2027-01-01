@@ -94,6 +94,7 @@ export function hall({
   now,
   paint = null, // checkPaint() of the pack
   random = Math.random,
+  raceSeed = () => 1 + randomInt(2 ** 31 - 2),
   features = {},
   print = '', // fingerprint of the simulation: only pages with the same one race by its rules
   protocol = 2, // 1: like the server of version 1.0, which knows nothing of the rest
@@ -410,7 +411,7 @@ export function hall({
       deadline: closed ? Infinity : now() + SOLO,
       banned: new Set(), // whom the host sent away
       last: null, // the results of the race before
-      seed: 1 + randomInt(2 ** 31 - 2), // known before the race, for the forecast
+      seed: raceSeed(), // known before the race, for the forecast
       pinged: 0,
     }
     rooms.set(code, room)
@@ -854,7 +855,7 @@ export function hall({
   function back(room) {
     room.status = 'lobby'
     room.seats = here(room)
-    room.seed = 1 + randomInt(2 ** 31 - 2)
+    room.seed = raceSeed()
     for (const s of room.seats) {
       s.back = false
       s.ready = s === room.host

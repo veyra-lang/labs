@@ -72,6 +72,9 @@ export function evening({
   print = PRINT, // of the server
 } = {}) {
   const w = clockwork()
+  // Reproduce weather, starting positions and bot builds independently of
+  // room selection. Credentials and session identifiers keep their own RNG.
+  const roll = dice(seed)
   const date = () => from + w.now
   const here = { ...game, ...look }
   const records = store(file, { now: date, rules: RULES, print })
@@ -89,6 +92,7 @@ export function evening({
       asks: questions,
       now: () => w.now,
       random: dice(seed),
+      raceSeed: () => 1 + Math.floor(roll() * (2 ** 31 - 2)),
       paint: checkPaint,
       features: { ...FEATURES, circuits: !!here.build, survival: !!here.survival },
     })
