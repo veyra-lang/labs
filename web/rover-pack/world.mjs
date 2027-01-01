@@ -1,5 +1,10 @@
 // The winter circuit and the things to pick up.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
+import { EVENTS } from './course/events.mjs'
+import { GP } from './course/scenery/grand-prix.mjs'
+import { massif, paddock } from './course/scenery/land.mjs'
+import { PASS } from './course/scenery/pass.mjs'
+import { stage } from './course/scenery/stage.mjs'
 import { WINTER, winter } from './winter.mjs'
 import { decorate, terrain } from './fair.mjs'
 import { fest } from './fest.mjs'
@@ -47,6 +52,7 @@ export function world(host, pack) {
   let show = null // the moving parts of the fair while its scenery stands
   let lap = 0
   // What every circuit has: a start gate, boards at bends, moving things, birds.
+  let special = null
   let gate = null
   let moving = null
   let flocks = null
@@ -60,7 +66,7 @@ export function world(host, pack) {
     id: WINTER.id,
     /** The first step of the scenery: the places that must stay free. */
     begin(scene) {
-      gate = flocks = null
+      gate = flocks = special = null
       rocks = []
       houses = []
       flowers = blossom(host.T, host.W, scene)
@@ -68,7 +74,14 @@ export function world(host, pack) {
       turns = bends(scene.track)
       moving = motion(host.T, host.W, scene)
       town = quarters(host.T, host.W, scene)
-      reserve(scene, boardSpots(scene.track, turns))
+      const spots = boardSpots(scene.track, turns)
+      if (scene.track.region === 6)
+        for (const side of [-1, 1])
+          for (const at of [-4, 4, 12]) {
+            const p = host.W.turn(scene.track.sample(at), side * 8.3, 0, 0)
+            spots.push([p.x, p.z, 4.8])
+          }
+      reserve(scene, spots)
     },
     /** Boards at bends and the gate over the start, in place of the old ones. */
     signs(scene) {
@@ -125,13 +138,35 @@ export function world(host, pack) {
     /** The game calls this while it builds the scenery of a circuit. */
     decorate(scene) {
       show = null
-      if (scene.track.id !== WINTER.id) return
+      const id = scene.track.id
+      const event = EVENTS[id]
+      if (event) {
+        const kit = stage(host.W, scene, pack, event)
+        if (GP[id]) {
+          paddock(kit)
+          GP[id](kit)
+        } else {
+          massif(kit)
+          PASS[id](kit)
+        }
+        special = kit.update
+      }
+      if (id !== WINTER.id) return
       show = fest(host.T, host.W, scene, decorate(scene, host.W))
       lap = 0
     },
     show: () => show,
   }
 
+  // Release scene references as soon as the garage replaces this route.
+  const unmount = pack.unmount
+  pack.unmount = () => {
+    unmount?.()
+    special = show = moving = flocks = gate = town = flowers = null
+    houses = []
+    rocks = []
+    turns = []
+  }
   const { effects } = pack
   pack.effects = (cars, me, time, dt) => {
     effects(cars, me, time, dt)
@@ -139,6 +174,7 @@ export function world(host, pack) {
     const car = cars[me]
     gate?.update(race, car, light)
     moving?.update(time, dt)
+    if (special && car) special(time, car)
     flocks?.update(cars, time)
     if (!show) return
     if (race?.results) {

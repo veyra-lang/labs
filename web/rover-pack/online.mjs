@@ -8,14 +8,15 @@ import { arena } from './arena.mjs'
 import { link } from './link.mjs'
 import { network } from './net.mjs'
 
-const SECRET = 'rover-rally-key'
+import { DEVICE as SECRET, slotName } from './slots.mjs'
 const WAITING = 'rover-rally-laps'
 const LOOK = 10 * 60e3
 // build.mjs puts the fingerprint of the simulation here: see web/rover-server/print.mjs.
 const PRINT = typeof ROVER_PRINT === 'string' ? ROVER_PRINT : ''
 
 /** A place in the browser that may be closed (private window, full disk). */
-function drawer(name) {
+function drawer(id) {
+  const name = slotName(id)
   let memory = null
   return {
     get() {

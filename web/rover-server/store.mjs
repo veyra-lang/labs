@@ -82,7 +82,7 @@ export function rate(field) {
     for (const b of field) {
       if (a === b) continue
       const won = a.place < b.place ? 1 : a.place > b.place ? 0 : 0.5
-      sum += won - 1 / (1 + 10 ** ((b.rating - a.rating) / 400))
+      sum += (a.weights?.[b.player] ?? 1) * (won - 1 / (1 + 10 ** ((b.rating - a.rating) / 400)))
     }
     return Math.max(100, a.rating + ((a.rated < 10 ? 56 : 32) * sum) / (n - 1))
   })
@@ -95,6 +95,20 @@ const STEPS = [
    ALTER TABLE best ADD COLUMN print TEXT NOT NULL DEFAULT '';`,
   // The table of drivers: those with a division first, then the others.
   `CREATE INDEX player_order ON players((rated < ${PLACED}), (-rating), id) WHERE rated > 0;`,
+  // The driver card keeps bounded results and a built-in livery. Never store
+  // chat, room codes, credentials or a list of opponents. Photos deliberately
+  // published as avatars have their own size-limited table.
+  `CREATE TABLE IF NOT EXISTS driver_cards(
+    player INTEGER PRIMARY KEY REFERENCES players ON DELETE CASCADE,
+    kit TEXT, stickers TEXT, peak REAL NOT NULL DEFAULT 1000, streak INTEGER NOT NULL DEFAULT 0,
+    longest INTEGER NOT NULL DEFAULT 0, victories INTEGER NOT NULL DEFAULT 0);
+   INSERT OR IGNORE INTO driver_cards(player,peak,victories) SELECT id,max(rating,1000),min(wins,rated) FROM players;
+   CREATE TABLE IF NOT EXISTS avatars(player INTEGER PRIMARY KEY REFERENCES players ON DELETE CASCADE, value TEXT NOT NULL);
+   CREATE TABLE IF NOT EXISTS finishes(
+    id INTEGER PRIMARY KEY, player INTEGER NOT NULL REFERENCES players ON DELETE CASCADE,
+    made INTEGER NOT NULL, track INTEGER NOT NULL, place INTEGER NOT NULL, grid INTEGER NOT NULL,
+    time REAL NOT NULL, rover TEXT, ranked INTEGER NOT NULL, before INTEGER, after INTEGER);
+   CREATE INDEX IF NOT EXISTS driver_finishes ON finishes(player,ranked,id DESC);`,
 ]
 
 export function store(file, { now = Date.now, rules, print = '' }) {
@@ -189,43 +203,48 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   const dress = (id, skin) =>
     run('UPDATE players SET skin = ? WHERE id = ? AND skin <> ?', skin, id, skin)
 
+  /** Server-checked standard parts only. Custom pictures stay in the room. */
+  function display(id, kit, stickers) {
+    run(
+      `INSERT INTO driver_cards(player,kit,stickers) VALUES(?,?,?)
+         ON CONFLICT(player) DO UPDATE SET kit=excluded.kit, stickers=excluded.stickers
+         WHERE driver_cards.kit IS NOT excluded.kit OR driver_cards.stickers IS NOT excluded.stickers`,
+      id,
+      JSON.stringify(kit),
+      stickers || null,
+    )
+  }
+  const setAvatar = (id, value) =>
+    run('INSERT OR REPLACE INTO avatars(player,value) VALUES(?,?)', id, JSON.stringify(value))
+  const avatar = id =>
+    JSON.parse(one('SELECT value FROM avatars WHERE player=?', id)?.value ?? 'null')
   const setRecovery = (id, hash) => run('UPDATE players SET recovery = ? WHERE id = ?', hash, id)
+  /** Another credential for the same online profile. Never move an existing
+   * key or combine two drivers' ratings, runs, circuits or unlocks. */
+  function addDevice(id, hash) {
+    return together(() => {
+      if (
+        !byId(id) ||
+        byKey(hash) ||
+        one('SELECT count(*) AS n FROM keys WHERE player=?', id).n >= 32
+      )
+        return false
+      run('INSERT INTO keys(hash,player) VALUES(?,?)', hash, id)
+      return true
+    })
+  }
   /**
-   * Another device takes over the player with this code. What the device had
-   * earned before goes along: better times replace worse ones.
+   * Older clients use a one-time code for a fresh browser only.
+   * They must never replace an existing driver on that browser.
    */
   function recover(hash, key) {
     return together(() => {
       const p = one('SELECT * FROM players WHERE recovery = ?', hash)
       if (!p) return null
       const old = byKey(key)
+      if (old && old.id !== p.id) return null
+      if (!old && !addDevice(p.id, key)) return null
       run('UPDATE players SET recovery = NULL WHERE id = ?', p.id)
-      if (old?.id === p.id) return byId(p.id)
-      if (old) {
-        for (const b of all('SELECT * FROM best WHERE player = ?', old.id))
-          put(b.track, b.kind, b.rules, b.span, p.id, b.time, b.made, b.run, b.rover, b.print)
-        run('UPDATE runs SET player = ? WHERE player = ?', p.id, old.id)
-        run('UPDATE circuits SET player = ? WHERE player = ?', p.id, old.id)
-        for (const d of all('SELECT * FROM drives WHERE player = ?', old.id))
-          drove(p.id, d.track, d.count)
-        run(
-          'INSERT OR IGNORE INTO follows SELECT ?, other FROM follows WHERE player = ? AND other <> ?',
-          p.id,
-          old.id,
-          p.id,
-        )
-        run(
-          'UPDATE players SET races = races + ?, wins = wins + ?, podiums = podiums + ?, since = min(since, ?) WHERE id = ?',
-          old.races,
-          old.wins,
-          old.podiums,
-          old.since,
-          p.id,
-        )
-        run('DELETE FROM players WHERE id = ?', old.id)
-        sweep()
-      }
-      run('INSERT INTO keys(hash, player) VALUES(?, ?)', key, p.id)
       return byId(p.id)
     })
   }
@@ -422,30 +441,72 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     ) ?? null
 
   /** The end of an online race. rows: [{ player, place, time, rover }], people only. */
-  function finished({ track, whole, rows }) {
+  function finished({ track, whole, rows, ranked = false, grid = rows.length }) {
     return together(() => {
       const at = now()
-      // Somebody may have erased their player during the race.
-      const field = rows
-        .filter(r => byId(r.player))
-        .map(r => ({ ...r, ...byId(r.player), place: r.place }))
-      const after = rate(field)
+      const field = rows.flatMap(r => {
+        const p = byId(r.player)
+        return p ? [{ ...p, ...r }] : []
+      })
+      const met = field.length > 1
+      const contested = ranked && met && field.some(p => p.time > 0)
+      const after = contested ? rate(field) : field.map(p => p.rating)
       return field.map((p, k) => {
-        const met = field.length > 1
+        const rated =
+          contested && (!p.weights || field.some(q => q !== p && p.weights[q.player] > 0))
+        const win = met && p.time && p.place === 1 ? 1 : 0
         drove(p.player, track)
         run(
           `UPDATE players SET rating = ?, races = races + 1, rated = rated + ?, wins = wins + ?,
            podiums = podiums + ? WHERE id = ?`,
           after[k],
-          met ? 1 : 0,
-          met && p.time && p.place === 1 ? 1 : 0,
+          +rated,
+          win,
           met && p.time && p.place <= 3 ? 1 : 0,
           p.player,
         )
         if (whole && p.time)
           for (const span of spansOf(at))
             put(track, 'race', rules, span, p.player, p.time, at, null, p.rover)
-        return { player: p.player, before: Math.round(p.rating), after: Math.round(after[k]) }
+        const before = Math.round(p.rating)
+        const value = Math.round(after[k])
+        if (rated)
+          run(
+            `INSERT INTO driver_cards(player,peak,streak,longest,victories) VALUES(?,max(1000,?),?,?,?)
+           ON CONFLICT(player) DO UPDATE SET peak=max(peak,excluded.peak),
+           streak=(streak+1)*excluded.streak, longest=max(longest,(streak+1)*excluded.streak),
+           victories=victories+excluded.streak`,
+            p.player,
+            value,
+            win,
+            win,
+            win,
+          )
+        if (!ranked || rated) {
+          run(
+            `INSERT INTO finishes(player, made, track, place, grid, time, rover, ranked, before, after)
+               VALUES(?,?,?,?,?,?,?,?,?,?)`,
+            p.player,
+            at,
+            track,
+            p.time ? p.place : 0,
+            grid,
+            p.time || 0,
+            p.rover || null,
+            +rated,
+            rated ? before : null,
+            rated ? value : null,
+          )
+          run(
+            `DELETE FROM finishes WHERE player=? AND ranked=? AND id IN
+               (SELECT id FROM finishes WHERE player=? AND ranked=? ORDER BY id DESC LIMIT -1 OFFSET 16)`,
+            p.player,
+            +rated,
+            p.player,
+            +rated,
+          )
+        }
+        return { player: p.player, ranked: rated, before, after: value, rated: p.rated + +rated }
       })
     })
   }
@@ -454,18 +515,35 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     const p = byId(id)
     if (!p) return null
     const records = all(
-      `SELECT track, time, rover AS kind FROM best WHERE player = ? AND kind = 'lap' AND rules = ? AND span = 'a'
+      `SELECT track, time, rover AS kind, run AS ghost FROM best WHERE player = ? AND kind = 'lap' AND rules = ? AND span = 'a'
        ORDER BY track LIMIT 200`,
       id,
       rules,
     )
       .map(r => ({ track: r.track, rank: rankOf(r.track, 'lap', 'a', id), ...r }))
       .sort((a, b) => a.rank - b.rank || a.track - b.track)
+    const card = one('SELECT * FROM driver_cards WHERE player=?', id)
+    const history = all(
+      `SELECT made,track,place,grid,time,rover,ranked,before,after
+      FROM finishes WHERE player=? ORDER BY id DESC`,
+      id,
+    )
     return {
       tag: p.tag,
       name: p.name,
       skin: p.skin,
+      avatar: avatar(id),
+      loadout: card?.kit ? JSON.parse(card.kit) : { skin: p.skin },
+      stickers: card?.stickers || undefined,
       rating: Math.round(p.rating),
+      rated: p.rated,
+      rank: placeOf(p) || null,
+      total: one('SELECT count(*) n FROM players WHERE rated > 0').n,
+      peak: Math.round(card?.peak ?? p.rating),
+      streak: card?.streak ?? 0,
+      longest: card?.longest ?? 0,
+      rankedWins: card?.victories ?? 0,
+      history,
       division: division(p.rating, p.rated),
       races: p.races,
       wins: p.wins,
@@ -489,7 +567,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     rating: Math.round(p.rating),
     division: division(p.rating, p.rated),
     races: p.rated,
-    wins: p.wins,
+    wins: p.victories ?? 0,
   })
   const placeOf = p =>
     p.rated > 0
@@ -507,13 +585,23 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     const rank = own && placeOf(own)
     if (around) offset = rank ? Math.max(0, rank - 1 - Math.floor(limit / 2)) : 0
     const rows = all(
-      `SELECT * FROM players WHERE rated > 0 ORDER BY ${ORDER} LIMIT ? OFFSET ?`,
+      `SELECT *, (SELECT victories FROM driver_cards WHERE player=players.id) AS victories
+       FROM players WHERE rated > 0 ORDER BY ${ORDER} LIMIT ? OFFSET ?`,
       limit,
       offset,
     )
     return {
       rows: rows.map((p, k) => driver(p, offset + k + 1)),
-      me: rank ? driver(own, rank) : null,
+      me: rank
+        ? driver(
+            {
+              ...own,
+              victories: one('SELECT victories FROM driver_cards WHERE player=?', player)
+                ?.victories,
+            },
+            rank,
+          )
+        : null,
       total: one('SELECT count(*) n FROM players WHERE rated > 0').n,
     }
   }
@@ -713,7 +801,12 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     create,
     rename,
     dress,
+    display,
+    setAvatar,
+    avatar,
     setRecovery,
+    byRecovery: hash => one('SELECT id, tag, name, skin FROM players WHERE recovery = ?', hash),
+    addDevice,
     recover,
     erase,
     record,

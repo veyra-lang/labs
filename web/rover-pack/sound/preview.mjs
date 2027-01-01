@@ -37,12 +37,15 @@ function plan(build, show, bought) {
   }
 }
 
-export function preview(rack, out, build, { show = 'engine', bought = false } = {}) {
+export function preview(rack, out, build, { show = 'engine', bought = false, tone } = {}) {
   const way = plan(build, show, bought)
   const motor = crank(build)
   const wheels = Array.from({ length: 6 }, () => ({ omega: 0, load: 1 }))
   const car = { speed: 0, drive: 0, brake: 0, wheels }
   const where = { gain: 1, far: 1.7, ground: 0.0006, spin: 0, burn: 0, lite: 0 }
+  where.body = (tone?.body ?? 0) / 100
+  where.edge = (tone?.edge ?? 0) / 100
+  where.crackle = (tone?.crackle ?? 0) / 100
   const from = performance.now()
   let t = 0
   let slot = -1

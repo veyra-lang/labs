@@ -74,6 +74,7 @@ function judge(sim, humans, names, helped, late = () => false) {
           out: c.out ? (sim.survival?.lapOf(index) ?? 1) : 0,
           // A bot drove for this person for a while: no time for the tables.
           helped: helped(index),
+          ...(sim.creditsOf ? { coins: sim.creditsOf(index) } : {}),
         }))
         .sort((a, b) => a.place - b.place),
   }
@@ -208,7 +209,16 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       line.set(0, BOT)
       line.end = Infinity
     }
-    return { line, bot: !!s.bot, claim: 0, sent: 0, word: REST, seen: 0, helped: false }
+    return {
+      line,
+      bot: !!s.bot,
+      claim: 0,
+      sent: 0,
+      word: REST,
+      seen: 0,
+      helped: false,
+      competed: false,
+    }
   })
   const court = judge(
     sim,
@@ -233,6 +243,12 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       const t = sim.tick
       for (let i = 0; i < n; i++) inputs[i] = unpack(lines[i].line.at(t), list[i])
       sim.step(inputs)
+      // A parked tab or a takeover at the start isn't an Elo opponent.
+      // Count real progress before any automatic driving, on the server.
+      if (t % 60 === 0)
+        for (const i of humans)
+          if (!lines[i].competed && !lines[i].helped && sim.cars[i].progress >= 25)
+            lines[i].competed = true
       sim.harm?.events() // Nobody listens here.
       sim.harm?.struck()
       if (sim.tick % 240 === 0) check = [sim.tick, checkOf(sim.save())]
@@ -295,7 +311,7 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
     get tick() {
       return home?.from ?? sim.tick
     },
-    results: court.results,
+    results: () => court.results().map(r => ({ ...r, competed: lines[r.index].competed })),
     go(at) {
       start = at
       for (const s of lines) s.seen = at

@@ -7,6 +7,7 @@ import { cut, outline, room, skin } from '../web/rover-pack/parts/cradle.mjs'
 import { wheel } from '../web/rover-pack/parts/tires.mjs'
 import * as types from '../web/rover-pack/types.mjs'
 import { parts } from '../web/rover-pack/parts.mjs'
+import { marksOf } from '../web/rover-pack/damage.mjs'
 import { Data, Paint, T } from './rover-parts-scene.mjs'
 import { burnt, space } from './rover-parts-space.mjs'
 
@@ -534,6 +535,26 @@ test('every turbine lights, burns and goes out, frame by frame', () => {
         assert.equal(out.fire.visible, false)
         assert.ok(run(3).rig.flare.value.w < 0.01)
       }
+})
+
+test('a torn nozzle can spit briefly without boost and goes quiet after repair', () => {
+  const { kit, run } = stand({ ...bare, turbine: 3, engine: 'diesel', stage: 2 })
+  const hit = marksOf({ hits: [[22, 37, 39, 180, 90, 0]] })
+  kit.faults.inspect(hit, [])
+  let bright = 0
+  for (let i = 0; i < 100; i++) {
+    const { fire } = run(1 / 60, { drive: 0.92, speed: 6 })
+    if (!fire.visible) continue
+    bright++
+    const { x: port, y: power, z: single } = fire.material.uniforms.rupture.value
+    assert.equal(single, 1)
+    assert.ok(kit.nozzles[port - 1].x > 0)
+    assert.ok(power > 0 && power <= 1)
+  }
+  assert.ok(bright > 1 && bright < 40)
+  kit.faults.inspect(null)
+  assert.equal(run(1, { drive: 1, speed: 6 }).fire.visible, false)
+  kit.dispose()
 })
 
 test('no turbine, or a lost one: the turbo makes no fire', () => {

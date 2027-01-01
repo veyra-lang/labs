@@ -94,7 +94,7 @@ export function blaze(T, Data, kit, { steps, say }) {
      * on: the turbo burns. air: the particles of the scene, or null.
      * near: 0 far away, 1 near. Returns the light of the flame, 0..1.
      */
-    step(dt, time, car, on, { air, near, wind, eye, level, index, much, left = 1 }) {
+    step(dt, time, car, on, { air, near, wind, eye, level, index, much, left = 1, burst }) {
       on = on && live.length > 0
       const puff = left > 0.3 ? air : null
       const speed = Math.abs(car.speed || 0)
@@ -221,8 +221,31 @@ export function blaze(T, Data, kit, { steps, say }) {
         start = t * 3
         light = 1.1 * (1 - t)
       }
+      const port = burst ? live.indexOf(burst.nozzle) + 1 : 0
+      const power = port ? burst.power : 0
+      const alone = !!port && light < 0.03
+      if (alone) {
+        long = (0.1 + 0.24 * power) / burst.nozzle.r
+        light = power * 1.14
+        wide = 0.88 + 0.35 * power
+        torn = 0.28
+        start = 0
+      }
       light *= FORCE[level] * left
-      jet.set(long, torn, start, light, s.lean[0], s.lean[1], time, wide)
+      jet.set(
+        long,
+        torn,
+        start,
+        light,
+        s.lean[0],
+        s.lean[1],
+        time,
+        wide,
+        port,
+        power,
+        alone,
+        port ? Math.sign(burst.nozzle.x) : 0,
+      )
       if (eye && light > 0 && live.length) {
         // Is the camera inside the flame?
         at.copy(eye)
@@ -283,7 +306,7 @@ export function blaze(T, Data, kit, { steps, say }) {
           })
         }
       }
-      if (index >= 0) glowOnRoad(air, car, index, long, light)
+      if (index >= 0) glowOnRoad(air, car, index, long, light, alone ? burst.nozzle : null)
       return s.glow
     },
     get colours() {
@@ -347,7 +370,7 @@ export function blaze(T, Data, kit, { steps, say }) {
     }
   }
 
-  function glowOnRoad(air, car, index, long, light) {
+  function glowOnRoad(air, car, index, long, light, rupture) {
     if (light < 0.01 || !live.length) {
       // Once is enough: then this place stays dark.
       if (!dark) air.road(index, spot, along, 1, 1, colours.road, 0)
@@ -355,14 +378,23 @@ export function blaze(T, Data, kit, { steps, say }) {
       return
     }
     dark = false
-    const n = live[0]
-    heading(BODY, 0, 0, 1).toArray(along)
-    at.set(0, 0, n.z).applyMatrix4(kit.body.matrixWorld)
+    const n = rupture ?? live[0]
+    // A side vent only throws light below the struck nozzle.
+    heading(BODY, rupture ? Math.sign(n.x) * 0.11 : 0, 0, 1).toArray(along)
+    at.set(rupture ? n.x : 0, 0, n.z).applyMatrix4(kit.body.matrixWorld)
     const span = Math.max(0.25, long * n.r) * 1.35 + 0.8
     const mid = span / 2 - 0.02
     spot[0] = at.x + along[0] * mid
     spot[1] = (car.y || 0) + 0.018 + along[1] * (mid + n.z)
     spot[2] = at.z + along[2] * mid
-    air.road(index, spot, along, 1.7, span, colours.road, 0.34 * light)
+    air.road(
+      index,
+      spot,
+      along,
+      rupture ? 0.84 : 1.7,
+      span,
+      rupture ? [1, 0.21, 0.015] : colours.road,
+      (rupture ? 0.21 : 0.34) * light,
+    )
   }
 }

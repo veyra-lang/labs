@@ -1,5 +1,7 @@
 // What is broken on a rover, in words for the driver, and what Repair costs.
 // The data comes from the area smash: { hits, lost, bent }, see wreck.mjs there.
+import { ARC_AT, SMOKE_AT, VENT_AT, strain } from './faults.mjs'
+import { marksOf } from './damage.mjs'
 import { LINES } from './upgrades.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -44,7 +46,7 @@ const BENT = [
  * first, what only looks bad last. A repair costs 5 to 20 credits: always less
  * than the last place in a race brings, so nobody is ever stuck.
  */
-export function wounds(damage) {
+export function wounds(damage, build) {
   const list = []
   let harm = 0
   if (!damage || typeof damage !== 'object') return { list, credits: 0 }
@@ -110,10 +112,40 @@ export function wounds(damage) {
     list.push({
       id: 'paint',
       name: other.length > 1 ? 'Dents and scratches' : 'A scratch',
-      text: 'Only looks.',
+      text: 'Cosmetic only.',
       view: { see: Number.isFinite(see) ? see : -40, far: 2.4, high: 0.6, aim: 0.38 },
       slow: false,
     })
+  }
+  if (build && hits.length) {
+    const stress = strain(marksOf(damage), lost)
+    const electric = build.engine === 'electric'
+    if (stress && stress.engine > (electric ? ARC_AT : SMOKE_AT)) {
+      list.push({
+        id: 'motor-vent',
+        name: electric ? 'Battery case' : 'Engine cover',
+        text: electric
+          ? 'Sparks under load. Still working.'
+          : build.engine === 'diesel'
+            ? 'Soot under load. Still working.'
+            : 'Oil smoke under load. Still working.',
+        view: { see: 35 * stress.side, far: 2, high: 1.18, aim: 0.61 },
+        slow: false,
+      })
+    }
+    if (
+      stress &&
+      build.turbine &&
+      Math.max(stress.left, stress.right) >= VENT_AT &&
+      !lost.includes('turbine-1')
+    )
+      list.push({
+        id: 'jet-vent',
+        name: 'Turbine casing',
+        text: 'Flame bursts under load. Boost still works.',
+        view: { see: 32 * (stress.right >= stress.left ? 1 : -1), far: 2.1, high: 0.61, aim: 0.34 },
+        slow: false,
+      })
   }
   harm += force(hits)
   if (!list.length) return { list, credits: 0 }

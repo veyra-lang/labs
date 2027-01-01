@@ -6,7 +6,7 @@ export const MOST = 1530 // nodes that the simulation holds, with a little room
 const FINE = 0.12 // metres between the points of the first pass
 
 /** Corners [[x, z, r], ...] of a closed polygon to a dense row of points. */
-function fillet(path) {
+function fillet(path, spacing = FINE) {
   const n = path.length
   const p = k => path[around(k, n)]
   const corners = path.map((c, k) => {
@@ -45,13 +45,13 @@ function fillet(path) {
     const c = corners[k]
     const from = [a.x + a.out[0] * a.cut, a.z + a.out[1] * a.cut]
     const to = [c.x - c.into[0] * c.cut, c.z - c.into[1] * c.cut]
-    const cells = Math.max(1, Math.round(far(to[0] - from[0], to[1] - from[1]) / FINE))
+    const cells = Math.max(1, Math.round(far(to[0] - from[0], to[1] - from[1]) / spacing))
     for (let i = 0; i < cells; i++)
       put(mix(from[0], to[0], i / cells), mix(from[1], to[1], i / cells))
     put(to[0], to[1])
     const enter = s
     const r = c.cut / tan(Math.abs(c.angle) / 2 || 1e-6)
-    const parts = Math.max(1, Math.round((Math.abs(c.angle) * r) / FINE))
+    const parts = Math.max(1, Math.round((Math.abs(c.angle) * r) / spacing))
     const side = Math.sign(c.angle) || 1
     // The middle of the arc lies to the right of the road in a right-hand corner.
     const cx = to[0] - c.into[1] * r * side
@@ -73,6 +73,13 @@ function fillet(path) {
     })
   }
   return { points, curves }
+}
+
+// Small map in the chooser. It follows the same arcs, without the cost
+// of building the terrain, driving lines, and obstacles of a whole road.
+export function outlineOf(note) {
+  const points = note.path ? fillet(note.path, 0.55).points : note.line
+  return { nodes: points.map(p => ({ x: p.x ?? p[0], z: p.z ?? p[1] })) }
 }
 
 function measure(points) {

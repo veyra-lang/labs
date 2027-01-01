@@ -1,0 +1,346 @@
+/* The collection stays in the same garage, over the current build. */
+#ui .tuning {
+  --mp: clamp(12px, 2.7vmin, 30px);
+  position: fixed;
+  inset: var(--y) var(--x) var(--foot);
+  margin: auto;
+  width: min(970px, calc(100vw - var(--x) * 2));
+  max-width: none;
+  height: min(770px, calc(100dvh - var(--y) - var(--foot)));
+  max-height: none;
+  padding: var(--mp);
+  color: var(--paper);
+  background: linear-gradient(120deg, #212831, #0c1013 72%);
+  border: 0;
+  border-top: 4px solid var(--acid);
+  pointer-events: auto;
+  overflow: hidden;
+}
+.tuning[open] {
+  display: grid;
+  gap: calc(0.53 * var(--mp));
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.tuning::backdrop {
+  background: #030507c9;
+}
+.tuning header,
+.chip-title,
+.chip-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+}
+.tuning header button,
+.tuning [data-balance] {
+  min-height: 44px;
+  font: var(--font);
+  font-size: clamp(19px, 3vmin, 32px);
+}
+.tuning .chip-title h2,
+.tuning h3 {
+  font: var(--font);
+  font-size: clamp(30px, 6.3vmin, 60px);
+  text-transform: uppercase;
+}
+.tuning .chip-title b,
+.tuning aside {
+  color: #c6cbd1;
+  font:
+    700 clamp(13px, 1.85vmin, 17px)/1.22 Barlow,
+    sans-serif;
+}
+.tuning .chip-title b {
+  align-self: flex-end;
+  padding-bottom: 0.34em;
+}
+.module-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mp);
+  min-height: 0;
+}
+.chip-rack {
+  display: grid;
+  min-height: 0;
+  gap: 6px;
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: minmax(106px, 1fr);
+  padding: 3px 5px 3px 2px;
+}
+.chip-rack button {
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  justify-items: center;
+  min-height: 44px;
+  background: #3038419c;
+  border: 2px solid transparent;
+  color: #eef1ed;
+  font-size: clamp(16px, 2.25vmin, 26px);
+  padding: 4px;
+}
+.chip-rack button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, #14191d);
+}
+.chip-rack button[aria-pressed='true'] span {
+  color: var(--accent);
+}
+.chip-rack small {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  height: 1.16em;
+  color: #dde2e8;
+  font:
+    700 clamp(13px, 1.72vmin, 19px)/1 Barlow,
+    sans-serif;
+  text-transform: none;
+}
+.chip-rack .module-chip {
+  height: clamp(44px, 6.5vmin, 69px);
+  width: auto;
+}
+.module-display {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+.chip-spec {
+  min-height: 0;
+  overflow: auto;
+  touch-action: pan-y;
+  display: grid;
+  grid-template-rows: minmax(128px, 1fr) auto;
+  gap: var(--mp);
+  flex: 1;
+}
+.chip-stand {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  position: relative;
+  background:
+    repeating-linear-gradient(125deg, #eeffff06 0 1px, transparent 1px 12px),
+    radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--accent) 19%, #131820), #090c0e 79%);
+  border-bottom: 2px solid var(--accent);
+  clip-path: polygon(
+    18px 0,
+    100% 0,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    0 100%,
+    0 18px
+  );
+}
+.chip-stand:before,
+.chip-stand:after {
+  content: '';
+  position: absolute;
+  width: 65%;
+  height: 130%;
+  transform: skewX(-20deg);
+  border: 1px solid var(--accent);
+  opacity: 0.14;
+  z-index: -1;
+}
+.chip-stand:after {
+  width: 72%;
+}
+.chip-stand .module-chip {
+  position: absolute;
+  width: 70%;
+  height: 78%;
+  transform: rotate(-9deg);
+  filter: drop-shadow(-4px 9px 5px #000b);
+}
+.chip-body {
+  padding: 0 2px;
+}
+.chip-body small {
+  font:
+    700 clamp(13px, 1.9vmin, 18px)/1 Barlow,
+    sans-serif;
+  color: var(--accent);
+}
+.chip-body h3 {
+  font-size: clamp(27px, 5vmin, 51px);
+  margin: 0.15em 0 0.28em;
+}
+.chip-body p {
+  font:
+    700 clamp(15px, 2.2vmin, 23px)/1.3 Barlow,
+    sans-serif;
+  color: #a1fdd3;
+}
+.chip-body p + p {
+  color: #ffaf88;
+}
+.chip-goal {
+  margin-top: 0.73em;
+  padding-top: 0.62em;
+  border-top: 1px solid #fff2;
+  line-height: 1.24;
+  color: #cdd5e1;
+  font-size: clamp(14px, 1.95vmin, 21px);
+}
+.chip-progress {
+  margin-top: 6px;
+  font-size: 0.95em;
+}
+.chip-progress progress {
+  flex: 1;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.chip-progress b {
+  white-space: nowrap;
+}
+.tuning .module-display footer button {
+  width: calc(100% - 14px);
+  margin-left: 6px;
+  font-size: clamp(20px, 3.52vmin, 36px);
+  min-height: 46px;
+}
+.tuning .module-display footer button:disabled {
+  opacity: 0.82;
+}
+@media (max-aspect-ratio: 9/10) {
+  .module-layout {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+  }
+  .tuning .chip-rack {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-auto-rows: minmax(70px, auto);
+    flex: 1;
+  }
+  .tuning .chip-rack button {
+    grid-template-columns: 33% 1fr;
+    text-align: left;
+    justify-items: start;
+    gap: 3px 5px;
+  }
+  .tuning .chip-rack .module-chip {
+    grid-row: span 2;
+    width: 100%;
+    max-height: 63px;
+  }
+  .tuning .module-display {
+    gap: 9px;
+    flex: none;
+  }
+  .chip-spec {
+    grid-template-columns: 36% 1fr;
+    grid-template-rows: minmax(140px, auto);
+    gap: 12px;
+  }
+  .chip-goal {
+    margin-top: 0.46em;
+    padding-top: 0.42em;
+  }
+  .chip-body h3 {
+    font-size: clamp(24px, 6.2vw, 42px);
+  }
+  .chip-body p {
+    font-size: clamp(14px, 3.6vw, 20px);
+  }
+  .chip-goal {
+    font-size: clamp(13px, 3.5vw, 18px);
+  }
+}
+@media (max-aspect-ratio: 9/10) and (max-width: 370px) {
+  .tuning .chip-rack button {
+    grid-template-columns: 29% 1fr;
+    font-size: 15px;
+    padding: 3px;
+    gap: 0 4px;
+  }
+  .tuning .chip-rack {
+    grid-auto-rows: minmax(58px, auto);
+  }
+  .tuning .chip-title h2 {
+    font-size: 25px;
+  }
+}
+@media (min-aspect-ratio: 9/10) and (max-height: 615px) {
+  #ui .tuning {
+    padding: 7px 14px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .tuning .chip-title {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .tuning .chip-title h2 {
+    font-size: 24px;
+  }
+  .tuning .chip-title b {
+    display: none;
+  }
+  .module-layout {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+  .tuning .chip-rack {
+    grid-auto-rows: max-content;
+  }
+  .tuning .chip-rack button {
+    min-height: 66px;
+  }
+  .tuning .chip-rack .module-chip {
+    height: 36px;
+  }
+  .tuning .module-display {
+    gap: 4px;
+  }
+  .tuning .module-display footer button {
+    padding: 0.3em 0.33em;
+  }
+  .chip-spec {
+    grid-template-columns: 32% 1fr;
+    grid-template-rows: auto;
+    gap: 9px;
+    align-items: center;
+  }
+  .chip-stand {
+    height: 100%;
+  }
+  .chip-body h3 {
+    font-size: 22px;
+  }
+  .chip-body small,
+  .chip-body p,
+  .chip-goal {
+    font-size: 13px;
+    margin-top: 0;
+  }
+  .chip-goal {
+    padding-top: 5px;
+  }
+  .chip-progress {
+    margin-top: 1px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chip-stand .module-chip {
+    animation: chip-arrive 0.19s ease-out;
+  }
+  @keyframes chip-arrive {
+    from {
+      opacity: 0.7;
+      transform: translateY(5%) rotate(-4deg);
+    }
+  }
+}

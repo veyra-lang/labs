@@ -2,7 +2,7 @@
 // Writes to the page only when something changed.
 import { bigCoinIcon, coinIcon } from './decals.mjs'
 import { TURBO, HZ } from './race.mjs'
-import { coinPay, COINS_PER_CREDIT, COIN_LIMIT } from './driver.mjs'
+import { avatar } from './avatar.mjs'
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
 
@@ -146,9 +146,9 @@ export function hud(host, race, pack) {
   const wrap = document.createElement('div')
   wrap.className = 'pack-hud'
   wrap.innerHTML = `
-  <div class="tags" aria-hidden="true">${race.players.map((p, i) => (i === me ? '' : `<span data-tag="${i}" style="--paint:${host.paint[p.loadout.skin]}">${esc(p.name)}</span>`)).join('')}</div>
+  <div class="tags" aria-hidden="true">${race.players.map((p, i) => (i === me ? '' : `<span data-tag="${i}" style="--paint:${host.paint[p.loadout.skin]}">${avatar(p)}${esc(p.name)}</span>`)).join('')}</div>
   <div class="gaps"></div>
-  ${plan.items?.nuts ? `<div class="nuts"><span class="purse"><i>${coinIcon}</i><b>0</b></span>${[0, 1, 2].map(k => `<i data-nut="${k}">${bigCoinIcon}</i>`).join('')}</div>` : ''}
+  ${plan.items?.nuts || plan.items?.cells ? `<div class="nuts"><span class="purse"><i>${coinIcon}</i><b>0</b></span>${(plan.items?.nuts ? [0, 1, 2] : []).map(k => `<i data-nut="${k}">${bigCoinIcon}</i>`).join('')}</div>` : ''}
   ${plan.note ? `<div class="race-note">${esc(plan.note)}</div>` : ''}
   <div class="call" hidden></div>
   <div class="flash"></div>`
@@ -166,12 +166,6 @@ export function hud(host, race, pack) {
   const nuts = [...wrap.querySelectorAll('[data-nut]')]
   const word = caller($('.call'))
   const purse = $('.purse')
-  const cash = purse && race.mode === 'bots' && document.createElement('span')
-  if (cash) {
-    cash.className = 'coin-cash'
-    cash.hidden = true
-    purse.after(cash)
-  }
   if (race.players.length > 10) {
     // Keep the focus arrow, but use dots for a crowded pack.
     const markers = root.querySelectorAll('.chase-map svg > path')
@@ -196,8 +190,11 @@ export function hud(host, race, pack) {
   let landed = 0
   let sized = ''
   function pay(now) {
-    const n = actual.moves?.count.cell ?? 0
-    if (n < sent) sent = landed = due.length = 0
+    const n = actual.creditsOf?.(me) ?? actual.moves?.count.cell ?? 0
+    if (n < sent) {
+      sent = landed = due.length = 0
+      purse.lastChild.textContent = '0'
+    }
     for (; sent < n; sent++) due.push(now + LANDING)
     const before = landed
     while (due.length && due[0] <= now) {
@@ -205,16 +202,7 @@ export function hud(host, race, pack) {
       landed++
     }
     if (landed === before) return
-    purse.lastChild.textContent = landed
-    if (cash) {
-      const gain = coinPay(landed)
-      cash.hidden = false
-      cash.textContent = gain ? '+' + gain + ' CR' : '/ ' + COINS_PER_CREDIT
-      cash.style.setProperty(
-        '--paid',
-        gain === COIN_LIMIT ? 1 : (landed % COINS_PER_CREDIT) / COINS_PER_CREDIT,
-      )
-    }
+    purse.lastChild.textContent = '+' + landed
     bounce(purse.firstChild, 0.4)
   }
   /** Where the counter stands, from -1 to 1: read once and after a change of the window. */
@@ -257,7 +245,7 @@ export function hud(host, race, pack) {
           const behind = near.filter(x => x.d <= 0).sort((a, b) => b.d - a.d)[0]
           const line = (x, sign) =>
             x && x.t < 20
-              ? `<div><i style="--paint:${host.paint[race.players[x.i].loadout.skin]}"></i><span>${esc(race.players[x.i].name)}</span><b>${sign}${x.t.toFixed(1)}</b></div>`
+              ? `<div><i style="--paint:${host.paint[race.players[x.i].loadout.skin]}"></i><span>${avatar(race.players[x.i])}${esc(race.players[x.i].name)}</span><b>${sign}${x.t.toFixed(1)}</b></div>`
               : '<div></div>'
           const html = line(ahead, '+') + line(behind, '−')
           if (before !== html) gaps.innerHTML = before = html

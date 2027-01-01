@@ -4,12 +4,13 @@
 // The camera of the garage stands still and the rover turns, because the room
 // behind it is a photograph. A screen names a view; rover and camera glide there.
 import { whip, pennants } from './whip.mjs'
+import { displayCamera } from './bay-frame.mjs'
 
 const TAU = Math.PI * 2
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const near = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from))
 const ease = t => 1 - (1 - t) ** 3
-const GLIDE = 0.7 // seconds from one view to the next
+export const GLIDE = 0.7 // seconds from one view to the next
 
 // see: which side faces the camera, in degrees. 0 = the nose, 90 = the right
 // side, 180 = the tail. far: distance, high: camera height, aim: height of the middle.
@@ -81,6 +82,7 @@ void main(){
 export function pit(host, pack) {
   const { T } = host
   const flag = whip()
+  const display = displayCamera(host)
   // ---- where the camera and the rover are ----
   let name = 'garage'
   let now = null // the numbers of the camera
@@ -220,10 +222,10 @@ export function pit(host, pack) {
           }
         : { far, high, aim, angle, x, y, lens }
       if (look) {
-        const put = place?.({ tall, wide: shape }) ?? {}
+        const put = place?.({ tall, wide: shape, look, pose: to, name }) ?? {}
         to.x = put.x ?? x
         to.y = put.y ?? y
-        to.lens = lens / (put.zoom ?? 1)
+        to.lens = put.lens ?? lens / (put.zoom ?? 1)
       }
       if (mode === 'home' && pack.touch?.handheld) {
         if (tall) {
@@ -241,6 +243,7 @@ export function pit(host, pack) {
         to.y = 0.43
         to.lens = Math.max(lens, innerHeight < 680 ? 54 : 44)
       }
+      if (mode === 'home' || mode === 'garage') Object.assign(to, display(mode, tall, to))
       if (fresh) {
         fresh = false
         // The nose looks along yaw 0 and the camera stands at -angle from it.

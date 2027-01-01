@@ -203,6 +203,7 @@ function fitKeyboard(ui, viewport) {
       viewport.height < innerHeight - 8 &&
       viewport.scale <= 1.01 &&
       ui.contains(field) &&
+      !field.closest('dialog.room-chat') &&
       field.matches('input:not([type]), input[type="text"], textarea')
     ) {
       const group = field.closest('.friends-row, .first-name')?.getBoundingClientRect()

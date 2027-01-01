@@ -17,12 +17,18 @@ const FEATURES = [
   'turbo',
   'winter',
   'daily',
+  'dayLive',
+  'transfers',
   'circuits',
   'reactions',
   'survival',
   'choice',
   'rooms',
   'matchmaking',
+  'ranked',
+  'avatars',
+  'garage',
+  'chat',
   'tables',
 ]
 const SET = [
@@ -354,7 +360,7 @@ export function network({
         server: kind,
         features: Object.fromEntries(FEATURES.map(k => [k, !!has[k]])),
         rtt: main?.state.rtt ?? 0,
-        online: people,
+        online: activity?.online ?? people,
         activity: status === 'on' ? activity : null,
         other,
       }
@@ -386,6 +392,10 @@ export function network({
         seed: s.seed,
         wait: s.private ? null : s.wait,
         searching: !!s.searching,
+        ranked: !!s.ranked,
+        confirming: !!s.confirming,
+        impact: s.impact ?? 1,
+        queued: s.queued ?? 0,
         me: s.me,
         message: s.message,
         spectators: s.spectators,
@@ -396,6 +406,8 @@ export function network({
           level: p.level,
           division: p.division ?? null,
           rating: p.rating ?? null,
+          garage: !!p.garage,
+          sheet: Number.isInteger(p.paint) ? p.paint : null,
           ping: p.ping ?? null,
           results: !!p.results, // still looks at the results
           skin: p.loadout?.skin ?? 0,
@@ -435,6 +447,9 @@ export function network({
       if (owner) main?.leave()
     },
     react: k => !!main?.react(k),
+    dayCast: point => !owner && !!main?.dayCast(point),
+    chat: (text, sticker) => !!main?.chat(text, sticker),
+    paint: id => main?.paint(id),
 
     rename: name => ask('rename', { name }),
     board: (query = {}) => ask('board', query),
@@ -465,6 +480,15 @@ export function network({
     /** Rooms that everybody may join. */
     rooms: () => ask('rooms'),
     follow: (tag, on = true) => ask('follow', { tag, on: !!on }),
+    avatars: tags => ask('avatars', { tags }),
+    setAvatar: value => ask('avatar', { value }),
+    garage(open) {
+      if (!owner || !main?.live || !main.server.features.garage) return false
+      if (!open) main.dress(driver(), false)
+      return main.garage(open)
+    },
+    transfer: body => ask('transfer', body),
+    legacyDevice: (code, more) => ask('legacyDevice', { code, ...more }),
     recovery: () => ask('recovery'),
     recover: code => ask('recover', { code }),
     /** Remove everything the server knows about this player, and the key here. */
@@ -505,6 +529,7 @@ const PASS = [
   'rematch',
   'vote',
   'react',
+  'chat',
   'leave',
   'reconnect',
   'advance',

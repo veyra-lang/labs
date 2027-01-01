@@ -158,7 +158,10 @@ export function air(T, Data, scene, { room = 220 } = {}) {
       f.needsUpdate = true
     }
   }
-  let next = 0
+  // A full starting grid must not evict the player's smoke and sparks.
+  const reserved = Math.min(room - 1, Math.ceil(room * 0.37))
+  let personal = 0,
+    next = 0
   let clock = 0
   let until = 0
   let roads = 0
@@ -192,6 +195,7 @@ export function air(T, Data, scene, { room = 220 } = {}) {
 
   return {
     mesh,
+    focus: false,
     get clock() {
       return clock
     },
@@ -208,13 +212,14 @@ export function air(T, Data, scene, { room = 220 } = {}) {
      * o: { kind, life, from, to, colour, alpha, rise, ground, drag, late }
      */
     add(p, v, o) {
-      const k = FIRST + next
-      next = (next + 1) % room
+      const k = FIRST + (this.focus && reserved ? personal : reserved + next)
+      if (this.focus && reserved) personal = (personal + 1) % reserved
+      else next = (next + 1) % (room - reserved)
       const born = clock + (o.late ?? 0)
       fields.origin.setXYZW(k, p[0], p[1], p[2], born)
       fields.speed.setXYZW(k, v[0], v[1], v[2], o.life)
       fields.colour.setXYZW(k, o.colour[0], o.colour[1], o.colour[2], o.alpha ?? 1)
-      fields.more.setXYZW(k, o.from, o.to ?? o.from, o.kind, Math.random())
+      fields.more.setXYZW(k, o.from, o.to ?? o.from, o.kind, o.seed ?? Math.random())
       fields.drift.setXYZ(k, o.rise ?? 0, o.ground ?? -1e3, o.drag ?? 2.4)
       until = Math.max(until, born + o.life)
       touch(k)

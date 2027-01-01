@@ -315,7 +315,13 @@ export function flags(host, pack) {
     },
     /** Another flag on the rover in the garage, only to look at it. */
     show(raw, skin) {
-      host.stage()?.model?.root.userData.flag?.wear(raw, skin)
+      const flag = host.stage()?.model?.root.userData.flag
+      const before = flag?.choice?.shape
+      flag?.wear(raw, skin)
+      // A streamer is much wider than a leaf. Move the detail camera only
+      // for a new silhouette, keeping colour and glow previews still.
+      if (pack.pit.view === 'flag' && host.screen() === 'style' && before !== flag?.choice?.shape)
+        pack.pit.go('flag')
       pack.pit.redraw()
     },
   }

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { FLOOR, pacer } from '../web/rover-pack/pace.mjs'
+import { initialDetail, batteryLimit } from '../web/rover-pack/perf.mjs'
+import { budget, ratio, LARGE_FIELD, supportsRGB11 } from '../web/rover-pack/quality.mjs'
+import { fitStrip } from '../web/rover-pack/prints.mjs'
+import { distant } from '../web/rover-pack/fleet.mjs'
+import { FLOOR, pacer, refreshHz } from '../web/rover-pack/pace.mjs'
 import { coarse, drum, trim } from '../web/rover-pack/coarse.mjs'
 import { prepare } from '../web/rover-pack/prepare.mjs'
 import { acrossOf, bigFirst, endFor, rows, SIZES, strip } from '../web/rover-pack/thin.mjs'
@@ -33,6 +37,27 @@ function drive(hz, cost, seconds, pace = pacer(), automatic = true, from = 0) {
 }
 const mean = l => l.reduce((a, b) => a + b, 0) / l.length
 const uneven = l => l.slice(1).filter((g, i) => Math.abs(g - l[i]) > 2).length / l.length
+
+test('jitter on ProMotion never turns a stable 60 fps game into a 144 Hz miss', () => {
+  const gaps = Array.from({ length: 30 }, (_, i) => (i % 2 ? 1000 / 60 - 6.9 : 6.9))
+  assert.equal(refreshHz(gaps), 120)
+  assert.equal(refreshHz(gaps.map((v, i) => v + (i % 5 ? 0 : 1000 / 120))), 120)
+  const pace = pacer()
+  pace.crowded = true
+  let t = 0,
+    drawn = 0
+  for (let i = 0; i < 18 * 120; i++) {
+    t += gaps[i % gaps.length]
+    if (pace.tick(t, true, false)) {
+      pace.worked(7)
+      if (i >= 17 * 120) drawn++
+    }
+  }
+  assert.equal(pace.step, 1000 / 120)
+  assert.equal(drawn, 60)
+  assert.equal(pace.scale, 1)
+  assert.equal(pace.level, 1)
+})
 
 test('a machine that is fast enough is left alone', () => {
   for (const hz of [60, 90, 120, 144]) {
@@ -118,6 +143,173 @@ test('when the script is slow, the picture stays sharp', () => {
   )
   assert.equal(pace.scale, 1)
   assert.ok(pace.level < 1)
+})
+
+test('automatic detail can choose high on a powerful laptop, even in a narrow window', () => {
+  const laptop = { cores: 12, texture: 16384, samples: 4 }
+  assert.equal(initialDetail(laptop), 2)
+  assert.equal(initialDetail({ ...laptop, small: true }), 2)
+  assert.equal(initialDetail({ ...laptop, cores: 4 }), 1)
+  assert.equal(initialDetail({ ...laptop, texture: 8192 }), 1)
+  assert.equal(initialDetail({ ...laptop, memory: 2 }), 0)
+  assert.equal(initialDetail({ ...laptop, handheld: true }), 1)
+  assert.equal(initialDetail({ ...laptop, handheld: true, small: true }), 0)
+  assert.equal(initialDetail({ ...laptop, handheld: true, saver: true }), 0)
+  assert.equal(initialDetail({}), 1)
+})
+
+test('only a crowded automatic High race spends less on offscreen passes', () => {
+  const desk = { quality: 2, cores: 12, memory: 8, texture: 16384, samples: 4 }
+  const high = budget(desk)
+  const field = budget({ ...desk, autoDrivers: LARGE_FIELD })
+  assert.ok(field.highField)
+  assert.equal(field.base, high.base)
+  assert.equal(field.filter, high.filter)
+  assert.equal(field.samples, 2)
+  assert.equal(field.shadow, 1536)
+  assert.equal(ratio(field, 'track', 2, 1512, 982, 2), ratio(high, 'track', 2, 1512, 982, 2))
+  assert.equal(high.highField, false)
+  assert.equal(high.shadow, 2048)
+  assert.equal(high.samples, 4)
+  for (const options of [
+    { autoDrivers: LARGE_FIELD - 1 },
+    { autoDrivers: 30, quality: 1 },
+    { autoDrivers: 30, handheld: true },
+    { autoDrivers: 30, saver: true },
+    { autoDrivers: 30, quality: 3 },
+  ]) {
+    const value = budget({ ...desk, ...options })
+    assert.equal(value.highField, false)
+    assert.deepEqual(value, budget({ ...desk, ...options, autoDrivers: 0 }))
+  }
+})
+
+test('packed HDR requires rendering support at the actual sample count', () => {
+  const gl = {
+    RENDERBUFFER: 1,
+    R11F_G11F_B10F: 2,
+    SAMPLES: 3,
+    getExtension: () => null,
+    getInternalformatParameter: (...args) => {
+      assert.deepEqual(args, [1, 2, 3])
+      return new Int32Array([4, 2])
+    },
+  }
+  const renderer = { getContext: () => gl }
+  assert.equal(supportsRGB11(), false)
+  assert.equal(supportsRGB11(renderer), false)
+  gl.getExtension = key => key === 'EXT_color_buffer_float'
+  assert.equal(supportsRGB11(renderer), true)
+  gl.getInternalformatParameter = () => new Int32Array([4])
+  assert.equal(supportsRGB11(renderer), false)
+  gl.getInternalformatParameter = () => null
+  assert.equal(supportsRGB11(renderer), false)
+})
+
+test('a slow start keeps pixels until persistent pressure and does not affect the next race', () => {
+  const pace = pacer()
+  pace.crowded = pace.highField = true
+  const frame = i => {
+    if (pace.tick(100 + (i * 1000) / 30)) pace.worked(4)
+  }
+  for (let i = 0; i < 70; i++) frame(i)
+  assert.equal(pace.scale, 0.82)
+  for (let i = 70; i < 230; i++) frame(i)
+  assert.equal(pace.level, 0.5)
+  assert.equal(pace.scale, FLOOR)
+  pace.restart()
+  assert.equal(pace.scale, 1)
+  assert.ok(!pace.highField && !pace.crowded)
+})
+
+test('a 120 Hz handset draws sixty sharp pictures per second', () => {
+  const pace = pacer()
+  let rendered = 0
+  for (let i = 1; i <= 360; i++) {
+    if (pace.tick((i * 1000) / 120, true, true) && i > 240) rendered++
+  }
+  assert.equal(rendered, 60)
+  assert.equal(pace.scale, 1)
+  pace.scale = FLOOR
+  pace.level = 0.5
+  pace.worked(48)
+  pace.restart()
+  assert.equal(pace.every, 1)
+  assert.equal(pace.script, 0)
+  assert.equal(pace.scale, 1)
+  assert.equal(pace.level, 1)
+  assert.ok(!pace.known)
+})
+
+test('the idle menu wakes up on the next frame and never delays a race', () => {
+  const wait = batteryLimit()
+  let frames = 0
+  for (let i = 0; i < 240; i++) if (!wait((1000 * i) / 120, 20)) frames++
+  assert.equal(frames, 40)
+  assert.equal(wait(1975, 60), false)
+  assert.equal(wait(1983, 60), true)
+  assert.equal(wait(1984, 0), false)
+})
+
+test('the distant field follows camera depth and keeps nearby shadow casters', () => {
+  const id = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
+  const camera = { matrixWorldInverse: id, projectionMatrix: id, far: 120 }
+  const test = (x, z) => distant(camera, { x, y: 0, z }, 9)
+  assert.equal(test(0, 4), 0)
+  assert.equal(test(0, 6), -1)
+  assert.equal(test(0, -8), 0)
+  assert.equal(test(0, -10), 1)
+  assert.equal(test(28, -17), -1)
+  assert.equal(test(0, -123), -1)
+  id.elements[5] = 7
+  assert.equal(test(0, -24), 0, 'a long lens keeps a large subject detailed')
+})
+
+test('Ultra adds resolution on desktop and obeys tight GPU and handheld ceilings', () => {
+  const desk = { quality: 3, cores: 12, memory: 16, texture: 16384, samples: 4 }
+  const max = budget(desk),
+    high = budget({ ...desk, quality: 2 })
+  assert.ok(max.full && !high.full)
+  assert.equal(max.base, 2)
+  assert.ok(max.shadow > high.shadow && max.filter > high.filter)
+  for (const [w, h, dpr] of [
+    [1512, 982, 2],
+    [1920, 1080, 1],
+    [3840, 2160, 2],
+  ]) {
+    assert.ok(ratio(max, 'track', 2, w, h, dpr) > ratio(high, 'track', 2, w, h, dpr))
+  }
+  for (const q of [
+    budget({ ...desk, handheld: true }),
+    budget({ ...desk, texture: 4096, cores: 2 }),
+  ]) {
+    assert.ok(q.ultra && !q.full)
+    for (const [w, h] of [
+      [390, 844],
+      [844, 390],
+      [3840, 2160],
+      [480, 6250],
+    ]) {
+      const scale = ratio(q, 'track', q.base, w, h, 3)
+      assert.ok(w * h * scale * scale <= q.pixels + 1)
+      assert.ok(Math.max(w, h) * scale <= q.maximum)
+    }
+  }
+})
+
+test('a long lap fits small GPUs without interpolating different road IDs', () => {
+  const original = {
+    width: 2,
+    height: 6,
+    data: Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
+  }
+  const texture = { image: original }
+  fitStrip(texture, 6)
+  assert.equal(texture.image, original)
+  fitStrip(texture, 3)
+  assert.equal(texture.image.height, 3)
+  assert.deepEqual([...texture.image.data], [1, 2, 5, 6, 9, 10])
+  assert.equal(original.height, 6)
 })
 
 test('the pictures that load ahead are the ones the game uses', async t => {

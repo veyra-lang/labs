@@ -1,12 +1,14 @@
-// The menu can tell people apart from bots and a search from a running race.
-// Counts come from the server. An unlisted room has no representation here.
+// All online entry points share a single live hub. Never switch the actions
+// beneath a finger as players arrive. Only their emphasis and labels change.
+import { avatar } from './avatar.mjs'
 import { esc } from './hud.mjs'
 
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
 export function statusLine(link, people, activity) {
   if (link === 'off') return 'No connection'
   if (link !== 'on') return 'Play with friends'
-  if (activity?.looking) return activity.looking + ' searching'
+  const waiting = activity?.queued ?? activity?.looking
+  if (waiting) return waiting + ' searching'
   if (activity?.open) return plural(activity.open, 'public room')
   if (people > 1) return people + ' online'
   return 'Play with friends'
@@ -14,102 +16,137 @@ export function statusLine(link, people, activity) {
 
 export function liveNumbers(activity, total) {
   if (!activity) return total > 0 ? total + ' online' : 'Connected'
-  if (activity.online === 1) return 'Just you online'
-  return [
-    activity.online + ' online',
-    activity.looking ? activity.looking + ' searching' : 'No searches',
-    activity.racing ? activity.racing + ' racing' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  return activity.online + ' online' + (activity.racing ? ' · ' + activity.racing + ' racing' : '')
 }
 
-export function lounge(host, pack, top, state) {
-  const { link, first, reload, pictures, mine, choice, rooms, activity, people, human } = state
+export function raceState(link, people, activity, ranked, first) {
   const on = link === 'on'
   const off = link === 'off'
-  const circuit = mine?.last && choice ? mine : null
-  const alt = on ? 'Race bots' : 'Solo race'
-  const bot = `<button class="match-bots ${on ? 'tab' : 'action'}" data-act="race-offline">${alt}${host.icon('arrow')}</button>`
-  const create = (
+  const waiting = ranked ? activity?.queued : activity?.looking
+  const alone = on && (activity?.online ?? people) === 1 && !waiting
+  return {
+    hot: on && !alone,
+    online: on ? liveNumbers(activity, people) : off ? 'No connection' : 'Connecting…',
+    sub: off ? 'Race offline or try again.' : 'Checking the race server…',
+    action: ranked ? 'Join queue' : 'Quick match',
+    hint: first
+      ? 'Classic rules'
+      : waiting
+        ? waiting + ' searching'
+        : ranked
+          ? 'Wait for a rival'
+          : 'Find drivers',
+  }
+}
+
+export function lounge(host, pack, state) {
+  const {
+    link,
+    first,
+    reload,
+    pictures,
+    mine,
+    choice,
+    rooms,
+    activity,
+    people,
+    human,
+    ranked,
+    me,
+    solo,
+    invite,
+  } = state
+  const on = link === 'on',
+    off = link === 'off'
+  const view = raceState(link, people, activity, ranked, first)
+  const circuit = mine?.last && choice && !ranked ? mine : null
+  const { icon } = host
+  const launch = (
+    act,
     title,
-    hint,
+    sub,
+    art = 'arrow',
+    primary = false,
+  ) => `<button data-act="${act}" class="race-key" ${primary ? 'data-first' : ''}>
+    <b>${title}</b><small>${sub}</small>${art ? icon(art) : ''}</button>`
+  const hostKey = (
     listed,
-  ) => `<button data-act="create${listed ? ':public' : ''}" ${on ? '' : 'disabled'}>
-    ${host.icon(listed ? 'online' : 'lock')}<b>${title}</b><small>${hint}</small></button>`
-  const join = `<div class="friends-row">
-    <input id="ticket" maxlength="5" placeholder="Room code" aria-label="Room code" autocomplete="off" autocorrect="off" enterkeyhint="go" autocapitalize="characters" spellcheck="false">
-    <button class="tab" data-act="join" ${on ? '' : 'disabled'}>Join ${host.icon('arrow')}</button>
-  </div>`
-  const heading = off ? 'Offline' : on ? 'Online' : 'Connecting…'
-  const detail = human
-    ? 'Starts with 2 drivers · Bots fill to 6'
-    : 'Starts with bots if no one joins'
-  const status = off ? 'No connection. You can still race bots.' : 'Checking the race server…'
-  const note = first ? 'Classic server · Standard rovers only' : ''
-  return (
-    top +
-    `<main class="match-hub scroll" data-link="${link}">
-    <section class="find-race">
-      <div class="match-head"><h1 class="title">${heading}</h1>
-        ${on ? `<span role="status" data-activity>${liveNumbers(activity, people)}</span>` : ''}
-      </div>
-      ${
-        on
-          ? `<button class="door acid" data-act="find" data-first>
-          <b>Quick match</b><small>${detail}</small>${host.icon('arrow')}
-        </button>
-        ${
-          choice
-            ? `<div class="select-race">
-          <button data-act="find-pick">${host.icon('race')}<span>${esc(circuit?.name || 'Any circuit')}</span><b>Change</b></button>
-          ${circuit ? '<button data-act="find-any" aria-label="Clear circuit choice">×</button>' : ''}
-        </div>`
-            : ''
-        }
-        ${note ? `<p class="match-note">${note}</p>` : ''}
-        ${reload ? '<button class="tab" data-act="new-version">Reload for the new version</button>' : ''}
-        `
-          : `<section class="match-fallback"><p role="status">${status}</p>
-          <div>${bot}${off ? '<button class="tab" data-act="try-online">Retry</button>' : ''}</div>
-        </section>`
-      }
-      <h2 class="subhead">Join by code</h2>${join}
-      <input type="hidden" id="call-sign" value="${esc(host.profile().name)}">
-      ${
-        on
-          ? `<h2 class="subhead">Create room</h2>
-      <div class="host-choices">
-        ${create('Private', 'Invite only', false)}
-        ${rooms ? create('Public', 'Open to all', true) : ''}
-      </div>
-      ${pictures ? `<label class="share"><input type="checkbox" data-option="share" ${pack.sharing?.() ? 'checked' : ''}>Share my custom images in rooms</label>` : ''}`
-          : ''
-      }
-    </section>
-    ${
-      on
-        ? `<section class="public-games">
-      ${
-        rooms
-          ? `<div class="open-head"><h2 class="subhead">Public rooms</h2>
-        <button data-act="refresh-rooms" aria-label="Refresh rooms">${host.icon('rematch')}</button></div>
-        <div id="open-rooms"><p class="match-note">Checking rooms…</p></div>`
-          : ''
-      }
-      <div class="solo-shortcut"><span>Prefer bots?</span>${bot}</div>
-    </section>`
-        : ''
-    }
-  </main>`
+    title,
+    text,
+  ) => `<button class="host-key" data-act="create${listed ? ':public' : ''}" aria-label="Create ${title.toLowerCase()} room. ${text}">
+    ${icon(listed ? 'online' : 'lock')}<b>${title}</b><small>${text}</small></button>`
+  const bot = launch(
+    'race-offline',
+    'Solo race',
+    plural(solo.count - 1, 'bot') + ' · Now',
+    'arrow',
+    !view.hot && !invite,
   )
+  const title = on ? (ranked ? 'Ranked race' : 'Quick match') : off ? 'Offline' : 'Connecting'
+  const terms = on
+    ? ranked
+      ? '2–6 drivers · Equal rovers · No bots'
+      : human
+        ? 'Starts with 2 drivers · Bots fill to 6'
+        : 'Bots fill any empty places'
+    : view.sub
+  const code = `<div class="entry-code">
+    <div class="friends-row">
+      <input id="ticket" type="text" maxlength="5" placeholder="Enter room code" aria-label="Five-character room code" aria-describedby="ticket-help" autocomplete="off" autocorrect="off" enterkeyhint="go" autocapitalize="characters" spellcheck="false">
+      <button data-act="join" disabled>Join ${icon('arrow')}</button>
+    </div>
+    <p id="ticket-help" role="status" hidden></p></div>`
+  const ranking = me?.division ? me.division + ' · ' : ''
+  return `<main class="match-hub scroll" data-link="${link}" data-hot="${view.hot}" data-invited="${!!invite}">
+    <header class="hub-top">
+      <button data-act="home" aria-label="Back to home">${icon('back')}<span>Online</span></button>
+      <span class="live-count" data-activity role="status">${view.online}</span>
+    </header>
+    <section class="find-race">
+      <div class="hub-picture">
+        <img src="${host.asset('pack/online.jpg')}" alt="" fetchpriority="high">
+        <div class="race-caption">
+        ${ranked ? `<button data-act="world" class="rating-link" aria-label="World rankings, ${me?.rating ?? 1000} Elo">${icon('cup')}<span data-elo>${esc(ranking)}${(me?.rating ?? 1000).toLocaleString('en-US')} Elo</span> · World ${icon('arrow')}</button>` : ''}
+        <h1>${title}</h1><p>${terms}</p>
+        </div>
+      </div>
+      <div class="quick-keys">
+      ${
+        on
+          ? launch('find', view.action, view.hint, 'arrow', view.hot && !invite)
+          : off
+            ? launch('try-online', 'Retry', 'Reconnect', 'rematch')
+            : ''
+      }
+      ${bot}
+      </div>
+      ${
+        on && choice && !ranked
+          ? `<div class="select-race"><button data-act="find-pick">${icon('race')}<span>${esc(circuit?.name || 'Any circuit')}</span>${icon('tune')}</button>
+        ${circuit ? '<button data-act="find-any" aria-label="Clear circuit choice">×</button>' : ''}</div>`
+          : ''
+      }
+      ${reload ? '<button class="tab" data-act="new-version">Reload for the new version</button>' : ''}
+    </section>
+    <section class="public-games">
+      <div class="open-head"><h2>${invite ? 'Room invitation' : 'Rooms'}</h2>
+        ${on && rooms ? `<button data-act="refresh-rooms" aria-label="Refresh public rooms"><span data-open>Checking…</span>${icon('rematch')}</button>` : ''}
+      </div>
+      <input type="hidden" id="call-sign" value="${esc(host.profile().name)}">
+      ${invite ? code : ''}
+      ${on ? `<div class="host-choices">${hostKey(false, 'Private', 'Invite friends')}${rooms ? hostKey(true, 'Public', 'Open to all') : ''}</div>` : ''}
+      ${invite ? '' : code}
+      ${pictures && on ? `<label class="share"><input type="checkbox" data-option="share" ${pack.sharing?.() ? 'checked' : ''}>Share my uploaded images in rooms</label>` : ''}
+      ${!on ? '<p class="connect-hint">You can enter a code now and join when connected.</p>' : ''}
+      ${on && rooms ? '<div id="open-rooms"></div>' : ''}
+      <div class="hub-friends"></div>
+    </section>
+  </main>`
 }
 
 const rules = { endless: 'Endless turbo', nobrake: 'No brakes', survival: 'Survival' }
 export function publicRooms(host, rows, about) {
-  if (!rows) return '<p class="match-note">Room list unavailable. Try refreshing.</p>'
-  if (!rows.length)
-    return '<p class="match-note empty-list">No public rooms yet. Create one or try a quick match.</p>'
+  if (!rows) return '<p class="connect-hint">Can’t load rooms. Tap refresh to retry.</p>'
   return [...rows]
     .sort((a, b) => Number(a.racing) - Number(b.racing) || b.people - a.people)
     .map(r => {
@@ -121,38 +158,70 @@ export function publicRooms(host, rows, about) {
         ? `<img alt="" loading="lazy" src="${host.asset(host.shot(r.track))}">`
         : ''
       return `<button class="listed-room" data-act="join-room:${esc(r.code)}">
-        ${image}<strong>${esc(t?.name || 'Custom circuit')}</strong>
-        <small>${esc(detail)}</small><span>${r.racing ? 'Racing · ' : ''}${plural(n, 'spot')} left</span>
-        <b>${text} ${host.icon('arrow')}</b>
-      </button>`
+       ${image}<strong>${esc(t?.name || 'Custom circuit')}</strong>
+       <small>${avatar(r.host)}${esc(detail)}</small><span>${r.racing ? 'Racing · ' : ''}${plural(n, 'spot')} left</span>
+       <b>${text} ${host.icon('arrow')}</b></button>`
     })
     .join('')
+}
+
+export function queueTime(ms) {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
 export function match(host, room, { track, photo, shape, slot, filtered }) {
   const live = room.players.filter(p => !p.away && !p.bot)
   const wait = room.searching
-  const missing = Math.max(0, 6 - live.length)
+  const missing = room.ranked ? 0 : Math.max(0, 6 - live.length)
+  const checking = room.confirming
+  const me = room.players[room.me]
+  const accepted = live.filter(p => p.ready).length
   const words = wait
-    ? 'Starts when another driver joins.'
-    : [plural(live.length, 'driver'), missing && plural(missing, 'bot')].filter(Boolean).join(' + ')
-  const choices = wait
-    ? `${filtered ? '<button class="tab" data-act="find-any">Any circuit</button>' : ''}
+    ? room.ranked
+      ? 'Practice while you wait. Accept the race when it appears.'
+      : 'Starts when another driver joins.'
+    : checking
+      ? accepted +
+        ' / ' +
+        live.length +
+        ' ready · ' +
+        (room.impact === 0
+          ? 'Repeat rivals · No Elo'
+          : room.impact === 0.5
+            ? 'Repeat rivals · Half Elo'
+            : 'Equal rovers')
+      : [plural(live.length, 'driver'), missing && plural(missing, 'bot')]
+          .filter(Boolean)
+          .join(' + ')
+  const choices = checking
+    ? `<button class="action" data-act="accept-race" ${me?.ready ? 'disabled' : 'data-first'}>${me?.ready ? 'Ready' : 'Accept race'} ${host.icon('check')}</button>`
+    : wait
+      ? room.ranked
+        ? `<button class="action" data-first data-act="warm-up">Warm up ${host.icon('race')}</button>`
+        : `${filtered ? '<button class="tab" data-act="find-any">Any circuit</button>' : ''}
     <button class="action" data-act="race-offline">Race bots ${host.icon('arrow')}</button>`
-    : '<span class="race-ready">Get ready ' + host.icon('race') + '</span>'
-  const seats = Array.from({ length: wait ? 2 : 6 }, (_, i) =>
-    live[i]
-      ? slot({ ...live[i], host: false }, i, live.indexOf(room.players[room.me]))
-      : `<li class="slot free${wait ? '' : ' reserved'}"><b>${wait ? 'Searching…' : host.icon('pad') + ' Bot'}</b></li>`,
-  ).join('')
-  return `<main class="match-screen">
+      : '<span class="race-ready">Get ready ' + host.icon('race') + '</span>'
+  const seats = Array.from({ length: wait ? 2 : room.ranked ? live.length : 6 }, (_, i) => {
+    const p = live[i]
+    if (!p)
+      return `<li class="slot free${wait ? '' : ' reserved'}"><b>${wait ? 'Searching…' : host.icon('pad') + ' Bot'}</b></li>`
+    return slot({ ...p, host: false, checking }, i, live.indexOf(me))
+  }).join('')
+  const clock = `<span id="wait">${Math.ceil(room.wait || 0)}</span>`
+  const headline = wait
+    ? 'Finding a rival'
+    : checking
+      ? 'Match found · ' + clock
+      : 'Start in ' + clock
+  return `<main class="match-screen ${room.ranked ? 'ranked' : ''}">
     <section class="match-banner">
-      <div class="match-title"><h2 class="subhead">Quick match</h2>
-        <h1 class="title" role="status">${wait ? 'Finding a rival' : 'Start in <span id="wait">' + Math.ceil(room.wait || 0) + '</span>'}</h1>
+      <div class="match-title"><h2 class="subhead">${room.ranked ? 'Ranked race' : 'Quick match'}${wait ? ` · <time data-queue>${queueTime(room.queued ?? 0)}</time>` : ''}</h2>
+        <h1 class="title" role="status">${headline}</h1>
         <p>${words}</p></div>
       <div class="tile here">${photo(room.track)}${shape(room.track)}<b>${esc(track?.name || 'Circuit')}</b><span>${plural(room.laps, 'lap')}</span></div>
     </section>
-    <ol class="match-drivers${wait ? ' seeking' : ''}">${seats}</ol>
+    <ol class="match-drivers ${wait ? 'seeking' : ''}" data-count="${live.length}">${seats}</ol>
     <footer><button class="tab" data-act="leave-net">Cancel</button>${choices}</footer>
   </main>`
 }

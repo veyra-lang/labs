@@ -349,8 +349,12 @@ test('the bots of a race that counts are the same on the page and here', () => {
   assert.equal(drive(race.own), null, 'who stands still wins nothing')
 })
 
-test('circuit 51 is the same on the server', () => {
-  assert.equal(game.list.length, 51)
+test('the server keeps Frost Fair at 51 and includes both new regions', () => {
+  assert.equal(game.list.length, 71)
+  assert.equal(game.list[51].name, 'Apex Park')
+  assert.equal(game.list[70].name, 'Crown Traverse')
+  assert.ok(game.track({ track: 60 }).length > 1200)
+  assert.ok(game.track({ track: 70 }).length > 1200)
   assert.equal(game.list[50].name, 'Frost Fair')
   assert.ok(game.track({ track: 50 }).length > 200)
 })
@@ -417,6 +421,7 @@ test('players: friends, another device, a new name, and gone without a trace', a
   assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 1)
   const card = await a.wait(a.net.player(tag))
   assert.equal(card.records[0].rank, 2)
+  assert.ok(Number.isSafeInteger(card.records[0].ghost) && card.records[0].ghost > 0)
   assert.equal(JSON.stringify(card).includes('address'), false)
   assert.equal((await a.wait(a.net.rename('Anna'))).name, 'Anna')
   assert.equal((await a.wait(a.net.rename('Annie'))).why, 'wait')

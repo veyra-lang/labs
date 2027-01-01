@@ -1,6 +1,8 @@
 // Choosing a circuit from pictures, for an online race, a room, or a race against
 // bots, and the vote for the next circuit after a public race.
 import { build } from './course/build.mjs'
+import { outlineOf } from './course/line.mjs'
+import { known as builtIn, note } from './course/plans.mjs'
 import { nameOf } from './editor-sketch.mjs'
 
 const PLAYERS = 'players' // the tab with the circuits of players
@@ -22,14 +24,14 @@ export function chooser(host, pack, { page, net }) {
         id: c.id,
         name: nameOf(c.name),
         by: nameOf(c.by?.name ?? c.by, 16),
+        byTag: c.by?.tag ?? c.byTag,
         region: c.region,
       })
     return known.get(c?.id)
   }
   function track(id) {
     if (list[id]) {
-      ready.set(id, host.circuit(id))
-      return Promise.resolve(ready.get(id))
+      return Promise.resolve(host.circuit(id))
     }
     if (!tracks.has(id))
       tracks.set(
@@ -53,7 +55,8 @@ export function chooser(host, pack, { page, net }) {
     const node = $('[data-shape]:empty')
     if (!node) return
     node.innerHTML = '<svg></svg>' // taken
-    const made = await track(+node.dataset.shape).catch(() => null)
+    const id = +node.dataset.shape
+    const made = builtIn(id) ? outlineOf(note(id)) : await track(id).catch(() => null)
     if (made)
       node.innerHTML = `<svg viewBox="0 0 256 256" aria-hidden="true"><polygon points="${host.spots(made).d}"/></svg>`
     requestAnimationFrame(outline)
@@ -146,7 +149,7 @@ export function chooser(host, pack, { page, net }) {
   return {
     track,
     /** A circuit that is built already, or nothing. */
-    built: id => ready.get(id),
+    built: id => (list[id] ? host.circuit(id) : ready.get(id)),
     show,
     ballot,
     outline,

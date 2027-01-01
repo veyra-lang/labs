@@ -19,7 +19,7 @@ export * from '../../rover-pack/rules.mjs'
 export { rover } from '../../rover-pack/sim/rover.mjs'
 export { build } from '../../rover-pack/course/build.mjs'
 export { pack, unpack } from '../../rover-pack/wire.mjs'
-export { daily, loan, LOANERS, RACES } from '../../rover-pack/calendar.mjs'
+export { daily, dayKit, loan, LOANERS, RACES } from '../../rover-pack/calendar.mjs'
 `
 
 /** The code that is counted, and from which files. `sim` is the text of game/sim.mjs. */

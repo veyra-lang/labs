@@ -26,7 +26,8 @@ export function after(material, name, world, edit) {
   known.set(material, state)
   const before = material.onBeforeCompile
   const key = material.customProgramCacheKey()
-  material.customProgramCacheKey = () => `${key}+${name}${state.world.count}`
+  material.customProgramCacheKey = () =>
+    `${key}+${name}${state.world.count}${state.world.precise ? 'u' : ''}`
   material.onBeforeCompile = function (shader, renderer) {
     before.call(this, shader, renderer)
     edit(shader, state.world)
@@ -82,6 +83,15 @@ function lit(s, world, o = {}) {
       vec3 shine;
       vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
       vec3 beam=headlights(vLtAt,face,normalize(cameraPosition-vLtAt),${gloss},shine);
+      ${
+        o.road
+          ? `
+      // Overlapping headlights should leave detail in snow and white paint.
+      float glare=max(beam.r,max(beam.g,beam.b));
+      beam/=1.+max(0.,glare-.37)*(.085+.52*snow);
+      `
+          : ''
+      }
       outgoingLight+=${beam}*beam${bulbs}+shine*(${share});
     }
     outgoingLight+=diffuseColor.rgb*moonFill*${fill};
@@ -94,6 +104,7 @@ export function ground(material, stand, world) {
   after(material, 'ground', world, (s, world) => {
     Object.assign(s.uniforms, stand.uniforms)
     lit(s, world, {
+      road: true,
       gloss: 'mix(24.,700.,liquid)',
       share: '.03+.55*clamp(.24*film+.88*liquid,0.,1.)',
       lamp: '*(1.-.55*min(1.,streetLights))',
@@ -177,9 +188,51 @@ export function lamps(material, world) {
   })
 }
 
+// Close-up materials in Ultra, using the existing wear map. A droplet is
+// anchored to the lacquer and vanishes as the sheet dries. The relief feeds
+// the same normals as the body, including lamps, wet reflections and shadows.
+const FINISH = `
+  float detail=1.-smoothstep(.0016,.0075,max(length(dFdx(p)),length(dFdy(p))));
+  if(detail>.001 && (body || cover || wheel || drive || region==8)) {
+    float intact=(1.-dirt)*(1.-snow)*(1.-clamp(vHurt.x+vHurt.y,0.,1.));
+    float glaze=(body||cover)?intact:0.;
+    vec4 grain2=texture2D(roadGrain,texel*6.42);
+    layerRoughness=clamp(layerRoughness+detail*((grain2.a-.5)*.11-.044*glaze),.07,.96);
+    relief+=detail*tooth*.00010*(1.-.61*glaze);
+    float beads=soil.b*glaze;
+    if(beads>.025) {
+      vec2 cells=texel*vec2(65.,55.);
+      vec2 id=floor(cells);
+      vec3 jitter=fract(vec3(id.xyx)*vec3(.1013,.1136,.1271));
+      jitter+=dot(jitter,jitter.yzx+31.32);
+      jitter=fract((jitter.xxy+jitter.yzz)*jitter.zyx);
+      vec2 point=fract(cells)-.5-(jitter.xy-.5)*.57;
+      point.y*=cover?1.:.82;
+      float radius=.06+.122*jitter.z;
+      float shape=1.-smoothstep(.0,radius,length(point));
+      float drop=shape*detail*smoothstep(.08,.66,beads+.22*jitter.x);
+      relief+=.00135*drop;
+      diffuseColor.rgb*=1.-drop*.22;
+      layerRoughness=mix(layerRoughness,.065,drop);
+    }
+    float packedLayer=max(dirt,snow);
+    if(packedLayer>.02) {
+      float grit=(grain2.a-.5)*.42+(grain2.r-.5)*.16;
+      float dry=1.-.7*soil.b;
+      diffuseColor.rgb*=1.+grit*detail*packedLayer*dry;
+      relief+=detail*packedLayer*(grit*.0019+snow*grain2.b*.00045);
+      layerRoughness=clamp(layerRoughness+.1*detail*grit*packedLayer,.08,.99);
+    }
+  }
+`
+
 /** The rover itself: tires get darker towards the ground, the belly sees little sky. */
 export function skin(material, world) {
   after(material, 'skin', world, (s, world) => {
+    if (world.precise) {
+      const mark = 'float roughnessFactor = layerRoughness;'
+      s.fragmentShader = put(s.fragmentShader, mark, FINISH + mark)
+    }
     lit(s, world, { gloss: 'mix(220.,12.,roughnessFactor)', share: '.5*(1.-roughnessFactor)' })
     // In the dark the strips at the front are lamps, and the tail lights are on.
     s.fragmentShader = put(

@@ -2,6 +2,7 @@
 // bots whose every metre is watched.
 import { readFileSync } from 'node:fs'
 import { trial, loadout as tidy } from '../web/rover-pack/arena.mjs'
+import { FIRST_GP } from '../web/rover-pack/course/catalog.mjs'
 import { live } from '../web/rover-pack/course/live.mjs'
 import { around } from '../web/rover-pack/course/math.mjs'
 import { rover } from '../web/rover-pack/sim/rover.mjs'
@@ -17,7 +18,11 @@ export function plain(id, top) {
   const [car] = race.cars
   let [presses, falls, held, best, since] = [0, 0, false, 0, 0]
   const where = [] // metres at which Recover was pressed
-  while (!car.finished && race.tick < 170 * HZ && race.tick - since < 25 * HZ) {
+  while (
+    !car.finished &&
+    race.tick < (id >= FIRST_GP ? 360 : 170) * HZ &&
+    race.tick - since < 25 * HZ
+  ) {
     const input = follow(car, road)
     if (car.speed > top) input.throttle = 0
     if (input.recover && !held) {
@@ -60,7 +65,7 @@ export function jams(track, { n, skill, seed }) {
     const place = `${text} at ${(Math.round(car.s / 10) * 10) % Math.round(track.length)} m`
     if (!planned(car.s)) bad.set(place, 1)
   }
-  while (race.cars.some(c => !c.finished) && race.tick < 130 * HZ) {
+  while (race.cars.some(c => !c.finished) && race.tick < (track.id >= FIRST_GP ? 360 : 130) * HZ) {
     race.step(none)
     if (race.tick < HZ) continue
     for (const [i, car] of race.cars.entries()) {

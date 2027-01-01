@@ -6,7 +6,8 @@
 import { decode, encode } from './editor-link.mjs'
 import { idOf, planOf, roadOf } from './editor-sketch.mjs'
 
-export const KEY = 'rover-rally-circuits-1'
+import { CIRCUITS as KEY, slotName } from './slots.mjs'
+export { KEY }
 export const MOST_KEPT = 80
 const TIMES = 12 // roads per circuit whose best lap is kept
 
@@ -18,7 +19,7 @@ export function shelf(store = globalThis.localStorage) {
     list = []
     let raw = null
     try {
-      raw = JSON.parse(store.getItem(KEY) ?? 'null')
+      raw = JSON.parse(store.getItem(slotName(KEY)) ?? 'null')
     } catch {
       failed = true
     }
@@ -47,7 +48,7 @@ export function shelf(store = globalThis.localStorage) {
   const write = () => {
     try {
       store.setItem(
-        KEY,
+        slotName(KEY),
         JSON.stringify({
           v: 1,
           list: read().map(({ key, code, mine, when, times, server, road }) => ({

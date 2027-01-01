@@ -478,7 +478,7 @@ test('open rooms are in a list, others are not', async () => {
   assert.equal(rows.length, 1)
   assert.deepEqual(rows[0], {
     code: a.net.room.code,
-    host: { name: 'Ana', skin: rows[0].host.skin },
+    host: { name: 'Ana', skin: rows[0].host.skin, tag: a.net.me.tag },
     track: 3,
     laps: 2,
     rule: null,

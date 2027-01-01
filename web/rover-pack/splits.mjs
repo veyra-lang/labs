@@ -3,6 +3,7 @@ import { HZ } from './race.mjs'
 import { caller, esc, tank, writer } from './hud.mjs'
 import { MEDALS, MEDAL_NAMES, medals, side, signed, watch } from './attack.mjs'
 import { medalArt } from './decals.mjs'
+import { avatar } from './avatar.mjs'
 
 const SHOW = 1.6 // seconds that a split time stays on the screen
 
@@ -35,7 +36,7 @@ export function clock(host, race, pack) {
   const wrap = document.createElement('div')
   wrap.className = 'pack-hud'
   wrap.innerHTML = `
-  <div class="aim"><span class="next"><i></i><b></b></span>${chase?.time ? `<span class="rival"><small>${esc(chase.name)}</small><b>${time(chase.time)}</b></span>` : ''}${race.laps > 1 ? '<span class="lap-now"></span>' : ''}</div>
+  <div class="aim"><span class="next"><i></i><b></b></span>${chase?.time ? `<span class="rival"><small>${chase.tag || chase.id === 'friend' ? avatar(chase) : ''}${esc(chase.name)}</small><b>${time(chase.time)}</b></span>` : ''}${race.laps > 1 ? '<span class="lap-now"></span>' : ''}</div>
   <div class="split" hidden aria-live="off"><b></b><small></small></div>
   <button class="again-now" data-act="restart" aria-label="Restart">${icon('rematch')}<kbd>R</kbd></button>
   <button class="stuck" data-act="restart" hidden>${icon('rematch')}Restart</button>

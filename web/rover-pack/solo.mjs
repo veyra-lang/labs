@@ -1,10 +1,11 @@
 // A tap on Solo race always takes the player straight to a local grid.
 // Setup edits the same race. It never waits on the server or changes a trial.
 import { CLOSING, pick, skyFor } from './calendar.mjs'
+import { FIRST_GP, maxLaps } from './course/catalog.mjs'
 import { esc } from './hud.mjs'
 import { money } from './decals.mjs'
 import { balance } from './wallet.mjs'
-import { placePay } from './driver.mjs'
+import { placePay, FINISH_PAY } from './driver.mjs'
 import { gripSwitch } from './touch.mjs'
 import { MAX_ROVERS } from './sim/rover.mjs'
 
@@ -25,7 +26,7 @@ export function soloOptions(raw, list) {
   return {
     track,
     count: valid(raw?.count, 2, MAX_ROVERS, MAX_ROVERS),
-    laps: valid(raw?.laps, 0, 9, 0),
+    laps: Math.min(maxLaps(track), valid(raw?.laps, 0, 9, 0)),
     skill: valid(raw?.skill, 0, 3, 3),
     rule: rule === 'survival' && !CLOSING[track] ? 'classic' : rule,
   }
@@ -42,13 +43,18 @@ export function soloPlan(options, track, rivals, random = Math.random) {
     mode: 'bots',
     track: track.id,
     count: last ? 6 : options.count,
-    laps: last ? CLOSING[track.id] : options.laps || Math.max(2, track.laps),
+    laps: last
+      ? CLOSING[track.id]
+      : Math.min(
+          maxLaps(track.id),
+          options.laps || (track.id >= FIRST_GP ? track.laps : Math.max(2, track.laps)),
+        ),
     rule,
     skill: options.skill === 3 ? Math.max(0, Math.min(2, Math.round(rivals))) : options.skill,
     seed: 1 + Math.floor(random() * 1e9),
     turbo: true,
     items: { cells: true, nuts: true },
-    sky: skyFor(track.region, random),
+    sky: track.id >= FIRST_GP ? null : skyFor(track.region, random),
     note: rule ? MODES[rule] : '',
   }
 }
@@ -113,6 +119,15 @@ export function solo(host, pack, choose) {
     const { count, laps, rule } = plan
     const t = host.circuit(plan.track)
     const weather = pack.weather.of(plan, t)
+    const counts = Array(host.surfaces.length).fill(0)
+    for (const n of t.nodes) counts[n.surface] = (counts[n.surface] || 0) + 1
+    const surface = counts
+      .map((n, i) => ({ n, label: host.surfaces[i] }))
+      .filter(o => o.label && o.n > t.nodes.length * 0.08)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 2)
+      .map(o => o.label)
+      .join(' / ')
     const fixed = rule === 'survival'
     const rules = Object.entries(MODES).filter(([id]) => id !== 'survival' || CLOSING[t.id])
     const keys = pack.touch.handheld && host.settings().touch
@@ -125,7 +140,7 @@ export function solo(host, pack, choose) {
           <img src="${host.asset(host.shot(t.id))}" draggable="false" alt="">
           <div class="course-strip">
             <b>${number(t.id + 1)} <small>/ ${list.length}</small></b>
-            <button type="button" class="tab" data-act="solo-pick">All circuits</button>
+            <div class="circuit-buttons"><button type="button" data-act="solo-random">${icon('rematch')} Random</button><button type="button" data-act="solo-pick">All circuits</button></div>
           </div>
           <div class="road-picker">
             <button data-act="solo-step:-1" aria-label="Previous circuit">${icon('back')}</button>
@@ -133,7 +148,7 @@ export function solo(host, pack, choose) {
             <button data-act="solo-step:1" aria-label="Next circuit">${icon('arrow')}</button>
           </div>
           <div class="poster-caption" aria-live="polite">
-            <span>${esc(host.islands[t.region])} · ${Math.round(t.length)} m</span>
+            <span>${esc(host.islands[t.region])} · ${Math.round(t.length)} m${surface ? ' · ' + esc(surface) : ''}</span>
             <h1>${esc(t.name)}</h1>
           </div>
         </section>
@@ -146,7 +161,7 @@ export function solo(host, pack, choose) {
             count,
             fixed,
           )}
-          ${field('laps', 'Laps', fixed ? [[laps, laps]] : [[0, 'Auto · ' + plan.laps], ...range(9).map(n => [n, n])], fixed ? laps : setup.laps, fixed)}
+          ${field('laps', 'Laps', fixed ? [[laps, laps]] : [[0, 'Auto · ' + plan.laps], ...range(maxLaps(t.id)).map(n => [n, n])], fixed ? laps : setup.laps, fixed)}
           ${field(
             'skill',
             'Difficulty',
@@ -160,10 +175,10 @@ export function solo(host, pack, choose) {
           )}
           ${field('rule', 'Race type', rules, rule || 'classic')}
           ${keys ? gripSwitch(profile.touch.stick) : ''}
-          <div class="solo-prize">${icon('cup')} <span>Win ${money(placePay(1))} · Finish ${money(placePay(count))}+</span></div>
+          <div class="solo-prize">${icon('cup')} <span>Finish ${money(FINISH_PAY, 'gain')} · Win ${money(placePay(1), 'gain')}</span></div>
         </section>
       </main>
-      <footer class="solo-footer"><span>${esc(pack.kindName(pack.garage.kind))}<small>${size(count, 'rover')} · ${size(laps, 'lap')}</small></span><button class="action" data-act="solo-go" data-first>Start race${icon('arrow')}</button></footer>`
+      <footer class="solo-footer"><span><b class="setup-model">${esc(pack.garage.name)}</b><small>${size(count, 'rover')} · ${size(laps, 'lap')}</small></span><button class="action" data-act="solo-go" data-first>Start race${icon('arrow')}</button></footer>`
     const old = ui.querySelector('.solo-grid')
     const scroll = old?.scrollTop ?? 0
     const focus = document.activeElement?.dataset
@@ -234,6 +249,12 @@ export function solo(host, pack, choose) {
   }
   acts['race-setup'] = () => open()
   acts['solo-step'] = by => step(+by)
+  acts['solo-random'] = () => {
+    const tracks = list.filter(
+      t => t.id !== setup.track && (setup.rule !== 'survival' || CLOSING[t.id]),
+    )
+    if (tracks.length) change(pick(tracks, Math.random).id)
+  }
   acts['solo-pick'] = () =>
     choose.show({
       title: 'Choose circuit',

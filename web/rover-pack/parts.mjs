@@ -4,6 +4,7 @@ import { clip, ease, geometry, kit3d, running } from './parts/kit.mjs'
 import { COURIER } from './parts/mounts.mjs'
 import { air } from './air.mjs'
 import { blaze } from './blaze.mjs'
+import { faults } from './faults.mjs'
 import { exhaust } from './exhaust.mjs'
 import { TRAILS } from './driver.mjs'
 import { veil } from './veil.mjs'
@@ -81,6 +82,7 @@ export function parts(host, pack) {
   /** The four numbers that the material of a rover reads. */
   pack.rig = () => ({
     rig: { value: new T.V4(0, 0, 0, 0) },
+    distress: { value: new T.V4(0, 0, 0, 0) },
     glow: { value: new T.V4(0, 0, 0, 0) },
     flare: { value: new T.V4(1, 0.5, 0.15, 0) },
     nest: { value: new T.V4(0.34, 0.5, 0.1, 0) },
@@ -154,7 +156,7 @@ export function parts(host, pack) {
   function skyIn(scene, quality) {
     let made = skies.get(scene)
     if (!made) {
-      made = air(T, Data, scene, { room: quality ? 260 : 130 })
+      made = air(T, Data, scene, { room: pack.perf?.full ? 340 : quality ? 260 : 130 })
       made.time = null
       // The road itself shows the light of the flames.
       if (pack.light?.flame) made.road = pack.light.flame
@@ -193,11 +195,12 @@ export function parts(host, pack) {
     const tell = (kind, power) => say({ kind, power, rover: kit.seat })
     const pipes = exhaust(T, kit, { say: tell, tach })
     const fire = blaze(T, Data, kit, {
-      steps: quality > 1 ? 18 : quality ? 14 : 9,
+      steps: hero && pack.perf?.full ? 24 : quality > 1 ? 18 : quality ? 14 : 9,
       say: tell,
     })
     body.add(fire.mesh)
     kit.fire = fire
+    const damage = (kit.faults = faults(T, kit))
     const holes = () => {
       root.userData.play = kit.play
       fire.nozzles()
@@ -255,6 +258,7 @@ export function parts(host, pack) {
       wear(next, how, places({ ...loadout, build: next }))
       shoe(next)
       holes()
+      damage.refit()
     }
     // Lower kinds of rovers want a lower camera; near the road nothing changes.
     kit.look = line => {
@@ -280,11 +284,13 @@ export function parts(host, pack) {
       wind: null,
       eye: null,
       level: 0,
+      burst: null,
     }
     let rev = null
     let test = false
     // Rivals dissolve when they stand between the camera and your rover.
     const cover = hero ? null : pack.veil.over(root, material, mounts)
+    kit.prepare = cover?.prepare
     kit.rev = v => (rev = v || null)
     kit.burn = on => (test = on)
     Object.defineProperty(kit, 'live', {
@@ -339,12 +345,13 @@ export function parts(host, pack) {
       if (!hero) kit.level(far > (kit.away ? 8.5 : 9.5) ? 1 : 0)
       const trail = hero ? trailOf() : null
       if (trail !== kit.trail) fire.colour((kit.trail = trail))
-      now.air = dt && root.visible && !pack.perf?.hidden ? sky : null
+      now.air = dt && root.visible && !pack.perf?.hidden && far < 23 ? sky : null
+      if (now.air) now.air.focus = hero
       now.near = far < 12
       now.index = kit.seat
       const left = cover && sky ? cover.step(kit.seat, dt) : 1
       now.left = left
-      now.much = (pack.perf?.level ?? 1) * left
+      now.much = (pack.perf?.level ?? 1) * left * (hero || far < 5 ? 1 : far < 10 ? 0.7 : 0.3)
       now.rev = rev
       now.wake = clip(Math.abs(car.speed || 0) / 9)
       now.wind = wind
@@ -360,11 +367,17 @@ export function parts(host, pack) {
       body.position.y = high - 0.12 * lean
       // The game puts a lid that flew off into the frame of the wheels.
       if (car.lid === 2 && car.cargo) lid.position.y -= high
-      if (on || fire.state.on || fire.state.off < 2 || kit.pipes.length) {
+      const hurt = damage.active
+      if (on || fire.state.on || fire.state.off < 2 || kit.pipes.length || hurt) {
         body.updateWorldMatrix(true, false)
         lid.updateWorldMatrix(false, false)
       }
-      const flare = fire.step(dt, time, car, on, now)
+      now.reduced = hurt && host.settings?.().reduced
+      now.burst = hurt ? damage.step(time, car, pipes.state, now, on || fire.state.off < 1) : null
+      const flare =
+        kit.nozzles.length || fire.state.on || fire.state.off < 2
+          ? fire.step(dt, time, car, on, now)
+          : 0
       const u = material.userData.rig
       if (!u) return
       const e = pipes.state
@@ -392,7 +405,10 @@ export function parts(host, pack) {
 
   pack.parts = {
     /** Before the first picture of a circuit: smoke and sparks belong to it, so their shader is built there. */
-    ready: (scene, quality) => void skyIn(scene, quality),
+    ready(scene, quality) {
+      for (const kit of kits) if (top(kit.root) === scene) kit.prepare?.()
+      skyIn(scene, quality)
+    },
     get kits() {
       return kits
     },

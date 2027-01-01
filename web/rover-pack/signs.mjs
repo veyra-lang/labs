@@ -221,4 +221,4 @@ function fair(k, many, way) {
   n.spark(at(0, 0.95, 0.12), 0xffb45c, 0.4 + many * 0.2, 0.2)
 }
 
-const BOARDS = [garden, beach, forest, snow, port, fair]
+const BOARDS = [garden, beach, forest, snow, port, fair, port, forest]

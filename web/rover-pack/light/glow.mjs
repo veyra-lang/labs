@@ -90,6 +90,10 @@ export function glow(T, Data) {
       uniforms.ltLampBox.value.set(box[0], box[1], 1 / (box[2] - box[0]), 1 / (box[3] - box[1]))
       uniforms.ltLampHigh.value.set(made.low, made.range, 0)
     },
+    dispose() {
+      this.clear()
+      none.dispose()
+    },
     clear() {
       if (uniforms.ltLampMap.value !== none) uniforms.ltLampMap.value.dispose()
       uniforms.ltLampMap.value = none

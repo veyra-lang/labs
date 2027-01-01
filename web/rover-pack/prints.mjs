@@ -14,7 +14,23 @@ export const SIZES = [
   { cols: 512, rows: 1024, cell: 0.0216, lean: true },
   { cols: 1024, rows: 2048, cell: 0.0108 },
   { cols: 1024, rows: 2048, cell: 0.0108 },
+  { cols: 1536, rows: 3072, cell: 0.0072 },
 ]
+
+/** Keep complete laps on small GPUs. Road IDs are categorical, so
+ * resample whole rows without averaging one surface into another. */
+export function fitStrip(texture, maximum) {
+  const image = texture?.image
+  if (!image?.data || !(image.height > maximum)) return
+  const stride = image.data.length / image.height
+  const data = new image.data.constructor(stride * maximum)
+  for (let row = 0; row < maximum; row++) {
+    const source = Math.floor((row * image.height) / maximum) * stride
+    data.set(image.data.subarray(source, source + stride), row * stride)
+  }
+  texture.image = { ...image, height: maximum, data }
+  texture.needsUpdate = true
+}
 
 /** Copy the rectangles that changed. Rows of a ring wrap at its end. */
 export function upload(renderer, texture, map, bytes) {
@@ -56,12 +72,17 @@ export function upload(renderer, texture, map, bytes) {
  * The tracks of one stage. `log` is the log of a race that is simulated here;
  * without one the tracks follow the rovers that the stage shows.
  */
-export function prints(T, stage, log) {
+export function prints(T, stage, log, full = false) {
   const { track, quality, camera, renderer, roadUniforms, maps } = stage
   const own = log ? null : treadLog(track)
   const book = log ?? own
-  const near = nearMap(book, SIZES[quality] ?? SIZES[1])
-  const far = farMap(book, quality ? {} : { cols: 144, density: 5 })
+  const near = nearMap(book, SIZES[full ? 3 : quality] ?? SIZES[1])
+  const limit = renderer.capabilities?.maxTextureSize ?? 8192
+  fitStrip(maps.roadAtlas, limit)
+  const far = farMap(book, {
+    cols: full ? 256 : quality ? 192 : 144,
+    density: Math.min(full ? 10 : quality ? 7 : 5, limit / book.length),
+  })
   const picture = (map, format) => {
     const t = new T.Data(map.data, map.cols, map.rows, format, BYTE)
     t.magFilter = t.minFilter = LINEAR

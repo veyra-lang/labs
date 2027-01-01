@@ -1,6 +1,7 @@
 // The circuits: their shape, their ideas, what moves on them.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { circuit, entry, known, version } from './course/index.mjs'
+import { COURSE_COUNT } from './course/catalog.mjs'
 import { live } from './course/live.mjs'
 import { around } from './course/math.mjs'
 import { guide } from './course/pilot.mjs'
@@ -13,7 +14,7 @@ export { circuit, entry, known }
  * old one leave the lists and stay in `book.past`. Medals, stars and credits stay.
  * `book` is the profile of the pack, `save` the one of the game. Returns what it moved.
  */
-export function renew(book, save, version, count = 50) {
+export function renew(book, save, version, count = COURSE_COUNT) {
   const moved = []
   for (let id = 0; id < count; id++) {
     const now = version(id)
@@ -32,6 +33,18 @@ export function renew(book, save, version, count = 50) {
 
 export function tracks(host, pack) {
   let road = null // the elements of the circuit whose scenery stands
+  let drawn = null
+  // Cached simulation maps must not keep the renderer or terrain meshes
+  // alive after their stage has been disposed.
+  const unmount = pack.unmount
+  pack.unmount = () => {
+    unmount?.()
+    if (drawn && road) {
+      if (drawn.land === road.land) delete drawn.land
+      if (drawn.verge === road.verge) delete drawn.verge
+    }
+    drawn = road = null
+  }
   pack.tracks = {
     version,
     /** Before the scenery is laid out: where the road is a bridge. */
@@ -44,6 +57,7 @@ export function tracks(host, pack) {
       const { track } = scene
       if (!track.shapes) return
       road = works(host.T, host.W, scene)
+      drawn = track
       track.land = road.land
       track.verge = road.verge
       let low = Infinity

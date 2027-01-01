@@ -43,12 +43,19 @@ test('a rival dissolves as a whole and comes back, only in the chase camera of a
   const material = new Paint()
   material.userData.look = { value: 1 }
   const [body, wheels] = [new T.Mesh({}, material), new T.Instanced({}, material, 6)]
+  wheels.isInstancedMesh = true
   const shade = new T.Mesh({}, new Paint())
   root.add(body, wheels, shade)
   scene.add(root)
   const cover = pack.veil.over(root, material, COURIER)
   assert.equal(root.children.length, 4, 'one more thing to draw behind the loading screen')
   assert.equal(root.children[3].visible, false)
+  // The dentable shell is allocated after the veil, before the first draw.
+  // The warm-up must not upload the discarded, undeformable shell again.
+  body.geometry = new T.Geometry()
+  cover.prepare()
+  assert.equal(root.children[3].children[0].geometry, body.geometry)
+  assert.equal(root.children[3].children[1].geometry, wheels.geometry)
   const camera = { position: EYES[0] }
   const look = (z, { cam = 0, i = 1, dt = 1 } = {}) => {
     pack.eye(camera, [at(0, 0, 0)], 0, cam)

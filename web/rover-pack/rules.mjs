@@ -18,6 +18,7 @@ import { rival as pennant, tidy as flag } from './flag.mjs'
 import { weatherOf } from './forecast.mjs'
 import { chassis, kindOf, mounts, rivalKinds } from './kinds.mjs'
 import { KINDS, yardOf } from './props.mjs'
+import { withoutModule } from './modules.mjs'
 import { layout } from './race.mjs'
 import { author, rivals } from './rivals.mjs'
 import { nearest } from './shop.mjs'
@@ -36,10 +37,14 @@ const once = make => {
 
 // ---- the garage: upgrades of the rover that is driven ----
 FIELDS.build = { tidy, old: (build, out) => Object.assign(out, nearest(tidy(build))) }
-LAYERS.push((race, track, { players }) => ({
+LAYERS.push((race, track, { players, mode, modules, ranked }) => ({
   specs: outfit(
     race,
-    players.map(p => p?.build ?? null),
+    players.map(
+      p =>
+        (mode === 'race' && modules === true && !ranked ? p?.build : withoutModule(p?.build)) ??
+        null,
+    ),
     players.map(kindOf),
   ),
 }))

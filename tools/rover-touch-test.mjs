@@ -6,6 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
 import { build } from 'esbuild'
+import { firstDrive } from './rover-start.mjs'
 import { preview, route } from './rover-preview.mjs'
 import { REST, unpack } from '../web/rover-pack/wire.mjs'
 
@@ -34,7 +35,7 @@ async function open(width, height, touch = true) {
     if (msg.type() === 'error') errors.push(msg.text().slice(0, 250))
   })
   await page.goto(origin + route)
-  await page.locator('#ui button').first().waitFor()
+  await firstDrive(page)
   await page.evaluate(() => {
     rally.profile.settings.muted = true
   })
@@ -387,7 +388,15 @@ async function finish(p) {
 async function modes(a) {
   assert.match(await a.locator('.race-now small').textContent(), /30 bots/)
   await act(a, 'wallet')
-  await a.locator('.wallet-sheet .next-part').waitFor()
+  await a.locator('.wallet-sheet .next-part:not(.active-job)').waitFor()
+  assert.match(await a.locator('.wallet-sheet .active-job').textContent(), /first race/i)
+  assert.match(await a.locator('.wallet-sheet .active-job .money').textContent(), /^\+45$/)
+  assert.equal(
+    await a
+      .locator('.wallet-sheet .money')
+      .evaluateAll(nodes => nodes.some(n => /\d\+$/.test(n.textContent))),
+    false,
+  )
   await shot(a, 'credits')
   await a.locator('.wallet-sheet .tab').tap()
   await act(a, 'race-setup')
@@ -398,7 +407,7 @@ async function modes(a) {
       .locator('.poster-caption h1')
       .innerText()
       .then(s => s.toLowerCase()),
-    'frost fair',
+    'crown traverse',
   )
   await act(a, 'solo-pick')
   await act(a, 'pick-region:0')
@@ -495,7 +504,8 @@ async function modes(a) {
   }
   const selected = await a.evaluate(async () => {
     const { garage } = rally.pack
-    await garage.drive('pebble')
+    rally.profile.credits += garage.price
+    if (!(await garage.buy('pebble')).ok) throw Error('Could not buy the test rover')
     Object.assign(garage.own.build, { engine: 'diesel', tire: 'mud', turbine: 1 })
     rally.profile.kit.skin = 4
     garage.keep()
@@ -562,6 +572,8 @@ async function modes(a) {
   await shot(a, 'matched')
   await act(b, 'leave-net')
   await a.waitForFunction(() => rally.pack.net.room?.searching)
+  await act(a, 'leave-net')
+  await wait(a, 'online')
   await act(a, 'race-offline')
   await wait(a, 'race')
   assert.equal(await a.evaluate(() => rally.race.mode), 'bots')

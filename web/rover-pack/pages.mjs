@@ -1,6 +1,6 @@
 // The pages of the menus as HTML: home, online, circuits, one circuit, results,
 // player, achievements. They only show what they are given.
-import { earlier, nearest, progress, progressText, wall } from './achievements.mjs'
+import { earlier, progress, progressText, wall } from './achievements.mjs'
 import { how, what } from './advice.mjs'
 import {
   MEDALS,
@@ -15,12 +15,14 @@ import {
 } from './attack.mjs'
 import { CLOSING, RACES, ruleOf } from './calendar.mjs'
 import { bigCoinIcon, coinIcon, decal, medalArt, money } from './decals.mjs'
-import { DAILY_PAY, MEDAL_PAY, levelOf, nutsOf } from './driver.mjs'
+import { DAILY_PAY, MEDAL_PAY, levelOf } from './driver.mjs'
 import { esc } from './hud.mjs'
 import { since } from './rooms.mjs'
 import { VERSION } from './version.mjs'
 import { statusLine, lounge, publicRooms, match } from './match.mjs'
+import { avatar } from './avatar.mjs'
 import { balance, receipt } from './wallet.mjs'
+import { dailyLeader, dailyPage } from './day-page.mjs'
 
 const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 const two = n => String(n).padStart(2, '0')
@@ -35,7 +37,7 @@ export function pages(host, pack) {
   const main = (act, html, more = '') =>
     button(act, html + icon('arrow'), 'action', 'data-first ' + more)
   const top = (act, label) =>
-    `<header class="top">${button(act, icon('back') + label, 'return')}<div class="funds">${money(host.profile().credits)}</div></header>`
+    `<header class="top">${button(act, icon('back') + label, 'return')}${balance(host.profile().credits)}</header>`
   const foot = (left, right) =>
     `<div class="footer"><div class="footer-group">${left}</div><div class="footer-group">${right}</div></div>`
   const paint = skin => `style="--paint:${host.paint[skin] ?? '#fffdf2'}"`
@@ -76,7 +78,14 @@ export function pages(host, pack) {
   const regionTabs = (now, note, act = 'island', { others = false, most = Infinity } = {}) => {
     const tab = (k, name) =>
       `<button role="tab" aria-selected="${k === now}" class="tab ${k === now ? 'on' : ''}" data-act="${act}:${k}">${name}</button>`
-    return `<div class="tabs" role="tablist">${islands.map((name, k) => (list.some(c => c.region === k && c.id < most) ? tab(k, name + note(k)) : '')).join('')}${others ? tab('players', 'Players') : ''}</div>`
+    // Surface the two event series on a phone without renumbering old records.
+    const order = islands.map((_, k) => k)
+    order.splice(1, 0, ...order.splice(6, 2))
+    const tabs = order
+      .filter(k => list.some(c => c.region === k && c.id < most))
+      .map(k => tab(k, islands[k] + note(k)))
+    if (others) tabs.push(tab('players', 'Players'))
+    return `<div class="tabs" role="tablist">${tabs.join('')}</div>`
   }
   const tiles = (region, now, act, most = Infinity) => {
     const here = list.filter(c => c.region === region && c.id < most)
@@ -84,7 +93,7 @@ export function pages(host, pack) {
     return `<div class="tiles">${here
       .map(
         c =>
-          `<button class="tile" data-act="${act}:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}">${photo(c.id)}${shape(c.id)}<b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><q>${what(c.id)}</q><span>${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? time(p.laps[c.id]) : 'No lap'}</em></span></button>`,
+          `<button class="tile" data-act="${act}:${c.id}" ${c === first ? 'data-first' : ''} data-track="${c.id}">${photo(c.id)}${shape(c.id)}<b><small>${two(c.id + 1)}</small>${esc(c.name)}</b><q>${what(c.id)}</q><span class="track-winner" data-lap-leader="${c.id}">${medal(byWorth(p.tops[c.id]))}<em>${p.laps[c.id] ? 'You ' + time(p.laps[c.id]) : 'Set the first time'}</em></span></button>`,
       )
       .join('')}</div>`
   }
@@ -102,7 +111,7 @@ export function pages(host, pack) {
         ? '<i></i>'
         : m === next && best
           ? `<em>${signed(at[m] - best)}</em>`
-          : `<small>${money(pay[worth(m)] - had)}</small>`
+          : `<small>${money(Math.max(0, pay[worth(m)] - had), 'gain')}</small>`
       return `<li class="${has ? 'has' : ''} ${m === next ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${extra}<span>${reference ? time(at[m]) : '—'}</span></li>`
     }).join('')}</ol>`
   }
@@ -112,7 +121,7 @@ export function pages(host, pack) {
       .map((m, k) => {
         const got = p.dailyMedal[day] || 0
         const has = got >= worth(m)
-        return `<li class="${has ? 'has' : ''} ${got === worth(m) - 1 ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${has ? '<i></i>' : `<small>${money(DAILY_PAY[worth(m)] - DAILY_PAY[got])}</small>`}<span>${nth(k + 1)}</span></li>`
+        return `<li class="${has ? 'has' : ''} ${got === worth(m) - 1 ? 'next' : ''}">${medal(has ? m : 'none')}<b>${MEDAL_NAMES[m]}</b>${has ? '<i></i>' : `<small>${money(DAILY_PAY[worth(m)] - DAILY_PAY[got], 'gain')}</small>`}<span>${nth(k + 1)}</span></li>`
       })
       .join('')}</ol>`
   /** The last seven days of the challenge: a medal, a finish or an empty place. */
@@ -128,7 +137,7 @@ export function pages(host, pack) {
     }).join('')}</ol>${streak > 1 ? `<b>${streak} days in a row</b>` : ''}</div>`
   const ghostPick = (now, many) =>
     `<div class="ghost-pick" role="group" aria-label="Ghost">${button('ghost:-1', icon('back'), 'step', `aria-label="Previous ghost" ${many ? '' : 'disabled'}`)}
-    <span><small>Ghost</small><b>${esc(now?.name ?? '…')}</b><em>${now?.time ? time(now.time) : ''}</em></span>
+    <span><small>Ghost</small><b>${now?.tag || now?.id === 'friend' ? avatar(now) : ''}${esc(now?.name ?? '…')}</b><em>${now?.time ? time(now.time) : ''}</em></span>
     ${button('ghost:1', icon('arrow'), 'step', `aria-label="Next ghost" ${many ? '' : 'disabled'}`)}</div>`
   /** How to drive a circuit, in one line. */
   const advice = c => {
@@ -139,13 +148,13 @@ export function pages(host, pack) {
   const board = ({ rows, me, total, busy, why }, now) => {
     if (busy) return '<p class="quiet">Loading…</p>'
     if (why) return `<p class="quiet">${why}</p>`
-    if (!rows.length) return '<p class="quiet">No laps yet.</p>'
+    if (!rows.length) return '<p class="quiet empty-times">No laps yet.</p>'
     const first = rows[0]?.rank === 1 ? rows[0].time : null
     const row = (r, k) => {
       const mine = me && r.id === me.id
       return `<li class="${mine ? 'mine' : ''}">${button(
         'rival:' + k,
-        `<b>${r.rank}</b><i ${paint(r.skin)}></i><strong>${esc(r.name)}${rover(r.kind)}</strong><small ${first ? '' : 'class="ago"'}>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
+        `<b>${r.rank}</b>${avatar(r)}<strong>${esc(r.name)}${rover(r.kind)}</strong><small ${first ? '' : 'class="ago"'}>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
         'row-line',
         `aria-label="${esc(r.name)}, place ${r.rank}, ${time(r.time)}"`,
       )}</li>`
@@ -160,7 +169,7 @@ export function pages(host, pack) {
 
   const slot = (r, k, me) =>
     r
-      ? `<li class="slot ${k === me ? 'mine' : ''} ${r.away ? 'away' : ''}" ${paint(r.skin)}><i class="stand" data-look='${esc(JSON.stringify(r.loadout ?? { skin: r.skin, kind: r.kind }))}'></i><b>${esc(r.name)}</b><small>${r.bot ? 'Bot' : [r.level ? 'Level ' + r.level : '', r.away ? 'Away' : k === me ? 'You' : r.host ? 'Host' : r.ready ? 'Ready' : ''].filter(Boolean).join(' · ')}</small></li>`
+      ? `<li class="slot ${k === me ? 'mine' : ''} ${r.away ? 'away' : ''} ${r.checking && r.ready ? 'accepted' : ''}" ${paint(r.skin)}><i class="stand" data-seat-portrait="${r.id}" data-look='${esc(JSON.stringify(r.loadout ?? { skin: r.skin, kind: r.kind }))}'></i><b>${avatar(r)}${esc(r.name)}</b><small>${r.checking ? (r.ready ? 'Ready' : 'Confirming') : r.bot ? 'Bot' : [r.level ? 'Level ' + r.level : '', r.away ? 'Away' : k === me ? 'You' : r.host ? 'Host' : r.ready ? 'Ready' : ''].filter(Boolean).join(' · ')}</small></li>`
       : `<li class="slot free"><b>${k + 1}</b></li>`
 
   /** From the garage: empty when nothing is broken. */
@@ -183,37 +192,59 @@ export function pages(host, pack) {
       : ''
 
   const page = {
-    home({ link, people, open, editor, solo, activity }) {
+    home({ link, people, editor, solo, activity, today }) {
       const { level, rest, need } = levelOf(p.xp)
       const medalled = Object.keys(p.tops).length
       const online = statusLine(link, people, activity)
-      const attack = open ? 'New daily challenge' : `${medalled} / ${list.length} medals`
+      const attack = `${medalled} / ${list.length} medals`
+      const featured = list[today.track]
       const tools =
         button('garage', icon('garage') + 'Garage', 'side') +
         (editor ? button('workshop', icon('slope') + 'My circuits', 'side') : '')
-      return `<header class="top"><button class="me" data-act="player" aria-label="Player: ${esc(host.profile().name)}, level ${level}, ${won()} of ${all().length} achievements"><b class="lvl">${level}</b><span><strong>${esc(host.profile().name)}</strong>${bar(rest / need)}</span><span class="count">${icon('star')}${won()} / ${all().length}</span></button>
+      return `<header class="top"><button class="me" data-act="player" aria-label="Player: ${esc(host.profile().name)}, level ${level}, ${won()} of ${all().length} achievements"><i class="driver-badge">${avatar({ mine: true, name: host.profile().name, tag: pack.net?.me?.tag })}<b class="lvl">${level}</b></i><span><strong>${esc(host.profile().name)}</strong>${bar(rest / need)}</span><span class="count">${icon('star')}${won()} / ${all().length}</span></button>
       ${balance(host.profile().credits)}</header>
       <h1 class="wordmark">${host.wordmark}</h1>
       <nav class="doors grid-start">
         <section class="solo-start">
         <button class="door acid race-now" data-act="race-now" data-first><b>Solo race</b><small>${esc(solo.name)} · ${plural(solo.count - 1, 'bot')}</small>${icon('arrow')}</button>
-        <button class="race-setup" data-act="race-setup" aria-label="Race setup. Change circuit, bots or laps">${host.map(host.circuit(solo.id), true)}<span>Setup</span></button>
+        <button class="race-setup" data-act="race-setup" aria-label="Race setup. Change circuit, bots or laps"><img class="setup-photo" src="${host.asset(host.shot(solo.id))}" alt="">${host.map(host.circuit(solo.id), true)}<span>Setup</span></button>
         </section>
         <button class="door" data-act="online"><b>Online</b><small>${online}</small>${icon('arrow')}</button>
         <button class="door" data-act="circuits"><b>Time attack</b><small>${attack}</small>${icon('arrow')}</button>
+        <button class="home-day" data-race-day="${today.day}" data-act="daily" aria-label="Track of the day. ${esc(featured.name)}">
+          ${photo(featured.id)}<b>${icon('clock')} Daily challenge</b>
+          <strong>${esc(featured.name)}</strong><span data-day-leader>Race today</span>${icon('arrow')}
+        </button>
         <div>${tools}${button('tables', icon('cup') + 'Rankings', 'side')}${button('settings', icon('settings') + 'Settings', 'side')}</div>
       </nav><small class="edition">Version ${VERSION}</small>`
     },
 
     name() {
+      if (pack.garage?.first) {
+        const me = host.profile()
+        const invited = /^[A-Z2-9]{5}$/i.test(
+          new URLSearchParams(location.search).get('room') || '',
+        )
+        return `<main class="welcome">
+          <h1 class="welcome-logo">${host.wordmark}</h1>
+          <div class="first-name signup">
+            <div class="signup-hint">${invited ? 'Room invitation' : 'First drive'} · 1 / 2</div>
+            <label for="new-name">Driver name</label>
+            <input id="new-name" maxlength="16" autocomplete="nickname" enterkeyhint="next" spellcheck="false" aria-label="Driver name" placeholder="Racer" value="${me.name === 'Racer' ? '' : esc(me.name)}">
+            <p>Start with ${money(me.credits)} · Any rover ${money(pack.garage.price)}</p>
+            <div class="signup-buttons">${main('name-save', 'Choose rover')}${button('name-skip', 'Skip name')}</div>
+            <button type="button" data-act="starter-restore">${icon('online')} Already raced? <strong>Restore driver</strong></button>
+          </div>
+        </main>`
+      }
       return `<div class="first-name"><h1 class="title">Your name</h1>
       <input id="new-name" maxlength="16" autocomplete="nickname" enterkeyhint="done" spellcheck="false" aria-label="Name" placeholder="${esc(host.profile().name)}">
       <div>${main('name-save', 'Save')}${button('name-skip', 'Skip')}</div></div>`
     },
 
-    online: state => lounge(host, pack, top('home', 'Back'), state),
+    online: state => lounge(host, pack, state),
     crew: friends =>
-      `<ul class="crew" id="crew">${friends.map(f => `<li>${button('card:' + f.tag, `<i ${paint(f.skin)}></i><strong>${esc(f.name)}</strong><small>${f.online ? (f.circuit === undefined || f.circuit === null ? 'Online' : esc(list[f.circuit]?.name)) : 'Away'}</small>`, 'row-line' + (f.online ? '' : ' away'))}</li>`).join('')}</ul>`,
+      `<ul class="crew" id="crew">${friends.map(f => `<li>${button('card:' + f.tag, `<i ${paint(f.skin)}></i><strong>${avatar(f)}${esc(f.name)}</strong><small>${f.online ? (f.circuit === undefined || f.circuit === null ? 'Online' : esc(list[f.circuit]?.name)) : 'Away'}</small>`, 'row-line' + (f.online ? '' : ' away'))}</li>`).join('')}</ul>`,
 
     /** The grid while a room fills. `room` comes from rooms.mjs or is null before the first answer. */
     lobby(room, { reactions, survival, about, filtered }) {
@@ -282,8 +313,8 @@ export function pages(host, pack) {
         <div class="tally" aria-label="Medals">${tally()
           .map(([m, n]) => `<span title="${MEDAL_NAMES[m]}">${medal(m)}<b>${n}</b></span>`)
           .join('')}</div></div>
-        <button class="today" data-act="daily"><img src="${host.asset(host.shot(day.id))}" alt="" decoding="async"><span class="what"><small>Daily challenge</small><b>${esc(day.name)}</b><span>${[ruleOf(today.rule).name, today.rover].map(esc).join(' · ')}</span></span>
-          <span class="state">${today.best ? medal(byWorth(today.medal)) + `<em>${time(today.best)}</em>` : today.medal ? medal(byWorth(today.medal)) : `<em>${today.done ? 'Done' : 'New'}</em>`}<small>${today.streak > 1 ? `${today.streak} days in a row` : ''}</small></span>
+        <button class="today" data-race-day="${today.day}" data-act="daily"><img src="${host.asset(host.shot(day.id))}" alt="" decoding="async"><span class="what"><small>Daily challenge</small><b>${esc(day.name)}</b><span>${[ruleOf(today.rule).name, today.rover].map(esc).join(' · ')}</span></span>
+          <span class="state day-banner"><small>Time to beat</small><span data-day-leader>${dailyLeader(today.leader, time, 'Set the first time')}</span></span>
           <span class="until"><small>Next in</small><b data-next-day></b></span>${icon('arrow')}</button>
         ${tabs}${tiles(region, now, 'track')}</div>`
     },
@@ -303,7 +334,7 @@ export function pages(host, pack) {
             ? rows
                 .map(
                   (c, k) =>
-                    `<button class="tile" data-act="pick:${c.id}" ${c.id === now || (!k && !rows.some(r => r.id === now)) ? 'data-first' : ''}>${shape(c.id)}<b>${esc(c.name)}</b><q>${esc(c.by)}</q></button>`,
+                    `<button class="tile" data-act="pick:${c.id}" ${c.id === now || (!k && !rows.some(r => r.id === now)) ? 'data-first' : ''}>${shape(c.id)}<b>${esc(c.name)}</b><q>${avatar({ name: c.by, tag: c.tag })}${esc(c.by)}</q></button>`,
                 )
                 .join('')
             : `<p class="quiet">Nobody has published a circuit yet.</p>${button('workshop', 'Build one')}`
@@ -335,6 +366,13 @@ export function pages(host, pack) {
     /** One circuit, or the challenge of the day on one. */
     circuit({ course, best, tabs, tab, ghost, ghosts, air, streak }) {
       const { track, day } = course
+      if (day && !course.field)
+        return dailyPage(
+          host,
+          pack,
+          { course, best, tabs, tab, ghost, ghosts, air, streak },
+          { ladder, days, ghostPick },
+        )
       const c = list[track.id]
       const nuts = p.nuts[track.id] || 0
       const fact = [
@@ -344,12 +382,12 @@ export function pages(host, pack) {
       ].join(' · ')
       const near = by => (track.id + by + list.length) % list.length
       return `${top('circuits', day ? 'Time attack' : islands[track.region])}<div class="course-page ${day ? 'of-day' : ''}">
-        <section class="lead">${day ? '<p class="kicker">Daily challenge</p>' : ''}<h1 class="title">${esc(c.name)}</h1>
+        <section class="lead">${day ? '' : `<img class="lap-cover" src="${host.asset(host.shot(track.id))}" alt="">`}${day ? '<p class="kicker">Daily challenge</p>' : ''}<h1 class="title">${esc(c.name)}</h1>
           ${day ? `<p class="terms"><b>${ruleOf(course.rule).name}</b><b>${esc(course.rover)}</b></p>` : ''}
           ${advice(c)}<p class="facts">${fact}</p>
           <div class="course-map">${host.map(track)}</div>
           ${day ? '' : `<p class="nuts-had" aria-label="Big coins: ${[0, 1, 2].filter(k => (nuts >> k) & 1).length} of 3">${[0, 1, 2].map(k => `<i class="${(nuts >> k) & 1 ? 'had' : ''}">${bigCoinIcon}</i>`).join('')}</p>`}</section>
-        <section class="target"><h2 class="subhead">${course.field ? 'Your best win' : 'Your best'}</h2><strong class="big-time ${best ? '' : 'none'}">${best ? time(best) : course.field ? 'No win' : 'No lap'}</strong><div id="ladder">${course.field ? steps(day) : ladder(course.reference, best, day, course.id)}</div>${day ? days(day, streak) : ''}</section>
+        <section class="target">${day ? '' : '<div class="lap-top" data-pace-leader></div>'}<div class="lap-personal"><h2 class="subhead">${course.field ? 'Your best win' : 'Your best'}</h2><strong class="big-time ${best ? '' : 'none'}">${best ? time(best) : course.field ? 'No win' : 'No lap'}</strong></div><div id="ladder">${course.field ? steps(day) : ladder(course.reference, best, day, course.id)}</div>${day ? days(day, streak) : ''}</section>
         <section class="table"><div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button role="tab" aria-selected="${id === tab}" class="tab ${id === tab ? 'on' : ''}" data-act="board:${id}">${name}</button>`).join('')}</div><div id="board" class="scroll"></div></section></div>
         ${foot(
           day
@@ -406,7 +444,7 @@ export function pages(host, pack) {
         : []
       return `<div class="outcome lap"><p class="kicker">${course.day ? 'Daily challenge · ' : ''}${esc(race.track.name)}</p>
         <h1 class="lap-time">${t ? time(t) : 'No time'}</h1>
-        ${against === null || !t ? '' : `<p class="delta ${side(against)}">${signed(against)}<small>${esc(chase?.time ? chase.name : 'Your best')}</small></p>`}
+        ${against === null || !t ? '' : `<p class="delta ${side(against)}">${signed(against)}<small>${chase?.tag || chase?.id === 'friend' ? avatar(chase) : ''}${esc(chase?.time ? chase.name : 'Your best')}</small></p>`}
         ${entry?.best && !entry.medal ? '<p class="stamp">New best</p>' : ''}
         ${entry?.medal ? `<p class="stamp medal-won">${medal(entry.medal)}${MEDAL_NAMES[entry.medal]} medal</p>` : ''}
         ${sectors.length ? `<ol class="sectors">${sectors.join('')}</ol>` : ''}
@@ -420,13 +458,13 @@ export function pages(host, pack) {
     },
 
     /** What the player picked up on the way: coins, rows without a gap, the big ones. */
-    loot({ count = {}, nuts = [] }) {
+    loot({ count = {}, nuts = [], mode, finished }) {
       if (!count.cell && !nuts.length) return ''
       const rows = count.perfect ? `<span>${plural(count.perfect, 'perfect row')}</span>` : ''
       const big = [0, 1, 2].map(
         k => `<i class="${nuts.includes(k) ? 'had' : ''}">${bigCoinIcon}</i>`,
       )
-      return `<p class="loot"><span aria-label="Coins">${coinIcon}<b>${count.cell || 0}</b></span><span class="nuts-had" aria-label="Big coins: ${nuts.length} of 3">${big.join('')}</span>${rows}</p>`
+      return `<p class="loot"><span aria-label="Coins">${coinIcon}<b>${finished && count.cell ? '+' : ''}${count.cell || 0}</b></span><span ${mode === 'online' ? 'hidden' : ''} class="nuts-had" aria-label="Big coins: ${nuts.length} of 3">${big.join('')}</span>${rows}</p>`
     },
 
     /** The end of a race with others. */
@@ -447,7 +485,7 @@ export function pages(host, pack) {
             const who = players[r.index]
             const outside =
               results.length > 6 && r.place > 3 && Math.abs(r.place - (mine?.place ?? 1)) > 1
-            return `<li data-driver="${r.index}" class="${r.index === me && !race.watch ? 'mine' : outside ? 'outside' : ''}" ${paint(who.loadout.skin)}><b>${r.place}</b><i></i><strong>${esc(who.name)}</strong><small>${r.index === me && !race.watch ? 'You' : who.bot ? 'Bot' : ''}</small><em>${r.out ? 'Out, lap ' + r.out : !r.finished ? '—' : r === first ? time(r.finished) : '+' + (r.finished - first.finished).toFixed(3)}</em></li>`
+            return `<li data-driver="${r.index}" class="${r.index === me && !race.watch ? 'mine' : outside ? 'outside' : ''}" ${paint(who.loadout.skin)}><b>${r.place}</b><i></i><strong>${avatar({ ...who, mine: r.index === me && !race.watch })}${esc(who.name)}</strong><small>${r.index === me && !race.watch ? 'You' : who.bot ? 'Bot' : ''}</small><em>${r.out ? 'Out, lap ' + r.out : !r.finished ? '—' : r === first ? time(r.finished) : '+' + (r.finished - first.finished).toFixed(3)}</em></li>`
           })
           .join('')}</ol>
         ${mine?.bestLap && race.laps > 1 ? `<p class="quiet">Best lap ${time(mine.bestLap)}</p>` : ''}
@@ -457,36 +495,14 @@ export function pages(host, pack) {
         ${run ? page.loot(run) : ''}
         ${run ? `<div class="gains">${levelLine(settled)}</div>` : ''}
         ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}${vote ? '<section class="ballot" id="ballot" aria-label="Next circuit"></section>' : ''}
-        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch && !room ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', room ? 'Back to the room' : 'Next race'))}`
+        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch && !room ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', room ? 'Back to the room' : race.plan?.ranked ? 'Queue again' : 'Next race'))}`
     },
-    rating: ({ before, after }) =>
-      `Rating <b>${after}</b> <em class="${after < before ? 'behind' : 'ahead'}">${after < before ? '−' : '+'}${Math.abs(after - before)}</em>`,
-
-    player({ me, card }) {
-      const { level, rest, need } = levelOf(p.xp)
-      const s = p.stats
-      const stat = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`
-      const soon = nearest(p, pack.facts, 3)
-      return `${top('home', 'Back')}<div class="player-page">
-        <section class="who"><label for="call-sign" class="subhead">Name</label><div><input id="call-sign" maxlength="16" autocomplete="nickname" spellcheck="false" value="${esc(host.profile().name)}">${me?.tag ? `<span class="tag">#${esc(me.tag)}</span>` : ''}</div>
-          <div class="level-now"><b class="lvl">${level}</b><span>${bar(rest / need)}<small>${(need - rest).toLocaleString('en-US')} XP to level ${level + 1}</small></span></div>
-          ${card?.rating ? `<p class="rank-line">${esc(card.division ?? 'Rating')} <b>${card.rating}</b></p>` : ''}
-          <dl class="stats">${stat('Races', s.races)}${stat('Wins', s.wins)}${stat('Distance', (s.metres / 1000).toFixed(1) + ' km')}${stat('Big coins', `${nutsOf(p)} / ${list.length * 3}`)}</dl>
-          <div class="tally">${tally()
-            .map(([m, n]) => `<span title="${MEDAL_NAMES[m]}">${medal(m)}<b>${n}</b></span>`)
-            .join(
-              '',
-            )}</div>${pack.net ? `<div id="keys">${button('keys', 'Other devices')}</div>` : ''}</section>
-        <section class="soon"><h2 class="subhead">Achievements ${won()} / ${all().length}</h2>
-          <ul>${soon.map(x => `<li>${decal(x.a, { got: false, circuits: list.length })}<div><b>${esc(x.a.name)}</b><p>${esc(x.a.hint)}</p>${x.need > 1 ? bar(x.share) + `<small>${progressText(x, x.a.unit)}</small>` : ''}</div></li>`).join('')}</ul>
-          ${button('achievements', 'All achievements' + icon('arrow'))}</section></div>`
-    },
-
-    /** Take the online name to another device, or away. */
-    keys: code =>
-      `<p><small>For another device</small><b class="code">${esc(code)}</b></p>
-      <div class="friends-row"><input id="moved" maxlength="19" placeholder="Code" aria-label="Code of another device" autocomplete="off" spellcheck="false">${button('recover', 'Use code')}</div>
-      ${button('erase', 'Delete online data')}`,
+    rating: ({ before, after, rated, division, noElo, reduced }) =>
+      noElo
+        ? noElo === 'repeat'
+          ? 'Elo unchanged · Repeat rivals in 15 min'
+          : 'Elo unchanged · No active opponent'
+        : `${esc(division || 'Placement ' + Math.min(5, rated || 1) + '/5')} · <b>${after} Elo</b> <em class="${after < before ? 'behind' : 'ahead'}">${after < before ? '−' : '+'}${Math.abs(after - before)}</em>${reduced ? ' · Repeat rivals' : ''}`,
 
     achievements(id) {
       const world = pack.facts
@@ -510,29 +526,6 @@ export function pages(host, pack) {
       const text = a.past ? '' : progressText(x, a.unit)
       const day = p.stickers[a.id]
       return `${decal(a, { got: x.got, circuits: list.length })}<h2 class="subhead">${esc(a.name)}</h2><p>${a.past ? 'From an earlier version. No longer given out.' : esc(a.hint)}</p>${text ? bar(x.share) + `<small>${text}</small>` : ''}${x.got && day > 1 ? `<small>Earned ${new Date(day * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</small>` : ''}`
-    },
-
-    /** The card of another player, over the page that stands. */
-    card({ who, row, following, friends, busy }) {
-      const name = who?.name ?? row?.name ?? ''
-      const records = who?.records ?? []
-      return `<div class="card-veil" data-close></div><section class="player-card" role="dialog" aria-modal="true" aria-label="${esc(name)}" ${paint(who?.skin ?? row?.skin)}>
-        <i class="stand" data-look='${esc(JSON.stringify({ skin: who?.skin ?? row?.skin ?? 0, kind: who?.kind ?? row?.kind }))}'></i>
-        <h2 class="title">${esc(name)}</h2>${who?.tag ? `<span class="tag">#${esc(who.tag)}</span>` : ''}
-        ${who ? `<p class="rank-line">${esc(who.division ?? 'Rating')} <b>${who.rating}</b></p><dl class="stats"><div><dt>Races</dt><dd>${who.races}</dd></div><div><dt>Wins</dt><dd>${who.wins}</dd></div><div><dt>Podiums</dt><dd>${who.podiums}</dd></div></dl>` : busy ? '<p class="quiet">Loading…</p>' : ''}
-        ${
-          records.length
-            ? `<ol class="board">${records
-                .slice(0, 5)
-                .map(
-                  r =>
-                    `<li><div class="row-line"><b>${r.rank}</b><strong>${esc(list[r.track]?.name ?? 'Circuit of a player')}${rover(r.kind)}</strong><em>${time(r.time)}</em></div></li>`,
-                )
-                .join('')}</ol>`
-            : ''
-        }
-        ${row?.seat ? `<div class="buttons">${row.away ? '' : button('crown:' + row.seat, icon('star') + 'Make host')}${button('kick:' + row.seat, 'Remove')}</div>` : ''}
-        <div class="buttons">${row?.ghost ? main('chase-rival', 'Race this lap') : ''}${friends && who?.tag ? button('follow', following ? 'Following' : 'Follow', 'tab' + (following ? ' on' : '')) : ''}${button('card-close', 'Close', 'tab', row?.seat ? 'data-first' : '')}</div></section>`
     },
   }
   return Object.assign(page, { ladder, ghostPick, board, own, medal, photo, shape, paint })

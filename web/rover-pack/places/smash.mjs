@@ -14,7 +14,10 @@ const BARE = `  float unbroken = 1.0;
     float rub = smoothstep(0.03,0.2,vHurt.y)*smoothstep(0.7,0.86,streaks+vHurt.y*0.62);
     float primer = smoothstep(0.92,0.96,streaks+vHurt.y*0.5);
     float metal = smoothstep(1.0,1.04,streaks+vHurt.y*0.5);
-    float edge = vHurt.z*1.25+vHurt.x*0.3+(chips-0.5)*0.75+(flakes2-0.5)*0.3;
+    // Dents retain most of their paint. Only the folds and deep scores
+    // uncover steel, with a narrow dark seam where it buckles.
+    float ridge = vHurt.z*.8+vHurt.x*.15;
+    float edge = ridge+(chips-.5)*.84+(flakes2-.5)*.51+(thin-.5)*.25;
     primer = max(primer,smoothstep(0.42,0.47,edge));
     metal = max(metal,smoothstep(0.54,0.6,edge));
     if(region>2 || vFinish.z!=0.0) { primer = 0.0; metal *= 0.6; }
@@ -22,18 +25,37 @@ const BARE = `  float unbroken = 1.0;
     diffuseColor.rgb *= 1.0-0.2*vHurt.x*(1.0-0.6*chips);
     layerRoughness = mix(layerRoughness,0.72,rub*0.8);
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.36,0.37,0.365)*(0.75+0.5*thin),primer*0.94);
-    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(0.6,0.61,0.63)*(0.55+0.7*thin),metal);
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.34,.36,.39)*(.32+1.1*thin),metal);
+    float split = smoothstep(.63,.78,ridge+(flakes2-.5)*.32);
+    float burr = smoothstep(.55,.66,edge)*(1.-smoothstep(.67,.75,edge));
+    diffuseColor.rgb *= (1.-.51*vHurt.x)*(1.-split*.78);
+    diffuseColor.rgb += vec3(.18,.19,.2)*burr;
     layerRoughness = mix(mix(layerRoughness,0.66,primer),0.33+0.25*thin,metal);
     layerMetal = mix(mix(layerMetal,0.0,primer),0.92,metal);
-    relief -= (primer*0.00022+metal*0.00025)*(0.6+thin);
+    relief -= (primer*.00033+metal*.00041+split*.0016)*(0.6+thin);
     if(vFinish.z > 1.0) {
       float web = abs(texture2D(roadGrain,p.xy*3.7).a-0.5);
       float web2 = abs(texture2D(roadGrain,p.yx*6.1+0.4).r-0.5);
-      float lines = max(smoothstep(0.035,0.0,web),smoothstep(0.05,0.0,web2));
+      float lines = 1.0-min(smoothstep(0.0,0.035,web),smoothstep(0.0,0.05,web2));
       float hit = smoothstep(0.1,0.3,vHurt.x);
       unbroken = mix(1.0,(0.22+0.5*step(0.52,chips))*(1.0-lines)+lines*1.5,hit);
+      // A loose contact dims only the damaged glass. Fine branching cracks
+      // catch the light even when the running lamp is off.
+      float loose = smoothstep(.32,.8,vHurt.x);
+      float pulse = smoothstep(.66,.87,sin(glow.w*9.3+sign(p.x))*cos(glow.w*3.6));
+      unbroken *= 1.0-.68*loose*pulse;
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.58,.67,.73),lines*hit*.43);
       layerRoughness = mix(layerRoughness,0.5,hit);
     }
+  }
+  if (distress.x>.12 && (body || cover || region==8)) {
+    // Heat-stained fittings and a stripe of soot running down the broken side.
+    float side = p.x<0.0 ? distress.y : distress.z;
+    float oil = abs(distress.w)*distress.x*smoothstep(.32,.58,p.y)*smoothstep(.02,.31,distress.w*p.x);
+    float soot = side*smoothstep(.25,.44,p.z)*(1.-smoothstep(.48,.64,p.y));
+    float film = smoothstep(.26,.88,(soot+.73*oil)*(.65+grain.a*.84+tooth*.26));
+    diffuseColor.rgb *= mix(vec3(1.),vec3(.28,.24,.21),film);
+    layerRoughness = mix(layerRoughness,.64-.45*oil,film);
   }
 `
 export const places = [
@@ -55,7 +77,7 @@ export const places = [
   [
     'damage: a number for every point of a rover',
     '  varying vec4 vTire;\n  uniform vec4 controls;\n',
-    '  varying vec4 vTire;\n  varying vec4 vHurt;\n  uniform vec4 controls;\n',
+    '  varying vec4 vTire;\n  varying vec4 vHurt;\n  uniform vec4 distress;\n  uniform vec4 controls;\n',
   ],
   [
     'damage: read it',

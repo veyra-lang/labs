@@ -1,0 +1,439 @@
+/* Driver portraits share the same component from a 16px race tag to the profile. */
+.avatar {
+  --face: #f6a638;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 1.24em;
+  height: 1.24em;
+  min-width: 1.24em;
+  flex: none;
+  vertical-align: middle;
+  align-self: center;
+  border-radius: 50%;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--face) 74%, white), var(--face));
+  box-shadow: inset 0 0 0 1px #ffffff47;
+  pointer-events: none;
+  line-height: 1;
+}
+.av-1 {
+  --face: #ff7084;
+}
+.av-2 {
+  --face: #4cbdff;
+}
+.av-3 {
+  --face: #62d2c1;
+}
+.av-4 {
+  --face: #b68ff9;
+}
+.av-5 {
+  --face: #eeff21;
+}
+.av-6 {
+  --face: #ff8f4a;
+}
+.av-7 {
+  --face: #2a394c;
+}
+:is(#ui, #notice) i.avatar > img,
+:is(#ui, #notice) i.avatar > svg {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+  opacity: 1;
+  max-height: none;
+  max-width: none;
+  transform: none;
+  filter: none;
+  margin: 0;
+  display: block;
+}
+:is(#ui, #notice) i.avatar > img.custom-avatar {
+  inset: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+#ui :is(.finish, .board, .tags, .gaps, .slot, .listed-room, .watch-name, .crew) .avatar {
+  margin-right: 0.36em;
+  font-size: 0.95em;
+}
+#ui .top .me .avatar {
+  font-size: 1.94em;
+  box-shadow: 0 0 0 2px #fff4;
+}
+#ui .top .me {
+  gap: 0.58em;
+}
+#ui .seat .avatar {
+  font-size: 0.99em;
+}
+#ui .top .me strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 14em;
+  white-space: nowrap;
+}
+#ui .slot b {
+  gap: 0;
+}
+#ui .finish li strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.32;
+}
+#ui .avatar-sheet {
+  width: min(540px, calc(100vw - var(--x) * 2));
+  height: min(740px, calc(100dvh - var(--y) - var(--foot)));
+  position: fixed;
+  inset: var(--y) var(--x) var(--foot);
+  margin: auto;
+  max-height: none;
+  max-width: none;
+  padding: clamp(12px, 2.7vmin, 24px);
+  gap: 12px;
+  background: linear-gradient(128deg, #20272d, #101319);
+  color: #fffef3;
+  border: 0;
+  border-top: 4px solid var(--acid);
+  pointer-events: auto;
+}
+.avatar-sheet::backdrop {
+  background: #040508d9;
+}
+.avatar-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.avatar-sheet header,
+.av-head,
+.av-choices,
+.av-crop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.avatar-sheet header {
+  justify-content: space-between;
+}
+.avatar-sheet h2,
+.av-head b {
+  font: var(--font);
+  font-size: clamp(24px, 5vmin, 34px);
+  text-transform: uppercase;
+}
+.av-head b {
+  font-size: 21px;
+}
+.av-head p,
+.av-message {
+  font-size: 15px;
+  color: #d7dee3;
+}
+.av-message:empty {
+  display: none;
+}
+.av-current {
+  font-size: clamp(58px, 12vmin, 84px);
+}
+.av-current > img {
+  width: 1.24em;
+  height: 1.24em;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.av-head label {
+  position: relative;
+  overflow: hidden;
+  margin: 6px 0 0;
+}
+.av-head label input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.av-head label:focus-within {
+  outline: 2px solid var(--acid);
+}
+.avatar-sheet .tab,
+.av-choices button {
+  font-size: 18px;
+  min-height: 44px;
+  padding: 0 13px;
+  margin: 0;
+}
+.av-choices {
+  gap: 2px;
+}
+.av-choices button {
+  flex: 1;
+  border-bottom: 3px solid #fff2;
+}
+.av-choices button[aria-pressed='true'] {
+  color: var(--acid);
+  border-color: currentColor;
+}
+.av-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  min-height: 0;
+  gap: 4px;
+  align-content: start;
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  flex: 1;
+}
+.av-shelf button {
+  font-size: clamp(36px, 8vmin, 48px);
+  padding: 5px 0;
+}
+.av-shelf button:is(:hover, [aria-pressed='true']) {
+  background: #ffffff17;
+}
+.av-shelf button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--acid);
+}
+.av-crop {
+  flex: 1;
+  justify-content: center;
+  flex-wrap: wrap;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.av-crop canvas {
+  max-width: 100%;
+  max-height: 40vh;
+  height: auto;
+  width: auto;
+  aspect-ratio: 1;
+  touch-action: none;
+  cursor: move;
+  border: 1px solid var(--acid);
+}
+.av-crop input {
+  display: block;
+  width: 145px;
+  min-height: 44px;
+}
+.avatar-sheet .action {
+  font-size: 22px;
+  min-height: 46px;
+  justify-content: center;
+  margin: 0;
+  flex: none;
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  #ui .avatar-sheet {
+    width: min(790px, calc(100vw - var(--x) * 2));
+    gap: 7px;
+  }
+  .avatar-sheet[open] {
+    display: grid;
+    grid-template-columns: minmax(170px, 35%) 1fr;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .avatar-sheet h2 {
+    font-size: 20px;
+  }
+  .avatar-sheet header {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 4px;
+  }
+  .av-head {
+    grid-area: 2/1;
+    flex-wrap: wrap;
+    overflow: auto;
+    touch-action: pan-y;
+    gap: 4px;
+  }
+  .av-head b {
+    display: none;
+  }
+  .av-current {
+    font-size: 38px;
+  }
+  .av-choices {
+    grid-area: 1/2;
+  }
+  .av-shelf {
+    grid-area: 2/2 / span 2;
+  }
+  .av-message {
+    grid-area: 3/2;
+    background: #111;
+    align-self: end;
+    z-index: 1;
+  }
+  .av-crop {
+    grid-area: 1/2 / span 3;
+    gap: 4px;
+  }
+  .av-crop canvas {
+    max-width: 46%;
+  }
+  .avatar-sheet .action {
+    grid-area: 3/1;
+    font-size: 18px;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 375px) {
+  #ui .top .me .avatar {
+    font-size: 1.4em;
+  }
+  #ui .top .me .count {
+    display: none;
+  }
+  .av-choices button {
+    padding-inline: 0.45em;
+  }
+}
+
+.driver-badge {
+  display: inline-grid;
+  position: relative;
+  flex: none;
+  place-items: center;
+  font-style: normal;
+}
+#ui .driver-badge > .lvl {
+  position: absolute;
+  z-index: 1;
+  right: -0.42em;
+  bottom: -0.28em;
+  min-width: 1.62em;
+  height: 1.34em;
+  padding: 0 0.31em;
+  font-size: 0.89em;
+  clip-path: none;
+  transform: skew(-9deg);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px #0d1012;
+  line-height: 1;
+}
+#ui .top .me .driver-badge {
+  margin-right: 0.31em;
+}
+#ui .top .me > span:not(.count) {
+  min-width: 0;
+}
+#ui .top .me > span > strong {
+  display: block;
+  max-width: 100%;
+}
+#ui .tile .track-winner {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  font:
+    700 clamp(13px, 1.95vmin, 21px)/1.24 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#ui .track-winner b {
+  padding: 0;
+  font: inherit;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+}
+#ui .track-winner em {
+  color: var(--acid);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#ui .track-winner small {
+  color: #d0d5dc;
+  font-size: 0.85em;
+}
+@media (max-width: 750px) {
+  #ui .track-winner small {
+    display: none;
+  }
+}
+.lap-top:empty {
+  display: none;
+}
+.lap-top button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 44px;
+  gap: 0.5em;
+  font-size: clamp(18px, 3.6vmin, 40px);
+}
+.lap-top button strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lap-top button b {
+  margin-left: auto;
+  color: var(--acid);
+  font-size: 1.17em;
+}
+.course-page:not(.of-day) .target h2.subhead,
+.course-page:not(.of-day) .target > .big-time {
+  display: inline-block;
+  margin: 0 0.3em 0 0;
+  font-size: clamp(15px, 2.3vmin, 26px);
+  color: #c9cfd5;
+}
+
+#ui .avatar.av-5 {
+  --face: #95b1e9;
+}
+#ui .finish .mine .avatar {
+  box-shadow: 0 0 0 1px #171a1d99;
+}
+
+#ui .last .avatar,
+#ui .listed-room small .avatar {
+  width: 1.3em;
+  height: 1.3em;
+  transform: none;
+  margin-right: 0.35em;
+  display: inline-grid;
+  background-color: var(--face);
+  vertical-align: middle;
+}
+
+#ui .shelf-card em .avatar,
+#ui .built-info .avatar {
+  margin-right: 0.33em;
+  font-size: 0.9em;
+}
+#ui .driver-file .avatar-edit {
+  min-width: 44px;
+  min-height: 44px;
+}
+#ui .driver-file .pilot-tag {
+  min-height: 44px;
+}
+#ui .driver-file .pilot-id {
+  margin: 0;
+}
+#ui .driver-file .pilot-machine img {
+  mask-image: linear-gradient(0deg, transparent, #111 9%, #111 100%);
+}
+
+:is(#notice, .closing-title, .room-say, .host-course) .avatar {
+  margin-right: 0.32em;
+  vertical-align: middle;
+  font-size: 0.85em;
+}

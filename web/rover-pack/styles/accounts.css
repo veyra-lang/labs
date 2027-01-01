@@ -1,0 +1,358 @@
+/* Personal account switcher. Codes and QR stay out of the document
+   until the driver chooses to reveal them. */
+#ui .account-sheet {
+  color: var(--paper);
+  width: min(530px, calc(100vw - 2 * var(--x)));
+  height: fit-content;
+  max-width: none;
+  max-height: calc(100dvh - var(--y) - var(--foot) - 12px);
+  margin: auto;
+  padding: 0;
+  inset: var(--y) var(--x) var(--foot);
+  background: #13191d;
+  border: 0;
+  border-top: 4px solid var(--acid);
+  box-shadow: 0 18px 70px #0008;
+  font:
+    700 clamp(15px, 2.2vmin, 18px)/1.35 Barlow,
+    sans-serif;
+  --edge: clamp(14px, 3.5vmin, 24px);
+  pointer-events: auto;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  position: fixed;
+}
+.account-sheet::backdrop {
+  background: #040608dc;
+}
+#ui .account-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+#ui .account-sheet :is(button, summary) {
+  cursor: pointer;
+}
+.account-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px var(--edge);
+  border-bottom: 1px solid #fff2;
+}
+.account-sheet h2,
+.account-sheet .acct-button {
+  font: var(--font);
+  text-transform: uppercase;
+  font-size: clamp(22px, 4vmin, 32px);
+  line-height: 1;
+  letter-spacing: 0;
+}
+.account-sheet h2 {
+  font-size: clamp(25px, 5.8vmin, 38px);
+}
+.account-sheet .acct-scroll {
+  min-height: 0;
+  overflow: auto;
+  touch-action: pan-y;
+  padding: var(--edge);
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.account-sheet .acct-scroll > * {
+  flex: none;
+}
+.account-sheet .acct-eyebrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #d9dedc;
+  line-height: 1.2;
+  font-size: 0.92em;
+}
+.account-sheet [data-status],
+.account-sheet [data-ttl] {
+  color: var(--acid);
+}
+.account-sheet [data-ttl] {
+  font-variant-numeric: tabular-nums;
+}
+.account-sheet .acct-driver {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  padding: 12px;
+  background: #222c33;
+}
+.account-sheet .acct-driver > div {
+  min-width: 0;
+  flex: 1;
+}
+.account-sheet .acct-driver > .avatar {
+  font-size: 32px;
+}
+.account-sheet .acct-driver b {
+  font: var(--font);
+  font-size: clamp(23px, 4vmin, 30px);
+  line-height: 1.15;
+  text-transform: uppercase;
+  overflow: hidden;
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-sheet .acct-driver small {
+  display: block;
+  color: #e2e6e5;
+  font-size: 14px;
+}
+.account-sheet .acct-driver.is-me {
+  border-left: 4px solid var(--acid);
+}
+.account-sheet .acct-driver .money {
+  font-size: 1.25em;
+}
+.account-sheet .acct-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.account-sheet .acct-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  font-size: clamp(17px, 3.4vmin, 23px);
+  min-height: 48px;
+  color: var(--paper);
+  background: #303b43;
+  padding: 0.5em 0.55em;
+  margin: 0;
+}
+.account-sheet .acct-button.primary {
+  background: var(--acid);
+  color: #0a1013;
+}
+.account-sheet .acct-button:disabled {
+  opacity: 0.6;
+}
+.account-sheet .acct-button:is(.muted, .danger) {
+  border: 1px solid #ffffff3b;
+  background: none;
+  color: #d8dedf;
+}
+#ui .account-sheet header .acct-button {
+  min-height: 44px;
+  padding: 0 8px;
+  background: none;
+}
+#ui .account-sheet header .acct-button.acct-close {
+  color: var(--acid);
+}
+.account-sheet button:is(:hover, :active):not(:disabled) {
+  filter: brightness(1.18);
+}
+.account-sheet .acct-note {
+  color: #d6dcdf;
+  font-size: 0.95em;
+  text-wrap: pretty;
+}
+.account-sheet .acct-list {
+  display: grid;
+  gap: 6px;
+}
+.account-sheet .acct-list [data-slot] {
+  gap: 0;
+  background: #222c33;
+  color: var(--paper);
+  width: 100%;
+  text-align: left;
+  min-width: 0;
+}
+.account-sheet .acct-list [data-slot] > .icon {
+  color: var(--acid);
+  margin-right: 10px;
+}
+.account-sheet details {
+  border-top: 1px solid #ffffff28;
+}
+.account-sheet summary {
+  font-size: 14px;
+  min-height: 44px;
+  line-height: 44px;
+  color: #c2c7cb;
+}
+.account-sheet details .danger {
+  width: 100%;
+  margin-top: 12px;
+  color: #ffb4a8;
+}
+.account-sheet [data-message]:empty {
+  display: none;
+}
+.account-sheet [data-message] {
+  padding: 10px var(--edge);
+  flex: none;
+  color: var(--paper);
+  background: #27353b;
+  font-size: 0.94em;
+}
+.account-sheet form {
+  display: grid;
+  gap: 10px;
+}
+#ui .account-sheet input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  padding: 8px;
+  min-width: 0;
+  color: #fffef7;
+  font:
+    700 16px/1.25 Barlow,
+    sans-serif;
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0.035em;
+  background: #090e12;
+  border: 1px solid #ffffff52;
+  border-radius: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.account-sheet .acct-progress {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.account-sheet .acct-progress progress {
+  accent-color: var(--acid);
+  flex: 1;
+}
+.account-sheet [data-reveal]:empty {
+  display: none;
+}
+.account-sheet [data-reveal] {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.account-sheet [data-reveal] figure {
+  width: min(232px, 60vw, 35vh);
+  margin: auto;
+  border: 4px solid var(--acid);
+  aspect-ratio: 1;
+}
+.account-sheet [data-reveal] svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#ui .account-sheet [data-reveal] input {
+  color: var(--acid);
+  margin: 5px 0;
+}
+@media (max-width: 420px) {
+  .account-sheet .acct-actions .icon,
+  .account-sheet .acct-back span {
+    display: none;
+  }
+  .account-sheet .acct-actions {
+    gap: 7px;
+  }
+  .account-sheet .acct-driver {
+    gap: 9px;
+    padding: 10px;
+  }
+  .account-sheet .acct-driver > .avatar {
+    font-size: 27px;
+  }
+  .account-sheet .acct-button {
+    font-size: 17px;
+  }
+}
+@media (max-height: 535px) and (orientation: landscape) {
+  .account-sheet .acct-scroll {
+    gap: 10px;
+  }
+  #ui .account-sheet header {
+    padding-block: 0;
+  }
+  #ui .account-sheet .acct-scroll {
+    padding-block: 9px;
+  }
+  .account-sheet [data-reveal]:has(figure) {
+    grid-template-columns: minmax(126px, 36%) minmax(0, 1fr);
+    align-items: center;
+  }
+  .account-sheet [data-reveal] figure {
+    width: min(168px, 44vh);
+  }
+  .account-sheet .acct-button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 349px) {
+  .account-sheet .acct-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #ui .account-sheet input {
+    letter-spacing: 0;
+  }
+}
+#ui .account-sheet .acct-list [data-slot] {
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  margin: 0;
+  padding: 0;
+}
+#ui .account-sheet .acct-list [data-slot] > .icon {
+  font-size: 1.25em;
+}
+@media (max-height: 525px) and (min-width: 545px) {
+  #ui .account-sheet:has(.acct-list) {
+    width: min(800px, calc(100vw - 2 * var(--x)));
+  }
+  .account-sheet .acct-scroll:has(.acct-list) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 16px;
+    align-items: start;
+  }
+  .account-sheet :has(> .acct-list) > .acct-eyebrow:nth-of-type(4) {
+    grid-area: 1/2;
+  }
+  .account-sheet .acct-list {
+    grid-area: 2/2/5;
+  }
+  .account-sheet :has(> .acct-list) > details {
+    grid-column: 1/3;
+  }
+  .account-sheet .acct-actions .icon {
+    display: none;
+  }
+  .account-sheet :has(> .acct-list) .acct-driver {
+    padding: 8px;
+    gap: 8px;
+  }
+  .account-sheet :has(> .acct-list) .acct-driver > .avatar {
+    font-size: 23px;
+  }
+  .account-sheet :has(> .acct-list) .acct-driver .money {
+    font-size: 1.1em;
+  }
+  .account-sheet :has(> .acct-list) .acct-driver small {
+    font-size: 12px;
+  }
+  .account-sheet :has(> .acct-list) .acct-note {
+    font-size: 13px;
+  }
+}

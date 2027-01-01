@@ -5,6 +5,8 @@
 //
 // `stop: true` means that the circuit cannot be driven like this. The rest is advice.
 import { build } from './build.mjs'
+import { FIRST_GP } from './catalog.mjs'
+import { known, plan as original } from './plans.mjs'
 import { KINDS } from './kinds.mjs'
 import { SLOPE, STEP } from '../sim/climb.mjs'
 import { around, far } from './math.mjs'
@@ -41,7 +43,11 @@ export function check(plan, track) {
   const { nodes, length, step, items } = track
   const n = nodes.length
   if (length < LIMITS.length[0]) say(0, 'length', `Too short: ${length.toFixed(0)} m.`, true)
-  if (length > LIMITS.length[1]) say(0, 'length', `Too long: ${length.toFixed(0)} m.`, true)
+  // Only the actual shipped plans use the endurance window. A copied plan
+  // with the same ID from the editor still gets the untrusted-length limit.
+  const grand = plan.id >= FIRST_GP && known(plan.id) && original(plan.id) === plan
+  if (length > (grand ? 1350 : LIMITS.length[1]))
+    say(0, 'length', `Too long: ${length.toFixed(0)} m.`, true)
   if (n > 1536) say(0, 'length', 'Too long for the simulation.', true)
 
   // One message for a stretch, at its worst place.

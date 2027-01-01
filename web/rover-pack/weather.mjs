@@ -54,6 +54,8 @@ export function still() {
     front: { kind: 'rain', way: [1, 0], away: 0, high: 1, power: 0 },
     thunder: 0,
     thunderNear: 0,
+    thunderX: 0,
+    thunderZ: 0,
     inside: false,
   }
 }
@@ -113,6 +115,8 @@ export function moment(w, t, now, low = 0) {
     if (x > 0.35 + (1 - b.near) * 3.4) {
       heard++
       now.thunderNear = b.near
+      now.thunderX = b.x
+      now.thunderZ = b.z
     }
   }
   now.thunder = heard
@@ -382,7 +386,7 @@ export function weather(host, pack) {
     air?.update(now, light, cars, me, dt, look)
     const { muted, world: volume = 0.5 } = host.settings()
     const quiet = host.screen() === 'race' ? 1 : host.screen() === 'replay' ? 0.7 : 0.35
-    sounds?.update(now, muted || !dt ? 0 : volume * quiet)
+    sounds?.update(now, muted || !dt ? 0 : volume * quiet, site.camera?.matrixWorld?.elements)
   }
   const reset = pack.resetStage
   pack.resetStage = () => {
@@ -416,12 +420,16 @@ export function weather(host, pack) {
       sign.hidden = !key
       if (!key) return
       if (!same) {
-        const steps = next ? [next.on ? next.kind : 'cloud'] : w.forecast.map(f => f.kind)
+        const steps = next
+          ? [next.on ? next.kind : w.event ? 'clear' : 'cloud']
+          : w.event
+            ? [w.main]
+            : w.forecast.map(f => f.kind)
         sign.innerHTML = steps.map(api.icon).join('<i></i>') + '<span></span><small></small>'
       }
       // A narrow screen has room for the icon and the seconds only.
       const [words, brief] = [...sign.children].slice(-2)
-      words.textContent = next ? next.text : w.text
+      words.textContent = next ? next.text : (w.event ?? w.text)
       brief.textContent = next ? next.brief : ''
       sign.classList.toggle('soon', !!next?.on)
       sign.classList.toggle('early', !next)

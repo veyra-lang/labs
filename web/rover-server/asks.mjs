@@ -4,7 +4,9 @@
 // inputs and got the same time.
 import * as calendar from '../rover-pack/calendar.mjs'
 import { RULES, WRAPS, loadout as tidy } from '../rover-pack/arena.mjs'
+import { stillWebp } from '../rover-pack/paint/art.mjs'
 import { hashOf } from './hall.mjs'
+import { transfers } from './transfers.mjs'
 import { check as nameOf } from './names.mjs'
 import { dayOf, division, letters } from './store.mjs'
 
@@ -61,6 +63,7 @@ export function asks({
   }
   const need = c => hall.need(c) ?? say('who')
 
+  const devices = transfers({ store, clock, need, no })
   const ghosts = new Map()
   const known = id => (id > 999 ? store.circuit(id) : null)
   function isTrack(id) {
@@ -84,10 +87,10 @@ export function asks({
     return rows
   }
 
-  /** The challenge of a day as a run. On most days everybody drives the same rover. */
+  /** Derive every competition setting from the calendar, including tuning. */
   function challenge(day, own) {
     const d = daily(day, world.list.length)
-    const lent = d.loaner >= 0 ? calendar.LOANERS[d.loaner] : null
+    const road = d.day >= calendar.DAILY_GRID ? world.track({ track: d.track }) : null
     return {
       track: d.track,
       laps: d.laps,
@@ -98,7 +101,7 @@ export function asks({
       ...(calendar.RACES?.[d.rule]
         ? { count: calendar.RACES[d.rule].field, seed: day, skill: 1.2 }
         : {}),
-      loadout: lent ? tidy(calendar.loan(lent, own)) : own,
+      loadout: tidy(calendar.dayKit(d, own, road)),
     }
   }
 
@@ -127,7 +130,10 @@ export function asks({
         const today = dayOf(clock())
         const day = whole(m.daily, today - 30, today + 1, -1)
         if (day < 0) say('day')
-        return store.board({ ...at, track: day, kind: 'daily', span: 'all' })
+        return {
+          ...store.board({ ...at, track: day, kind: 'daily', span: 'all' }),
+          live: hall.dayCount(day),
+        }
       }
       if (!isTrack(m.track)) say('track')
       const kind = m.kind === 'race' ? 'race' : 'lap'
@@ -144,9 +150,23 @@ export function asks({
         const { daily: day } = m.run
         if (day !== today && !(day === today - 1 && clock() % 864e5 < LATE)) say('day')
         const run = { ...challenge(day, loadout), inputs }
+        if (run.track !== m.run.track) say('day')
         if (run.count && !Object.hasOwn(WRAPS, run.rule))
           no('old', 'This race has no table on the server yet.')
         const result = await drive(run, time, wrong)
+        if (!store.byId(player.id) || c.player?.id !== player.id) say('gone')
+        // Repeated uploads, including simultaneous retries from two tabs,
+        // must not add duplicate records or inflate the favourite track.
+        const old = store.board({
+          player: player.id,
+          track: day,
+          kind: 'daily',
+          span: 'all',
+          limit: 1,
+          offset: 0,
+        }).me
+        if (old && old.time <= result.time)
+          return { ok: true, rank: old.rank, before: old.time, best: false }
         const kept = { ...run, player: player.id, kind: 'daily', track: day, real: run.track }
         const { rank, before, best } = store.record({ ...kept, time: result.time })
         return { ok: true, rank, before, best }
@@ -221,6 +241,30 @@ export function asks({
         }
       })
     },
+    avatars(c, m) {
+      budget(c, 1, 150)
+      if (!Array.isArray(m.tags)) return []
+      const out = []
+      for (const tag of new Set(m.tags.slice(0, 5))) {
+        if (typeof tag !== 'string' || !/^[A-Z2-9]{5}$/.test(tag)) continue
+        const p = store.byTag(tag)
+        if (p) out.push([tag, store.avatar(p.id)])
+      }
+      return out
+    },
+    avatar(c, m) {
+      budget(c, 5)
+      const p = need(c)
+      let v = m.value
+      if (!Number.isInteger(v) || v < 0 || v >= 135) {
+        const got = stillWebp(v, 8000)
+        if (!got || got.width > 128 || got.width !== got.height) no('image', 'Try another picture.')
+        v = got.src
+      }
+      store.setAvatar(p.id, v)
+      hall.renew(p.id)
+      return { ok: true, tag: p.tag }
+    },
     self: c => hall.me(need(c)),
     /** Those who follow this player and are not followed back. */
     fans: c => (c.player ? store.fans(c.player.id).map(listed) : []),
@@ -247,12 +291,33 @@ export function asks({
       return { ok: true }
     },
     /** A code for another device. A new code replaces the old one, and it works once. */
+    transfer: devices.request,
     recovery(c) {
       const player = need(c)
       budget(c, 10)
       const code = [letters(4), letters(4), letters(4), letters(4)].join('-')
       store.setRecovery(player.id, hashOf(code))
       return { code }
+    },
+    // The pre-migration code restores only a server profile. It must never
+    // move a key bound to the current tab or copy its local balance.
+    legacyDevice(c, m) {
+      if (!c.same || c.version !== 2 || !c.key || !c.open || c.room)
+        no('busy', 'Return to the garage and reconnect.')
+      budget(c, 12)
+      const invalid = () => no('code', 'This older code is not right, or it was already used.')
+      if (typeof m.code !== 'string' || !/^([A-HJ-NP-Z2-9]{4}-){3}[A-HJ-NP-Z2-9]{4}$/.test(m.code))
+        invalid()
+      const hash = hashOf(m.code)
+      const p = store.byRecovery(hash)
+      if (!p) invalid()
+      if (m.device === undefined)
+        return { tag: p.tag, name: p.name, skin: p.skin, avatar: store.avatar(p.id) }
+      if (m.tag !== p.tag || typeof m.device !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(m.device))
+        invalid()
+      const key = Buffer.from(m.device, 'base64url')
+      if (store.byKey(key) || !store.recover(hash, key)) no('device', 'Cannot link this device.')
+      return { ok: true }
     },
     recover(c, m) {
       if (!c.key) say('who')
@@ -270,6 +335,7 @@ export function asks({
       if (c.player) {
         const { id } = c.player
         for (const [ghost, g] of ghosts) if (g.tag === c.player.tag) ghosts.delete(ghost)
+        devices.erase(id)
         store.erase(id)
         tops.clear()
         hall.renew(id)
@@ -341,6 +407,7 @@ export function asks({
   const polite = new Set(['submit', 'rename', 'publish', 'follow', 'recover', 'like', 'flag'])
 
   return {
+    devices,
     attach: h => (hall = h),
     async answer(c, m) {
       if (!Object.hasOwn(answers, m.what))

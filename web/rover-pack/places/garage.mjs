@@ -12,6 +12,23 @@ export const places = [
     'changeYaw(Te,de){b+=Te,S=de,B=!0}',
     'changeYaw(Te,de){RP.pit.grab(),b+=Te,S=de,B=!0}',
   ],
+  // An actual garage page owns the backplate. A stage.pit() call alone
+  // can be an off-screen roster thumbnail or a driver profile.
+  [
+    'garage: pass the page view separately from the renderer',
+    'At.pause(),Td(),Ci(e,n),Zt.pit(i,s,t,we.wear)',
+    'At.pause(),Td(),Ci(e,n,t),Zt.pit(i,s,t,we.wear)',
+  ],
+  [
+    'garage: retire asynchronous pictures whenever a new screen opens',
+    'function Ci(n,e){n!=="replay"&&RP.leaveReplay();',
+    'function Ci(n,e,BY){n!=="replay"&&RP.leaveReplay();RP.workshop.open(n,BY,b1.matches);',
+  ],
+  [
+    'garage: rotate only the photograph belonging to this page',
+    'Zt?.current==="pit"&&!Tn.querySelector(".track-info,.island-map,.room-panel")&&!["events","online","network-form","options"].includes(Mt)&&Td()',
+    'RP?.workshop.rotate(b1.matches)&&Td()',
+  ],
   ['garage: a screen opens', '$e!==M&&(b=0)', '$e!==M&&(b=RP.pit.enter($e,M,b))'],
   [
     'garage: camera',
@@ -47,4 +64,4 @@ export const places = [
 
 // More parts of the game for the pack, as text of an object: 'name:part,'.
 export const host =
-  'art:()=>qi,test:()=>ud("test"),jingle:n=>At.cue(n),view:()=>br,clean:()=>{we.wear=null;Xi()},'
+  'rackModel:dh,art:()=>qi,test:()=>ud("test"),jingle:n=>At.cue(n),view:()=>br,clean:()=>{we.wear=null;Xi()},'

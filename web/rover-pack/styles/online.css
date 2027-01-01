@@ -874,12 +874,12 @@ dl .set {
   color: var(--acid);
   font-size: clamp(20px, 4.2vmin, 32px);
 }
-.invite-sheet figure svg {
+.invite-sheet figure > svg {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  shape-rendering: crispEdges;
+  shape-rendering: geometricPrecision;
 }
 .invite-sheet figure[hidden] + section {
   grid-column: 1/-1;

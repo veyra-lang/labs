@@ -1,3 +1,6 @@
+import { distanceOf } from './course/catalog.mjs'
+import { EVENTS } from './course/events.mjs'
+
 // One short line about every circuit: what it is, for the list, and how to drive it,
 // for the page before the start. The long texts stand in course/plans/*.mjs; when a circuit
 // changes its idea, change its line here too.
@@ -79,6 +82,11 @@ const HOW = {
   49: 'You know every piece, now all of them at once',
 }
 
-export const what = id => WHAT[id] ?? ''
+export const what = id => {
+  const metres = distanceOf(id)
+  if (!metres) return WHAT[id] ?? ''
+  const distance = metres < 1000 ? `${metres} m` : `${(metres / 1000).toFixed(2)} km`
+  return `${distance} · ${EVENTS[id].show}`
+}
 /** `hint` is the long text of the circuit. At most 50 letters: one line at 390 px. */
 export const how = (id, hint = '') => HOW[id] ?? /^[^.]*/.exec(hint)[0]

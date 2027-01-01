@@ -154,7 +154,8 @@ export function veil(host, pack) {
       }
       // One small mesh of each sort, for the first picture behind the loading
       // screen: it builds the shaders. They are gone before the race begins.
-      const first = new T.Group()
+      let first = new T.Group()
+      const copies = []
       first.visible = false
       const sorts = new Set()
       root.traverse(o => {
@@ -164,6 +165,7 @@ export function veil(host, pack) {
         sorts.add(sort)
         const m = sort ? new T.Instanced(o.geometry, made, 1) : new T.Mesh(o.geometry, made)
         if (sort > 1) m.instanceColor = o.instanceColor
+        copies.push([m, o])
         first.add(m)
       })
       root.add(first)
@@ -178,11 +180,20 @@ export function veil(host, pack) {
         if (o.material === made) o.material = material
       }
       return {
+        // Damage preparation replaces the shell buffers after this material
+        // is made. Reuse those final buffers: uploading the discarded shell
+        // here would keep an extra geometry alive per rival per restart.
+        prepare() {
+          for (const [copy, source] of copies) copy.geometry = source.geometry
+          copies.length = 0
+        },
         /** Before each picture; i: the number of the rover in the race. Returns what is left of it. */
         step(i, dt) {
-          if (first.parent) {
+          if (first?.parent) {
             for (const m of first.children) if (m.isInstancedMesh) m.dispose()
             root.remove(first)
+            first = null
+            copies.length = 0
           }
           if (!eye || i === mine) {
             goes = false

@@ -148,21 +148,35 @@ export function coarse(T) {
           ...leg,
           at: legs.instanceMatrix.array.subarray(k * 16, k * 16 + 16),
         }))
+        const wheel = (own.tire ?? tires.geometry).attributes.position.array
         hulls.push({
           body,
           lid,
           legs,
+          tires,
           mast: i === me ? null : find(MAST),
           shut: shape(join([hull, top, ...under])),
           bare: shape(join([hull, ...under])),
           top: shape(top),
         })
-        const wheel = (own.tire ?? tires.geometry).attributes.position.array
         list.push({ mesh: tires, shade: shape(drum(wheel, SIDES[quality])), mirror: own.tire })
         list.push({ mesh: body, mirror: own.body })
         list.push({ mesh: lid, mirror: own.lid })
         list.push({ mesh: legs, mirror: own.leg })
       })
+    },
+    distant(mesh, body) {
+      const model = hulls.find(item => item.body === body)
+      if (!model) return
+      // One distant rover also casts just one shadow, including its wheels.
+      const { tires, shut } = model
+      const disk = drum(tires.geometry.attributes.position.array, 12)
+      const rollers = Array.from({ length: tires.count }, (_, k) => ({
+        ...disk,
+        at: tires.instanceMatrix.array.subarray(k * 16, k * 16 + 16),
+      }))
+      const solid = { position: shut.attributes.position.array, index: shut.index.array }
+      list.push({ mesh, shade: shape(join([solid, ...rollers])) })
     },
     /** The reflection leaves out the lumps of snow and mud on the wheels. */
     others(root) {

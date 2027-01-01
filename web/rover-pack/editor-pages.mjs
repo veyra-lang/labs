@@ -7,6 +7,7 @@ import { build } from './course/build.mjs'
 import { medalArt } from './decals.mjs'
 import { esc } from './hud.mjs'
 import { rooms } from './rooms.mjs'
+import { avatar } from './avatar.mjs'
 import { drawMap, frame, survey } from './editor-map.mjs'
 import { pen, shareIcon } from './editor-drive.mjs'
 import {
@@ -100,7 +101,9 @@ export function pages(host, pack, { shelf, drives, desk }) {
   function mine(list) {
     const cards = list.map(r => {
       const best = shelf.best(r)
-      const by = r.mine ? '' : `<em>${esc(r.sketch.by || 'Unknown')}</em>`
+      const by = r.mine
+        ? ''
+        : `<em>${r.sketch.by ? avatar({ name: r.sketch.by }) : ''}${esc(r.sketch.by || 'Unknown')}</em>`
       const line = best ? time(best) : r.mine ? 'Not finished yet' : 'Not driven yet'
       return card('built:' + r.key, r.key, r.sketch.name, by + line)
     })
@@ -112,6 +115,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     host.menu(
       `<main class="screen shelf">${top('workshop', 'My circuits')}<h1 class="title">Copy a circuit</h1>
         <div class="scroll shelf-list">${host.islands
+          .slice(0, 5)
           .map(
             (island, k) =>
               `<h2 class="subhead">${esc(island)}</h2><div class="shelf-names">${host.list
@@ -150,7 +154,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
           'world:' + Number(r.id),
           'w' + Number(r.id),
           nameOf(r.name),
-          `<em>${esc(nameOf(r.by?.name, 16))}</em>${r.best?.time > 0 ? time(+r.best.time) : ''}<small>${drivesOf(r.drives)}</small>`,
+          `<em>${r.by ? avatar(r.by) : ''}${esc(nameOf(r.by?.name, 16))}</em>${r.best?.time > 0 ? time(+r.best.time) : ''}<small>${drivesOf(r.drives)}</small>`,
         ),
       )
       .join('')
@@ -295,7 +299,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     host.menu(
       `<main class="screen built-page">${top('workshop', 'My circuits')}
         <canvas class="built-map" aria-label="Map"></canvas>
-        <section class="built-info">${record.mine ? '' : `<p class="kicker">By ${esc(sketch.by || 'Unknown')}${others ? button('built-like', likes(now), 'like' + (now.got?.liked ? ' on' : '')) : ''}</p>`}
+        <section class="built-info">${record.mine ? '' : `<p class="kicker">By ${sketch.by ? avatar(now.got?.by ?? { name: sketch.by }) : ''}${esc(sketch.by || 'Unknown')}${others ? button('built-like', likes(now), 'like' + (now.got?.liked ? ' on' : '')) : ''}</p>`}
           <h1 class="title">${esc(sketch.name)}</h1>
           <p class="built-facts">${facts.map(esc).join(' · ')}</p>
           <div id="built-ladder">${ladder(now)}</div>

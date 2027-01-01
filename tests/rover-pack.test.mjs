@@ -185,12 +185,13 @@ test('a row without a gap pays more, and every rover has coins of its own', () =
   assert.ok(Math.abs(given - Math.min(1, TURBO.cell + TURBO.perfect)) < 1e-4, `${given}`)
 })
 
-test('coins and place together pay what the place alone paid before', () => {
-  const before = [70, 55, 45, 35, 30, 25]
-  for (const [k, prize] of PRIZE.entries())
-    assert.ok(Math.abs(prize + coinPay(60) - before[k]) <= 6)
-  assert.equal(coinPay(0), 0)
-  assert.equal(coinPay(9999), 20)
+test('gold coins pay one credit each on top of the finishing position', () => {
+  assert.deepEqual(
+    PRIZE.map(n => n + coinPay(60)),
+    [120, 105, 95, 86, 82, 81],
+  )
+  for (const n of [-1, 0, null, Infinity, NaN, 5.9]) assert.equal(coinPay(n), 0)
+  assert.equal(coinPay(9999), 9999)
 })
 
 test('a snapshot repeats turbo, pickups and rules exactly', () => {

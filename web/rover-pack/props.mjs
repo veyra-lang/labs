@@ -1,6 +1,7 @@
 // Things beside the road that break: what they are, what they weigh, what they
 // are made of and where they stand. Plain data and plain arithmetic, so that a
 // race server can read it too.
+import { COURSE_COUNT } from './course/catalog.mjs'
 import { marked } from './course/bends.mjs'
 import { prepare } from './course/pilot.mjs'
 import { fill } from './groups.mjs'
@@ -401,7 +402,7 @@ export function yardOf(track) {
  */
 export function arrows(track, all = []) {
   // On the circuit of a player stands only what the player put there.
-  if (!track.shapes || track.id > 50) return []
+  if (!track.shapes || track.id >= COURSE_COUNT) return []
   const list = []
   const ways = prepare(track)
   const [foot] = KINDS.sign.foot

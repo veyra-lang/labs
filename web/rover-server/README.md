@@ -31,10 +31,28 @@ rival leaves. Bots fill the remaining places on the six-rover grid. The
 player may cancel or choose a local race at any time while searching.
 Earlier clients keep their timed search and automatic bot fill.
 
+Current clients request **ranked** matchmaking for two to six humans.
+A lone driver can keep searching and run a local warm-up. Joining a match
+requires a ready check within 15 seconds. Every racer gets the same Courier
+and track tune. A disconnect with automated driving cannot win. Rating
+requires an actual opponent who drove at least 25 m before assistance or
+finished. The server weights each pair symmetrically in a rolling 15-minute
+window. The first three meetings count fully, the next two at half weight,
+then that pair contributes zero. Recent pair counts live in server memory
+and reset on restart. Casual and hosted races do not change Elo.
+
 Hosts choose a public listing or a private invitation when creating a room.
 Both support up to 30 participants, including any bots. Survival is limited
 to six. A new room starts with each driver's garage setup. A host can still
-require equal parts or specific tires.
+require equal parts or specific tires. A player identity may hold one active
+driver seat across devices. A disconnected driver can rejoin their seat.
+A driver in the garage remains in the room until returning to the lobby.
+Changing a circuit, including shuffling, changes the server's room settings.
+
+The daily challenge has a separate relay for up to 100 other non-contact
+drivers per instance. It carries visual poses and names. Submitted lap
+inputs are replayed independently for the record table. A visual update
+cannot change another driver's car, time, rewards or verified result.
 
 To check compatibility, open the published game and start a private race
 with bots. The server sends a greeting followed by the race schedule and
@@ -248,7 +266,16 @@ the file.
   silence a bot drives from the first open tick. Confirmed ticks never change.
 - A lap for the tables arrives as inputs. A separate thread drives them again:
   the time comes from there and never from the page. A challenge of the day is
-  taken until 15 minutes after midnight UTC.
+  taken until 15 minutes after midnight UTC. The verifier derives the course,
+  weather, lap count, rule and event tune from the UTC date. An equal or
+  slower repeat of an accepted daily time leaves the record unchanged.
+- The optional `dayLive` relay groups each driver with up to 100 others.
+  It validates bounded road coordinates and relays a shared visual frame
+  roughly four times per second. Drivers occupying a room stay out of
+  the relay. A lagging socket skips visual frames. A silent driver leaves
+  after 2.5 seconds. These positions never enter the simulation or a table.
+  Run `node tools/rover-day-test.mjs` from the project root for a local
+  101-driver check with a separate room and an attempted duplicate.
 - Quick match prefers a similar rating and delay, broadening the search each
   second. Legacy searches allow bots to fill the grid after 8–10 seconds.
 - A quick match may carry a wish, `quick {wish: circuit}`. Players with the same wish
@@ -267,8 +294,8 @@ the file.
   server checks each one and sends the result to everybody. Who comes during a race
   watches and drives in the next one (`late`).
 - `rooms` lists public rooms with available seats, including races that allow late joins.
-- `drivers` lists everybody who has raced against people, by rating; those with
-  fewer than five such races stand behind the others. `records` answers with the
+- `drivers` lists players with a rated finish, ordered by Elo. Drivers with
+  fewer than five rated finishes appear after placements. `records` returns the
   best lap of each circuit and the own places, `fans` with those who follow a
   player and are not followed back.
 - `friends` includes room codes only for joinable public rooms. Private
@@ -280,13 +307,40 @@ the file.
 - `hall.mjs` rooms, `asks.mjs` questions, `store.mjs` the file, `races.mjs` one
   race, `pool.mjs` threads, `server.mjs` sockets, `bench.mjs` measurements.
 
-## What it keeps, and what not
+## Player data
 
-It keeps: a random tag, a nickname, colour, rating, counts of races, best laps
-with their inputs, whom somebody follows, circuits somebody published. The secret
-of a browser is kept as SHA-256, a recovery code as well. No e-mail, no address
-of a computer, no log of who did what. Addresses are held in memory for limits
-only. "Erase everything" in the game removes the player and all of it at once.
+SQLite stores a random tag, nickname, colour, optional avatar, displayed
+rover and built-in stickers, peak and current Elo, counts, race history,
+verified bests with inputs, follows and published circuits. It keeps at
+most 16 ranked and 16 unranked finishes per player. Browser credentials
+and older recovery codes are stored as SHA-256 digests. Addresses are
+held in memory for limits. **Delete online data** removes the player's
+server records. The local garage stays on the device.
+
+Chat exists only in a hosted room. The server supplies the sender identity,
+limits text to 160 characters, checks sticker IDs and keeps only the latest
+32 messages in memory. A driver can mute notifications. Room codes, chat
+and custom livery photos are excluded from public profiles.
+
+### Device transfers
+
+The `transfers` feature moves a one-time encrypted snapshot. The browser
+generates a random 20-character code. A distinct lookup digest addresses
+the transfer. The game links a fresh device credential only after the
+recipient confirms the driver and downloads the whole snapshot. Existing
+device keys keep their original player. Elo and online records always
+come from the database. A confirmed refresh of the same driver can reuse
+a credential already linked to that driver. It creates no extra key. An
+older 16-character code can recover the server identity in a fresh slot.
+It carries no local save. The server limits each profile to 32 device keys.
+
+Each sender can have one pending transfer. The ten-minute expiry, a
+cancel, a completed claim, deletion of the player or a server restart
+discards the encrypted bytes. A recipient that disconnects mid-download
+needs a new code. The relay accepts up to 32 MiB per encrypted snapshot
+and reserves up to 96 MiB per process. Only negotiated upload chunks
+use a separate byte allowance. The normal message and connection limits
+still apply. The local read limit is 64 MiB after decompression.
 
 ## Limits
 
@@ -297,6 +351,9 @@ not a message of the game ends the connection.
 
 ## What a cheater can still do
 
+- Modify local credits or equipment. The server derives ranked performance
+  and daily rules separately. Never treat a local balance or garage as a
+  server-verified entitlement.
 - Drive a lap with a program, or slowly and in pieces, and send the inputs. They
   are real inputs of a possible lap, so the server takes them. The inputs of the
   best laps are in the file (`runs`) for a look at them.

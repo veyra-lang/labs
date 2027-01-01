@@ -26,16 +26,23 @@ import {
   loadout as tidy,
   rival,
 } from '../rover-pack/arena.mjs'
+import { emoteName } from '../rover-pack/emotes.mjs'
+import { withoutModule } from '../rover-pack/modules.mjs'
 import { SKIES } from '../rover-pack/calendar.mjs'
+import { maxLaps, rankedLaps } from '../rover-pack/course/catalog.mjs'
 import { steps } from '../rover-pack/rivals.mjs'
 import { LINES, TIRES, tidy as buildOf } from '../rover-pack/upgrades.mjs'
 import { calm } from './names.mjs'
 import { decal } from './picture.mjs'
 import { division, letters } from './store.mjs'
+import { rematches } from './rematches.mjs'
+import { dailyRelay } from './daily-relay.mjs'
 
 export const GRID = 6
 export const SOLO = 8000
 export const LONG = 10000
+const ACCEPT = 15000 // an explicit ready check, including time to come back from warm-up
+const LOCK_IN = 2000
 const MATCH = 4000 // time to see the other drivers and fill the remaining seats
 export const VOTE = 7000 // from the first vote for the next circuit to the last
 const VOTED = 1200 // everybody has voted: time to see it
@@ -91,6 +98,7 @@ export function hall({
   world, // of racer.mjs: the circuits
   store,
   asks = null, // questions about records and players, see asks.mjs
+  date = Date.now, // UTC calendar is independent of the monotonic race clock
   now,
   paint = null, // checkPaint() of the pack
   random = Math.random,
@@ -108,6 +116,15 @@ export function hall({
   const most = Math.min(MOST, world.most ?? GRID) // rovers in a race of the new rules
   let marks = 0 // the number of a seat, as long as it exists
   const totals = { races: 0, matches: 0, refused: 0 }
+
+  const rivals = rematches(now)
+  const daily = dailyRelay({
+    world,
+    date,
+    need,
+    put,
+    busy: id => !!reservation(id) || [...(people.get(id) ?? [])].some(line => line.room),
+  })
 
   // ---- lines ----
   /** line: { send(data), close(code, text), late: bytes that still wait } */
@@ -128,7 +145,9 @@ export function hall({
       text: bucket(12, 60),
       data: bucket(150, 400),
       bytes: bucket(65536, 400000),
+      upload: bucket(1300 * 1024, 410000),
       reacted: -1e9,
+      chatting: bucket(0.65, 4),
     }
     lines.set(c.id, c)
     say(
@@ -162,6 +181,7 @@ export function hall({
     if (!c.open) return
     c.open = false
     lines.delete(c.id)
+    asks?.devices?.leave(c)
     know(c, null)
     const { room, seat } = c
     if (!room) return
@@ -177,6 +197,7 @@ export function hall({
   /** Which player is on this line. */
   function know(c, player) {
     if (c.player && c.player.id !== player?.id) {
+      daily.leave(c)
       const set = people.get(c.player.id)
       set?.delete(c)
       if (set && !set.size) people.delete(c.player.id)
@@ -186,7 +207,17 @@ export function hall({
     if (!people.has(player.id)) people.set(player.id, new Set())
     people.get(player.id).add(c)
   }
-  const me = p => p && { id: p.id, tag: p.tag, name: p.name, skin: p.skin }
+  const me = p =>
+    p && {
+      id: p.id,
+      tag: p.tag,
+      name: p.name,
+      skin: p.skin,
+      avatar: store.avatar(p.id),
+      rating: Math.round(p.rating),
+      rated: p.rated,
+      division: division(p.rating, p.rated),
+    }
   /** The player changed: tell every line of the same player. */
   function renew(id) {
     const player = store.byId(id)
@@ -220,7 +251,11 @@ export function hall({
   function message(c, data) {
     const time = now()
     const size = typeof data === 'string' ? Buffer.byteLength(data) : data.byteLength
-    if (!c.bytes(time, size)) return cut(c, 1008, 'Too much data.')
+    // Only a negotiated file upload can use the second bucket. The message
+    // is checked again after parsing so no other traffic gets that allowance.
+    const chunk =
+      typeof data === 'string' && size > 2048 && size < 135000 && asks?.devices?.uploading(c)
+    if (!chunk && !c.bytes(time, size)) return cut(c, 1008, 'Too much data.')
     if (typeof data !== 'string') {
       if (!c.data(time)) return cut(c, 1008, 'Too many messages.')
       const { room, seat } = c
@@ -239,6 +274,11 @@ export function hall({
     }
     if (!m || typeof m !== 'object' || typeof m.op !== 'string')
       return cut(c, 1007, 'Not a message.')
+    if (chunk) {
+      const limit =
+        m.op === 'ask' && m.what === 'transfer' && m.task === 'push' ? c.upload : c.bytes
+      if (!limit(time, size)) return cut(c, 1008, 'Too much data.')
+    }
     const { room, seat } = c
     switch (m.op) {
       case 'ping':
@@ -246,6 +286,9 @@ export function hall({
         return say(c, { op: 'pong', stamp: m.stamp, now: time, online: lines.size })
       case 'speak':
         return speak(c, m)
+      case 'day':
+        if (features.dayLive && !closing && size <= 300) daily.receive(c, m, time)
+        return
       case 'paint':
         return hand(c, m.id)
       case 'ask':
@@ -265,8 +308,17 @@ export function hall({
       case 'loaded':
       case 'sync':
         return hears(c, m)
+      case 'garage':
+        return garage(c, m)
+      case 'chat':
+        return chat(c, m.text, m.sticker)
       case 'ready':
-        if (!seat || room.status !== 'lobby') return
+        if (!seat || seat.garage || room.status !== 'lobby') return
+        if (
+          room.ranked &&
+          (!room.confirming || m.value !== true || seat.ready || time >= room.deadline)
+        )
+          return
         seat.ready = !!m.value
         return tell(room)
       case 'configure':
@@ -287,7 +339,7 @@ export function hall({
   }
 
   function speak(c, m) {
-    if (m.protocol !== 2 || protocol < 2) return
+    if (m.protocol !== 2 || protocol < 2 || c.room || c.version === 2) return
     c.version = 2
     c.same = m.rules === RULES && (m.print ?? '') === print
     c.hint = { name: m.name, skin: whole(m.skin, 0, 7, 0) }
@@ -325,19 +377,30 @@ export function hall({
       store.dress(player.id, parts.skin)
       player.skin = parts.skin
     }
+    const art = fresh && paint && from.paint ? paint(from.paint) : null
+    if (player) {
+      const { skin, kind, build, flag } = parts
+      const stickers = art && paint({ code: art.code, pics: [] })?.code
+      store.display(
+        player.id,
+        { skin, kind, build, flag, level: whole(from.level, 1, 60, undefined) },
+        stickers,
+      )
+    }
     return {
       id: ++marks,
+      identity: c.key,
       line: c,
       player: player?.id ?? 0,
       tag: player?.tag,
       name: player?.name ?? calm(from.name),
-      level: whole(from.level, 1, 999, undefined),
+      level: whole(from.level, 1, 60, undefined),
       rating: player?.rating ?? 1000,
       played: player?.rated ?? 0,
       rtt: c.rtt,
       loadout: parts,
       decal: from.shareDecal ? decal(from.decal) : null,
-      ...dressed(fresh && paint && from.paint ? paint(from.paint) : null),
+      ...dressed(art),
       token: randomBytes(18).toString('base64url'),
       since: now(),
       ready: false,
@@ -357,6 +420,7 @@ export function hall({
   }
   function sit(room, seat) {
     const c = seat.line
+    for (const line of people.get(seat.player) ?? []) daily.leave(line)
     room.seats.push(seat)
     room.touched = now()
     seat.back = true
@@ -389,14 +453,16 @@ export function hall({
   const hold = room => room.private && (room.deadline = Infinity)
 
   /** `wish`: people chose the circuit of this room, so nobody may change it. */
-  function open(version, { private: closed, settings, wish = null }) {
+  function open(version, { private: closed, settings, wish = null, ranked = false }) {
     let code
     do code = letters(5)
     while (rooms.has(code))
     const room = {
       code,
       private: closed,
+      ranked,
       version,
+      chat: [],
       wish,
       seats: [],
       watchers: new Set(),
@@ -454,7 +520,12 @@ export function hall({
         name: s.name,
         tag: s.tag,
         level: s.level,
-        loadout: s.loadout,
+        loadout: room.ranked
+          ? (s.rankedKit ??= equal(
+              { ...s.loadout, kind: 'courier' },
+              world.track({ rules: RULES, track: settings.track }),
+            ))
+          : s.loadout,
         paint: s.sheet,
         bot: !!s.bot,
         ready: s.bot || (s.ready && s.back !== false),
@@ -462,6 +533,7 @@ export function hall({
         ...(room.version === 2 && !s.bot
           ? {
               id: s.id,
+              garage: !!s.garage,
               rating: s.played ? Math.round(s.rating) : undefined,
               division: division(s.rating, s.played) ?? undefined,
               ping: s.line ? Math.round(s.line.rtt) : undefined,
@@ -475,6 +547,22 @@ export function hall({
       ...(status === 'over' && seat && room.ballot ? { vote: polls(room, seat) } : {}),
       ...(room.version === 2 && room.private ? extras(room, seat, status) : {}),
       ...(room.searching ? { searching: true } : {}),
+      ...(room.ranked
+        ? {
+            ranked: true,
+            confirming: !!room.confirming,
+            impact:
+              !seat || room.searching
+                ? 1
+                : Math.max(
+                    0,
+                    ...room.seats
+                      .filter(s => s.line && s !== seat)
+                      .map(s => rivals.weight(seat.player, s.player)),
+                  ),
+            queued: Math.max(0, now() - (seat?.since ?? room.born)),
+          }
+        : {}),
       wait: room.private || room.searching ? 0 : Math.max(0, (room.deadline - now()) / 1000),
       ...extra,
     }
@@ -493,7 +581,7 @@ export function hall({
     if (!labels.has(id)) {
       const c = store.circuit(id)
       if (labels.size > 500) labels.delete(labels.keys().next().value)
-      if (c) labels.set(id, { id, name: c.name, by: c.by.name, region: c.region })
+      if (c) labels.set(id, { id, name: c.name, by: c.by.name, byTag: c.by.tag, region: c.region })
     }
     return labels.get(id) ?? null
   }
@@ -517,7 +605,7 @@ export function hall({
     const was = track === usual.track && usual.rule !== 'survival' ? (usual.laps ?? laps) : laps
     const out = {
       track,
-      laps: whole(from.laps, 1, 9, was),
+      laps: Math.min(maxLaps(track), whole(from.laps, 1, 9, was)),
       skill: whole(from.skill, 0, 2, usual.skill ?? 1),
       fill: flag(from.fill, usual.fill ?? true),
       equal: flag(from.equal, usual.equal ?? false),
@@ -591,22 +679,62 @@ export function hall({
         !r.private &&
         r.status === 'lobby' &&
         r.version === version &&
+        (!r.ranked || r.searching || (r.confirming && r.deadline - now() > 8000)) &&
         r.seats.length < GRID &&
         r.seats.some(s => s.line),
     )
 
+  // An interrupted connection is absent from people, but its place is still
+  // reserved. Search seats on admission, including those awaiting reconnect.
+  function reservation(id, key, except) {
+    if (!id && !key) return null
+    for (const room of rooms.values()) {
+      if (room.version !== 2) continue
+      const seat = room.seats.find(
+        s =>
+          s !== except && !s.left && ((id && s.player === id) || (key && s.identity?.equals(key))),
+      )
+      if (seat) return { room, seat }
+    }
+    return null
+  }
+  function occupied(c) {
+    if (c.version !== 2 || !c.key) return false
+    const id = c.player?.id ?? store.byKey(c.key)?.id
+    const entry = reservation(id, c.key, c.seat)
+    if (!entry) return false
+    const { room, seat } = entry
+    refuse(
+      c,
+      seat.line
+        ? 'You are already racing or waiting. Leave on the other device first.'
+        : room.status === 'racing'
+          ? 'Your race is still in progress. Reconnect on your original device.'
+          : 'Your place is held for reconnect. Wait a moment or rejoin the same room.',
+    )
+    return true
+  }
   function quick(c, m) {
     if (!ready(c)) return
-    const wish = c.version === 2 && m.wish !== undefined ? m.wish : null
+    const ranked = c.version === 2 && features.ranked === true && m.ranked === true
+    if (m.ranked && !ranked) return refuse(c, 'Ranked racing requires the latest game.')
+    const wish = !ranked && c.version === 2 && m.wish !== undefined ? m.wish : null
     if (wish !== null && !isTrack(wish, 2)) return refuse(c, 'This circuit is not here any more.')
+    if (ranked) {
+      const player = need(c)
+      if (!player)
+        return refuse(c, 'A driver profile is required for ranked racing. Try again later.')
+    }
+    if (occupied(c)) return
     leave(c)
     const seat = who(c, m.player)
     seat.wish = wish
-    seat.rival = c.version === 2 && m.rival === true
+    seat.rival = ranked || (c.version === 2 && m.rival === true)
     seat.decal = null // strangers never see each other's pictures
-    if (seat.paint) seat.paint = { ...seat.paint, pics: [] }
+    if (seat.paint) seat.paint = paint({ code: seat.paint.code, pics: [] })
     let best = null
     for (const room of waiting(c.version)) {
+      if (room.ranked !== ranked) continue
       if (wish !== null && room.settings.track !== wish) continue
       const fit = cost(room.seats, [seat])
       if (fit > patience(room) * (wish === null ? 1 : SAME) || twice(room.seats, [seat])) continue
@@ -614,13 +742,21 @@ export function hall({
       const score = fit - Math.min(1, (now() - room.born) / 8000) - 0.1 * room.seats.length
       if (!best || score < best.score) best = { room, score }
     }
-    const room = best?.room ?? open(c.version, { private: false, settings: fresh(c, m, wish) })
+    const room =
+      best?.room ?? open(c.version, { private: false, ranked, settings: fresh(c, m, wish, ranked) })
     room.wish ??= wish
     sit(room, seat)
     soon(room)
     tell(room)
   }
-  function fresh(c, m, wish) {
+  function fresh(c, m, wish, ranked) {
+    if (ranked) {
+      const track = pick([c.player.id])
+      return settingsOf(
+        { track, laps: rankedLaps(track), parts: 'equal', fill: false, late: false },
+        2,
+      )
+    }
     const from = c.version === 1 ? m.settings : { track: wish ?? pick([c.player?.id]) }
     return { ...settingsOf(from, c.version), fill: true, equal: false }
   }
@@ -628,6 +764,22 @@ export function hall({
   // merge and a rival dropping out during the countdown. Away seats don't count.
   function matchClock(room) {
     const here = room.seats.filter(s => s.line)
+    if (room.ranked) {
+      if (here.length < 2) {
+        room.searching = true
+        room.confirming = false
+        room.deadline = Infinity
+        for (const s of room.seats) s.ready = false
+      } else if (here.every(s => s.ready)) {
+        if (room.confirming || room.searching) room.deadline = now() + LOCK_IN
+        room.confirming = room.searching = false
+      } else {
+        if (!room.confirming) room.deadline = now() + ACCEPT
+        room.searching = false
+        room.confirming = true
+      }
+      return
+    }
     if (here.length === 1 && here[0].rival) {
       room.searching = true
       room.deadline = Infinity
@@ -661,6 +813,7 @@ export function hall({
     if (into.wish === null && from.wish !== null) return merge(from, into)
     into.born = Math.min(into.born, from.born)
     for (const seat of from.seats.splice(0)) {
+      delete seat.rankedKit
       into.seats.push(seat)
       if (seat.line) seat.line.room = into
     }
@@ -670,7 +823,11 @@ export function hall({
   }
   function gather(version) {
     const list = waiting(version).sort((a, b) => a.born - b.born)
-    const fits = (a, b) => a.wish === null || b.wish === null || a.wish === b.wish
+    const fits = (a, b) =>
+      a.ranked === b.ranked &&
+      (a.ranked
+        ? a.searching && b.searching
+        : a.wish === null || b.wish === null || a.wish === b.wish)
     // Same wish first. Don't allocate every pair (or visit both orders) on
     // each heartbeat when a lot of drivers are waiting for specific circuits.
     for (const same of [true, false])
@@ -686,14 +843,14 @@ export function hall({
           const late = Math.min(a.deadline, b.deadline) - now() < 1000
           if (cost(a.seats, b.seats) <= (late ? 12 : patience(a) * (same ? SAME : 1))) {
             merge(a, b)
-            if (!a.seats.length || a.seats.length >= GRID) break
+            if (!a.seats.length || a.seats.length >= GRID || (a.ranked && !a.searching)) break
           }
         }
       }
   }
 
   function create(c, m) {
-    if (!ready(c)) return
+    if (!ready(c) || occupied(c)) return
     leave(c)
     const seat = who(c, m.player)
     const room = open(c.version, { private: true, settings: settingsOf(m.settings, c.version) })
@@ -726,22 +883,55 @@ export function hall({
       if (room.status === 'racing') return begin(room, c, null)
       return say(c, show(room, c, null))
     }
+    // A driver's identity survives a reload. A second live tab may not take
+    // another seat, even when the account was created since its handshake.
+    if (c.version === 2 && c.key) {
+      const id = c.player?.id ?? store.byKey(c.key)?.id
+      const old = room.seats.find(
+        s => !s.left && ((id && id === s.player) || s.identity?.equals(c.key)),
+      )
+      if (old) {
+        if (!old.line) {
+          leave(c)
+          if (id && !c.player) know(c, store.byId(id))
+          // The old connection can still be trying to reconnect. Issue a new
+          // session before binding the seat so its late resume cannot steal it.
+          old.identity = c.key
+          old.token = randomBytes(18).toString('base64url')
+          old.garage = false
+          say(c, { op: 'session', token: old.token })
+          return resume(c, old.token)
+        }
+        return refuse(c, 'You are already in this room. Leave on the other device first.')
+      }
+    }
+    if (occupied(c)) return
     const racing = room.status === 'racing'
     if (racing && !room.settings.late) return refuse(c, 'The race is on. Try again after it.')
     if (here(room).length >= seatsOf(room)) return refuse(c, 'This room is full.')
     leave(c)
     const seat = who(c, m.player)
-    if (twice(room.seats, [seat])) seat.player = 0
+    if (twice(here(room), [seat])) return refuse(c, 'You are already in this room.')
     if (room.status === 'over') back(room)
     sit(room, seat)
     tell(room)
+    history(c)
     if (racing) begin(room, c, seat)
   }
   function resume(c, token) {
     if (typeof token === 'string')
       for (const room of rooms.values()) {
         const seat = room.seats.find(s => s.token === token)
-        if (!seat || seat.left) continue
+        if (!seat || seat.left || room.version !== c.version) continue
+        if (
+          room.version === 2 &&
+          ((seat.identity && !seat.identity.equals(c.key ?? Buffer.alloc(0))) ||
+            (seat.player && seat.player !== c.player?.id))
+        )
+          continue
+        if (c.seat === seat) return
+        if (c.room) leave(c)
+        for (const line of people.get(seat.player) ?? []) daily.leave(line)
         const old = seat.line
         if (old) {
           old.room = old.seat = null
@@ -754,6 +944,7 @@ export function hall({
         c.hearing = false
         room.host ??= seat
         tell(room)
+        history(c)
         if (room.status === 'racing') begin(room, c, seat)
         return
       }
@@ -773,11 +964,41 @@ export function hall({
       return refuse(c, `Survival is for up to ${SURVIVORS} rovers.`)
     if (room.version === 2) next.seats = Math.max(next.seats, room.seats.length)
     room.settings = next
-    if (next.random && !old.random) shuffle(room)
+    if (raw?.shuffle === true) {
+      shuffle(room)
+      room.settings.random = old.random
+    } else if (next.random && !old.random) shuffle(room)
     if (room.version === 1 || RACE.some(k => room.settings[k] !== old[k]))
       for (const s of room.seats) if (s !== c.seat) s.ready = false
     room.touched = now()
     hold(room)
+    tell(room)
+  }
+  // Updating a kit keeps the seat, profile and reconnect token.
+  function garage(c, m) {
+    const { room, seat } = c
+    if (
+      !features.garage ||
+      !seat ||
+      !room.private ||
+      room.version !== 2 ||
+      room.status !== 'lobby' ||
+      !seat.back
+    )
+      return
+    if (m.open === true) {
+      if (room.deadline !== Infinity) return refuse(c, 'The countdown has already started.')
+      seat.garage = true
+      seat.ready = false
+    } else if (seat.garage) {
+      const fresh = who(c, m.player)
+      if (fresh.player !== seat.player)
+        return refuse(c, 'Your driver profile changed. Rejoin the room.')
+      for (const k of ['loadout', 'sheet', 'paint', 'level', 'name', 'decal']) seat[k] = fresh[k]
+      seat.garage = false
+      seat.ready = room.host === seat
+    } else return
+    room.touched = now()
     tell(room)
   }
   /** Only the host starts a room. In rooms of today the others see it coming. */
@@ -789,6 +1010,8 @@ export function hall({
         return refuse(c, 'Wait until everybody is ready.')
       return start(room)
     }
+    if (go && room.seats.some(s => s.line && s.garage))
+      return refuse(c, 'A driver is in the garage.')
     if (go === room.deadline < Infinity) return
     room.deadline = go ? now() + HOLD : Infinity
     room.touched = now()
@@ -839,7 +1062,7 @@ export function hall({
         const { track, laps, rule, seats, grid, fill, parts } = r.settings
         return {
           code: r.code,
-          host: { name: r.host.name, skin: r.host.loadout.skin },
+          host: { name: r.host.name, skin: r.host.loadout.skin, tag: r.host.tag },
           track,
           ...(track > 999 ? { circuit: label(track) } : {}),
           laps,
@@ -869,7 +1092,7 @@ export function hall({
       if (!ready(c)) return
       const { settings } = room
       const raw = { name: seat.name, loadout: seat.loadout, level: seat.level, paint: seat.paint }
-      return quick(c, { settings, player: raw })
+      return quick(c, { settings, player: raw, ranked: room.ranked, rival: seat.rival })
     }
     if (room.status === 'over') back(room)
     seat.back = true
@@ -935,6 +1158,54 @@ export function hall({
     tell(next)
   }
 
+  // Ephemeral lobby chat. Only seated drivers can post and receive it.
+  // A room keeps at most 32 lines and nothing goes into the player database.
+  let messages = 0
+  function history(c) {
+    const room = c.room
+    if (features.chat && c.seat && room?.private && room.version === 2 && room.chat.length)
+      say(c, { op: 'event', event: { type: 'chat', code: room.code, history: room.chat } })
+  }
+  function chat(c, raw, sticker) {
+    if (sticker !== undefined) {
+      const label = emoteName(sticker)
+      if (!label) return
+      raw = label
+    }
+    const { room, seat } = c
+    if (
+      !features.chat ||
+      !room?.private ||
+      room.version !== 2 ||
+      !seat ||
+      seat.left ||
+      room.status !== 'lobby' ||
+      typeof raw !== 'string'
+    )
+      return
+    const text = raw
+      .replace(/[\u0000-\u001f\u007f-\u009f\u200b\u202a-\u202e\u2066-\u2069]/gu, ' ')
+      .trim()
+      .replace(/\s+/gu, ' ')
+    if (!text || [...text].length > 160) return
+    if (!c.chatting(now()))
+      return say(c, { op: 'event', event: { type: 'chat-limit', code: room.code } })
+    const line = {
+      id: ++messages,
+      seat: seat.id,
+      name: seat.name,
+      tag: seat.tag,
+      skin: seat.loadout.skin,
+      text,
+      ...(sticker ? { sticker } : {}),
+    }
+    room.chat.push(line)
+    if (room.chat.length > 32) room.chat.shift()
+    room.touched = now()
+    const data = JSON.stringify({ op: 'event', event: { type: 'chat', code: room.code, line } })
+    for (const s of room.seats) if (s.line && !s.left) put(s.line, data)
+  }
+
   function react(c, k) {
     const { room, seat } = c
     if (!seat || !(whole(k, 0, 5, -1) >= 0) || now() - c.reacted < 1200) return
@@ -964,6 +1235,8 @@ export function hall({
     const v2 = room.version === 2
     room.seats = room.seats.filter(s => s.line)
     if (!room.seats.length) return close(room)
+    if (room.ranked && (room.seats.length < 2 || !room.seats.every(s => s.ready && s.player)))
+      return tell(room)
     const people = room.seats
     if (!room.private && v2) {
       for (const s of people)
@@ -981,12 +1254,18 @@ export function hall({
     if (track > 999 && !circuit) return close(room, 'This circuit is not here any more.')
     const road = v2 ? world.track({ rules: RULES, track, plan: circuit?.plan }) : null
     const field = [...people]
+    const modules = v2 && room.private && settings.parts === 'own' && track <= 999
     for (const s of people)
       s.drives = !v2
         ? settings.equal
           ? classic({ skin: s.loadout.skin })
           : s.loadout
-        : fit(settings.equal ? equal(s.loadout, road) : s.loadout, settings)
+        : room.ranked
+          ? equal({ ...s.loadout, kind: 'courier' }, road)
+          : fit(settings.equal ? equal(s.loadout, road) : s.loadout, settings)
+    if (!modules)
+      for (const s of people)
+        if (s.drives.build?.module) s.drives = { ...s.drives, build: withoutModule(s.drives.build) }
     // The bots are about as well equipped as the people.
     const mine = people[Math.floor(people.length / 2)].drives
     if (fill)
@@ -994,6 +1273,7 @@ export function hall({
         const bot = rival({ region, skill, k, seed, old: !v2, track: road, mine })
         field.push({ bot: true, ...bot, ...(v2 ? { loadout: fit(bot.loadout, settings) } : {}) })
       }
+    if (room.ranked) room.weights = rivals.forGrid(field.map(s => s.player))
     room.field = field
     room.round = rounds = (rounds + 1) % 2 ** 31
     room.status = 'racing'
@@ -1010,6 +1290,8 @@ export function hall({
           skill,
           turbo: settings.turbo,
           items: { cells: settings.coins, nuts: false },
+          ...(room.ranked ? { ranked: true } : {}),
+          ...(modules && people.some(s => s.drives.build?.module) ? { modules: true } : {}),
           ...(settings.rule ? { rule: settings.rule } : {}),
           ...(settings.sky ? { sky: settings.sky } : {}),
           ...(circuit ? { plan: circuit.plan } : {}),
@@ -1084,6 +1366,10 @@ export function hall({
     const people = room.field.filter(s => s.line)
     if (!people.length || room.goAt) return
     if (!people.every(s => s.loaded) && now() < room.limit) return
+    if (room.ranked && (people.length !== room.field.length || !people.every(s => s.loaded))) {
+      if (now() < room.limit) return
+      return close(room, 'A driver could not load the race. No Elo changed.')
+    }
     room.goAt = now() + COUNT
     room.race.go(room.goAt)
     for (const c of [...people.map(s => s.line), ...audience(room)]) schedule(room, c)
@@ -1112,10 +1398,49 @@ export function hall({
     if (v2) {
       const known = rows.filter(r => field[r.player].player)
       const helped = new Set(results.filter(r => r.helped).map(r => r.index))
+      if (room.ranked) {
+        // A disconnect followed by pilot assistance cannot win a ranked race.
+        for (const r of results)
+          if (helped.has(r.index) || field[r.index].left) {
+            r.finished = 0
+            r.dnf = true
+          }
+        results.sort((a, b) => Number(b.finished > 0) - Number(a.finished > 0) || a.place - b.place)
+        results.forEach((r, i) => {
+          r.place = i + 1
+          Object.assign(
+            rows.find(row => row.player === r.index),
+            { place: r.place, time: r.finished || 0 },
+          )
+        })
+      }
+      if (room.ranked) {
+        const people = field.map(s => s.player)
+        const drove = field.map((s, i) => {
+          const r = results.find(row => row.index === i)
+          return !!r?.finished || !!r?.competed
+        })
+        const times = field.map((_, i) => results.some(r => r.index === i && r.finished > 0))
+        const matrix = room.weights.map((row, i) =>
+          row.map((w, k) => (drove[i] && drove[k] && (times[i] || times[k]) ? w : 0)),
+        )
+        // rows is in finishing order. Use field indices for both maps.
+        for (const r of known) {
+          const i = r.player
+          const w = matrix[i]
+          r.weights = Object.fromEntries(w.map((v, k) => [people[k], v]))
+          if (!w.some(Boolean)) r.noElo = room.weights[i].some(Boolean) ? 'inactive' : 'repeat'
+          else if (!w.includes(1)) r.reduced = true
+        }
+        rivals.count(people, matrix)
+      }
       const after = store.finished({
         track: settings.track,
+        ranked: room.ranked,
+        grid: field.length,
         whole:
           settings.parts === 'own' &&
+          !room.desc.modules &&
           !settings.rule &&
           !settings.sky &&
           !settings.tire &&
@@ -1125,18 +1450,27 @@ export function hall({
         rows: known.map(r => ({
           player: field[r.player].player,
           // Who left the race has lost it, whatever the bot did afterwards.
-          place: field[r.player].left ? 99 : r.place,
-          time: helped.has(r.player) ? 0 : r.time,
-          rover: field[r.player].loadout.kind,
+          place: field[r.player].left || (room.ranked && !r.time) ? 99 : r.place,
+          time: helped.has(r.player) || field[r.player].left ? 0 : r.time,
+          rover: field[r.player].drives?.kind ?? field[r.player].loadout.kind,
+          ...(r.weights ? { weights: r.weights } : {}),
         })),
       })
+      // The internal id matrix stays on the server.
+      for (const r of known) delete r.weights
       for (const a of after) {
         const row = known.find(r => field[r.player].player === a.player)
-        Object.assign(row, { before: a.before, after: a.after })
+        if (a.ranked)
+          Object.assign(row, {
+            before: a.before,
+            after: a.after,
+            rated: a.rated,
+            division: division(a.after, a.rated),
+          })
         const seat = field[row.player]
         seat.rating = a.after
-        seat.played++
-        for (const c of people.get(a.player) ?? []) c.player = store.byId(a.player)
+        seat.played = a.rated
+        renew(a.player)
       }
     }
     for (const c of [...field.map(s => s.line), ...audience(room)])
@@ -1147,7 +1481,7 @@ export function hall({
     }
     room.seats = room.seats.filter(s => !s.left)
     for (const s of room.seats) s.vote = null
-    if (v2 && !room.private && !closing) room.ballot = ballot(room)
+    if (v2 && !room.private && !room.ranked && !closing) room.ballot = ballot(room)
     if (!room.seats.some(s => s.line)) return close(room)
     if (v2 && room.private) {
       room.last = {
@@ -1155,6 +1489,7 @@ export function hall({
         ...(settings.track > 999 ? { circuit: label(settings.track) } : {}),
         rows: rows.map(({ player, place, time }) => ({
           name: field[player].name,
+          tag: field[player].tag,
           skin: field[player].loadout.skin,
           bot: !!field[player].bot,
           place,
@@ -1175,16 +1510,22 @@ export function hall({
   function activity(time) {
     if (!features.matchmaking || time - activityAt < 1000) return
     activityAt = time
+    const drivers = new Set()
     let looking = 0,
+      queued = 0,
       racing = 0,
-      online = 0,
       open = 0
     for (const c of lines.values()) {
       if (!c.same) continue
-      online++
+      // A second tab or a linked phone is the same driver. Before a
+      // profile is registered the connection may still have a device id.
+      drivers.add(c.player?.id ?? (c.key ? c.key.toString('hex') : c))
       const r = c.room
       if (!r || !c.seat) continue
-      if (!r.private && r.status === 'lobby' && r.seats.length < GRID) looking++
+      if (!r.private && r.status === 'lobby' && r.seats.length < GRID) {
+        looking++
+        if (r.ranked && r.searching) queued++
+      }
       if (r.status === 'racing' && r.field.includes(c.seat)) racing++
     }
     for (const r of rooms.values())
@@ -1198,7 +1539,7 @@ export function hall({
         open++
     const data = JSON.stringify({
       op: 'event',
-      event: { type: 'activity', online, looking, racing, open },
+      event: { type: 'activity', online: drivers.size, looking, queued, racing, open },
     })
     for (const c of lines.values()) {
       if (!c.same || c.room || c.activity === data) continue
@@ -1213,6 +1554,8 @@ export function hall({
     gather(1)
     gather(2)
     activity(time)
+    daily.step(time)
+    asks?.devices?.sweep()
     for (const room of [...rooms.values()]) {
       if (room.status === 'racing') {
         if (!room.goAt) ripe(room)
@@ -1237,7 +1580,17 @@ export function hall({
         }
       }
       if (!room.seats.length) close(room)
-      else if (time - room.touched > IDLE) close(room, 'The room closed because nothing happened.')
+      else if (room.ranked && room.status === 'lobby' && room.confirming && time >= room.deadline) {
+        for (const s of [...room.seats]) {
+          if (!s.line || s.ready) continue
+          const c = s.line
+          leave(c, true)
+          say(c, { op: 'online', message: 'You missed the ready check. No Elo changed.' })
+        }
+        if (room.seats.length) tell(room)
+        else close(room)
+      } else if (time - room.touched > IDLE && !(room.ranked && room.status === 'lobby'))
+        close(room, 'The room closed because nothing happened.')
       else if (!room.private && room.status === 'lobby' && time >= room.deadline) start(room)
       else if (room.private && room.version === 2 && room.status === 'lobby') {
         if (time >= room.deadline) start(room)
@@ -1265,6 +1618,7 @@ export function hall({
     totals,
     most,
     listed,
+    dayCount: daily.count,
     /** Where a friend is: null when away. */
     where(id) {
       const set = people.get(id)

@@ -8,6 +8,7 @@ import { CLOSING } from '../web/rover-pack/calendar.mjs'
 import { blank, coinPay, LEVEL_PAY, placePay, revive, settle } from '../web/rover-pack/driver.mjs'
 import { lightSlots } from '../web/rover-pack/light/stand.mjs'
 import { statusLine } from '../web/rover-pack/match.mjs'
+import { releasePath, VERSION } from '../web/rover-pack/version.mjs'
 import { soloOptions, soloPlan } from '../web/rover-pack/solo.mjs'
 import { tuned } from '../web/rover-pack/race.mjs'
 import { MAX_ROVERS, rover } from '../web/rover-pack/sim/rover.mjs'
@@ -87,13 +88,13 @@ test('the first tap is a local race, old profiles keep pedals, and only valid pr
   assert.equal(new Set(Array.from({ length: 30 }, (_, i) => botName(142, i))).size, 30)
 })
 
-test('solo rewards show only what is credited, with level gains and the coin cap separate', () => {
+test('solo rewards show only what is credited, with level gains and each coin paid at face value', () => {
   assert.equal(placePay(1), 60)
   assert.equal(placePay(6), 21)
   assert.equal(placePay(30), 15)
-  assert.equal(coinPay(5), 0)
-  assert.equal(coinPay(23), 3)
-  assert.equal(coinPay(411), 20)
+  assert.equal(coinPay(5), 5)
+  assert.equal(coinPay(23), 23)
+  assert.equal(coinPay(411), 411)
   const p = blank()
   p.xp = 480
   const result = settle(
@@ -134,7 +135,18 @@ test('all 31 pickup bits survive a snapshot, including the first car when car 31
   base.place(30, 70)
   race.step([])
   assert.equal(race.takers(0), 2 ** 30 - 1)
+  base.place(30, 12)
+  race.step([])
+  assert.equal(race.creditsOf(30), 1)
+  base.place(30, 70)
+  base.data.body.lap[30] = 1
+  race.step([])
+  base.place(30, 12)
+  race.step([])
+  assert.equal(race.creditsOf(30), 2)
+  assert.equal(race.creditsOf(0), 1)
   race.load(save)
+  assert.equal(race.creditsOf(30), 1)
   assert.equal(race.takers(0), 2 ** MAX_ROVERS - 1)
   assert.equal(race.ready(0), false)
   assert.throws(() => rover(bin, track, { players: Array(32).fill({}) }), RangeError)
@@ -160,4 +172,22 @@ test('the fast frame reader matches every pose field. A small grid has a proport
   )
   assert.equal(slots[0], 29)
   assert.deepEqual(new Set(slots), new Set([29, 0, 1, 2, 3, 4]))
+})
+
+test('new audio modules and replaced photographs use one release, without changing unrelated files', () => {
+  for (const name of [
+    'pack/motors.js',
+    'pack/motors.wasm',
+    'pack/things.js',
+    'assets/scout/07.jpg',
+    'assets/pit/24-bay.jpg',
+    'assets/pit/27-mobile-bay.jpg',
+    'assets/pit/bay-body-tall.jpg',
+    'pack/scout-50.jpg',
+  ]) {
+    assert.equal(releasePath(name), name + '?v=' + VERSION)
+    assert.equal(releasePath(releasePath(name)), releasePath(name))
+  }
+  for (const name of ['rally.wasm', 'assets/road/matter.jpg', 'data:image/webp;base64,aQ=='])
+    assert.equal(releasePath(name), name)
 })

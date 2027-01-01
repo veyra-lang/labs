@@ -156,6 +156,7 @@ export function link({
     if (share !== undefined) plain.player = who(share)
     if (!server.features.choice) delete plain.wish
     if (!server.features.matchmaking) delete plain.rival
+    if (plain.ranked && !server.features.ranked) return onError('Update the game to race for Elo.')
     if (plain.settings && server.protocol === 1) plain.settings = only(plain.settings, FIRST)
     if (['quick', 'create', 'join', 'watch'].includes(message.op)) wanted = true
     if (!say(plain)) onError('Connection busy. Try again in a moment.')
@@ -853,11 +854,12 @@ export function link({
       }
     },
     /** `wish` is a circuit to race on. Only a server with the feature `choice` hears of it. */
-    quick: ({ wish, rival, ...settings } = {}) =>
+    quick: ({ wish, rival, ranked, ...settings } = {}) =>
       ask({
         op: 'quick',
         settings: only(settings, SETTINGS),
         ...(rival ? { rival: true } : {}),
+        ...(ranked ? { ranked: true } : {}),
         ...(Number.isInteger(wish) ? { wish } : {}),
         share: false,
       }),
@@ -866,7 +868,8 @@ export function link({
     join: (code, { watch = false } = {}) =>
       ask(watch ? { op: 'watch', code } : { op: 'join', code, share: shareDecal }),
     watch: code => ask({ op: 'watch', code }),
-    configure: settings => ask({ op: 'configure', settings: only(settings, SETTINGS) }),
+    configure: settings =>
+      ask({ op: 'configure', settings: only(settings, [...SETTINGS, 'shuffle']) }),
     ready: (value = true) => ask({ op: 'ready', value }),
     /** false calls it off again, as long as the countdown of the room runs. */
     start: (go = true) => ask({ op: 'start', ...(go ? {} : { value: false }) }),
@@ -877,6 +880,13 @@ export function link({
     /** For the next circuit of a public room: one of its options, or -1 for any. */
     vote: track => live && server.protocol === 2 && say({ op: 'vote', track }),
     react: k => live && server.protocol === 2 && say({ op: 'react', k }),
+    dayCast: point => live && !!server.features.dayLive && say({ ...point, op: 'day' }),
+    garage: open =>
+      live &&
+      server.features.garage &&
+      say({ op: 'garage', open, ...(open ? {} : { player: who(false) }) }),
+    chat: (text, sticker) => live && !!server.features.chat && say({ op: 'chat', text, sticker }),
+    paint: id => (sheets.has(id) ? paintOf(id) : null),
     /** Who drives from now on. */
     dress(next, share = false) {
       player = next

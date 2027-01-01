@@ -1,5 +1,6 @@
 // Every place in the published game that the pack changes. Each area has its own file.
 import * as core from './places/core.mjs'
+import * as accounts from './places/accounts.mjs'
 import * as garage from './places/garage.mjs'
 import * as ground from './places/ground.mjs'
 import * as world from './places/world.mjs'
@@ -24,6 +25,7 @@ import * as touch from './places/touch.mjs'
 
 const areas = [
   core,
+  accounts,
   garage,
   ground,
   world,

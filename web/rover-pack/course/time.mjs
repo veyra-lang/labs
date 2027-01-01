@@ -4,9 +4,10 @@
 // time of a middling winner. Run it after a circuit has changed; a test asks for it.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { rover } from '../sim/rover.mjs'
+import { COURSE_COUNT } from './catalog.mjs'
 import { circuit, version } from './index.mjs'
 import { live } from './live.mjs'
-import { note } from './plans.mjs'
+import { known, note } from './plans.mjs'
 
 const GRIP = [
   [1.06, 0.94, 0.82, 0.53, 0.42, 0.48, 0.29, 0.72, 0.89],
@@ -22,7 +23,8 @@ export function rubber(track) {
 }
 
 const lines = []
-for (let id = 0; id < 50; id++) {
+for (let id = 0; id < COURSE_COUNT; id++) {
+  if (!known(id)) continue
   const track = circuit(id)
   const laps = note(id).laps
   const kit = { skin: 0, tires: rubber(track), motor: 0, battery: 0, gear: 0.5, springs: 0.5 }

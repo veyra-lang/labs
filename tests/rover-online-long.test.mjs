@@ -19,7 +19,7 @@ import { still } from '../web/rover-server/picture.mjs'
 import { PRINT } from '../web/rover-server/game/print.mjs'
 import { evening, follow, game, lap, TUNED, root, humans, never } from './rover-online-kit.mjs'
 
-test('a quick match: two players of the same strength meet, bots fill up, ratings move', async () => {
+test('a casual quick match: two players meet, bots fill up and Elo stays unchanged', async () => {
   const e = evening()
   const a = e.person({ name: 'Ana' })
   const b = e.person({ name: 'Bob', delay: 150 })
@@ -43,7 +43,9 @@ test('a quick match: two players of the same strength meet, bots fill up, rating
   const { rows } = a.heard.find(x => x.type === 'results')
   const mine = rows.find(r => r.player === a.log.starts[0].me)
   const other = rows.find(r => r.player === b.log.starts[0].me)
-  assert.equal(mine.after - mine.before, other.before - other.after)
+  assert.equal(mine.after, undefined)
+  assert.equal(other.after, undefined)
+  assert.equal(e.records.drivers({ limit: 10 }).total, 0)
   assert.ok(a.heard.some(x => x.type === 'react' && x.k === 3))
   assert.deepEqual(a.log.ends[0].results, b.log.ends[0].results)
   // The whole race again from the inputs, as the replay of the page does it.
@@ -357,11 +359,11 @@ test('survival in a private room: the road closes in, one is left', async () => 
 })
 
 test('a Saturday: a race against bots, and the server drives all six again', async () => {
-  // The next Saturday on which everybody brings the own rover.
-  let day = Math.floor(evening().date() / 864e5)
-  const today = () => daily(day, game.list.length)
-  while (today().rule !== 'survival' || today().loaner >= 0) day++
-  const { track, laps, rule, sky } = today()
+  // The last legacy Saturday with an own rover. New days are all solo time trials.
+  const day = 20813
+  const { track, laps, rule, sky, loaner } = daily(day, game.list.length)
+  assert.equal(rule, 'survival')
+  assert.equal(loaner, -1)
   const e = evening({ from: day * 864e5 + 36e5 })
   const a = e.person({ name: 'Ana' })
   await e.run(1)

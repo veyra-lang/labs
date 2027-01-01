@@ -18,7 +18,7 @@ import { shelf as makeShelf } from './editor-shelf.mjs'
 export function editor(host, pack) {
   let store = null
   try {
-    store = localStorage
+    store = pack.garage?.store ?? localStorage
   } catch {
     // Without storage circuits last until the page closes.
     const all = new Map()

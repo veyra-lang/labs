@@ -499,6 +499,56 @@ const MAP = `
     liquid=mix(hardLiquid,softLiquid,layer);
   }
   blockKind=layer>.5?softKind:hardKind;
+#if DETAIL > 2
+  // Resolve surface grain only where the camera can see individual chips.
+  // World-anchored gradients keep it from sparkling through long bends.
+  float closeGrain=1.-smoothstep(.005,.031,max(length(gx),length(gy)));
+  if(closeGrain>.001) {
+    vec3 chip=textureGrad(rallyNoise,ground*2.31,gx*2.31,gy*2.31).rgb;
+    vec2 pore=chip.gb-.5;
+    float crest=smoothstep(.58,.76,chip.r*.64+chip.g*.36);
+    float cut=smoothstep(.48,.7,chip.b-.22*chip.g+.16*grain.g);
+    float dry=(1.-liquid)*(1.-.75*film);
+    float hardDetail=closeGrain*(1.-layer);
+    if(hardKind==2.) {
+      // Timber: fibres follow the grain of the boards. Wet fibres darken first.
+      vec2 warp=vec2(here.x*.21,here.y*3.64+.028*grain.r);
+      float strand=textureGrad(rallyNoise,warp,mx*vec2(.21,3.64),my*vec2(.21,3.64)).g-.5;
+      blockColor*=1.+strand*hardDetail*(.33+.12*film);
+      blockRelief.y+=strand*hardDetail*dry*.12;
+    } else if(hardKind==6.) {
+      // Short white score lines in the wheel path over the deeper blue ice.
+      float line=textureGrad(rallyNoise,here*vec2(4.12,.17),mx*vec2(4.12,.17),my*vec2(4.12,.17)).r;
+      float nick=smoothstep(.58,.73,line+.16*chip.g)*worked*hardDetail;
+      blockColor=mix(blockColor,vec3(.71,.88,.96),nick*.52);
+      blockRelief.z+=.16*nick;
+    } else {
+      // Stone and brick collect road grit in the joints. Asphalt shows
+      // lighter chips in the aggregate and dark pits where rubber sticks.
+      float mineral=(hardKind==1.||hardKind==8.)?1.:.72;
+      float pitting=(crest-.7*cut-.12)*mineral*hardDetail;
+      blockColor*=1.+.26*pitting*(1.-.5*worked);
+      blockRelief.xy+=pore*dry*.12*mineral*hardDetail;
+      blockRelief.z+=.085*pitting*dry;
+    }
+    if(layer>.002) {
+      float softDetail=closeGrain*layer*dry;
+      if(softKind==3.) {
+        // Wind combs low ridges in loose sand. Tread flattens them.
+        float drift=sin(dot(ground,vec2(14.,31.))+weather.b*5.1+grain.r*.52);
+        blockColor*=1.+(.053*drift*(1.-worked)+.14*(chip.r-.5))*softDetail;
+        blockRelief.y+=.054*drift*softDetail*(1.-worked);
+      } else if(softKind==4.) {
+        blockRelief.xy+=pore*.23*softDetail;
+        blockColor*=1.+.19*(crest-cut)*softDetail;
+      } else {
+        // Packed snow: shaded crumbs on the sides of the rut.
+        blockColor*=1.+.095*(chip.b-.5)*softDetail;
+        glint+=softDetail*.35*(1.-worked);
+      }
+    }
+  }
+#endif
   float finish=min(s,courseLength-s);
   if(finish<.285){
     float sq=mod(floor(here.x/.184)+floor((s>.5*courseLength?s-courseLength:s)/.184+.5),2.);
@@ -517,6 +567,17 @@ const MAP = `
     float ring=abs(length(delta)-.29*age);
     float intensity=(1.-smoothstep(.0,.046,ring))*(1.-age)*.075*liquid;
     blockRelief.xy+=normalize(delta+vec2(.0001))*intensity;
+#if DETAIL > 2
+    // Secondary wave from a different drop. Overlapping troughs interrupt
+    // the reflection naturally instead of making a fixed grain on puddles.
+    vec2 smallCell=ground*4.1+vec2(.371,.529);
+    vec3 jitter=texture2D(rallyNoise,(floor(smallCell)+.5)*.047).rgb;
+    float life=fract(rainTime*1.97+4.2*jitter.g);
+    vec2 pos=fract(smallCell)-.5-(jitter.rb-.5)*.32;
+    float ring2=length(pos)-life*.31;
+    float wave=(1.-smoothstep(.008,.051,abs(ring2)))*sin(ring2*82.);
+    blockRelief.xy+=normalize(pos+vec2(.0001))*wave*.088*(1.-life)*liquid*closeGrain;
+#endif
   }
   blockRelief.z=clamp(blockRelief.z,.086,.98);
 `
@@ -661,7 +722,7 @@ export function earth(track) {
 /** The pieces of the road shader for one stage. */
 export function paving(quality, winter = false, pipes = null) {
   const pars = winter
-    ? `\n#define SNOWY\n#define STEPS ${quality > 1 ? 15 : 10}
+    ? `\n#define SNOWY\n#define STEPS ${quality > 2 ? 21 : quality > 1 ? 15 : 10}
 #define FIELD ${(1 / (2 * HALF)).toFixed(6)}\n#define DEEPEST ${DEEP.toFixed(3)}\n#define BED snowBed\n`
     : '\n#define BED 0.\n'
   return {

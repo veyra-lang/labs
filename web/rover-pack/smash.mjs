@@ -10,10 +10,35 @@ import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
 import { blots } from './blots.mjs'
 import { tidy } from './wreck.mjs'
-import { FLIERS, dents, fitOf } from './damage.mjs'
+import { FLIERS, dents as deform, fitOf } from './damage.mjs'
 import { harm, things } from './rules.mjs'
 import { bangs } from './bangs.mjs'
 import { sketch } from './sketch.mjs'
+
+// Couple appearance to the same marks as sheet-metal deformation, without
+// adding any effect state to the shared physics, snapshots or save format.
+function dents(host, model, options) {
+  const body = deform(host, model, options)
+  const { show, heal } = body
+  let missing = ''
+  body.show = (marks, stress, lost) => {
+    const reshaped = show(marks, stress, lost)
+    const key = lost.join(',')
+    if (reshaped || key !== missing) {
+      model.missing = !!lost.length
+      model.kit?.faults?.inspect(marks, lost)
+      missing = key
+    }
+    return reshaped
+  }
+  body.heal = () => {
+    model.kit?.faults?.inspect(null)
+    model.missing = false
+    missing = ''
+    heal()
+  }
+  return body
+}
 
 /** Lost parts fly off. All of it goes to `notes`, for sounds and chips. */
 function shed(events, cars, field, fits, notes) {
@@ -235,7 +260,8 @@ export function smash(host, pack) {
           mounts: bodyOf(stage.players[i]?.loadout),
         }),
       ),
-      seen: new Float64Array(16).fill(-1),
+      seen: new Float64Array(stage.players.length).fill(-1),
+      next: 0,
       hows: [],
       harm: null,
     }
@@ -353,6 +379,7 @@ export function smash(host, pack) {
     if (ground && e.speed < 2.6) return
     ring('hull', e.speed * 1.3, 2.2, car.x, car.y, car.z)
     if (ground || e.speed < 1.6) return
+    view.rovers[e.rover]?.model.kit?.faults?.hit(e)
     const c = Math.cos(car.yaw)
     const s = Math.sin(car.yaw)
     const x = car.x + c * e.x - s * e.z
@@ -386,12 +413,20 @@ export function smash(host, pack) {
       seen.fill(-1)
       for (let i = 0; i < rovers.length; i++) hows[i] = k => harm.stress(i, k)
     }
-    let worked = false
-    for (let i = 0; i < rovers.length; i++) {
-      // One rover a frame, so that a crash of six costs no long frame.
-      if (seen[i] === harm.version || (worked && !quick)) continue
+    // Do the driver's car first. A second collision at the front must not
+    // starve someone at the back of a large field of their damage updates.
+    const me = host.race()?.me ?? 0
+    function refresh(i) {
+      if (seen[i] === harm.version) return false
       seen[i] = harm.version
-      worked = rovers[i].show(harm.marks(i), hows[i], harm.lost(i))
+      const lost = harm.lost(i)
+      return rovers[i].show(harm.marks(i), hows[i], lost)
+    }
+    if (rovers[me]) refresh(me)
+    for (let k = 0; k < rovers.length; k++) {
+      const i = view.next
+      view.next = (i + 1) % rovers.length
+      if (refresh(i) && !quick) break
     }
     // Parts that fly and lie about.
     out.clear()

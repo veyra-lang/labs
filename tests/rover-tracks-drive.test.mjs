@@ -3,14 +3,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { loadout, trial } from '../web/rover-pack/arena.mjs'
+import { COURSE_COUNT } from '../web/rover-pack/course/catalog.mjs'
 import { circuit } from '../web/rover-pack/course/index.mjs'
-import { pilots } from '../web/rover-pack/course/pilot.mjs'
-import { game } from './rover-online-kit.mjs'
+import { pilots, prepare } from '../web/rover-pack/course/pilot.mjs'
+import { game, lap } from './rover-online-kit.mjs'
 import { jams, plain } from './rover-tracks-kit.mjs'
 
 // PART=0, 1 or 2 takes every third circuit.
 const PART = process.env.PART
-const ALL = Array.from({ length: 50 }, (_, id) => id).filter(id => !PART || id % 3 === +PART)
+const ALL = Array.from({ length: COURSE_COUNT }, (_, id) => id).filter(
+  id => id !== 50 && (!PART || id % 3 === +PART),
+)
 const LONG = !!process.env.LONG
 
 test('who keeps to the middle of the road and never brakes gets round every circuit', () => {
@@ -93,6 +96,48 @@ test('bots plan with the tires and parts they have, in every weather', () => {
   }
 })
 
+test('a bot shares only identical lines and replans independently as the road dries', () => {
+  const parts = loadout({ build: { tire: 'road', turbine: 2 } })
+  for (const track of [0, 34, 53, 70]) {
+    const race = game.race({ ...trial({ track, loadout: parts }), players: [parts, parts] })
+    const { grip } = race.data.mood
+    const initial = grip.slice(0, 9)
+    const lines = race.base.plan(0)
+    // Ice Channel has a choice between jumping and taking a lane to the side.
+    assert.equal(lines[0] === lines[1], track !== 34, 'line choice on ' + track)
+    const dry = lines.map(v => v.slice())
+    const other = race.base.plan(1)
+    assert.notEqual(lines[0], other[0])
+    grip.fill(0.4, 0, 9)
+    const wet = race.base.plan(0)
+    for (const i of [0, 1]) assert.notDeepEqual(wet[i], dry[i])
+    assert.deepEqual(other, dry)
+    grip.set(initial)
+    assert.deepEqual(race.base.plan(0), dry)
+  }
+})
+
+test('skipping clear stretches gives the same steering as checking every wall', () => {
+  const road = circuit(1)
+  const [line, bold] = prepare(road)
+  assert.equal(line, bold)
+  assert.ok(line.barriers.includes(0) && line.barriers.includes(1))
+  const all = { ...line, barriers: new Uint8Array(line.count).fill(1) }
+  const race = game.race(trial({ track: 1, loadout: loadout({}) }))
+  const drive = pilots(road, race)
+  const always = pilots({ ...road, ways: [all, all] }, race)
+  const { body } = race.data
+  for (const row of line.rows)
+    for (const speed of [1.5, 8]) {
+      const d = speed > 3 ? 1.5 : -1.5
+      const p = road.sample(row.s + line.step * 0.99, d)
+      body.d[0] = d
+      body.speed[0] = speed
+      for (const k of ['s', 'x', 'z', 'yaw']) body[k][0] = p[k]
+      assert.deepEqual(drive(0), always(0), 'at ' + p.s)
+    }
+})
+
 test('a race that was saved and loaded goes on in the same way', () => {
   const parts = loadout({ build: { tire: 'road', turbine: 2 } })
   const desc = trial({ track: 45, laps: 1, loadout: parts, sky: 'rain' })
@@ -108,4 +153,45 @@ test('a race that was saved and loaded goes on in the same way', () => {
     second.step(none)
   }
   assert.deepEqual(second.save(), first.save())
+})
+
+test('the event clock and inputs survive a replay, including the storm and the moving water', () => {
+  const ids = LONG ? ALL.filter(id => id > 50) : [54, 70]
+  for (const track of ids) {
+    const road = circuit(track)
+    const run = lap({ track, mode: 'daily', seconds: 360 })
+    const checked = game.drive({ ...run, mode: 'daily', loadout: loadout(run.loadout) })
+    assert.equal(checked?.time, run.time, road.name)
+    assert.equal(checked.bestLap, run.bestLap, road.name)
+    // Dropping a stretch of the race cannot still claim this finish.
+    assert.equal(
+      game.drive({
+        ...run,
+        mode: 'daily',
+        loadout: loadout(run.loadout),
+        inputs: run.inputs.slice(0, -180),
+      }),
+      null,
+    )
+  }
+})
+
+test('the complete solo grid finishes the new roads and restores an in-progress race', () => {
+  const own = loadout({})
+  for (const track of LONG ? ALL.filter(id => id > 50) : [55]) {
+    const desc = trial({ track, mode: 'race', loadout: own, seed: track * 33 + 1, skill: 1 })
+    desc.players = game.grid({ own, track, count: 31, seed: desc.seed, skill: desc.skill })
+    const race = game.race(desc)
+    while (race.tick < 480) race.step([])
+    const replay = game.race(desc)
+    replay.load(race.save())
+    for (let k = 0; k < 120; k++) {
+      race.step([])
+      replay.step([])
+    }
+    assert.deepEqual(race.save(), replay.save())
+    while (race.tick < 360 * 120 && race.cars.some(c => !c.finished)) race.step([])
+    assert.equal(race.cars.filter(c => c.finished > 0).length, 31, circuit(track).name)
+    assert.equal(new Set(race.cars.map(c => c.place)).size, 31)
+  }
 })

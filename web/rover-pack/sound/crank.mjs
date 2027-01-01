@@ -29,6 +29,9 @@ export function crank(build) {
     cut: 0,
     overrun: 0,
     starter: 0,
+    surge: 0,
+    regen: 0,
+    shift: 0,
     wheels: new Float32Array(6),
   }
   // Fields of one object, so that a frame makes no new numbers for the browser to sweep up.
@@ -71,6 +74,9 @@ export function crank(build) {
     const brake = clamp(car.brake || 0)
     const waiting = free !== undefined
     const want = waiting ? clamp(free) : brake > 0.06 ? 0 : pull
+    at.regen += ((e.electric ? brake * grip : 0) - at.regen) * near(dt, 0.06)
+    at.surge = Math.max(0, want - m.air, at.surge * Math.exp(-dt / 0.16))
+    at.shift *= Math.exp(-dt / 0.045)
     m.air += (want - m.air) * near(dt, want > m.air ? 0.045 : 0.06)
 
     if (e.electric) {
@@ -112,6 +118,7 @@ export function crank(build) {
 
     const gear = waiting ? 0 : (motor?.gear ?? gearFor(e.tops, speed / top, at.gear))
     if (gear !== at.gear && !fresh) {
+      at.shift = 0.36 + 0.64 * Math.max(m.air, brake)
       if (gear > at.gear) m.shift = e.shift
       else m.blip = e.shift * 1.2
     }
@@ -195,7 +202,21 @@ export function aim(
   v,
   AT,
   at,
-  { gain = 1, far = 2, ground = 0.0007, spin = 0, burn = 0, lite = 0 } = {},
+
+  {
+    gain = 1,
+    far = 2,
+    ground = 0.0007,
+    spin = 0,
+    burn = 0,
+    lite = 0,
+    body = 0,
+    edge = 0,
+    hurt = 0,
+    vane = 0,
+    crackle = 0,
+    patch,
+  } = {},
 ) {
   const i = v * AT.AIM
   out[i + AT.A_REV] = at.rpm / 60
@@ -212,4 +233,25 @@ export function aim(
   out[i + AT.A_LITE] = lite
   out[i + AT.A_CRANK] = at.starter
   for (let k = 0; k < 6; k++) out[i + AT.A_WHEEL + k] = at.wheels[k]
+  out[i + AT.A_BODY] = body
+  out[i + AT.A_EDGE] = edge
+  out[i + AT.A_HURT] = hurt
+  out[i + AT.A_VANE] = vane
+  out[i + AT.A_CRACKLE] = crackle
+  out[i + AT.A_BOOM] = at.shift ?? 0
+  out[i + AT.A_SURGE] = at.surge ?? 0
+  out[i + AT.A_REGEN] = at.regen ?? 0
+  out[i + AT.A_SPEED] = patch?.speed ?? 0
+  out[i + AT.A_WEIGHT] = patch?.load ?? 0
+  out[i + AT.A_SLIP] = patch?.slip ?? 0
+  out[i + AT.A_SNOW] = patch?.snow ?? 0
+  out[i + AT.A_MUD] = patch?.mud ?? 0
+  out[i + AT.A_GRIT] = patch?.grit ?? 0
+  out[i + AT.A_WET] = patch?.wet ?? 0
+  out[i + AT.A_ICE] = patch?.ice ?? 0
+  out[i + AT.A_WOOD] = patch?.wood ?? 0
+  out[i + AT.A_BRICK] = patch?.brick ?? 0
+  out[i + AT.A_STONE] = patch?.stone ?? 0
+  out[i + AT.A_TREAD] = patch?.tread ?? 0
+  out[i + AT.A_WAKE] = patch?.wake ?? 0
 }

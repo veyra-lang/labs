@@ -1,27 +1,46 @@
 // Speed: frame time, draw calls, memory, loading.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { coarse as shapes } from './coarse.mjs'
+import { fleet } from './fleet.mjs'
 import { pacer, FLOOR } from './pace.mjs'
 import { prepare } from './prepare.mjs'
 import { thin } from './thin.mjs'
+import { budget, ratio, LARGE_FIELD, RGB11, supportsRGB11 } from './quality.mjs'
 import { variants } from './variant.mjs'
 
 /** Skip drawing only. The next frame gets all the intervening physics ticks. */
 export function batteryLimit() {
   let next = 0
-  const period = 1000 / 30
+  let cap = 0
   return (now, on) => {
+    const fps = on === true ? 30 : on
     if (!on) {
       next = 0
       return false
     }
+    if (cap !== fps) {
+      cap = fps
+      next = 0
+    }
     if (now < next - 1) return true
+    const period = 1000 / fps
     next = (next && now - next < period ? next : now) + period
     return false
   }
 }
 
-const KEY = 'rover-rally-speed-1'
+/** Use existing WebGL limits, never the GPU name. Width alone says nothing
+ * about a laptop running in a narrow window. Safari may withhold RAM/cores. */
+export function initialDetail({ cores, memory, texture, samples, handheld, small, saver }) {
+  if (saver || cores <= 2 || memory <= 2 || texture <= 4096) return 0
+  if (handheld) {
+    if (small || memory <= 4 || cores <= 4) return 0
+    return 1
+  }
+  if (cores >= 6 && !(memory < 8) && texture >= 16384 && samples >= 4) return 2
+  return 1
+}
+
 /** Screens that show a moving circuit. */
 const MOVING = new Set(['race', 'replay', 'award'])
 
@@ -54,39 +73,58 @@ export const roads = small => [
 ]
 
 export function perf(host, pack) {
-  const saved = read()
-  const pace = pacer({ scale: saved.scale, every: saved.every })
+  const pace = pacer()
   const limit = batteryLimit()
   const saving = () => pack.touch?.handheld && pack.profile.touch.saver
   const savingDetail = () => saving() && host.settings().quality < 0
   let racing = false
-  let { below, until } = saved
+  let busyUntil = 0
+  let screen
+  let caps
+  let tier
+  let detail
+  let packed
+  let pressure = 0
+  let coolUntil = 0
 
-  function read() {
-    try {
-      const x = JSON.parse(localStorage.getItem(KEY)) ?? {}
-      const number = (v, a, b, other) => (Number.isFinite(v) && v >= a && v <= b ? v : other)
-      return {
-        // Start a little sharper than the last race ended: that may have been a hot phone.
-        scale: Math.min(1, number(x.scale, FLOOR, 1, 1) + 0.05),
-        every: number(x.every, 1, 4, 1) | 0 || 1,
-        // A week later the machine gets another chance.
-        below: x.until > Date.now() ? number(x.below, 0, 1, 0) | 0 : 0,
-        until: number(x.until, 0, Infinity, 0),
-      }
-    } catch {
-      return { scale: 1, every: 1, below: 0, until: 0 }
-    }
+  // A paused, hidden, or hot tab must not penalise the next day's races.
+  // Re-evaluate on the next stage. Never exchange a live stage's model or shaders.
+  function recommended() {
+    const normal = initialDetail({
+      cores: navigator.hardwareConcurrency,
+      memory: navigator.deviceMemory,
+      texture: caps?.maxTextureSize,
+      samples: caps?.maxSamples,
+      handheld: pack.touch?.handheld ?? view.touch,
+      small: view.small,
+      saver: saving(),
+    })
+    return performance.now() < coolUntil ? Math.max(0, normal - 1) : normal
   }
-  function write() {
-    try {
-      localStorage.setItem(
-        KEY,
-        JSON.stringify({ scale: +pace.scale.toFixed(3), every: pace.every, below, until }),
-      )
-    } catch {
-      /* Then the next visit starts from the beginning. */
+
+  function begin(scene, capabilities, quality) {
+    caps = capabilities
+    tier = recommended()
+    detail = budget({
+      quality: quality < 0 ? tier : quality,
+      handheld: pack.touch?.handheld ?? view.touch,
+      saver: quality < 0 && saving(),
+      cores: navigator.hardwareConcurrency,
+      memory: navigator.deviceMemory,
+      texture: caps.maxTextureSize,
+      samples: caps.maxSamples,
+      autoDrivers: scene === 'track' && quality < 0 ? host.race()?.players?.length : 0,
+    })
+    if (scene === 'track') {
+      pressure = 0
+      pace.restart()
+      if (detail.highField) {
+        packed ??= supportsRGB11(host.stage()?.renderer)
+        detail.packed = packed
+        pace.highField = true
+      }
     }
+    return pack.perf.sharp
   }
 
   // ---- the size of the page, known without asking for a layout ----
@@ -125,6 +163,20 @@ export function perf(host, pack) {
       }
     }
   }
+  // The road samples a roughness-dependent mip of this picture. Keep it
+  // current every frame, even on wet ice. Its depth stays off screen.
+  const pool = pack.pool
+  pack.pool = quality => {
+    const picture = pool(quality)
+    if (!detail?.highField) return picture
+    const { target } = picture
+    picture.w = 736
+    picture.h = 414
+    target.samples = 0
+    if (detail.packed) Object.assign(target.texture, RGB11)
+    target.setSize(picture.w, picture.h)
+    return picture
+  }
   const unmount = pack.unmount
   pack.unmount = () => {
     rough.clear()
@@ -140,7 +192,7 @@ export function perf(host, pack) {
       return savingDetail() ? Math.min(0.7, pace.level) : pace.level
     },
     get hidden() {
-      return document.hidden || host.screen() !== 'race'
+      return document.hidden || !MOVING.has(host.screen())
     },
     /** Sharpness of the picture for the automatic quality. */
     get sharp() {
@@ -150,19 +202,42 @@ export function perf(host, pack) {
       return savingDetail() ? Math.min(0.8, pace.scale) : pace.scale
     },
     /** Quality level of a new stage when the choice is automatic. */
-    auto: (usual, scene) =>
-      scene === 'track' ? (saving() ? 0 : Math.max(0, usual - below)) : usual,
+    begin,
+    auto: recommended,
+    get ultra() {
+      return !!detail?.ultra
+    },
+    get full() {
+      return !!detail?.full
+    },
+    get budget() {
+      return detail
+    },
+    base(q, scene) {
+      if (scene === 'track' && detail) return detail.base
+      if (q < 0) return tier ?? recommended()
+      if (q === 3 && detail?.ultra) return detail.base
+      return Math.min(q, 2)
+    },
+    ratio: (scene, q, w, h, dpr) => ratio(detail, scene, q, w, h, dpr),
+    reach: metres => (detail?.full ? Math.min(185, metres * 1.23) : metres),
+    label: () => 'Auto · ' + ['Low', 'Medium', 'High'][recommended()],
     wait,
     worked,
     variant: variants(),
     prepare(renderer, scene, camera, quality, models, players, me, low) {
       ahead.length = 0
+      pace.crowded = quality > 0 && models.length >= LARGE_FIELD && !pack.touch?.handheld
+      // The root never moves. Let the fixed scenery retain its world matrices.
+      scene.updateMatrix()
+      scene.matrixAutoUpdate = false
       pack.parts?.ready(scene, quality)
       rough.clear()
-      rough.rovers(models, players, me, quality, low)
+      rough.rovers(models, players, me, detail?.highField ? 1 : quality, low)
       rough.others(scene)
+      fleet(host.T, scene, camera, models, me, quality, rough, pack.perf)
       canvas = renderer.domElement
-      far.take(scene, quality)
+      far.take(scene, detail?.full ? 3 : quality)
       shade(renderer.shadowMap)
       prepare(host.T, renderer, scene, camera, direct(quality), rough.shapes)
     },
@@ -176,33 +251,51 @@ export function perf(host, pack) {
   }
 
   // ---- the loop ----
+  // Keep animation fluid while the camera moves. Once the player lets go,
+  // only the idling rover, flag and workshop lighting still need frames.
+  function wake() {
+    busyUntil = performance.now() + 1250
+  }
+  for (const event of ['pointerdown', 'pointerup', 'keydown', 'wheel', 'resize'])
+    window.addEventListener(event, wake, { passive: true, capture: true })
+  window.addEventListener(
+    'pointermove',
+    e => {
+      if (e.buttons && !racing) wake()
+    },
+    { passive: true, capture: true },
+  )
+
   /** On every step of the screen. True: do not draw this one. */
   function wait(now) {
     const race = host.race()
-    const on = !document.hidden && !!race && (MOVING.has(host.screen()) || !!race.net)
+    const name = host.screen()
+    const on =
+      !document.hidden && (name === 'replay' || (name === 'race' && !!race && !race.results))
+    if (screen !== name) {
+      screen = name
+      busyUntil = now + 1250
+    }
     if (on !== racing) {
       racing = on
       pace.rest(now)
-      if (host.settings().quality >= 0) pace.every = 1
-      if (!on) end()
+      pressure = 0
     }
-    const saver = on && saving()
-    if (limit(now, saver)) return true
+    if (document.hidden) return true
+    // The network race behind a menu must keep receiving all its time steps.
+    const saver = saving()
+    const idle = now < busyUntil || name === 'service' ? 60 : race ? 30 : saver ? 12 : 20
+    if (limit(now, on ? (saver ? 30 : 0) : saver ? Math.min(idle, 30) : idle)) return true
     if (!on || saver) return false
-    return !pace.tick(now, host.settings().quality < 0, pack.touch?.handheld)
+    const automatic = host.settings().quality < 0
+    if (automatic && pace.level < 0.75 && (pace.scale <= FLOOR + 0.02 || pace.script > 22)) {
+      if (!pressure) pressure = now
+      if (now - pressure > 8000) coolUntil = now + 120000
+    } else pressure = 0
+    return !pace.tick(now, automatic, pack.touch?.handheld)
   }
   function worked(began) {
     if (racing && !saving()) pace.worked(performance.now() - began)
-  }
-  function end() {
-    // Nothing helped at this level: the next race takes the one below.
-    if (host.settings().quality < 0 && pace.scale <= FLOOR + 0.02 && pace.level < 0.75 && !below) {
-      below = 1
-      until = Date.now() + 7 * 864e5
-      pace.scale = 0.9
-      pace.level = 1
-    }
-    write()
   }
 
   // ---- everything is ready before the race ----
@@ -215,7 +308,7 @@ export function perf(host, pack) {
   setTimeout(() => {
     if (navigator.connection?.saveData || host.stage()?.current === 'track') return
     const { quality } = host.settings()
-    const small = quality < 0 ? view.small || saving() || !!below : quality === 0
+    const small = (quality < 0 ? recommended() : quality) === 0
     for (const name of roads(small)) {
       const image = new Image()
       // As the loader of the game asks for them, or they would come twice.

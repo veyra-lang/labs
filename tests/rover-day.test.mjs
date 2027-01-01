@@ -11,6 +11,7 @@ import {
   towards,
   under,
 } from '../web/rover-pack/light/day.mjs'
+import { COURSE_COUNT } from '../web/rover-pack/course/catalog.mjs'
 import { glowOf } from '../web/rover-pack/light/glow.mjs'
 import { heads, LAMPS } from '../web/rover-pack/light/heads.mjs'
 
@@ -32,7 +33,7 @@ test('the hour comes from the clock of the race and nothing else', () => {
     }
   }
   assert.equal(hourOf(1, 10, length, 3), null, 'a circuit without a line stays as it is')
-  assert.ok(Object.keys(HOURS).length < 50, 'not every circuit changes its light')
+  assert.ok(Object.keys(HOURS).length < COURSE_COUNT, 'not every circuit changes its light')
 })
 
 test('in a time attack the light stands still', () => {

@@ -142,7 +142,8 @@ export function rovers(raw, usual, first) {
 /** Another rover of the player has this part, so it costs half here. */
 export const known = (all, key) =>
   Object.entries(all.fleet).some(([kind, g]) => kind !== all.kind && has(g, key))
-const cost = (price, half) => (half ? Math.max(5, Math.round(price / 10) * 5) : price)
+// Credits are whole. Round the half-credit in the driver's favour.
+export const cost = (price, half) => (half ? Math.floor(price / 2) : price)
 
 /**
  * Everything about one thing of the shop, for this rover. `half(key)` says

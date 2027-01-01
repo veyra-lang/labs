@@ -19,6 +19,7 @@ const race = (s, times, ...order) => {
   for (let k = 0; k < times; k++)
     s.finished({
       track: 3,
+      ranked: true,
       whole: true,
       rows: rows(order.map((p, i) => ({ player: p.id, place: i + 1 }))),
     })
@@ -108,7 +109,9 @@ test('a file of the server before opens with everything in it', () => {
     s.close()
     // As version 2.0 left it: the same tables, without what came later.
     const db = new DatabaseSync(file)
-    db.exec('DROP INDEX player_order; PRAGMA user_version=2;')
+    db.exec(
+      'DROP TABLE finishes; DROP TABLE driver_cards; DROP INDEX player_order; PRAGMA user_version=2;',
+    )
     const tables = db
       .prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
       .all()
@@ -118,7 +121,7 @@ test('a file of the server before opens with everything in it', () => {
     db.close()
     const t = store(file, { rules: RULES, print: 'new' })
     assert.deepEqual(dump(t.db), before)
-    assert.equal(t.db.prepare('PRAGMA user_version').get().user_version, 3)
+    assert.equal(t.db.prepare('PRAGMA user_version').get().user_version, 4)
     assert.equal(t.db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
     assert.equal(t.drivers({ limit: 5 }).rows[0].name, 'Ana')
     t.close()

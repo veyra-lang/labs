@@ -52,11 +52,17 @@ export async function serve(options = {}) {
     turbo: true,
     reactions: true,
     daily: true,
+    dayLive: true,
+    transfers: true, // non-contact rovers on the challenge circuit
     winter: game.list.length > 50,
     circuits: !!game.build,
     survival: !!game.survival,
     choice: true, // a quick race on the circuit of one's choice
     rooms: true, // private rooms with all settings, and a list of open ones
+    ranked: true,
+    avatars: true,
+    garage: true,
+    chat: true,
     matchmaking: true, // wait for another driver, live counts without names or codes
     tables: true, // drivers by rating, the record of every circuit, who follows me
   }

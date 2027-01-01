@@ -67,6 +67,7 @@ export async function preview({
   built,
   wifi = false,
   lab = false,
+  dailyCrowd = false,
   port = 0,
   unavailable = () => false,
 }) {
@@ -118,6 +119,8 @@ export async function preview({
       port: 0,
       threads: 1,
       origins: [origin],
+      // A single loopback host simulates the whole daily field in this test.
+      ...(lab && dailyCrowd ? { perAddress: 105 } : {}),
       data: path.join(tmp, 'data'),
       log: () => {},
     })
@@ -148,7 +151,8 @@ export async function preview({
     }
     allow.add('rover-sw.js')
     allow.add('offline.json')
-    return { origin, url: origin + route, close }
+    // Server-side fixtures for local tests only. Never expose the store over HTTP.
+    return { origin, url: origin + route, close, ...(lab ? { records: game.store, socket } : {}) }
   } catch (error) {
     await close()
     throw error

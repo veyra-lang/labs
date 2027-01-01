@@ -18,6 +18,7 @@ export function studio(rate = 48000, file = new URL('../files/motors.wasm', impo
     aims,
     specs,
     out,
+    contact: new Float32Array(heap, MAP.contact, AT.V * AT.QUANTUM),
     rate,
     fit(v, build, change) {
       const s = spec(build, AT, rate)

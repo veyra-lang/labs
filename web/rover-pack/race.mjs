@@ -155,7 +155,14 @@ export function tuned(race, track, options = {}) {
   const FIELD = 6
   const taken = n * FIELD // for each thing on the road one bit for each rover that took it
   const found = taken + items.length // one bit for each big coin that the player took
-  const state = new Float32Array(found + 1)
+  // Turbo can recharge again after turning around. The wallet only pays for
+  // each yellow coin once per completed circuit, regardless of reversals.
+  // Both counters live in the rewindable state so prediction cannot mint coins.
+  const totals = found + 1
+  const lastLap = totals + n
+  const paid = lastLap + n
+  const state = new Float32Array(paid + items.length)
+  const claimed = new Uint32Array(state.buffer, paid * 4, items.length)
   // A Float32 loses the early drivers' bits when the 25th car takes the
   // same coin. Keep the bitsets in the snapshot, through an integer view.
   const collected = new Uint32Array(state.buffer, taken * 4, items.length)
@@ -224,6 +231,11 @@ export function tuned(race, track, options = {}) {
     const s = body.s[i]
     const d = body.d[i]
     const bit = 1 << i
+    const lap = body.lap?.[i] ?? Math.floor(body.progress[i] / total)
+    if (lap > state[lastLap + i]) {
+      state[lastLap + i] = lap
+      for (let k = 0; k < items.length; k++) claimed[k] &= ~bit
+    }
     for (let k = 0; k < items.length; k++) {
       const item = items[k]
       const far = Math.abs(wrap(s, item.s, total))
@@ -241,7 +253,11 @@ export function tuned(race, track, options = {}) {
         continue
       }
       give(i, TURBO.cell / item.size)
-      if (i === me) say('cell', { step: item.step, size: item.size })
+      if (!(claimed[k] & bit) && lap >= state[lastLap + i]) {
+        claimed[k] |= bit
+        state[totals + i]++
+        if (i === me) say('cell', { step: item.step, size: item.size })
+      }
       const [row, had, last] = [field(i, 3), field(i, 4), field(i, 5)]
       if (state[row] !== item.row + 1 || tick - state[last] > ROW) state[had] = 0
       state[row] = item.row + 1
@@ -440,7 +456,8 @@ export function tuned(race, track, options = {}) {
     /** Put turbo into a tank: test drives, tutorials, benches. */
     fill: give,
     /** Is thing k still there for the player? */
-    ready: k => !(collected[k] & (1 << me)),
+    ready: k => !((collected[k] | claimed[k]) & (1 << me)),
+    creditsOf: i => state[totals + i],
     /** Who took thing k: one bit for each rover. */
     takers: k => collected[k],
     /** Which big coins the player took. */

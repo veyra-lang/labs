@@ -316,11 +316,18 @@
   color: var(--paper);
   font-size: clamp(17px, 3.4vh, 48px);
 }
-.bench-info .action.is-short span {
-  display: grid;
-  justify-items: center;
-  gap: 0.25em;
+.bench-info .action.is-short > span {
+  display: block;
+  text-align: center;
 }
+.bench-info .action.is-short > span > small {
+  display: block;
+  margin-top: 0.25em;
+}
+.bench-info .action.is-short .money {
+  display: inline-flex;
+}
+
 .bench-info .action.is-short small {
   font:
     700 clamp(12px, 1.9vh, 24px) / 1.1 Barlow,
@@ -1177,5 +1184,51 @@
   }
   .handheld[data-screen='garage'] #ui .menu .nav-choice .end {
     display: none;
+  }
+}
+
+/* A crisp menu silhouette when a narrow landscape layout puts the rover
+   directly behind the right column. */
+@media (max-height: 420px) and (orientation: landscape) {
+  .handheld[data-screen='garage'] #ui .menu .nav-choice:not(.main) {
+    background: linear-gradient(100deg, #0b0f15d9 42%, #0b0f15ac);
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    padding-inline: 0.74em;
+  }
+}
+
+[data-screen='garage'] .nav-choice .fleet-total {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.27em;
+  min-width: 1.6em;
+  justify-content: center;
+  padding: 0.23em 0.5em;
+  color: var(--acid);
+  background: #222932;
+  font:
+    800 clamp(14px, 2.1vmin, 23px)/1 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-shadow: none;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+[data-screen='garage'] .nav-choice .fleet-total.gift {
+  color: var(--ink);
+  background: var(--acid);
+}
+[data-screen='garage'] .nav-choice .fleet-total.gift svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+[data-screen='garage'] .nav-choice:is(:hover, :focus-visible) .fleet-total.gift {
+  color: var(--acid);
+  background: var(--ink);
+}
+@media (max-height: 635px), (max-width: 370px) {
+  [data-screen='garage'] .nav-choice .fleet-total.gift {
+    font-size: 12px;
   }
 }

@@ -53,7 +53,18 @@ export function calm(shader) {
     `float haze=clamp(roughnessFactor*7.-.9,0.,4.);
     // A flat mirror is only right where the road is flat. On a wall it would look like glass.
     rimFade*=smoothstep(.978,.9945,transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix).y);
-    sky=mix(sky,min(textureLod(reflection,reflUV,haze).rgb,vec3(4.)),rimFade);`,
+    vec3 pool=textureLod(reflection,reflUV,haze).rgb;
+#if DETAIL > 2
+    if (rimFade>.01 && film>.04) {
+      // Rough water stretches a point light along the reflection. Keep sharp
+      // detail on still puddles while spreading the light across wet stone.
+      vec2 drag=vec2(.00048*weather.g,.0009+.004*roughnessFactor);
+      vec3 wake=textureLod(reflection,reflUV+drag,haze+.35).rgb;
+      wake+=textureLod(reflection,reflUV-drag,haze+.35).rgb;
+      pool=mix(pool,wake*.5,.48-.24*liquid);
+    }
+#endif
+    sky=mix(sky,min(pool,vec3(4.)),rimFade);`,
   )
   f = f.replace(/smoothstep\(\.0,\.08,min\(min\(reflUV/, 'smoothstep(.0,.03,min(min(reflUV')
   // The game's light pictures show lamps of a room. On a wet road they became white

@@ -247,7 +247,12 @@ function way(track, bold) {
     slope[r] = (track.sample(rows[r].s + 0.5, d[r]).y - track.sample(rows[r].s - 0.5, d[r]).y) / 1
     lean[r] = p.bank * -Math.sign(rows[r].k)
   }
-  return { count, step, d, lo, hi, room, bend, ground, slope, lean, rows, busy, blocked }
+  // A driver checks walls up to seven metres ahead. Cover both partial rows, including across the finish line.
+  const barriers = new Uint8Array(count)
+  const look = Math.ceil(7 / step) + 1
+  for (let r = 0; r < count; r++)
+    if (rows[r].real.length) for (let j = 0; j <= look; j++) barriers[around(r - j, count)] = 1
+  return { count, step, d, lo, hi, room, bend, ground, slope, lean, rows, busy, blocked, barriers }
 }
 
 export function prepare(track) {
@@ -280,20 +285,24 @@ export function guide(track, s, d = 0) {
 /** The fastest speed at every row that still allows the bends to come. */
 function speeds(track, w, kit, feel, v = new Float64Array(w.count)) {
   const slowdown = (w.slowdown ??= new Float64Array(w.count))
+  // The bend ahead is fixed for this line. Only the braking grip changes in rain.
+  if (w.early !== feel.early) {
+    w.early = feel.early
+    w.softening = new Float64Array(w.count)
+    for (let r = 0; r < w.count; r++) {
+      let bend = 0
+      for (let m = 0; m < feel.early; m += w.step)
+        bend = Math.max(bend, w.bend[Math.floor(r + m / w.step) % w.count])
+      w.softening[r] = clamp((bend - 0.04) / 0.05)
+    }
+  }
   for (let r = 0; r < w.count; r++) {
     const grip = kit.grip[w.ground[r]] ?? 0.8
     const side = feel.corner * grip + G * 0.75 * clamp(w.lean[r], -0.5, 0.8)
     v[r] = Math.min(18, Math.sqrt(Math.max(1.4, side) / (0.004 + w.bend[r])))
-    slowdown[r] = Math.max(1.2, feel.brake * grip * 0.8 + G * w.slope[r])
-  }
-  // With the wheels turned a rover brakes softly, or it slides: the speed has to be right
-  // before the bend begins.
-  for (let r = 0; r < w.count; r++) {
-    let bend = 0
-    for (let m = 0; m < feel.early; m += w.step)
-      bend = Math.max(bend, w.bend[Math.floor(r + m / w.step) % w.count])
-    const soft = Math.max(1, feel.soft * (kit.grip[w.ground[r]] ?? 0.8) + G * w.slope[r])
-    slowdown[r] = Math.min(slowdown[r], mix(slowdown[r], soft, clamp((bend - 0.04) / 0.05)))
+    const stiff = Math.max(1.2, feel.brake * grip * 0.8 + G * w.slope[r])
+    const soft = Math.max(1, feel.soft * grip + G * w.slope[r])
+    slowdown[r] = Math.min(stiff, mix(stiff, soft, w.softening[r]))
   }
   for (const l of track.shapes) {
     // Nothing slows a rover in the air.
@@ -307,10 +316,11 @@ function speeds(track, w, kit, feel, v = new Float64Array(w.count)) {
         v[r] = Math.min(v[r], calm)
       }
   }
-  for (let k = 2 * w.count - 1; k >= 0; k--) {
-    const r = k % w.count
-    const n = (r + 1) % w.count
-    v[r] = Math.min(v[r], Math.sqrt(v[n] * v[n] + 2 * slowdown[r] * w.step))
+  for (let lap = 0; lap < 2; lap++) {
+    let next = v[0]
+    for (let r = w.count - 1; r >= 0; r--) {
+      next = v[r] = Math.min(v[r], Math.sqrt(next * next + 2 * slowdown[r] * w.step))
+    }
   }
   return v
 }
@@ -334,11 +344,14 @@ export function pilots(track, race, options = {}) {
   // so a plan is made when it is needed, and again when the grip has changed by a step. It
   // depends on the grip of this moment only: a race that was loaded goes on in the same way.
   const grounds = [...new Set(ways.flatMap(w => Array.from(w.ground)))]
-  const plans = Array.from({ length: n }, () => ({
-    steps: new Int16Array(9).fill(-1),
-    grip: new Float64Array(9).fill(0.8),
-    ways: ways.map(w => new Float64Array(w.count)),
-  }))
+  const plans = Array.from({ length: n }, () => {
+    const safe = new Float64Array(ways[0].count)
+    return {
+      steps: new Int16Array(9).fill(-1),
+      grip: new Float64Array(9).fill(0.8),
+      ways: [safe, ways[0] === ways[1] ? safe : new Float64Array(ways[1].count)],
+    }
+  })
   function planned(i) {
     const mine = plans[i]
     let old = false
@@ -349,7 +362,10 @@ export function pilots(track, race, options = {}) {
       mine.grip[g] = (k * STEP) ** 2
       old = true
     }
-    if (old) ways.forEach((w, m) => speeds(track, w, mine, FEEL, mine.ways[m]))
+    if (old) {
+      speeds(track, ways[0], mine, FEEL, mine.ways[0])
+      if (ways[1] !== ways[0]) speeds(track, ways[1], mine, FEEL, mine.ways[1])
+    }
     return mine
   }
   // Between the three levels there are any others.
@@ -457,6 +473,7 @@ export function pilots(track, race, options = {}) {
     const made = planned(i)
     const plan = made.ways[mode]
     const row = m => Math.floor(around(s + m, track.length) / w.step) % w.count
+    const barriers = w.barriers[row(0)]
     const ahead = FEEL.look[0] + speed * FEEL.look[1]
     const r = row(ahead)
     let d = w.d[r]
@@ -505,29 +522,33 @@ export function pilots(track, race, options = {}) {
     // instead of its lane.
     const mine = body.d[i]
     const between = ([a, b]) => (mine <= b && d >= b) || (mine >= a && d <= a)
-    for (let m = 1; m <= 5; m += 0.5) {
-      const k = row(m)
-      const shut = w.rows[k].real
-      if (Math.abs(w.d[k] - mine) < 1 + 0.6 * m || !shut.some(between)) continue
-      let from = 0.3 - w.rows[k].w
-      let to = -from
-      for (const [a, b] of shut)
-        if (beside(mine, w.d[k], a, b)) from = Math.max(from, b + ROOM)
-        else to = Math.min(to, a - ROOM)
-      if (to < from - 0.1) continue
-      lo = from
-      hi = Math.max(from, to)
-      d = hi - lo < 1.5 ? (lo + hi) / 2 : clamp(d, lo, hi)
-      limit = Math.min(limit, 4.2)
-      break
-    }
+    if (barriers)
+      for (let m = 1; m <= 5; m += 0.5) {
+        const k = row(m)
+        const shut = w.rows[k].real
+        if (Math.abs(w.d[k] - mine) < 1 + 0.6 * m || !shut.some(between)) continue
+        let from = 0.3 - w.rows[k].w
+        let to = -from
+        for (const [a, b] of shut)
+          if (beside(mine, w.d[k], a, b)) from = Math.max(from, b + ROOM)
+          else to = Math.min(to, a - ROOM)
+        if (to < from - 0.1) continue
+        lo = from
+        hi = Math.max(from, to)
+        d = hi - lo < 1.5 ? (lo + hi) / 2 : clamp(d, lo, hi)
+        limit = Math.min(limit, 4.2)
+        break
+      }
 
     // Somebody stands in the lane: around them then, over the steps or the rough side.
     let jam = false
     for (let j = 0; j < n; j++) {
+      if (j === i || body.finished[j] || body.speed[j] > 0.7) continue
       const gap = wrap(body.s[j] - s)
-      if (j === i || body.finished[j] || gap < 0.4 || gap > 4 || body.speed[j] > 0.7) continue
-      jam ||= Math.abs(body.d[j] - mine) < 0.9
+      if (gap >= 0.4 && gap <= 4 && Math.abs(body.d[j] - mine) < 0.9) {
+        jam = true
+        break
+      }
     }
     if (jam && ![0, 1, 2, 3, 4].some(m => w.rows[row(m)].real.length)) {
       hi = w.rows[r].w - ROOM
@@ -627,14 +648,14 @@ export function pilots(track, race, options = {}) {
 
     // With a wall between here and there, keep to this side of it.
     const near = speed < 3 ? [0.4, 0.9, 1.4] : [0.4]
-    if (near.some(m => w.rows[row(m)].real.some(between)))
+    if (barriers && near.some(m => w.rows[row(m)].real.some(between)))
       for (const m of [...near, ahead])
         for (const [a, b] of w.rows[row(m)].real)
           if (beside(mine, w.d[row(m)], a, b)) d = Math.max(d, b + ROOM)
           else d = Math.min(d, a - ROOM)
     // Coming out of a bend too wide, with something solid ahead: turn in harder, and slow
     // down when that is not enough.
-    if (speed > 3)
+    if (barriers && speed > 3)
       out: for (let m = 0.9; m < 7; m += w.step)
         for (const [a, b] of w.rows[row(m)].real) {
           if (mine < a - ROOM + 0.05 || mine > b + ROOM - 0.05) continue
@@ -660,14 +681,15 @@ export function pilots(track, race, options = {}) {
 
     // Back to the line, but not across the road: a rover that comes at an angle does not
     // stop there. Only an obstacle right ahead is a reason.
-    if (!near.some(m => w.rows[row(m)].real.length) && !w.rows[r].real.length) {
+    if ((!barriers || !near.some(m => w.rows[row(m)].real.length)) && !w.rows[r].real.length) {
       const far = ahead * (FEEL.lead + Math.abs(w.d[r] - w.d[row(0)]) / ahead)
       d = clamp(d, mine - far, mine + far)
     }
     const p = track.sample(s + ahead, clamp(d, -w.rows[r].w + 0.3, w.rows[r].w - 0.3))
     const drift = body.vx[i] * cos(body.yaw[i]) + body.vz[i] * sin(body.yaw[i])
     // Never straight across the road: who comes off a wall goes along it as well.
-    const along = track.sample(s, mine).yaw
+    const where = track.sample(s, mine)
+    const along = where.yaw
     const way = clamp(turn(atan2(p.x - body.x[i], body.z[i] - p.z) - along), -0.95, 0.95)
     const aim = turn(along + way - body.yaw[i])
     const tilt = turn(body.yaw[i] - along)
@@ -688,12 +710,13 @@ export function pilots(track, race, options = {}) {
     const lost = clamp((Math.max(Math.abs(aim), Math.abs(tilt) - 0.4) - 0.4) / 0.6)
     if (lost > 0) limit = Math.min(limit, mix(8.5, 2.4, lost))
     // Wheels that dig into soft ground pull best when they point straight ahead.
-    const under = speed < 1.6 ? track.sample(s, mine).surface : 0
+    const under = speed < 1.6 ? where.surface : 0
     const soft = under > 2 && under < 7
     if (soft && Math.abs(aim) < 1.2) steer *= 0.25 + 0.45 * speed
     // Against a wall: back off, then try again. After three tries somebody helps.
     // With the nose at a post there is nothing to wait for, and it takes a run-up to get by.
-    const post = w.rows[row(0.7)].real.some(([a, b]) => mine > a - 0.3 && mine < b + 0.3)
+    const post =
+      !!barriers && w.rows[row(0.7)].real.some(([a, b]) => mine > a - 0.3 && mine < b + 0.3)
     const patience = post ? 0.4 : soft ? 1.7 : Math.abs(aim) > 0.6 ? 1.3 : 0.6
     if (body.stuck[i] > patience && !memo(i, 0)) {
       const same = Math.abs(wrap(s - memo(i, 2))) < 3

@@ -32,12 +32,17 @@ export function constants(text) {
 
 const text = fs.readFileSync(source, 'utf8')
 const wasm = path.join(files, 'motors.wasm')
-execFileSync(veyra, ['build', source, '--scalar', '-o', wasm], { stdio: 'inherit' })
+execFileSync(veyra, ['build', source, '--scalar', '--strip', '-o', wasm], { stdio: 'inherit' })
 fs.chmodSync(wasm, 0o644)
 const sheet = JSON.parse(execFileSync(veyra, ['inspect', source], { maxBuffer: 1 << 26 }))
 const offset = name => sheet.arrays.find(a => a.name === name).offset
 const at = constants(text)
-const map = { spec: offset('spec'), aim: offset('aim'), out: offset('out') }
+const map = {
+  spec: offset('spec'),
+  aim: offset('aim'),
+  out: offset('out'),
+  contact: offset('contact'),
+}
 const write = async (file, code) =>
   fs.writeFileSync(file, await format(code, { ...(await resolveConfig(file)), filepath: file }))
 await write(

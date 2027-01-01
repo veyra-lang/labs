@@ -27,9 +27,9 @@ export function barFor(reach) {
   }
   return b
 }
-export const LAMPS = [2, 4, 6]
+export const LAMPS = [2, 4, 6, 8]
 // Everything beside the road sees the beams of this many rovers. The first is your own.
-export const BESIDE = [1, 1, 3]
+export const BESIDE = [1, 1, 3, 4]
 
 /** `headlights(place, normal, to the eye, sharpness, highlight)`: light of all beams at a place. */
 export const beams = (count, seen = count) => `
@@ -70,7 +70,16 @@ vec3 headlights(vec3 at,vec3 n,vec3 eye,float sharp,out vec3 shine){
     sum+=tone*light*sqrt(max(0.,facing));
     if(sharp>0.){
       // The lamp itself in water or lacquer: a streak towards the eye.
-      float glint=pow(max(0.,dot(n,normalize(l+eye))),sharp);
+      ${
+        count > 6
+          ? `
+      // A wet street resolves two separate lamp images at close range.
+      vec3 split=r*headTo[i].w;
+      float a=max(0.,dot(n,normalize(eye+normalize(-d+split))));
+      float b=max(0.,dot(n,normalize(eye+normalize(-d-split))));
+      float glint=.5*(pow(a,sharp)+pow(b,sharp));`
+          : 'float glint=pow(max(0.,dot(n,normalize(l+eye))),sharp);'
+      }
       shine+=tone*power*glint*fade*.9/(1.+far*.05)*smoothstep(-.02,.1,facing);
     }
   }

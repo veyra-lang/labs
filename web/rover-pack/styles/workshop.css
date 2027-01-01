@@ -1,0 +1,81 @@
+/* A decoded photograph sits behind the transparent 3D rover. Only the
+   incoming photograph animates, so the canvas and controls stay sharp. */
+#backplate > .workshop-bay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Keep a clear inspection area on short landscape screens. The same
+   vertical list scrolls under the driver's thumb for every upgrade group. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .handheld .bench[data-page='upgrades'] .bench-lines:not(:empty),
+  .handheld .bench[data-look='flag'] .bench-lines:not(:empty) {
+    width: min(150px, 23vw);
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .handheld .bench[data-page='upgrades'] .bench-lines .bench-line {
+    padding-inline: 10px;
+    font-size: clamp(14px, 2.4vw, 17px);
+    min-height: 44px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 690px) {
+  .handheld .bench:is([data-page='upgrades'], [data-page='style']) :is(.bench-info, .bench-for) {
+    width: 36vw;
+  }
+  .handheld .bench[data-page='upgrades'] .bench-for {
+    font-size: 12px;
+  }
+  .handheld .bench[data-page='upgrades'] .bench-kind {
+    font-size: 16px;
+  }
+}
+
+/* Park at wheel level, behind the full size rover. The photo already has
+   transparent corners, so its silhouette can occlude its reflection. */
+.parked-rover {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -100%) perspective(580px) rotateY(var(--turn));
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+}
+.parked-rover.is-loaded {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .parked-rover.can-fade {
+    transition: opacity 0.18s ease-out;
+  }
+}
+.parked-rover::before {
+  content: '';
+  position: absolute;
+  inset: 76% -20% -9%;
+  background: radial-gradient(ellipse, #060506eb 0%, #070706a8 35%, transparent 69%);
+}
+.parked-rover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+.parked-car {
+  filter: brightness(0.76) saturate(0.88) blur(0.45px);
+}
+.parked-reflection {
+  transform-origin: center 97%;
+  transform: scaleY(-0.64) skewX(var(--turn));
+  opacity: 0.235;
+  filter: blur(1.45px);
+  mask-image: linear-gradient(to top, #000, transparent 65%);
+}

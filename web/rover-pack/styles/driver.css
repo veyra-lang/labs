@@ -1,0 +1,747 @@
+/* Persistent driver sheet. The body of a tab is the only scrolling part. */
+:root[data-screen='player'] #shade {
+  background: linear-gradient(130deg, #151b21, #06080a);
+}
+:root[data-screen='player'] #view {
+  visibility: hidden;
+}
+.card-veil {
+  background: #020506c7;
+}
+.driver-file {
+  --g: clamp(14px, 2.6vmin, 30px);
+  --display: clamp(21px, 3.8vmin, 39px);
+  --info: clamp(14px, 2.1vmin, 21px);
+  --tone: var(--acid);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(215px, 39%) minmax(0, 1fr) auto;
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 0 auto;
+  width: min(560px, 92vw);
+  isolation: isolate;
+  color: var(--paper);
+  background: #101418;
+  box-shadow: -22px 0 56px #0007;
+  pointer-events: auto;
+  overflow: hidden;
+  font:
+    700 var(--info)/1.2 Barlow,
+    sans-serif;
+}
+.card-box .driver-file {
+  animation: pilot-entry 0.18s ease-out;
+}
+@keyframes pilot-entry {
+  from {
+    opacity: 0.6;
+    transform: translateX(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-box .driver-file {
+    animation: none;
+  }
+}
+.driver-file .pilot-top,
+.pilot-pair,
+.pilot-actions,
+.pilot-id,
+.pilot-result,
+.pilot-rating,
+.pilot-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pilot-top {
+  gap: 8px;
+  padding: var(--y) var(--g) 0;
+  min-width: 0;
+}
+.pilot-top h2,
+.pilot-top button,
+.pilot-data h3,
+.pilot-btn {
+  font: var(--font);
+  font-size: clamp(20px, 3vmin, 32px);
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+.pilot-top button,
+.driver-file .pilot-btn {
+  min-height: 44px;
+  gap: 0.4em;
+}
+.driver-file .pilot-btn,
+.pilot-close {
+  font-size: clamp(16px, 2.5vmin, 25px);
+  background: #282f36;
+  padding: 0.65em 0.85em;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.pilot-top .return,
+.pilot-top .pilot-close {
+  font-size: clamp(18px, 3.2vmin, 34px);
+}
+.pilot-top button:hover,
+.pilot-tabs button:hover,
+.pilot-tag:hover {
+  color: var(--acid);
+}
+.pilot-show {
+  min-height: 0;
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: var(--g);
+}
+.pilot-show::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(180deg, #101418, transparent 34%, transparent 52%, #101418 99%),
+    linear-gradient(108deg, #0f1217 10%, #0f1217c9 33%, transparent 68%),
+    radial-gradient(ellipse at 78% 43%, color-mix(in srgb, var(--driver) 40%, #283035), #151a20 74%);
+}
+.pilot-machine {
+  position: absolute;
+  inset: 6% 0 12% 33%;
+  z-index: -1;
+}
+.pilot-machine .stand {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+.pilot-machine .stand img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  filter: drop-shadow(0 14px 8px #01050782);
+}
+.pilot-id {
+  flex-direction: column;
+  align-items: start;
+  gap: 9px;
+  min-height: 0;
+}
+.avatar-edit {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+.avatar-edit .avatar {
+  font-size: clamp(44px, 7.2vmin, 78px);
+  box-shadow:
+    0 0 0 3px #fff6,
+    0 4px 13px #0007;
+}
+#ui .avatar-edit .driver-badge > .lvl {
+  font-size: clamp(15px, 2.3vmin, 21px);
+}
+.avatar-edit small {
+  font:
+    700 14px/1.25 Barlow,
+    sans-serif;
+  text-transform: none;
+  color: #c4ccd0;
+}
+.avatar-edit:hover small {
+  color: var(--acid);
+}
+.pilot-name {
+  min-width: 0;
+  max-width: 58%;
+  position: relative;
+  z-index: 1;
+}
+.pilot-name h2,
+#ui .pilot-name input[type],
+#ui .pilot-name input#call-sign {
+  font: var(--font);
+  letter-spacing: -0.02em;
+  font-size: clamp(28px, 5.5vmin, 58px);
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+  text-shadow: 0 2px 12px black;
+}
+.pilot-name label {
+  display: block;
+  font:
+    700 14px/1.2 Barlow,
+    sans-serif;
+  color: #ced3d5;
+  margin-bottom: 3px;
+}
+.pilot-name label .icon {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.pilot-name .pilot-tag {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 40px;
+  font:
+    700 var(--info)/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: #ced5d9;
+}
+.pilot-name .pilot-tag .icon {
+  width: 1em;
+}
+.pilot-rating {
+  padding: 10px 0 0;
+  gap: 10px;
+  z-index: 1;
+  text-shadow: 0 1px 5px black;
+}
+.pilot-rating > div:first-of-type {
+  flex: 1;
+  max-width: 61%;
+}
+.pilot-rating strong {
+  display: block;
+  font: var(--font);
+  font-size: clamp(25px, 4.7vmin, 48px);
+  text-transform: uppercase;
+  color: var(--tone);
+}
+.pilot-rating small,
+.pilot-data small {
+  font:
+    700 clamp(13px, 1.8vmin, 17px)/1.2 Barlow,
+    sans-serif;
+  color: #d0d8dd;
+}
+.pilot-world {
+  text-align: right;
+}
+.pilot-world strong {
+  font-size: clamp(21px, 3.25vmin, 34px);
+  color: var(--paper);
+}
+.pilot-progress {
+  height: 4px;
+  margin-top: 6px;
+  background: #fff2;
+  transform: skewX(-12deg);
+}
+.pilot-progress i {
+  height: 100%;
+  display: block;
+  background: var(--tone);
+}
+.pilot-details {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: #0c1013;
+  padding: 0 var(--g);
+}
+.pilot-tabs {
+  gap: 4px;
+}
+.pilot-tabs button {
+  font-size: clamp(17px, 2.6vmin, 28px);
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  border-bottom: 3px solid #ffffff21;
+  color: #c5cacf;
+}
+.pilot-tabs button[aria-pressed='true'] {
+  color: var(--acid);
+  border-color: var(--acid);
+}
+.pilot-data {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: var(--g) 2px;
+}
+.pilot-data .xp-row {
+  margin-bottom: var(--g);
+}
+.pilot-data h3 {
+  font-size: clamp(18px, 2.7vmin, 28px);
+  margin: 0 0 0.4em;
+  color: #e1e5ea;
+}
+.pilot-note {
+  margin-top: 12px;
+  color: #c2cbd1;
+}
+.stat-line {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 var(--g);
+  column-gap: 15px;
+}
+.stat-line > div {
+  border-top: 1px solid #ffffff29;
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat-line dt {
+  font:
+    700 clamp(13px, 2.05vmin, 18px)/1.2 Barlow,
+    sans-serif;
+  color: #aebac3;
+}
+.stat-line dd {
+  font: var(--font);
+  font-size: var(--display);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pilot-badges {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 1em;
+}
+.pilot-badges button {
+  width: 22%;
+  min-height: 44px;
+}
+.pilot-result,
+.pilot-pair {
+  width: 100%;
+  border-top: 1px solid #fff2;
+  padding: 0.68em 0;
+  gap: 1em;
+  min-height: 44px;
+  text-align: left;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pilot-pair span {
+  color: #bbc4ca;
+}
+.pilot-pair b {
+  text-align: right;
+}
+.pilot-pair b,
+.pilot-result strong {
+  font:
+    bold var(--info)/1.25 Barlow,
+    sans-serif;
+  color: var(--paper);
+}
+.pilot-result b,
+.pilot-result strong {
+  font: var(--font);
+  font-size: clamp(18px, 2.7vmin, 27px);
+  font-variant-numeric: tabular-nums;
+}
+.pilot-result b {
+  color: var(--acid);
+  min-width: 2em;
+}
+.pilot-result > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pilot-result small {
+  display: block;
+  margin-top: 3px;
+}
+.pilot-rating > div:first-child strong {
+  display: flex;
+  align-items: center;
+  gap: 0.24em;
+}
+.pilot-rating .pilot-crest {
+  width: 1.26em;
+  height: 1.15em;
+  color: var(--tone);
+}
+.pilot-name h2 {
+  text-shadow: 0 1px 5px #000;
+}
+.pilot-goal,
+.pilot-circuit {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 64px;
+  width: 100%;
+  margin: 0 0 0.9em;
+  padding: 12px 14px;
+  background: linear-gradient(105deg, #263038, #11181b);
+  border-left: 3px solid var(--acid);
+  text-align: left;
+  overflow: hidden;
+  isolation: isolate;
+}
+.pilot-goal {
+  font:
+    700 clamp(15px, 2vmin, 21px)/1.22 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pilot-goal > span:first-child {
+  margin-right: auto;
+}
+.pilot-goal small,
+.pilot-circuit small {
+  display: block;
+  margin-bottom: 3px;
+}
+.pilot-goal .money {
+  color: var(--acid);
+  font: var(--font);
+  font-size: 1.28em;
+}
+.pilot-circuit {
+  min-height: 94px;
+  border: none;
+  clip-path: polygon(
+    10px 0,
+    100% 0,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    0 100%,
+    0 10px
+  );
+}
+.pilot-circuit img,
+.pilot-circuit:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.pilot-circuit:before {
+  background: linear-gradient(100deg, #090f13ef, #0b0e12a8);
+  z-index: -1;
+}
+.pilot-circuit strong {
+  font: var(--font);
+  font-size: clamp(21px, 3.5vmin, 33px);
+  text-transform: uppercase;
+}
+.pilot-circuit svg {
+  flex: 0 0 26%;
+  width: 26%;
+  height: 66px;
+}
+.pilot-result .result-road {
+  height: 2.35em;
+  width: 3.2em;
+  object-fit: cover;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+.pilot-note + .pilot-btn {
+  margin-top: 14px;
+}
+.pilot-loading {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(closest-side, #ffffff17, transparent);
+}
+.elo-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--acid);
+}
+.elo-history {
+  width: 100%;
+  max-height: 130px;
+  display: block;
+  margin: 0 0 18px;
+}
+.pilot-actions {
+  padding: 12px var(--g) var(--foot);
+  gap: 8px;
+  margin: 0;
+  justify-content: end;
+  background: #0c1013;
+}
+.pilot-actions:empty {
+  padding-top: 0;
+}
+.pilot-actions .pilot-btn {
+  min-width: 0;
+  flex: auto;
+}
+.pilot-actions :is([data-act='follow'], [data-act='chase-rival'], [data-act='world']) {
+  background: var(--acid);
+  color: var(--ink);
+}
+.pilot-actions [data-act='follow'][aria-pressed='true'] {
+  background: #284b3e;
+  color: #a3ffd8;
+}
+.pilot-actions [data-act^='kick'] {
+  color: #ffa18f;
+}
+.pilot-btn:hover {
+  filter: brightness(1.17);
+}
+@media (min-width: 850px) {
+  .driver-file.personal {
+    grid-template: auto minmax(0, 1fr) auto / 48% minmax(0, 1fr);
+    margin: auto;
+    inset: 0;
+    width: min(100%, 1540px);
+    padding: 0 var(--x);
+  }
+  .personal .pilot-top,
+  .personal .pilot-actions {
+    grid-column: 1/-1;
+  }
+  .personal .pilot-show {
+    margin-top: 3vh;
+  }
+  .personal .pilot-machine {
+    inset: 23% 0 14% 9%;
+  }
+  .personal .pilot-rating {
+    padding-bottom: 14px;
+  }
+  .personal .pilot-show::before {
+    background: radial-gradient(
+      ellipse at 60% 52%,
+      color-mix(in srgb, var(--driver) 23%, #22262b),
+      #101418 68%
+    );
+  }
+  .personal .pilot-details {
+    margin-top: 3vh;
+    padding-top: 9px;
+  }
+  .personal .pilot-actions {
+    background: none;
+  }
+  .personal .pilot-actions button {
+    flex: none;
+  }
+  .personal .pilot-id {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+  }
+  .personal .avatar-edit {
+    display: block;
+    margin-right: 15px;
+  }
+  .personal .avatar-edit small {
+    display: block;
+    margin-top: 8px;
+  }
+  .personal .pilot-name {
+    max-width: 69%;
+  }
+}
+@media (max-width: 849px) {
+  .driver-file {
+    width: 100%;
+    --g: var(--x);
+  }
+}
+@media (max-width: 420px), (max-height: 470px) {
+  .pilot-result {
+    gap: 8px;
+  }
+  .pilot-goal {
+    padding: 9px 10px;
+  }
+  .pilot-result .result-road {
+    width: 2.65em;
+  }
+  .pilot-crest {
+    font-size: 0.84em;
+  }
+}
+@media (max-height: 680px) and (orientation: portrait) {
+  .driver-file {
+    grid-template-rows: auto minmax(0, 36%) minmax(0, 1fr) auto;
+  }
+  .pilot-show {
+    padding-block: 6px;
+  }
+  .pilot-id {
+    gap: 7px;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+  }
+  .avatar-edit small {
+    display: none;
+  }
+  .pilot-name label {
+    display: none;
+  }
+  .pilot-name {
+    margin-left: 7px;
+  }
+  .pilot-name .pilot-tag {
+    min-height: 32px;
+  }
+  .pilot-machine {
+    inset: 31% 0 7% 41%;
+  }
+  .pilot-rating {
+    padding: 0;
+  }
+  .pilot-rating > div:first-of-type {
+    max-width: 51%;
+  }
+  .pilot-actions {
+    padding-top: 6px;
+  }
+  .pilot-top .pilot-btn {
+    padding-block: 6px;
+  }
+}
+@media (orientation: landscape) and (max-height: 645px) {
+  .driver-file,
+  .driver-file.personal {
+    width: 100%;
+    padding: 0 var(--x);
+    grid-template: auto minmax(0, 1fr) auto / 43% minmax(0, 1fr);
+    --g: 10px;
+  }
+  .driver-file .pilot-top,
+  .driver-file .pilot-actions {
+    grid-column: 1/-1;
+  }
+  .driver-file .pilot-actions {
+    padding-block: 5px var(--foot);
+  }
+  .driver-file .pilot-top {
+    padding-inline: 0;
+  }
+  .driver-file .pilot-actions button {
+    flex: none;
+    padding-block: 6px;
+  }
+  .driver-file .pilot-details,
+  .driver-file .pilot-show {
+    margin-top: 0;
+  }
+  .driver-file .pilot-id {
+    flex-direction: row;
+    justify-content: start;
+    align-items: center;
+    gap: 14px;
+  }
+  .driver-file .pilot-name {
+    max-width: 70%;
+    margin: 0;
+  }
+  .pilot-name label,
+  .avatar-edit small,
+  .driver-file.personal .avatar-edit small {
+    display: none;
+  }
+  .driver-file .avatar-edit {
+    margin: 0;
+  }
+  .driver-file .avatar-edit .avatar {
+    font-size: 30px;
+  }
+  .pilot-name .pilot-tag {
+    min-height: 28px;
+    font-size: 13px;
+  }
+  .driver-file .pilot-machine {
+    inset: 18% 0 10% 25%;
+  }
+  .driver-file .pilot-rating {
+    padding: 0;
+    align-items: end;
+  }
+  .pilot-world strong {
+    font-size: 16px;
+  }
+  .pilot-rating small {
+    font-size: 12px;
+  }
+  .pilot-data {
+    padding-top: 9px;
+  }
+  .pilot-data .stat-line > div {
+    padding-block: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-box .driver-file {
+    animation: none;
+  }
+}
+
+#ui .driver-file button.pilot-result {
+  width: 100%;
+  white-space: normal;
+  letter-spacing: normal;
+  font: inherit;
+  text-transform: none;
+  text-align: left;
+  gap: clamp(5px, 1.9vw, 14px);
+}
+.pilot-result .icon {
+  flex: none;
+  color: var(--acid);
+  width: 1em;
+  height: 1em;
+}
+.pilot-result strong {
+  white-space: nowrap;
+}
+.pilot-result small {
+  overflow-wrap: normal;
+}
+.pilot-data .record-hint {
+  color: #d0d8df;
+  font-size: 0.95em;
+  margin: 0 0 1em;
+  line-height: 1.42;
+}
+.pilot-result:is(:focus-visible, :hover) {
+  background: #ecff0010;
+}
+@media (max-width: 370px) {
+  #ui .driver-file button.pilot-result .result-road {
+    display: none;
+  }
+}

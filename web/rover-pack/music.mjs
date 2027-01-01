@@ -1,6 +1,7 @@
 // The music that follows the race. The songs are notes (music/songs), their sounds are computed
 // (music/studio.mjs), and the band (music/live.mjs) turns the race into music on the beat.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
+import { regionOf } from './course/catalog.mjs'
 import { live } from './music/live.mjs'
 import { mood } from './music/mood.mjs'
 import { SONGS, songOf } from './music/songs/index.mjs'
@@ -35,14 +36,14 @@ export function music(host, pack) {
       region = race.track.region ?? 0
       chosen = track
     } else if (region === null) {
-      region = Math.floor(track / 10)
+      region = regionOf(track)
       chosen = track
     } else if (track === chosen) since = now
     else if (now - since > STAY) {
-      region = Math.floor(track / 10)
+      region = regionOf(track)
       chosen = track
     }
-    return region
+    return region === 6 ? 4 : region === 7 ? 2 : region
   }
   /** What the band has to know now. */
   function state() {

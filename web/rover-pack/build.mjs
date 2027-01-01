@@ -126,6 +126,10 @@ async function main() {
   for (const name of ['assets', 'rally.wasm'])
     if (!fs.existsSync(path.join(out, name)))
       fs.cpSync(path.join(from, 'rover', name), path.join(out, name), { recursive: true })
+  // The scout photographs in the original site show the old rover models.
+  // Override them on every build, including an existing Pages checkout.
+  fs.cpSync(path.join(here, 'previews'), path.join(out, 'assets/scout'), { recursive: true })
+  fs.cpSync(path.join(here, 'bay'), path.join(out, 'assets/pit'), { recursive: true })
   // New pictures and models of the pack: files/x becomes pack/x beside the page.
   fs.rmSync(path.join(out, 'pack'), { recursive: true, force: true })
   fs.cpSync(path.join(here, 'files'), path.join(out, 'pack'), { recursive: true })
