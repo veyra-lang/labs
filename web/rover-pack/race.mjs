@@ -153,12 +153,23 @@ export function tuned(race, track, options = {}) {
   // For each rover: 0 tank, 1 burning, 2 place on the last tick, 3 the row of its last
   // coin, 4 the coins it has of that row, a bit for each, 5 the tick of the last one
   const FIELD = 6
-  const taken = n * FIELD // for each thing on the road one bit for each rover that took it
-  const found = taken + items.length // one bit for each big coin that the player took
-  const state = new Float32Array(found + 1)
+  // One bank per 32 starters. The first bank retains the original layout.
+  const banks = Math.ceil(n / 32)
+  const bits = banks * items.length
+  const bank = i => (i >>> 5) * items.length
+  const taken = n * FIELD
+  const found = taken + bits // one bit for each big coin that the player took
+  // Turbo can recharge again after turning around. The wallet only pays for
+  // each yellow coin once per completed circuit, regardless of reversals.
+  // Both counters live in the rewindable state so prediction cannot mint coins.
+  const totals = found + 1
+  const lastLap = totals + n
+  const paid = lastLap + n
+  const state = new Float32Array(paid + bits)
+  const claimed = new Uint32Array(state.buffer, paid * 4, bits)
   // A Float32 loses the early drivers' bits when the 25th car takes the
   // same coin. Keep the bitsets in the snapshot, through an integer view.
-  const collected = new Uint32Array(state.buffer, taken * 4, items.length)
+  const collected = new Uint32Array(state.buffer, taken * 4, bits)
   for (let i = 0; i < n; i++) state[i * FIELD + 2] = i + 1
   // Every turbine starts with half a tank.
   for (let i = 0; i < n; i++) if (specs[i]) state[i * FIELD] = engine[i].on ? engine[i].cap / 2 : 0
@@ -220,20 +231,53 @@ export function tuned(race, track, options = {}) {
   const level = items.map(o => (o.up > 0.3 ? track.sample(o.s, o.d).y + o.up : 0))
   const away = Math.min(BACK, total * 0.4)
 
+  // Index nearby coins once in their original order. The short list of
+  // cooling coins is rebuilt from the saved bitsets on a rewind.
+  const large = n > 31
+  const bins = Math.max(3, Math.floor(total / 2))
+  const cell = s => Math.floor((s / total - Math.floor(s / total)) * bins) % bins
+  const close = large ? Array.from({ length: bins }, () => []) : null
+  const cooling = large ? Array.from({ length: n }, () => []) : null
+  if (large)
+    for (let k = 0; k < items.length; k++) {
+      const at = cell(items[k].s)
+      for (let b = at - 1; b <= at + 1; b++) close[(b + bins) % bins].push(k)
+    }
+
   function pickup(i, tick) {
     const s = body.s[i]
     const d = body.d[i]
-    const bit = 1 << i
-    for (let k = 0; k < items.length; k++) {
+    const bit = 1 << (i & 31)
+    const start = bank(i)
+    const lap = body.lap?.[i] ?? Math.floor(body.progress[i] / total)
+    if (lap > state[lastLap + i]) {
+      state[lastLap + i] = lap
+      for (let k = 0; k < items.length; k++) claimed[start + k] &= ~bit
+    }
+    const near = large ? close[cell(s)] : null
+    const active = large ? cooling[i] : null
+    if (active)
+      for (let p = active.length - 1; p >= 0; p--) {
+        const k = active[p]
+        if (Math.abs(wrap(s, items[k].s, total)) <= away) continue
+        collected[start + k] &= ~bit
+        active[p] = active[active.length - 1]
+        active.pop()
+      }
+    const count = near ? near.length : items.length
+    for (let p = 0; p < count; p++) {
+      const k = near ? near[p] : p
       const item = items[k]
+      const slot = start + k
       const far = Math.abs(wrap(s, item.s, total))
-      if (collected[k] & bit) {
-        if (far > away) collected[k] &= ~bit
+      if (collected[slot] & bit) {
+        if (far > away) collected[slot] &= ~bit
         continue
       }
       if (far > ALONG || Math.abs(d - item.d) > REACH[item.kind]) continue
       if (item.up > 0.3 && Math.abs(body.y[i] - level[k]) > HIGH) continue
-      collected[k] |= bit
+      collected[slot] |= bit
+      if (active) active.push(k)
       if (item.kind === 'nut') {
         give(i, TURBO.nut)
         if (i === me) state[found] |= 1 << item.index
@@ -241,7 +285,11 @@ export function tuned(race, track, options = {}) {
         continue
       }
       give(i, TURBO.cell / item.size)
-      if (i === me) say('cell', { step: item.step, size: item.size })
+      if (!(claimed[slot] & bit) && lap >= state[lastLap + i]) {
+        claimed[slot] |= bit
+        state[totals + i]++
+        if (i === me) say('cell', { step: item.step, size: item.size })
+      }
       const [row, had, last] = [field(i, 3), field(i, 4), field(i, 5)]
       if (state[row] !== item.row + 1 || tick - state[last] > ROW) state[had] = 0
       state[row] = item.row + 1
@@ -257,7 +305,39 @@ export function tuned(race, track, options = {}) {
   /** A slide that counts: it fills the tank, and its metres go to the achievements. */
   const slides = i => body.speed[i] > 3.4 && sim.sliding(i) && sim.touching(i) > 2
 
+  // Draft only along the same stretch of road. Eight metres covers the
+  // longest slipstream and leaves room for the inside of a bend.
+  const sectors = Math.max(3, Math.floor(total / 8))
+  const front = large ? new Int16Array(sectors) : null
+  const link = large ? new Int16Array(n) : null
+  const sector = s => Math.floor((s / total) * sectors) % sectors
+  function draft(i) {
+    const [fx, fz] = sim.ahead(i)
+    const at = large ? sector(body.s[i]) : 0
+    for (let c = large ? at - 1 : 0; c <= (large ? at + 1 : 0); c++) {
+      let j = large ? front[(c + sectors) % sectors] : 0
+      for (; j >= 0 && j < n; j = large ? link[j] : j + 1) {
+        if (j === i || body.speed[j] < 3) continue
+        const dx = body.x[j] - body.x[i]
+        const dz = body.z[j] - body.z[i]
+        const ahead = dx * fx + dz * fz
+        if (ahead < 0.9 || ahead > 5.6 || Math.abs(-dx * fz + dz * fx) > 0.62) continue
+        if (large && Math.abs(body.y[j] - body.y[i]) > 1.2) continue
+        give(i, TURBO.draft * DT)
+        return
+      }
+    }
+  }
   function charge(tick) {
+    if (large && turbo) {
+      front.fill(-1)
+      for (let i = 0; i < n; i++) {
+        if (body.finished[i] || body.out?.[i] || body.speed[i] < 3) continue
+        const at = sector(body.s[i])
+        link[i] = front[at]
+        front[at] = i
+      }
+    }
     for (let i = 0; i < n; i++) {
       if (body.finished[i] || body.out?.[i]) continue
       const speed = body.speed[i]
@@ -267,17 +347,7 @@ export function tuned(race, track, options = {}) {
         if (trickle && !state[field(i, 1)]) give(i, trickle * Math.min(1.5, speed / 8) * DT)
         if (!grip && speed > 2.5) give(i, TURBO.air * DT)
         if (slides(i)) give(i, TURBO.drift * DT)
-        const [fx, fz] = sim.ahead(i)
-        for (let j = 0; j < n; j++) {
-          if (j === i || speed < 4) continue
-          const dx = body.x[j] - body.x[i]
-          const dz = body.z[j] - body.z[i]
-          const ahead = dx * fx + dz * fz
-          if (ahead < 0.9 || ahead > 5.6 || Math.abs(-dx * fz + dz * fx) > 0.62) continue
-          if (body.speed[j] < 3) continue
-          give(i, TURBO.draft * DT)
-          break
-        }
+        if (speed >= 4) draft(i)
       }
       const place = body.place[i]
       const before = state[field(i, 2)]
@@ -372,7 +442,7 @@ export function tuned(race, track, options = {}) {
       }
     }
     sky?.lay(tick)
-    for (let i = 0; i < n; i++) down[i] = body.tipped[i]
+    if (turbo && !sim.solid) for (let i = 0; i < n; i++) down[i] = body.tipped[i]
     const result = race.step(inputs)
     if (turbo && !sim.solid) for (let i = 0; i < n; i++) upright(i, down[i])
     harm?.step(race.tick)
@@ -412,6 +482,12 @@ export function tuned(race, track, options = {}) {
       const cut = bytes.length - extra - more
       race.load(bytes.slice(0, cut))
       new Uint8Array(state.buffer).set(bytes.subarray(cut, cut + extra))
+      if (large)
+        for (let i = 0; i < n; i++) {
+          cooling[i].length = 0
+          for (let k = 0; k < items.length; k++)
+            if (collected[bank(i) + k] & (1 << (i & 31))) cooling[i].push(k)
+        }
       if (harm) {
         new Uint8Array(harm.state.buffer).set(bytes.subarray(cut + extra))
         harm.touched()
@@ -440,9 +516,11 @@ export function tuned(race, track, options = {}) {
     /** Put turbo into a tank: test drives, tutorials, benches. */
     fill: give,
     /** Is thing k still there for the player? */
-    ready: k => !(collected[k] & (1 << me)),
-    /** Who took thing k: one bit for each rover. */
-    takers: k => collected[k],
+    ready: k => !((collected[bank(me) + k] | claimed[bank(me) + k]) & (1 << (me & 31))),
+    creditsOf: i => state[totals + i],
+    /** Each word holds 32 drivers. Index a driver directly with taken(k, i). */
+    takers: (k, word = 0) => collected[word * items.length + k],
+    taken: (k, i) => !!(collected[bank(i) + k] & (1 << (i & 31))),
     /** Which big coins the player took. */
     found: () =>
       items.flatMap(i => (i.kind === 'nut' && state[found] & (1 << i.index) ? [i.index] : [])),

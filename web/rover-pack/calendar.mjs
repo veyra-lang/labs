@@ -1,6 +1,8 @@
 // Days, the light of a race and the challenge of the day.
 // No browser code: a server that keeps the table of the day reads the same file.
-import { KINDS } from './kinds.mjs'
+import { KINDS, kindOf } from './kinds.mjs'
+import { FIRST_GP, regionOf } from './course/catalog.mjs'
+import { author } from './rivals.mjs'
 import { dice } from './race.mjs'
 import { CIRCUITS as CLOSING } from './survival/list.mjs'
 import { tidy } from './upgrades.mjs'
@@ -26,6 +28,8 @@ const island = [
   ['aurora', 'night', 'mist'],
   ['night', 'storm', 'gold'],
   ['aurora', 'night'],
+  ['gold', 'night', 'storm', 'mist'],
+  ['gold', 'night', 'mist', 'aurora'],
 ]
 /** A light for a race with rivals, or none. Storms and mist come with the weather of the race. */
 export const skyFor = (region, roll) => {
@@ -109,6 +113,30 @@ const suits = [
   [0, 1, 2],
   [3, 3, 4],
 ]
+// Keep already published times on the same roads and under their original
+// rules, including the 15-minute grace period for unfinished runs at midnight.
+export const DAILY_GRID = 20820 // 2027-01-02 UTC
+export const DAILY_RIVALS = 100
+
+/** Preserve the actual body and its livery. The page and the verifier derive
+ * the handling independently from the same circuit, never from a claimed build.
+ * On the page this goes to physics only. The renderer keeps the player's parts. */
+export function dayKit(d, own, road) {
+  if (d.loaner >= 0) return loan(LOANERS[d.loaner], own)
+  if (d.day < DAILY_GRID) {
+    if (!own?.build?.module) return own
+    const { module: _, ...build } = own.build
+    return { ...own, build }
+  }
+  return loan(
+    { kind: kindOf(own), build: author(road) },
+    {
+      skin: own.skin,
+      ...(own.flag ? { flag: own.flag } : {}),
+    },
+  )
+}
+
 /**
  * The same for everybody, from the date alone: circuit, light, rover and rule.
  * `loaner` is a place in LOANERS, or -1 for the own rover of the player.
@@ -116,8 +144,11 @@ const suits = [
  * On a Saturday it can be a race with rivals: see RACES.
  */
 export function daily(day, circuits, closing = CLOSING) {
+  const modern = day >= DAILY_GRID
+  if (!modern) circuits = Math.min(FIRST_GP, circuits)
+  const position = modern ? day - DAILY_GRID : day
   // Every circuit appears once before one returns, in a new order each time.
-  const deal = dice(Math.floor(day / circuits) * 104729 + 7)
+  const deal = dice(Math.floor(position / circuits) * 104729 + (modern ? 354 : 7))
   const deck = Array.from({ length: circuits }, (_, k) => k)
   for (let k = circuits - 1; k > 0; k--) {
     const j = Math.floor(deal() * (k + 1))
@@ -127,7 +158,7 @@ export function daily(day, circuits, closing = CLOSING) {
   const first = day - (day % circuits)
   const saturday = k => (first + k) % 7 === SATURDAY
   for (let k = 0; k < circuits; k++) {
-    if (!saturday(k) || closing[deck[k]]) continue
+    if (modern || !saturday(k) || closing[deck[k]]) continue
     for (let n = 1; n < circuits; n++) {
       const j = (k + n) % circuits
       if (saturday(j) || !closing[deck[j]]) continue
@@ -135,15 +166,16 @@ export function daily(day, circuits, closing = CLOSING) {
       break
     }
   }
-  const track = deck[day % circuits]
-  const race = day % 7 === SATURDAY && closing[track] > 0
+  const track = deck[position % circuits]
+  const race = !modern && day % 7 === SATURDAY && closing[track] > 0
   const roll = dice(day * 2654435 + 11)
-  const region = Math.min(island.length - 1, Math.floor(track / 10))
-  const sky = pick(island[region], roll)
+  const region = regionOf(track)
+  // Longer circuits run their authored weather and daylight sequence.
+  const sky = track >= FIRST_GP ? null : pick(island[region], roll)
   // A rule never comes twice in a row: two days share a short deck.
   const names = Object.keys(RULES)
-  const rule = race ? 'survival' : names[(day * 2 + Math.floor(day / names.length)) % names.length]
-  // Two days of three everybody drives the same rover, mostly one that suits the road.
-  const loaner = day % 3 === 2 ? -1 : pick(suits[region], roll)
+  let rule = race ? 'survival' : names[(day * 2 + Math.floor(day / names.length)) % names.length]
+  if (track >= FIRST_GP && (rule === 'two' || rule === 'nobrake')) rule = 'plain'
+  const loaner = modern || day % 3 === 2 ? -1 : pick(suits[region], roll)
   return { day, track, sky, rule, laps: race ? closing[track] : RULES[rule].laps, loaner }
 }

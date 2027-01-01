@@ -2,13 +2,17 @@
 // results of the race before. The host changes everything in here at any time, the
 // others see it at once. Nothing starts before the host says so.
 import { CLOSING, SKIES } from './calendar.mjs'
+import { maxLaps } from './course/catalog.mjs'
 import { esc } from './hud.mjs'
 import { weather } from './rules.mjs'
 import { TIRES } from './upgrades.mjs'
 import { shareIcon } from './editor-drive.mjs'
 import { roomLink, showInvite } from './invite.mjs'
 
-const KEPT = 'rover-rally-room'
+import { chatLabel, roomChat } from './chat.mjs'
+import { avatar } from './avatar.mjs'
+import { slotName } from './slots.mjs'
+const KEPT = slotName('rover-rally-room')
 const COUNTS = [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 30]
 const SURVIVORS = 6 // as on the server
 const plural = (n, one) => `${n} ${n === 1 ? one : one + 's'}`
@@ -78,9 +82,9 @@ export function rows(room) {
       key: 'laps',
       name: 'Laps',
       value: room.laps,
-      values: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+      values: Array.from({ length: maxLaps(room.track) }, (_, i) => i + 1),
       text: v => v,
-      off: last,
+      off: last || maxLaps(room.track) === 1,
     },
     {
       key: 'seats',
@@ -132,6 +136,7 @@ export function stepped(row, by) {
 export function waiting(host, pack, { page, net, choose, pictureOf, stand, openCard }) {
   const { ui, icon, time } = host
   const { acts } = pack
+  const syncChat = roomChat(host, pack)
   const $ = s => ui.querySelector(s)
   const now = () => net.room(host.net()?.state)
   const send = change => host.net()?.configure(change)
@@ -196,7 +201,7 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const about = choose.about(room.track)
     const all = rows(room)
     const sky = forecast(room)
-    const view = `${page.photo(room.track)}${page.shape(room.track)}<b>${esc(about?.name ?? 'Circuit')}</b><span>${esc([about?.by ? 'By ' + about.by : host.islands[about?.region], sky].filter(Boolean).join(' · '))}</span>`
+    const view = `${page.photo(room.track)}${page.shape(room.track)}<b>${esc(about?.name ?? 'Circuit')}</b><span>${about?.by ? avatar({ name: about.by, tag: about.byTag }) : ''}${esc([about?.by ? 'By ' + about.by : host.islands[about?.region], sky].filter(Boolean).join(' · '))}</span>`
     const some = boss && !more ? all.filter(r => !r.rare) : all
     const list = some.map(r => setting(r, boss)).join('')
     const most = room.rule === 'survival' ? SURVIVORS : room.most
@@ -213,27 +218,29 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     ).length
     return `${
       boss
-        ? `<button class="tile here" data-act="room-pick" aria-label="Change circuit, now ${esc(about?.name)}">${view}<em>Change</em></button>`
+        ? `<div class="host-course"><button class="tile here" data-act="room-pick" aria-label="Change circuit, now ${esc(about?.name)}">${view}<em>Change</em></button><button data-act="room-random" aria-label="Pick a random circuit">${icon('rematch')} Random</button></div>`
         : `<div class="tile here">${view}</div>`
     }${grid}${boss ? `<div class="sets">${list}</div><div class="set-more">${button('room-more', more ? 'Less' : 'More' + (odd ? `<small>${odd} changed</small>` : ''), 'tab', `aria-expanded="${more}"`)}${button('room-reset', 'Reset')}</div>` : `<dl class="sets">${list}</dl>`}`
   }
   const state = r =>
-    r.away && !r.results
-      ? '<span class="mark away">Away</span>'
-      : r.results
-        ? '<span class="mark">Results</span>'
-        : r.host
-          ? `<span class="mark host">${icon('star')}Host</span>`
-          : r.ready
-            ? `<span class="mark ready">${icon('check')}Ready</span>`
-            : '<span class="mark"></span>'
+    r.garage
+      ? '<span class="mark in-shop">Garage</span>'
+      : r.away && !r.results
+        ? '<span class="mark away">Away</span>'
+        : r.results
+          ? '<span class="mark">Results</span>'
+          : r.host
+            ? `<span class="mark host">${icon('star')}Host</span>`
+            : r.ready
+              ? `<span class="mark ready">${icon('check')}Ready</span>`
+              : '<span class="mark choosing">Waiting</span>'
   function seat(r, k, room) {
     const look = JSON.stringify(r.loadout ?? { skin: r.skin })
     const compact = room.players.length > 12
-    const url = compact || k === room.me ? null : pictureOf(look)
+    const url = compact || k === room.me || r.sheet != null ? null : pictureOf(look)
     const words = r.division ?? (r.level ? 'Level ' + r.level : '')
     const mine = k === room.me
-    return `<li class="seat ${mine ? 'mine' : ''} ${r.away && !r.results ? 'away' : ''} ${fresh.has(r.id) ? 'came' : ''}" data-seat="${r.id}" ${page.paint(r.skin)}><button data-act="room-seat:${r.id}" aria-label="${esc(r.name)}${r.host ? ', host' : r.ready ? ', ready' : ''}">${compact ? '' : `<i class="stand" ${url ? 'data-done' : ''} data-look='${esc(look)}'>${url ? `<img alt="" src="${url}">` : ''}</i>`}<b>${esc(r.name)}</b><small>${esc(pack.kindName(r.loadout?.kind) || words)}</small>${state(r)}<em data-ping="${r.id}">${r.ping === null ? '' : r.ping + ' ms'}</em></button></li>`
+    return `<li class="seat ${mine ? 'mine' : ''} ${r.away && !r.results ? 'away' : ''} ${fresh.has(r.id) ? 'came' : ''}" data-ready="${r.away ? 'away' : r.garage ? 'shop' : r.host ? 'host' : r.ready ? 'yes' : 'no'}" data-seat="${r.id}" ${page.paint(r.skin)}><button data-act="room-seat:${r.id}" aria-label="${esc(r.name)}${r.host ? ', host' : r.ready ? ', ready' : ''}">${compact ? '' : `<i class="stand" ${url ? 'data-done' : ''} data-seat-portrait="${r.id}" data-look='${esc(look)}'>${url ? `<img alt="" src="${url}">` : ''}</i>`}<b>${avatar(r)}<span>${esc(r.name)}</span></b><small>${esc(pack.kindName(r.loadout?.kind) || words)}</small>${state(r)}<em data-ping="${r.id}">${r.ping === null ? '' : r.ping + ' ms'}</em></button></li>`
   }
   function crew(room) {
     const { players, set } = room
@@ -243,8 +250,18 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const shown = Math.min(free, people < 6 ? 6 - people : (4 - (people % 4)) % 4 || 1)
     const bots = room.fill ? Math.max(0, set.grid - people) : 0
     const size = Math.max(people + shown, 1)
+    const available = net.can('invites') && room.me >= 0 && room.starting === null
+    const empty = (_, k) => {
+      const total = k === shown - 1 && free > shown
+      const at = total ? `+${free - shown + 1} free` : people + k + 1
+      return `<li class="seat free">${
+        available
+          ? `<button type="button" data-act="room-invite" aria-haspopup="dialog" aria-label="Invite a friend · Place ${people + k + 1}">${icon('plus')}<span>${total ? at : 'Invite'}</span></button>`
+          : '<span>' + at + '</span>'
+      }</li>`
+    }
     return `<h2 class="subhead">${plural(people, 'driver')} <b>/ ${set.seats}</b>${bots ? `<small>+ ${plural(bots, 'bot')}</small>` : ''}${room.spectators ? `<small>${room.spectators} watching</small>` : ''}</h2>
-      <ol class="seats ${size <= 6 ? 'few' : size <= 12 ? 'some' : 'many'}">${players.map((r, k) => seat(r, k, room)).join('')}${Array.from({ length: shown }, (_, k) => `<li class="seat free"><span>${k === shown - 1 && free > shown ? `+${free - shown + 1} free` : people + k + 1}</span></li>`).join('')}</ol>${room.last ? before(room) : ''}`
+      <ol class="seats ${size <= 6 ? 'few' : size <= 12 ? 'some' : 'many'}">${players.map((r, k) => seat(r, k, room)).join('')}${Array.from({ length: shown }, empty).join('')}</ol>${room.last ? before(room) : ''}`
   }
   function before({ last }) {
     const first = last.rows.find(r => r.time)
@@ -253,7 +270,7 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     return `<section class="last"><h2 class="subhead">Last race <small>${esc(name)}</small></h2><ol>${list
       .map(
         r =>
-          `<li ${page.paint(r.skin)}><b>${r.place}</b><i></i><strong>${esc(r.name)}</strong><em>${!r.time ? '—' : r === first ? time(r.time) : '+' + (r.time - first.time).toFixed(3)}</em></li>`,
+          `<li ${page.paint(r.skin)}><b>${r.place}</b><i></i><strong>${avatar(r)}${esc(r.name)}</strong><em>${!r.time ? '—' : r === first ? time(r.time) : '+' + (r.time - first.time).toFixed(3)}</em></li>`,
       )
       .join('')}</ol></section>`
   }
@@ -263,15 +280,17 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     return `<div class="room-code"><h2 class="subhead">${room.set.listed ? 'Public' : 'Private'} · Code</h2><h1 class="title code">${room.code}</h1></div>
       <div class="room-keys">${pack.touch?.handheld ? (navigator.share ? button('invite', shareIcon + 'Invite') : button('copy-code', 'Copy code')) : button('copy-invite', icon('save') + 'Copy link') + button('copy-code', 'Copy code')}${button('room-qr', 'QR code')}</div>
       <p class="room-say ${said ? 'news' : ''}" role="status">${
-        starts !== null
-          ? 'Starts in <b id="starts"></b>'
-          : said
-            ? esc(said)
-            : boss
-              ? room.set.listed
-                ? 'Anyone can join'
-                : 'Invite by code or link'
-              : `${esc(chief?.name ?? 'The host')} starts the race`
+        room.waitingForGrid
+          ? 'Waiting for a free grid'
+          : starts !== null
+            ? 'Starts in <b id="starts"></b>'
+            : said
+              ? said
+              : boss
+                ? room.set.listed
+                  ? 'Anyone can join'
+                  : 'Invite by code or link'
+                : `${chief ? avatar(chief) : ''}${esc(chief?.name ?? 'The host')} starts the race`
       }</p>
       <div class="tabs room-tabs" role="tablist">${[
         ['crew', `Drivers <small>${room.players.length}/${room.set.seats}</small>`],
@@ -286,15 +305,19 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
   function go(room) {
     const { players } = room
     const me = players[room.me]
+    const people = players.filter(p => !p.bot && (!p.away || p.results))
+    const ready = people.filter(p => !p.garage && (p.ready || p.host)).length
+    const progress = people.length > 1 ? `<small>${ready}/${people.length} ready</small>` : ''
     if (room.isHost) {
       if (starts !== null)
         return button('hold', 'Stop', 'action stop', 'data-first aria-label="Stop the countdown"')
-      const late = players.filter(r => !r.ready && !r.bot && (!r.away || r.results)).length
+      const inGarage = players.filter(p => p.garage && !p.away).length
+      if (inGarage) return button('launch', inGarage + ' in garage', 'action', 'disabled')
       if (!room.fill && players.filter(p => !p.away).length < 2)
         return button('launch', 'Waiting for a rival', 'action', 'disabled')
       return button(
         'launch',
-        `<span>Start${late ? `<small>${late} not ready</small>` : ''}</span>${icon('arrow')}`,
+        `<span>Start${progress}</span>${icon('arrow')}`,
         'action',
         'data-first',
       )
@@ -302,7 +325,9 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     if (!me) return ''
     return button(
       'ready',
-      me.ready ? icon('check') + 'Ready' : 'Get ready' + icon('arrow'),
+      me.ready
+        ? icon('check') + `<span>Ready${progress}</span>`
+        : `<span>Get ready${progress}</span>` + icon('arrow'),
       'action' + (me.ready ? ' is-ready' : ''),
       `data-first aria-pressed="${me.ready}"`,
     )
@@ -327,7 +352,7 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     next?.focus({ preventScroll: true })
   }
   function news(room) {
-    const names = new Map(room.players.map(p => [p.id, p.name]))
+    const names = new Map(room.players.map(p => [p.id, { name: p.name, tag: p.tag, skin: p.skin }]))
     const chief = room.players.find(p => p.host)
     const was = known?.code === room.code ? known : null
     known = { code: room.code, host: chief?.id, names }
@@ -341,12 +366,13 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const came = [...names].filter(([id]) => !was.names.has(id))
     const left = [...was.names].filter(([id]) => !names.has(id))
     fresh = new Set(came.map(([id]) => id))
+    const identity = who => avatar(who) + esc(who.name)
     const words = [
-      ...came.map(([, name]) => name + ' is here'),
-      ...left.map(([, name]) => name + ' left'),
+      ...came.map(([, who]) => identity(who) + ' is here'),
+      ...left.map(([, who]) => identity(who) + ' left'),
     ]
     if (chief && was.host !== chief.id)
-      words.push(room.isHost ? 'You are the host now' : chief.name + ' is the host now')
+      words.push(room.isHost ? 'You are the host now' : identity(chief) + ' is the host now')
     if (!words.length) return
     host.jingle(came.length ? 'fit' : left.length ? 'back' : 'unlock')
     said = words.slice(-2).join(', ')
@@ -358,7 +384,10 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
   }
   function show(room) {
     if (!room.set) return false
-    if (room.starting !== null) $('.invite-sheet')?.close()
+    if (room.starting !== null) {
+      $('.invite-sheet')?.close()
+      $('.room-chat')?.close()
+    }
     const boss = room.isHost
     starts = room.starting === null ? null : performance.now() + room.starting * 1000
     if (boss) keep(room)
@@ -367,7 +396,10 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
       const track = host.list[room.track] ? room.track : 40
       host.menu(
         `<div class="room"><div class="room-head"></div><section class="room-setup scroll" aria-label="Race"></section><section class="room-crew scroll" aria-label="Drivers"></section></div>
-        <div class="footer"><div class="footer-group">${button('leave-net', 'Leave')}${net.can('reactions') ? page.reactions() : ''}</div><div class="footer-group" id="room-go"></div></div>`,
+        <div class="footer pit-footer"><div class="footer-group">${button('leave-net', 'Leave')}
+        ${net.can('garage') && room.me >= 0 ? button('room-garage', icon('garage') + 'Garage', 'tab') : ''}
+        ${net.can('chat') && room.me >= 0 ? button('room-chat', chatLabel, 'tab chat-key', 'aria-haspopup="dialog"') : ''}
+        ${net.can('reactions') ? page.reactions() : ''}</div><div class="footer-group" id="room-go"></div></div>`,
         'lobby',
         host.shot(track),
       )
@@ -378,6 +410,9 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     put($('.room-setup'), setup(room, boss))
     put($('.room-crew'), crew(room))
     put($('#room-go'), go(room))
+    const bay = $('[data-act="room-garage"]')
+    if (bay) bay.disabled = starts !== null
+    syncChat(room)
     tick()
     choose.outline()
     stand()
@@ -405,6 +440,9 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
   const mine = () => {
     const room = now()
     return room?.isHost && room.set ? room : null
+  }
+  acts['room-random'] = () => {
+    if (mine()) send({ shuffle: true })
   }
   acts['room-size'] = value => {
     const room = mine()
@@ -444,14 +482,22 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const r = room?.players.find(p => p.id === +id)
     if (!r) return
     const power = room.isHost && +id !== room.players[room.me]?.id
-    openCard(r.tag, { name: r.name, skin: r.skin, ...(power ? { seat: r.id, away: r.away } : {}) })
+    openCard(r.tag, {
+      name: r.name,
+      skin: r.skin,
+      loadout: r.loadout,
+      driver: r.id,
+      mine: room.me >= 0 && room.players[room.me] === r,
+      level: r.level,
+      ...(power ? { seat: r.id, away: r.away } : {}),
+    })
   }
   acts.kick = id => host.net()?.kick(+id)
   acts.crown = id => host.net()?.crown(+id)
   acts.hold = () => host.net()?.start(false)
   acts['room-qr'] = () => {
     const { code } = now() ?? {}
-    if (code) showInvite(host, roomLink(location.href, code), code)
+    if (code) showInvite(host, roomLink(location.href, code), code, now())
   }
   acts.invite = async () => {
     const { code } = now() ?? {}

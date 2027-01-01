@@ -5,7 +5,7 @@
 // over the shoulder. The rims are in rims.mjs.
 import { BRASS, CHROME, IRON, ORANGE, RED, STEEL, WHITE, YELLOW } from './metal.mjs'
 import { Forge, stuff } from './forge.mjs'
-import { hub, inside, rim } from './rims.mjs'
+import { hub, inside, rim, ROUND } from './rims.mjs'
 
 const TAU = Math.PI * 2
 const TOP = 0.105
@@ -19,8 +19,7 @@ const DUST = stuff('#4d483f', 0.6)
 const DEEP = stuff('#173a63', 0.4)
 const SOFT = stuff('#26262a', 0.27)
 const FAT = stuff('#3a3a3e', 0.66)
-/** Round enough at every distance. */
-const ROUND = [73, 50, 60, 62]
+const BEAD = 0.0035
 
 /**
  * The section of a tire from the middle of the tread out to the bead.
@@ -42,7 +41,7 @@ function section({ i, o, r, b, sw = 0.01, sh = 0.012, crown = 0, fat = 0 }, step
       const q = (k / steps) * (Math.PI / 2)
       rows.push([flat + sw * Math.sin(q), r - sh * (1 - Math.cos(q))])
     }
-    rows.push([w + fat, b + (r - sh - b) * 0.5], [w - 0.0006, b + 0.0045], [w - 0.0035, b])
+    rows.push([w + fat, b + (r - sh - b) * 0.5], [w - 0.0006, b + 0.0045], [w - BEAD, b])
     return rows.map(([y, q]) => [y * side, q])
   }
   return { out: half(1), in: half(-1), top: r + crown }
@@ -210,7 +209,9 @@ const ring = (f, y, r, w, s) =>
   )
 /** A ring with gaps, as painted on a wall. */
 function arcs(f, y, r, w, s, count, long) {
-  const n = [3, 8, 10, 14][f.detail]
+  // Match the tyre's curve even on a distant slick. Three long chords
+  // used to turn the yellow sidewall stripe into a hexagon.
+  const n = Math.max([3, 8, 10, 14][f.detail], Math.ceil((long * f.seg(ROUND[f.detail])) / TAU))
   const at = (a, q) => [q * Math.sin(a), y, q * Math.cos(a)]
   for (let q = 0; q < count; q++)
     for (let k = 0; k < n; k++) {
@@ -542,10 +543,10 @@ const MODELS = {
         [0.034, r],
       ].filter((_, k) => f.detail || ![1, 4, 5, 6, 9].includes(k)),
       RUBBER,
-      54,
+      ROUND[f.detail],
       { open: true, sharp: f.detail > 2 },
     )
-    return { i: 0.034, o: 0.0365, b: r }
+    return { i: 0.034, o: 0.0365, b: r, bead: -0.034 }
   },
   // Square knobs, far apart, with a big hexagon bolt in every one.
   studs(f, { b, c, big, lip }) {
@@ -740,7 +741,7 @@ const MODELS = {
           ),
         ),
       )
-    return { ...shape, o: shape.o - 0.0095 }
+    return { ...shape, o: shape.o - 0.0095, bead: egg.in.at(-1)[0] + mid }
   },
   // Seven great scoops on a smooth round tire.
   paddle(f, { b, c, lip }) {
@@ -840,7 +841,7 @@ export function wheel(
     big: step > 2,
     own,
   })
-  const fit = { R: seat.b, i: -seat.i, o: seat.o }
+  const fit = { R: seat.b, i: -seat.i, o: seat.o, bead: seat.bead ?? -(seat.i - BEAD) }
   inside(f, fit)
   if (own) rim(f, step, fit, { gears, accent })
   else hub(f, gears, accent)

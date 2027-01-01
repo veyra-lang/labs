@@ -33,10 +33,7 @@ export function light(host, pack) {
     extra.push({ at: [x, y, z], colour, size, always })
 
   /** The darkness under a rover. On a circuit the shader of the road makes it. */
-  pack.contact = root =>
-    inGarage()
-      ? plate(host.T, root, standing, shapeOf(root.userData?.kind))
-      : { update() {}, dispose() {} }
+  pack.contact = root => (inGarage() ? plate(host.T, root) : { update() {}, dispose() {} })
 
   // Uniforms that every material shares: headlights, lamps, the glitter of the sun.
   let world = null
@@ -47,11 +44,15 @@ export function light(host, pack) {
   const weak = () => (pack.perf?.level ?? 1) < 0.8
   /** One set for all circuits of a quality, because the rovers live longer than a circuit. */
   function worldOf(quality) {
-    if (world?.quality === quality) return world
+    const precise = !!pack.perf?.ultra
+    if (precise) quality = pack.perf.full ? 3 : pack.perf.budget.base
+    if (world?.quality === quality && world.precise === precise) return world
+    bulbs?.dispose()
     beam = heads(host.T, quality)
     bulbs = glow(host.T, host.light3d.Data)
     world = {
       quality,
+      precise,
       count: beam.count,
       uniforms: {
         ...beam.uniforms,
@@ -130,7 +131,7 @@ export function light(host, pack) {
   /** The material of a rover. */
   pack.skin = material => skin(material, worldOf(host.stage()?.quality ?? 1))
   /** The picture that wet roads mirror. */
-  pack.pool = quality => pool(host.T, quality)
+  pack.pool = quality => pool(host.T, pack.perf?.full ? 3 : quality)
   // The turbo opens the view by up to 12 degrees after the mirror is drawn (pack.paint).
   pack.widen = (matrix, camera) => widen(matrix, camera.fov, 2 + 12 * (pack.push ?? 0))
   /** Light bars on a roof (area parts): 0 = none, 1 = the longest beam. */

@@ -1,12 +1,12 @@
 // Everything the pack remembers about a player: level, laps, medals, days,
 // achievements and looks. Plain data in one storage key.
 import { today, week } from './calendar.mjs'
-import { MAX_ROVERS } from './sim/rover.mjs'
 import { award, nutsOf, xpOf } from './achievements.mjs'
 import { CLOSE } from './drama.mjs'
 import { FIRST_KIND, MEDALS, drivenBy, enter, insert, ms, worth } from './attack.mjs'
 
-export const KEY = 'rover-rally-pack-1'
+export const DEFAULT_SOLO = 21 // player and twenty bots
+export { BOOK as KEY } from './slots.mjs'
 
 export const TRAILS = [
   { id: 'none', name: 'Clean', level: 1, colors: null },
@@ -69,6 +69,9 @@ export function blank() {
     stickers: {}, // achievements by id, with the day
     tours: 0,
     looks: { trail: 'none', glow: 'none', horn: 'stock' },
+    jobs: { index: 0, count: 0, tracks: {}, first: false },
+    modules: {}, // Collected types. Each rover owns its paid modules separately.
+    victories: {}, // Unique circuits won, not medal times.
     flags: {}, // pennants that were bought: 'shape:duck'
     today: { day: 0, tries: 0, medal: 0 }, // the challenge of the day
     tries: [], // its five best times
@@ -80,10 +83,11 @@ export function blank() {
     music: 0.55,
     glow: true,
     intro: true,
+    diagnostics:1,
     spots: true, // what the lidar shows: see scout.mjs
     corners: true,
     line: true,
-    solo: { track: 0, count: MAX_ROVERS, laps: 0, skill: 3, rule: 'classic' },
+    solo: { track: 0, count: DEFAULT_SOLO, laps: 0, skill: 3, rule: 'classic' },
     touch: {
       stick: false,
       buttons: false,
@@ -140,6 +144,20 @@ export function revive(text) {
     }
   }
   walk(p, e)
+  // Change the old factory preset once. Keep explicitly chosen fields on later visits.
+  if (p.solo.count === 31 && !p.seen.botCount) p.solo.count = DEFAULT_SOLO
+  if(![0,1,2,3].includes(p.diagnostics))p.diagnostics=1
+  p.jobs.index = Math.trunc(p.jobs.index)
+  p.jobs.count = Math.trunc(p.jobs.count)
+  // No repeat first-race award for an existing driver on upgrade.
+  if (!plain(e.jobs) && (p.stats.races > 0 || p.feats.finish > 0)) p.jobs.first = true
+  if (
+    (Number.isInteger(e.avatar) && e.avatar >= 0 && e.avatar < 135) ||
+    (typeof e.avatar === 'string' &&
+      e.avatar.length <= 11000 &&
+      /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(e.avatar))
+  )
+    p.avatar = e.avatar
   if (![0, 1, 2].includes(p.touch.size)) p.touch.size = 1
   if (plain(e.times))
     for (const [k, v] of Object.entries(e.times).slice(0, 400))
@@ -221,15 +239,61 @@ function enterDay(p, day, lap, now, kind) {
   return { best, before, had, first: attend(p, day) }
 }
 
-// A race against bots pays for the place and for the coins on the way: together as much
-// as the place alone did before there were coins.
+// One denomination throughout the game. Race credits include the finish.
 export const PRIZE = [60, 45, 35, 26, 22, 21]
-export const placePay = place => PRIZE[place - 1] ?? 15
+export const FINISH_PAY = 15
+export const FIRST_PAY = 45
+export const placePay = place => PRIZE[place - 1] ?? FINISH_PAY
 export const LEVEL_PAY = 120
-export const COINS_PER_CREDIT = 6
-export const COIN_LIMIT = 20
-/** What the coins of a race are worth, in credits. */
-export const coinPay = (n = 0) => Math.min(COIN_LIMIT, Math.floor(n / COINS_PER_CREDIT))
+export const coinPay = (n = 0) => (Number.isSafeInteger(n) && n > 0 ? n : 0)
+
+// Advance a single goal automatically. One finish may complete exactly one job.
+// Goals need neither an online connection nor a claim button or daily reset.
+export const JOBS = [
+  { id: 'laps', name: 'Complete 5 laps', goal: 5, pay: 45 },
+  { id: 'collect', name: 'Collect 30 gold coins', goal: 30, pay: 60 },
+  { id: 'visit', name: 'Finish on 3 circuits', goal: 3, pay: 80 },
+  { id: 'distance', name: 'Drive 1,500 m', goal: 1500, pay: 90 },
+  { id: 'podium', name: 'Take 2 podiums', goal: 2, pay: 95 },
+]
+export function jobOf(p) {
+  if (!p.jobs.first)
+    return { id: 'first', name: 'Finish your first race', count: 0, goal: 1, pay: FIRST_PAY }
+  const job = JOBS[p.jobs.index % JOBS.length]
+  return { ...job, count: Math.min(job.goal, p.jobs.count) }
+}
+// A driver out in survival only receives the place award and XP. A quit, a
+// test drive, a bot takeover and a user-created circuit never advance a job.
+export function work(p, run, world) {
+  const j = jobOf(p)
+  if (
+    !run.finished ||
+    run.helped ||
+    !['bots', 'daily', 'trial', 'online', 'quick'].includes(run.mode) ||
+    !Number.isInteger(run.track) ||
+    run.track < 0 ||
+    run.track >= world.circuits
+  )
+    return null
+  const job = p.jobs
+  // Keep the welcome goal achievable for players who prefer Time attack.
+  let points = 1
+  if (j.id === 'laps') points = run.laps
+  if (j.id === 'collect') points = coinPay(run.count.cell)
+  if (j.id === 'visit') {
+    points = job.tracks[run.track] ? 0 : 1
+    job.tracks[run.track] = true
+  }
+  if (j.id === 'distance') points = Math.floor(run.metres || 0)
+  if (j.id === 'podium') points = run.field >= 3 && run.place > 0 && run.place <= 3 ? 1 : 0
+  job.count = Math.min(j.goal, j.count + Math.max(0, Math.trunc(points) || 0))
+  if (job.count < j.goal) return null
+  if (j.id === 'first') job.first = true
+  else job.index++
+  job.count = 0
+  job.tracks = {}
+  return { name: j.id === 'first' ? 'First finish' : 'Goal completed', credits: j.pay }
+}
 
 /**
  * Count one finished run. `run` has: mode ('trial', 'daily', 'bots' or 'online'), track,
@@ -303,6 +367,7 @@ export function settle(p, run, world, day = today()) {
     const won = run.place === 1 && run.field > 1 && !!run.finished
     if (won) {
       s.wins++
+      if (run.track < world.circuits) p.victories[run.track] = true
       p.won[run.kind ?? FIRST_KIND] = (p.won[run.kind ?? FIRST_KIND] || 0) + 1
     }
     if (through) pay('Place ' + run.place, PLACE_XP[run.place - 1] ?? 20)

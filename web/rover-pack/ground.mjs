@@ -3,7 +3,7 @@
 import { earth, paving } from './paving.mjs'
 import { confetti } from './paper.mjs'
 import { pipe } from './pipe.mjs'
-import { prints } from './prints.mjs'
+import { fitStrip, prints } from './prints.mjs'
 import { RAISE, bank, winter } from './snow.mjs'
 import { bedOf, snowField, snowy, thawOf } from './snowfield.mjs'
 import { spray } from './spray.mjs'
@@ -65,6 +65,7 @@ export function ground(host, pack) {
     picture.magFilter = picture.minFilter = 1006
     picture.wrapT = 1000
     picture.needsUpdate = true
+    fitStrip(picture, stage.renderer.capabilities?.maxTextureSize ?? 8192)
     all.snowDepth = picture
     roadUniforms.snowDepth = { value: picture }
     roadUniforms.snowLength = { value: track.length }
@@ -123,7 +124,7 @@ export function ground(host, pack) {
     return winter(stage.quality)
   }
   pack.shaderKind = (stage, road) =>
-    `${stage.quality}${(road ? snowOf(stage.track) : stage.style.snow) ? '-snow' : ''}${road ? '-' + pack.pipeKind(stage.track) : ''}`
+    `${road && pack.perf?.ultra ? 3 : stage.quality}${(road ? snowOf(stage.track) : stage.style.snow) ? '-snow' : ''}${road ? '-' + pack.pipeKind(stage.track) : ''}`
   /** Load the pictures of the soft ground that a circuit has. */
   function soil(stage) {
     const { track, roadUniforms, maps: all, pending, quality } = stage
@@ -154,7 +155,7 @@ export function ground(host, pack) {
       })
       texture.flipY = false
       texture.wrapS = texture.wrapT = 1000
-      texture.anisotropy = quality ? 4 : 2
+      texture.anisotropy = quality ? (pack.perf?.budget?.filter ?? 4) : 2
       pending.push(done)
       all[slot] = texture
       roadUniforms[slot] = { value: texture }
@@ -174,7 +175,7 @@ export function ground(host, pack) {
   pack.prints = stage => {
     const race = host.race()
     const log = race && !race.net && race.local?.actual === book?.race ? book.log : null
-    const made = prints(T, stage, log)
+    const made = prints(T, stage, log, pack.perf?.full, !!snowOf(stage.track))
     maps = made
     site = stage
     soil(stage)
@@ -281,6 +282,7 @@ export function ground(host, pack) {
       sun: sunDir,
       ...glow,
       paints,
+      seconds: () => pack.perf?.crowd?.time,
       wet: puddle,
       deep: field && ((car, w) => (put(car, w), field.at(spot.s, spot.d))),
       // How far a wheel is in the snow bank beside the road, 0 to 1.
@@ -330,7 +332,8 @@ export function ground(host, pack) {
     paper?.update(cars, index, time, dt)
     if (site?.water) float(site, cars)
   }
-  pack.paving = stage => paving(stage.quality, !!snowOf(stage.track), pack.pipeKind(stage.track))
+  pack.paving = stage =>
+    paving(pack.perf?.ultra ? 3 : stage.quality, !!snowOf(stage.track), pack.pipeKind(stage.track))
   const eye = pack.eye
   pack.eye = (camera, cars, index, ...rest) => {
     me = index

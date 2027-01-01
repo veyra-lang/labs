@@ -45,7 +45,15 @@ export function drives(host, pack, shelf) {
     const stage = host.stage()
     if (!stood || stage?.current !== 'track' || stood.looks !== looks()) return null
     const { track } = stood.race
-    const same = track.id === ride.track.id && (track.sky ?? null) === (ride.track.sky ?? null)
+    const next = ride.track
+    // Track IDs identify timed conditions, not scenery. Changing the
+    // backdrop or the hour must rebuild the visual world on the next Drive.
+    const same =
+      track.id === next.id &&
+      track.region === next.region &&
+      track.theme === next.theme &&
+      (track.plan.sky ?? null) === (next.plan.sky ?? null) &&
+      (track.plan.weather ?? null) === (next.plan.weather ?? null)
     if (!same) return null
     const plan = pack.plans[MODE]()
     // The weather is made for a number of laps, and the marks are painted on the road.
@@ -93,7 +101,7 @@ export function drives(host, pack, shelf) {
     mode: MODE,
     turbo: true,
     rule: null,
-    sky: track.sky,
+    sky: track.plan.sky ?? null,
     weather: track.plan.weather ? { kind: track.plan.weather, seed: 1 } : null,
     items: ITEMS,
   })

@@ -1,32 +1,13 @@
 // Motors without a browser: the same program, as fast as the machine can.
 // For the tests and for measuring.
 import fs from 'node:fs'
-import { AT, MAP } from './layout.mjs'
-import { spec } from './engines.mjs'
+import { offlineRack } from './offline.mjs'
 
 export function studio(rate = 48000, file = new URL('../files/motors.wasm', import.meta.url)) {
-  const lib = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(file)), {
-    math: Math,
-  }).exports
-  lib.begin(rate)
-  const heap = lib.memory.buffer
-  const aims = new Float32Array(heap, MAP.aim, AT.V * AT.AIM)
-  const specs = new Float32Array(heap, MAP.spec, AT.V * AT.SPEC)
-  const out = new Float32Array(heap, MAP.out, AT.V * AT.QUANTUM)
+  const rack = offlineRack(new WebAssembly.Module(fs.readFileSync(file)), rate)
+  const { lib, out } = rack
   return {
-    lib,
-    aims,
-    specs,
-    out,
-    rate,
-    fit(v, build, change) {
-      const s = spec(build, AT, rate)
-      change?.(s.spec, AT)
-      specs.set(s.spec, v * AT.SPEC)
-      s.seats.forEach((x, k) => lib.seat(v, k, ...x))
-      s.rings.forEach((x, k) => lib.ring(v, k, ...x))
-      lib.clear(v)
-    },
+    ...rack,
     /** seconds of voice v; each(t) runs 60 times a second and sets the aims. */
     take(v, seconds, each) {
       const all = new Float32Array(Math.ceil((seconds * rate) / 128) * 128)

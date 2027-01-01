@@ -3,7 +3,21 @@
 // The board tells what comes next: the start, the next lap, the finish.
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 export const lampsLit = left => clamp(Math.ceil((4 - left) * 1.67), 0, 5)
-const ROWS = 8
+const FINAL = 9
+const FINISH = 10
+const ROWS = FINISH + 1
+
+// The starting line can be twenty metres in front of the back row. Keep
+// the circuit name until the driver is actually returning to the gantry.
+export function boardRow(race, car, length) {
+  if ((race?.countdown ?? 0) > 0) return 1
+  if (!race?.laps || !car) return 0
+  if (car.finished) return FINISH
+  const lap = Math.max(0, car.lap ?? 0)
+  if (!lap && ((race.countdown ?? 0) > -3 || (car.progress ?? 0) < length * 0.5)) return 0
+  const next = lap + 2
+  return next > race.laps ? FINISH : next === race.laps ? FINAL : next < FINAL ? next : 0
+}
 
 /** Places where the rovers stand before the start: metres before the line and d. */
 const GRID = [
@@ -352,7 +366,7 @@ function fair(k) {
   return { v: 3.1, w: 0.28, name: 4.32, nameW: 0.78, paper: 0x7d211d, ink: 0xffeccb }
 }
 
-const GATES = [garden, beach, forest, snow, port, fair]
+const GATES = [garden, beach, forest, snow, port, fair, port, forest]
 
 const VERTEX = `
 attribute float part; varying vec2 st; varying float kind;
@@ -372,7 +386,7 @@ void main(){
     float fine=clamp(1.4-length(fwidth(cell))*1.1,0.,1.);
     float on=smoothstep(.42,.6,word((floor(cell)+.5)/size,row));
     float round_=mix(.55,smoothstep(.47,.33,length(dot_)),fine);
-    vec3 amber=row>6.5?vec3(2.4,2.3,2.):row>5.5?vec3(2.6,.42,.16):vec3(2.5,1.25,.2);
+    vec3 amber=row>=${FINISH}.?vec3(2.4,2.3,2.):row>=${FINAL}.?vec3(2.6,.42,.16):vec3(2.5,1.25,.2);
     c=vec3(.012,.013,.015)*(1.+day)+amber*on*round_+vec3(.03,.018,.006)*round_*(1.-on);
   } else {
     // A start lamp in a black ring.
@@ -388,8 +402,8 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-/** Eight lines of text in one picture: the name and what the board can say. */
-export function words(W, lines, name, board) {
+/** The street signs still use an eight-row atlas. The gate has extra laps. */
+export function words(W, lines, name, board, rows = 8) {
   const wide = 1024
   const high = 512
   const canvas = document.createElement('canvas')
@@ -401,13 +415,13 @@ export function words(W, lines, name, board) {
   pen.fillStyle = '#fff'
   pen.textAlign = 'center'
   pen.textBaseline = 'middle'
-  const row = high / ROWS
+  const row = high / rows
   lines.forEach((text, k) => {
     // A line of the picture is much longer than a board: stretch the letters
     // so that they have their own shape on the board.
     const stretch = wide / row / (k ? board : name)
-    pen.setTransform(stretch, 0, 0, 1, wide / 2, (ROWS - 1 - k + 0.54) * row)
-    pen.font = `${k ? 900 : 800} ${k ? 54 : 48}px Archivo, "Arial Black", Arial, sans-serif`
+    pen.setTransform(stretch, 0, 0, 1, wide / 2, (rows - 1 - k + 0.54) * row)
+    pen.font = `${k ? 900 : 800} ${Math.floor(((k ? 54 : 48) * row) / 64)}px Archivo, "Arial Black", Arial, sans-serif`
     pen.fillText(text, 0, 0, (wide / stretch) * 0.93)
   })
   const { data } = pen.getImageData(0, 0, wide, high)
@@ -480,10 +494,13 @@ export function startgate(T, W, n) {
     'LAP 3',
     'LAP 4',
     'LAP 5',
+    'LAP 6',
+    'LAP 7',
+    'LAP 8',
     'FINAL LAP',
     'FINISH',
   ]
-  const map = words(W, lines, 3.1 / 0.44, wide / high)
+  const map = words(W, lines, 3.1 / 0.44, wide / high, ROWS)
   n.maps.gate = map
   const uniforms = {
     words: { value: map },
@@ -508,17 +525,13 @@ export function startgate(T, W, n) {
       uniforms.day.value = 0.22 + 0.78 * light
       const lamps = uniforms.lamps.value
       const left = race?.countdown ?? 0
+      uniforms.row.value = boardRow(race, car, track.length)
       if (left > 0) {
-        uniforms.row.value = 1
         lamps.set(lampsLit(left), 0)
         return
       }
-      const laps = race?.laps ?? 0
-      const lap = Math.max(0, car?.lap ?? 0)
-      const next = lap + 2
       // The lamps stay green for the first moments of the race.
       lamps.set(left > -3 ? 5 : 0, 1)
-      uniforms.row.value = laps && next > laps ? 7 : laps && next === laps ? 6 : next > 5 ? 0 : next
     },
   }
 }
@@ -530,7 +543,14 @@ function marks({ n, W }) {
   const snowy = track.region === 3 || track.region === 5
   const colour = snowy ? 0xc9382f : 0xf2efe6
   const point = (s, d) => W.up(track.sample(s, d), 0.012)
-  GRID.forEach(([back, d]) => {
+  const slots =
+    track.region >= 6
+      ? Array.from({ length: 31 }, (_, i) => [
+          0.48 + (i >> 1) * 1.28 + (i % 2) * 0.18,
+          i % 2 ? 0.67 : -0.67,
+        ])
+      : GRID
+  slots.forEach(([back, d]) => {
     // A line in front and two short sides, open at the back.
     const front = -back + 0.5
     const strip = (s0, s1, d0, d1) => {

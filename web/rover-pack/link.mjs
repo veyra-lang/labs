@@ -22,6 +22,7 @@ import {
 } from './wire.mjs'
 import { CLASSIC, RULES, classic, loadout as tidy } from './arena.mjs'
 import { play } from './play.mjs'
+import { delivery } from './delivery.mjs'
 import { clock1, clock2 } from './clock.mjs'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -156,6 +157,7 @@ export function link({
     if (share !== undefined) plain.player = who(share)
     if (!server.features.choice) delete plain.wish
     if (!server.features.matchmaking) delete plain.rival
+    if (plain.ranked && !server.features.ranked) return onError('Update the game to race for Elo.')
     if (plain.settings && server.protocol === 1) plain.settings = only(plain.settings, FIRST)
     if (['quick', 'create', 'join', 'watch'].includes(message.op)) wanted = true
     if (!say(plain)) onError('Connection busy. Try again in a moment.')
@@ -172,7 +174,7 @@ export function link({
         reject(new No('offline', 'The server did not answer.'))
       }, limit)
       answers.set(id, { resolve, reject, timer })
-      if (!say({ op: 'ask', id, what, ...body })) {
+      if (!say({ ...body, op: 'ask', id, what })) {
         answers.delete(id)
         timers.clearTimeout(timer)
         reject(new No('offline', 'No connection.'))
@@ -254,7 +256,7 @@ export function link({
       return
     }
     const r = (race = createRace(message))
-    lobby({ ...message, status: 'loading' })
+    lobby({ ...message, status: 'loading', loaded: 0, total: r.players.filter(p => !p.bot).length })
     Promise.resolve()
       .then(() =>
         onStart({
@@ -307,6 +309,7 @@ export function link({
       count,
       me: m.me,
       length: track.length,
+      track: protocol === 2 ? track : null,
       ...tune,
     })
     m.players.forEach((p, j) => {
@@ -330,8 +333,12 @@ export function link({
       ended: false,
       start: null,
       last: now(),
+      lastFrame: -Infinity,
+      refreshed: -Infinity,
+      path: { age: 0, rtt: 0, live: false },
       sentAt: -1e9,
       sentWord: -1,
+      packets: protocol === 2 && m.me >= 0 ? delivery() : null,
       sent: 0,
       talk: false, // the server knows how far the own inputs are
       frame: 0,
@@ -440,6 +447,7 @@ export function link({
     if (src.byte() !== (r.id & 255)) return
     const field = r.play
     const n = r.players.length
+    const gap = now() - r.last
     r.last = now()
     if (kind === 7 || kind === 9) {
       if (!r.ready) return
@@ -450,10 +458,28 @@ export function link({
         if (!has(j)) continue
         const s = field.known[j]
         field.learn(j, ...takeSpan(src, s.end, s.last))
+        if (j === r.me) r.packets?.confirm(s)
       }
       if (has(kind === 9 ? n : 6)) verify(r, src.int(), undefined, src.word())
+      // The server may have driven several hundred ticks since we last
+      // heard it. On a recovered link one snapshot costs less time than
+      // executing all those old frames on the UI thread. Keep replay inputs.
+      if (
+        gap > 4000 &&
+        rtt < 1800 &&
+        r.last - r.lastFrame < 500 &&
+        r.last - r.refreshed > 15000 &&
+        r.last - r.asked > 900 &&
+        field.ahead.tick > field.sure.tick + HZ
+      ) {
+        if (say({ op: 'sync', round: r.id, from: 0 })) r.refreshed = r.last
+      }
       // A hidden page draws nothing. Keep the race close to the truth anyway.
-      if (Math.min(...field.known.map(s => s.end)) - field.sure.tick > 2 * HZ) field.settle(600)
+      if (
+        r.last - r.lastFrame > 500 &&
+        Math.min(...field.known.map(s => s.end)) - field.sure.tick > 2 * HZ
+      )
+        field.settle(600)
     } else if (kind === 8) {
       if (src.int() !== n) throw Error('Another race.')
       for (let j = 0; j < n; j++) {
@@ -464,13 +490,18 @@ export function link({
         s.words[0] = REST
         for (const [tick, word] of changes) s.set(tick, word)
         s.end = span
+        if (j === r.me) r.talk ? r.packets?.confirm(s) : r.packets?.resumed(s)
         if (j === r.me && !r.talk) {
           // Rebase the wire on the last confirmed word. The page kept driving
-          // during reconnect: replay its unconfirmed ticks (at most REACH) or
-          // a released turn will last all the way to the next picture.
+          // during reconnect. Recover the unconfirmed input stream, which
+          // may now extend past a picture held at the prediction limit.
           r.sent = span
           const pending = []
-          for (let t = span; t < field.ahead.tick; t++) pending.push(field.mine.at(t))
+          const until = Math.max(field.ahead.tick, field.sampled)
+          for (let t = span; t < until; t++) {
+            const word = field.mine.at(t)
+            pending.push(word === BOT ? REST : word)
+          }
           field.mine.copy(s)
           for (let k = 0; k < pending.length; k++) field.mine.set(span + k, pending[k])
         }
@@ -484,7 +515,7 @@ export function link({
   }
 
   // The own inputs up to the picture on the screen.
-  function report(r, time) {
+  function report(r, time, to = r.play.ahead.tick) {
     const field = r.play
     if (r.protocol === 1) {
       const word = field.mine.last
@@ -498,7 +529,6 @@ export function link({
       return
     }
     if (!r.talk) return
-    const to = field.ahead.tick
     const news = field.mine.ticks[field.mine.ticks.length - 1] >= r.sent
     if (to <= r.sent || time - r.sentAt < (news ? 15 : quiet)) return
     r.out
@@ -507,6 +537,7 @@ export function link({
       .byte(r.id & 255)
     putSpan(r.out, field.mine, r.sent, to)
     if (send(r.out.done())) {
+      r.packets?.sent(to, field.mine.at(to - 1))
       r.sent = to
       r.sentAt = time
     }
@@ -529,12 +560,16 @@ export function link({
 
   // ---- messages ----
   function ping() {
-    if (say({ op: 'ping', stamp: now() })) silent ??= now()
+    // V1 only accepts stamp. V2 uses the previous sample for the room list.
+    const stamp = now()
+    if (
+      say({ op: 'ping', stamp, ...(server.protocol === 2 && rtt ? { rtt: Math.round(rtt) } : {}) })
+    )
+      silent ??= stamp
   }
   function hello(m) {
     if (m.protocol !== 1) throw Error('Incompatible game.')
     sheets.clear() // another server counts from 1 again
-    timers.clearTimeout(patience)
     const other = m.upto >= 2 && (m.print ?? '') !== print
     server = {
       protocol: 1,
@@ -544,7 +579,8 @@ export function link({
     }
     ping()
     if (m.upto >= 2 && !other && modern()) {
-      // The new server: say who we are, then go on when it has answered.
+      // The upgrade completed. Give the server a fresh deadline to accept the driver.
+      watchHandshake(serial, socket)
       wall = clock2(tune)
       const { name, loadout } = player
       const own = typeof key === 'function' ? key() : key
@@ -562,6 +598,7 @@ export function link({
     enter()
   }
   function enter() {
+    timers.clearTimeout(patience)
     live = true
     tries = 0
     onHello(server)
@@ -609,9 +646,11 @@ export function link({
         break
       case 'pong': {
         const time = now()
-        const trip = clamp(time - m.stamp, 0, 5000)
-        rtt = rtt ? rtt * 0.78 + trip * 0.22 : trip
-        state.rtt = Math.round(rtt)
+        const trip = clamp(time - m.stamp, 0, 60000)
+        // A backlog can deliver several old pongs at once. Don't carry a
+        // multi-second lead into steering once the line has recovered.
+        rtt = rtt && rtt < 900 ? rtt * 0.78 + Math.min(trip, 2000) * 0.22 : trip
+        state.rtt = Math.max(1, Math.round(trip))
         if (Number.isFinite(m.now)) wall.sample(time, trip, m.now)
         race?.clock.trip?.(trip)
         if (Number.isInteger(m.online) && m.online !== server.online) {
@@ -631,8 +670,25 @@ export function link({
         begin(m)
         fetch()
         break
+      case 'loading':
+        if (
+          race?.id === m.round &&
+          !race.start &&
+          state.status === 'loading' &&
+          Number.isInteger(m.loaded) &&
+          Number.isInteger(m.total) &&
+          m.loaded >= 0 &&
+          m.loaded <= m.total &&
+          m.total <= race.players.length
+        ) {
+          state.loaded = m.loaded
+          state.total = m.total
+          onEvent({ type: 'loading', loaded: m.loaded, total: m.total })
+        }
+        break
       case 'schedule':
         if (race?.id !== m.round) break
+        state.loaded = state.total
         race.last = now()
         if (race.protocol === 2) race.clock.go(m.at)
         else race.clock.go(now() + m.delay - Math.min(250, rtt * 0.5))
@@ -692,19 +748,8 @@ export function link({
     const pause = Math.min(token ? 2900 : 60000, 180 * 2 ** tries++)
     retry = timers.setTimeout(connect, pause * (token ? 1 : 0.7 + 0.6 * Math.random()))
   }
-  function connect() {
-    if (closed) return
-    timers.clearTimeout(retry)
-    const mine = ++serial
-    live = false
-    let s
-    try {
-      socket = s = open(url)
-      s.binaryType = 'arraybuffer'
-    } catch {
-      lost()
-      return
-    }
+  function watchHandshake(mine, s) {
+    timers.clearTimeout(patience)
     let due = now() + 5000
     const enough = () => {
       if (mine !== serial || live) return
@@ -714,6 +759,22 @@ export function link({
       patience = timers.setTimeout(enough, 1500)
     }
     patience = timers.setTimeout(enough, 5000)
+  }
+  function connect() {
+    if (closed) return
+    timers.clearTimeout(retry)
+    const mine = ++serial
+    rtt = 0
+    live = false
+    let s
+    try {
+      socket = s = open(url)
+      s.binaryType = 'arraybuffer'
+    } catch {
+      lost()
+      return
+    }
+    watchHandshake(mine, s)
     s.onmessage = e => {
       if (mine !== serial || closed) return
       try {
@@ -747,8 +808,20 @@ export function link({
       report(r, time)
     }
     if (at < 0 || !r.ready) return r.play.view
-    const view = r.play.advance(at, step, word)
-    if (live && r.me >= 0) report(r, time)
+    // A ping is a round trip, not the age of the last race packet. Keep
+    // these separate so a blocked simulation cannot look like good Wi-Fi.
+    const gap = time - r.last
+    state.noUpdate = gap > 750 && at > HZ && r.protocol === 2 ? Math.floor(gap / 100) : 0
+    const sendNow = live && r.me >= 0 && r.protocol === 2 ? to => report(r, time, to) : null
+    r.lastFrame = time
+    r.path.age = gap
+    r.path.rtt = rtt
+    r.path.live = live && r.talk
+    const view = r.play.advance(at, step, word, sendNow, r.protocol === 2 ? r.path : null)
+    state.packetLoss = r.packets?.loss ?? null
+    state.resyncFade = view.resyncFade || 0
+    state.resyncKind = view.resyncKind || ''
+    if (live && r.me >= 0 && r.protocol === 1) report(r, time)
     return view
   }
 
@@ -779,7 +852,10 @@ export function link({
     show(idle('closed'))
   }
   function reconnect() {
-    if (closed || (live && socket?.readyState === 1)) return
+    // Welcome, auto-connect and a returning tab may all ask at once. The first
+    // open is queued until the caller has its client. Reuse it through hello
+    // and ready, with watchHandshake responsible for a stalled connection.
+    if (closed || serial === 0 || socket?.readyState === 0 || socket?.readyState === 1) return
     tries = 0
     serial++
     timers.clearTimeout(patience)
@@ -849,15 +925,17 @@ export function link({
         confirmed: race?.play.sure.tick ?? 0,
         checks: race?.agreed ?? 0,
         corrections: race?.resyncs ?? 0,
+        packetLoss: race?.packets?.loss ?? null,
         ...race?.play.stats,
       }
     },
     /** `wish` is a circuit to race on. Only a server with the feature `choice` hears of it. */
-    quick: ({ wish, rival, ...settings } = {}) =>
+    quick: ({ wish, rival, ranked, ...settings } = {}) =>
       ask({
         op: 'quick',
         settings: only(settings, SETTINGS),
         ...(rival ? { rival: true } : {}),
+        ...(ranked ? { ranked: true } : {}),
         ...(Number.isInteger(wish) ? { wish } : {}),
         share: false,
       }),
@@ -866,7 +944,8 @@ export function link({
     join: (code, { watch = false } = {}) =>
       ask(watch ? { op: 'watch', code } : { op: 'join', code, share: shareDecal }),
     watch: code => ask({ op: 'watch', code }),
-    configure: settings => ask({ op: 'configure', settings: only(settings, SETTINGS) }),
+    configure: settings =>
+      ask({ op: 'configure', settings: only(settings, [...SETTINGS, 'shuffle']) }),
     ready: (value = true) => ask({ op: 'ready', value }),
     /** false calls it off again, as long as the countdown of the room runs. */
     start: (go = true) => ask({ op: 'start', ...(go ? {} : { value: false }) }),
@@ -877,6 +956,13 @@ export function link({
     /** For the next circuit of a public room: one of its options, or -1 for any. */
     vote: track => live && server.protocol === 2 && say({ op: 'vote', track }),
     react: k => live && server.protocol === 2 && say({ op: 'react', k }),
+    dayCast: point => live && !!server.features.dayLive && say({ ...point, op: 'day' }),
+    garage: open =>
+      live &&
+      server.features.garage &&
+      say({ op: 'garage', open, ...(open ? {} : { player: who(false) }) }),
+    chat: (text, sticker) => live && !!server.features.chat && say({ op: 'chat', text, sticker }),
+    paint: id => (sheets.has(id) ? paintOf(id) : null),
     /** Who drives from now on. */
     dress(next, share = false) {
       player = next
@@ -946,6 +1032,22 @@ export function replay({ ps, Fs, Xf }, r, results) {
     tick: total,
     photoStart: Math.max(0, Math.floor(flag) - 228),
     photoEnd: Math.min(total, Math.ceil(flag) + 119),
+    // Index only when someone watches. This simulator is independent of
+    // the player's seek cursor and never feeds commands back to the room.
+    *observe(visit) {
+      const sample = make()
+      const pads = Array.from({ length: n }, () => ({}))
+      const all = Array(n)
+      visit(sample)
+      while (sample.tick < total) {
+        for (let j = 0; j < n; j++) all[j] = unpack(field.known[j].at(sample.tick), pads[j])
+        sample.step(all)
+        sample.harm?.events()
+        sample.harm?.struck()
+        visit(sample)
+        if (sample.tick % 6 === 0) yield
+      }
+    },
     seek,
   }
 }

@@ -2,6 +2,7 @@
 // It reads the clock of the race and writes the lamps, colours and uniforms that
 // the game made once. Nothing is created per frame.
 import { AIRS, blank, clear, HOURS, hourOf, sunAt, through, towards, under } from './day.mjs'
+import { skyEvent } from '../course/scenery/sky.mjs'
 import { DOME } from './dome.mjs'
 import { sky } from './sky.mjs'
 
@@ -57,6 +58,7 @@ export function hours(host, pack, n, shared) {
       )
   }
   // The light that the game chose for this circuit, in the same form as a moment of the day.
+  const event = moving && dome ? skyEvent(id, n.track.length, dome, DOME) : null
   const late = style.late
   const usual = {
     ...blank(),
@@ -114,6 +116,7 @@ export function hours(host, pack, n, shared) {
     const now = pack.weather?.now
     light.ceiling = 0
     if (now) under(light, now)
+    event?.(seconds, light)
     return now
   }
   const set = (value, c, k = 1) =>

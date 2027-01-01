@@ -30,14 +30,14 @@ export function moves(me = 0) {
   let draft = 0
   let bump = 0
   let tipped = false
-  const side = {}
-  const cool = {}
+  const side = []
+  const cool = []
 
   self.hear = event => {
     if (['pass', 'cell', 'nut', 'perfect', 'launch'].includes(event.kind)) self.count[event.kind]++
   }
 
-  self.step = race => {
+  self.step = (race, positions = race.cars) => {
     const dt = 1 / HZ
     const car = race.cars[me]
     // Online a race goes back and drives some ticks again. They count once.
@@ -72,10 +72,13 @@ export function moves(me = 0) {
     let pulled = false
     const fx = Math.sin(car.yaw)
     const fz = -Math.cos(car.yaw)
-    race.cars.forEach((other, j) => {
-      if (j === me || speed < 3) return
-      const dx = other.x - car.x
-      const dz = other.z - car.z
+    const x = positions[me].x
+    const z = positions[me].z
+    for (let j = 0; speed >= 3 && j < positions.length; j++) {
+      if (j === me) continue
+      const other = positions[j]
+      const dx = other.x - x
+      const dz = other.z - z
       const ahead = dx * fx + dz * fz
       const across = Math.abs(-dx * fz + dz * fx)
       if (speed > 4 && ahead > 0.9 && ahead < 5.6 && across < 0.62 && other.speed > 3) pulled = true
@@ -93,7 +96,7 @@ export function moves(me = 0) {
         self.count.near++
       }
       side[j] = now
-    })
+    }
     draft = pulled ? draft + dt : 0
     if (pulled) self.count.draft += dt
 

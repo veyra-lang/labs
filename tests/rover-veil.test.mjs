@@ -43,12 +43,19 @@ test('a rival dissolves as a whole and comes back, only in the chase camera of a
   const material = new Paint()
   material.userData.look = { value: 1 }
   const [body, wheels] = [new T.Mesh({}, material), new T.Instanced({}, material, 6)]
+  wheels.isInstancedMesh = true
   const shade = new T.Mesh({}, new Paint())
   root.add(body, wheels, shade)
   scene.add(root)
   const cover = pack.veil.over(root, material, COURIER)
   assert.equal(root.children.length, 4, 'one more thing to draw behind the loading screen')
   assert.equal(root.children[3].visible, false)
+  // The dentable shell is allocated after the veil, before the first draw.
+  // The warm-up must not upload the discarded, undeformable shell again.
+  body.geometry = new T.Geometry()
+  cover.prepare()
+  assert.equal(root.children[3].children[0].geometry, body.geometry)
+  assert.equal(root.children[3].children[1].geometry, wheels.geometry)
   const camera = { position: EYES[0] }
   const look = (z, { cam = 0, i = 1, dt = 1 } = {}) => {
     pack.eye(camera, [at(0, 0, 0)], 0, cam)
@@ -146,4 +153,47 @@ test('no kind of rover stays half dissolved, wherever it drives', () => {
         assert.ok(changes <= 2, `${kind.id} ${x}: goes once, comes back once`)
       }
   }
+})
+
+test('a corrected rival dissolves across model detail levels without hiding the driver or neighbours', () => {
+  const pack = {}
+  veil({ T, race: () => ({ countdown: 0 }) }, pack)
+  const cars = [at(0, 0, 0), at(0, 0, -12), at(0.8, 0, -12)]
+  const camera = { position: EYES[0] }
+  const root = new T.Group()
+  const material = new Paint()
+  const body = new T.Mesh({}, material)
+  const wheel = new T.Mesh({}, material)
+  root.add(body, wheel)
+  const cover = pack.veil.over(root, material, COURIER)
+  pack.eye(camera, cars, 0, 1)
+  cars[0].netFade = 1
+  cars[1].netFade = 0.75
+  assert.equal(cover.step(0, 0.01), 1)
+  assert.equal(pack.veil.batch(0, cars[0], box, 0.01, false), 1)
+  assert.equal(pack.veil.batch(1, cars[1], box, 0.01, false), 0.25)
+  assert.equal(pack.veil.batch(2, cars[2], box, 0.01, false), 1)
+  assert.equal(pack.veil.left(1), 0.25)
+  assert.equal(cover.step(1, 0.01), 0.25)
+  assert.notEqual(body.material, material)
+  assert.equal(body.material, wheel.material)
+  assert.equal(cover.distant(1), body.material)
+  const shader = { uniforms: {}, fragmentShader: 'void main() {}' }
+  body.material.onBeforeCompile(shader, {})
+  assert.equal(shader.uniforms.veil.value.x, 0.25)
+  cars[1].netFade = 1
+  assert.equal(cover.step(1, 0.01), 0)
+  assert.equal(shader.uniforms.veil.value.x, 0)
+  assert.equal(pack.veil.left(2), 1)
+  // The focus of a spectator camera stays solid.
+  pack.eye(camera, cars, 1, 5)
+  assert.equal(cover.step(1, 0.01), 1)
+  assert.equal(cover.distant(1), material)
+  assert.equal(body.material, material)
+  pack.eye(camera, cars, 0, 0)
+  cars[1].netFade = 0
+  root.position.set(0, 0, -12)
+  assert.equal(cover.step(1, 0.01), 1)
+  assert.equal(pack.veil.left(1), 1)
+  cover.dispose()
 })

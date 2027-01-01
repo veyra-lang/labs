@@ -7,22 +7,33 @@
 // and connects again when somebody wants to race.
 import { RULES, loadout as tidy } from './arena.mjs'
 import { No, link } from './link.mjs'
+import { recordQueue } from './record-queue.mjs'
 import './rules.mjs'
 import { fromText, putDrive, takePath, toText } from './wire.mjs'
 
 const FEATURES = [
   'boards',
   'profiles',
+  'showcase',
+  'roster',
+  'progress',
   'friends',
+  'invites',
   'turbo',
   'winter',
   'daily',
+  'dayLive',
+  'transfers',
   'circuits',
   'reactions',
   'survival',
   'choice',
   'rooms',
   'matchmaking',
+  'ranked',
+  'avatars',
+  'garage',
+  'chat',
   'tables',
 ]
 const SET = [
@@ -304,47 +315,36 @@ export function network({
   }
 
   // ---- questions ----
-  async function ask(what, body) {
+  async function ask(what, body, limit) {
     if (kind === 1) throw new No('old', OLD)
     if (!main?.live) throw new No('offline', OFFLINE)
-    return await main.question(what, body)
-  }
-  const keyOf = run =>
-    (run.daily === undefined ? 'c' + run.track : 'd' + run.daily) + '@' + (run.p ?? '')
-  /** Laps driven without a connection wait here. One for each table and version of the game. */
-  function keep(run) {
-    const kept = shelf.read()
-    const key = keyOf(run)
-    if (kept[key]?.v === run.v && kept[key].time <= run.time) return
-    delete kept[key]
-    kept[key] = run
-    for (const old of Object.keys(kept).slice(0, -KEPT)) delete kept[old]
-    shelf.write(kept)
-  }
-  let sending = false
-  async function deliver() {
-    if (sending) return
-    sending = true
-    try {
-      while (main?.live && main.server.features?.boards) {
-        const kept = shelf.read()
-        const [key] = Object.keys(kept)
-        if (!key) return
-        const run = kept[key]
-        const got = await main.question('submit', { run })
-        if (got.why === 'slow') return
-        const now = shelf.read()
-        // A better lap may have come in while this one was on its way.
-        if (now[key]?.time === run.time) delete now[key]
-        shelf.write(now)
-        await new Promise(done => timers.setTimeout(done, 3000))
+    const driver = me
+    const result = await main.question(what, body, limit)
+    // Use the existing board refresh. A new identity or a more recent
+    // finish may have arrived while this response was in flight.
+    if (driver && driver === me) {
+      const rank =
+        what === 'drivers'
+          ? result?.me?.rank
+          : what === 'board' && body?.standing
+            ? result?.standing
+            : undefined
+      if (Number.isSafeInteger(rank) && rank > 0 && rank !== driver.rank) {
+        me = { ...driver, rank }
+        tell({ type: 'standing' })
       }
-    } catch {
-      /* The next connection goes on from here. */
-    } finally {
-      sending = false
     }
+    return result
   }
+  const { submit, deliver, pendingRun } = recordQueue({
+    shelf,
+    capacity: KEPT,
+    timers,
+    tell,
+    player: () => me?.tag ?? '',
+    ready: () => main?.live && main.server.features?.boards,
+    send: run => ask('submit', { run }),
+  })
 
   const net = {
     get state() {
@@ -354,7 +354,7 @@ export function network({
         server: kind,
         features: Object.fromEntries(FEATURES.map(k => [k, !!has[k]])),
         rtt: main?.state.rtt ?? 0,
-        online: people,
+        online: activity?.online ?? people,
         activity: status === 'on' ? activity : null,
         other,
       }
@@ -385,7 +385,15 @@ export function network({
         last: s.last ?? null, // the results of the race before
         seed: s.seed,
         wait: s.private ? null : s.wait,
+        ...(s.status === 'loading'
+          ? { loaded: s.loaded ?? 0, total: s.total ?? s.players.filter(p => !p.bot).length }
+          : {}),
+        ...(s.waitingForGrid ? { waitingForGrid: true } : {}),
         searching: !!s.searching,
+        ranked: !!s.ranked,
+        confirming: !!s.confirming,
+        impact: s.impact ?? 1,
+        queued: s.queued ?? 0,
         me: s.me,
         message: s.message,
         spectators: s.spectators,
@@ -396,6 +404,8 @@ export function network({
           level: p.level,
           division: p.division ?? null,
           rating: p.rating ?? null,
+          garage: !!p.garage,
+          sheet: Number.isInteger(p.paint) ? p.paint : null,
           ping: p.ping ?? null,
           results: !!p.results, // still looks at the results
           skin: p.loadout?.skin ?? 0,
@@ -435,26 +445,23 @@ export function network({
       if (owner) main?.leave()
     },
     react: k => !!main?.react(k),
+    dayCast: point => !owner && !!main?.dayCast(point),
+    chat: (text, sticker) => !!main?.chat(text, sticker),
+    paint: id => main?.paint(id),
 
     rename: name => ask('rename', { name }),
     board: (query = {}) => ask('board', query),
     /** Hand in a lap. Without a connection it waits and goes out later. */
-    async submit(run) {
-      const wire = wireRun(run, print)
-      try {
-        const got = await ask('submit', { run: wire })
-        if (got.why === 'slow') keep(wire)
-        return got
-      } catch (error) {
-        if (error.why === 'offline' || error.why === 'old') keep(wire)
-        throw error
-      }
-    },
+    submit: run => submit(wireRun(run, print)),
+    pendingRun,
     async ghost(id) {
       const { path, ...more } = await ask('ghost', { ghost: id })
       return { ...more, path: takePath(fromText(path)) }
     },
     player: tag => ask('player', { tag }),
+    showcase: body => ask('showcase', body),
+    publicWrap: (tag, stamp) => ask('publicWrap', { tag, stamp }),
+    invitation: body => ask('invitation', body),
     friends: () => ask('friends'),
     fans: () => ask('fans'),
     /** Who I am. The server makes the player when there is none yet. */
@@ -465,11 +472,25 @@ export function network({
     /** Rooms that everybody may join. */
     rooms: () => ask('rooms'),
     follow: (tag, on = true) => ask('follow', { tag, on: !!on }),
+    roster: tags => ask('roster', { tags }),
+    avatars: tags => ask('avatars', { tags }),
+    setAvatar: value => ask('avatar', { value }),
+    garage(open) {
+      if (!owner || !main?.live || !main.server.features.garage) return false
+      if (!open) main.dress(driver(), false)
+      return main.garage(open)
+    },
+    progress: body =>
+      ask('progress', body, body.task === 'action' || body.task === 'push' ? 180000 : 15000),
+    transfer: body => ask('transfer', body),
+    legacyDevice: (code, more) => ask('legacyDevice', { code, ...more }),
     recovery: () => ask('recovery'),
     recover: code => ask('recover', { code }),
     /** Remove everything the server knows about this player, and the key here. */
-    async erase() {
-      if (kind !== 1) await ask('erase')
+    async erase(tag) {
+      if (tag !== undefined && (kind !== 2 || tag !== me?.tag))
+        throw new No('who', 'Driver changed.')
+      if (kind !== 1) await ask('erase', { tag })
       keys.renew()
       shelf.write({})
       me = null
@@ -505,6 +526,7 @@ const PASS = [
   'rematch',
   'vote',
   'react',
+  'chat',
   'leave',
   'reconnect',
   'advance',

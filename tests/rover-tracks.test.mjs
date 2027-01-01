@@ -4,6 +4,20 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { build } from '../web/rover-pack/course/build.mjs'
+import {
+  COURSE_COUNT,
+  FIRST_GP,
+  FIRST_PASS,
+  RACE_METRES,
+  distanceOf,
+  maxLaps,
+  rankedLaps,
+  regionOf,
+} from '../web/rover-pack/course/catalog.mjs'
+import { EVENTS, showLength } from '../web/rover-pack/course/events.mjs'
+import { outlineOf } from '../web/rover-pack/course/line.mjs'
+import { decode, encode, MAX_SAMPLES } from '../web/rover-pack/duel.mjs'
+import { weatherOf } from '../web/rover-pack/forecast.mjs'
 import { check } from '../web/rover-pack/course/check.mjs'
 import { circuit, entry, version } from '../web/rover-pack/course/index.mjs'
 import { KINDS } from '../web/rover-pack/course/kinds.mjs'
@@ -14,6 +28,8 @@ import { rover } from '../web/rover-pack/sim/rover.mjs'
 import { renew } from '../web/rover-pack/tracks.mjs'
 
 const ALL = Array.from({ length: 50 }, (_, id) => id)
+const NEW = Array.from({ length: COURSE_COUNT - FIRST_GP }, (_, i) => i + FIRST_GP)
+const BUILT = [...ALL, ...NEW]
 const binary = new WebAssembly.Module(
   readFileSync(new URL('../web/rover-pack/files/rover.wasm', import.meta.url)),
 )
@@ -63,7 +79,7 @@ test('they are different: ways round, heights, bridges, elements', () => {
 test('no two circuits have the same bends', () => {
   // How the direction changes along the lap, at 96 places, for every start and both ways round.
   const N = 96
-  const lines = ALL.map(id => {
+  const lines = BUILT.map(id => {
     const track = circuit(id)
     const v = Array(N).fill(0)
     for (const a of track.nodes) v[Math.floor((a.s / track.length) * N) % N] += a.curve * track.step
@@ -73,7 +89,7 @@ test('no two circuits have the same bends', () => {
     const size = Math.hypot(...flat)
     return flat.map(a => a / size)
   })
-  for (const a of ALL)
+  for (let a = 0; a < BUILT.length; a++)
     for (let b = 0; b < a; b++) {
       let most = 0
       for (let o = 0; o < N; o++) {
@@ -85,24 +101,27 @@ test('no two circuits have the same bends', () => {
         }
         most = Math.max(most, Math.abs(same), Math.abs(back))
       }
-      assert.ok(most < 0.9, `${circuit(a).name} and ${circuit(b).name}: ${most.toFixed(2)}`)
+      assert.ok(
+        most < 0.9,
+        `${circuit(BUILT[a]).name} and ${circuit(BUILT[b]).name}: ${most.toFixed(2)}`,
+      )
     }
 })
 
 test('the same plan gives the same road, and a number for it', () => {
-  for (const id of [3, 17, 28, 39, 48]) {
+  for (const id of [3, 17, 28, 39, 48, 53, 60, 70]) {
     const again = build(JSON.parse(JSON.stringify(plan(id))))
     assert.equal(again.rev, circuit(id).rev)
     assert.deepEqual(again.grid.heights, circuit(id).grid.heights)
     assert.deepEqual(again.goods, circuit(id).goods)
   }
-  assert.equal(new Set(ALL.map(version)).size, 50)
-  for (const id of ALL) assert.ok(version(id) > 0 && version(id) < 1e9)
+  assert.equal(new Set(BUILT.map(version)).size, BUILT.length)
+  for (const id of BUILT) assert.ok(version(id) > 0 && version(id) < 1e9)
   assert.equal(version(50), 0)
 })
 
 test('coins lie on the road or hang over it, and none lies in a hole', () => {
-  for (const id of ALL) {
+  for (const id of BUILT) {
     const track = circuit(id)
     assert.equal(track.goods.filter(i => i.kind === 'nut').length, 3, track.name)
     assert.ok(track.goods.filter(i => i.kind === 'cell').length >= 12, track.name)
@@ -130,7 +149,7 @@ test('six rovers without players come to the finish, slow ones and fast ones', (
 })
 
 test('a race that goes back to an old tick repeats itself, also over water and moving things', () => {
-  for (const id of [10, 40, 48]) {
+  for (const id of [10, 40, 48, 54, 59, 66]) {
     const it = race(circuit(id), { n: 3 })
     const none = Array(3).fill(null)
     while (it.tick < 120 * 9) it.step(none)
@@ -180,4 +199,89 @@ test('the lists of the game show the new names, and a road of today stays as it 
   assert.equal(entry(4, old).name, note(4).name)
   assert.equal(entry(50, old), old)
   for (const id of ALL) assert.ok(clamp(entry(id, { par: 60 }).par, 20, 400) > 20)
+})
+
+test('Grand Prix and High Pass are real roads with fair starts and bounded distances', () => {
+  assert.equal(regionOf(50), 5)
+  assert.equal(known(COURSE_COUNT), false)
+  assert.equal(new Set(NEW.map(id => EVENTS[id].show)).size, NEW.length)
+  assert.equal(NEW.length, 20)
+  let long = 0
+  let rise = 0
+  for (const id of NEW) {
+    const road = circuit(id)
+    const card = entry(id)
+    assert.equal(card.region, id < FIRST_PASS ? 6 : 7)
+    assert.equal(road.region, card.region)
+    assert.equal(Math.round(road.length), distanceOf(id))
+    assert.equal(card.distance, distanceOf(id))
+    assert.ok(card.laps <= maxLaps(id) && rankedLaps(id) <= maxLaps(id))
+    assert.ok(road.length * maxLaps(id) <= RACE_METRES)
+    assert.ok(road.nodes.length <= 1530)
+    assert.deepEqual(
+      check(plan(id), road).filter(issue => issue.stop),
+      [],
+      card.name,
+    )
+    if (road.length > 1000) long++
+    const heights = road.nodes.map(n => n.floor)
+    rise = Math.max(rise, Math.max(...heights) - Math.min(...heights))
+    const { nodes } = outlineOf(note(id))
+    assert.ok(nodes.length > 10 && nodes.length < 3000)
+    assert.ok(nodes.every(n => Number.isFinite(n.x + n.z)))
+    const grid = race(road, { n: 31 }).cars
+    for (let i = 0; i < grid.length; i++) {
+      const a = grid[i]
+      assert.ok(a.progress < 0 && a.progress > -20)
+      assert.ok(Math.abs(a.d) + 0.5 < road.sample(a.s).width)
+      for (const b of grid.slice(0, i)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.2, card.name)
+    }
+  }
+  assert.ok(long >= 4)
+  assert.ok(Math.round(rise) >= 34)
+  // A player-provided plan cannot claim the endurance allowance by ID.
+  assert.ok(check(structuredClone(plan(60))).some(a => a.what === 'length' && a.stop))
+})
+
+test('events fit the first lap, survive replay and respect a fixed room sky', () => {
+  const kinds = new Set()
+  for (const id of NEW) {
+    const road = circuit(id)
+    const trial = weatherOf(road, { laps: 1, seed: 17, mode: 'trial' })
+    const again = weatherOf(road, { laps: 1, seed: 93, mode: 'trial' })
+    const online = weatherOf(road, { laps: maxLaps(id), seed: 83, mode: 'race' })
+    assert.equal(trial.event, EVENTS[id].show)
+    assert.deepEqual(trial.fronts, online.fronts)
+    assert.deepEqual(trial.bolts, again.bolts)
+    assert.ok(trial.forecast.length >= 3)
+    for (const { kind, t } of trial.forecast) {
+      kinds.add(kind)
+      assert.ok(t < showLength(road.length))
+      assert.deepEqual(trial.levels(t), again.levels(t))
+      assert.deepEqual(trial.wind(t + 1), again.wind(t + 1))
+      assert.deepEqual(
+        trial.road(0.57 * road.length, 1, t + 3),
+        online.road(0.57 * road.length, 1, t + 3),
+      )
+    }
+    assert.equal(weatherOf(road, { sky: 'mist' }).main, 'fog')
+    assert.equal(weatherOf(road, { sky: 'storm' }).main, 'storm')
+    assert.equal(weatherOf(road, { kind: 'clear' }).main, 'clear')
+  }
+  for (const kind of ['rain', 'wind', 'snow', 'fog', 'blizzard', 'dust', 'storm', 'clear'])
+    assert.ok(kinds.has(kind))
+})
+
+test('a ghost link fits a full endurance run and rejects data outside its window', () => {
+  const track = circuit(70)
+  const path = Array.from({ length: MAX_SAMPLES }, (_, k) => ({
+    s: (k * track.length) / MAX_SAMPLES,
+    d: 0,
+    yaw: 0,
+  }))
+  const text = encode({ track, path, name: 'Summit', time: 480 })
+  const ghost = decode(text, circuit)
+  assert.equal(ghost.track, 70)
+  assert.equal(ghost.path.length, MAX_SAMPLES)
+  assert.throws(() => decode(text + 'x'.repeat(100), circuit), /damaged/)
 })

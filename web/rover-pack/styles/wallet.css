@@ -24,7 +24,6 @@
   color: var(--acid);
   display: inline-flex;
   align-items: center;
-  gap: 0.08em;
   font: var(--font);
   font-size: clamp(23px, 3.8vmin, 48px);
   white-space: nowrap;
@@ -259,23 +258,19 @@ button.wallet:hover b {
     display: none;
   }
 }
-.coin-cash {
-  font:
-    700 clamp(12px, 1.8vmin, 18px)/1.2 Barlow,
-    sans-serif;
-  color: #ffdd7b;
-  position: relative;
-  margin-right: 0.25em;
-  white-space: nowrap;
+#ui .gaps span:has(.avatar) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.33em;
 }
-.coin-cash::after {
-  content: '';
-  position: absolute;
-  bottom: -2px;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  background: linear-gradient(to right, #ffe066 calc(100% * var(--paid)), #fff4 0);
+#ui .gaps .avatar {
+  font-size: 1em;
+}
+#ui .gear small .money .coin,
+#ui .action .money .coin {
+  height: 1em;
+  width: 1em;
+  min-width: 0;
 }
 @media (max-width: 360px), (max-height: 430px) {
   .outcome.field .grid-results {
@@ -297,4 +292,40 @@ button.wallet:hover b {
   .handheld[data-screen='award'] .outcome.field .gains {
     margin-top: 5px;
   }
+}
+
+.next-part.active-job {
+  background: linear-gradient(107deg, #e1f80018, #bed83205);
+  border-left: 3px solid var(--acid);
+}
+.active-job .money {
+  color: var(--acid);
+  font: var(--font);
+  font-size: clamp(19px, 3.25vmin, 28px);
+}
+.earnings .pay-preview {
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.22;
+}
+.earnings .pay-preview small {
+  display: block;
+  color: #b8c6cf;
+  font-size: 0.95em;
+  margin-top: 0.25em;
+}
+
+.active-job .job-meter {
+  margin-top: 5px;
+  gap: 12px;
+  font:
+    700 clamp(14px, 2.15vmin, 17px)/1.1 Barlow,
+    sans-serif;
+  color: #d6dcde;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.job-meter progress {
+  min-width: 0;
+  flex: 1;
 }

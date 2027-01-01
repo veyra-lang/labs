@@ -296,7 +296,7 @@ test('the challenge of the day is the same for everybody and visits every circui
 
 test('a day of the week can be a race with rivals', () => {
   const closing = Object.fromEntries(Array.from({ length: 17 }, (_, k) => [k * 3, 5 + (k % 2)]))
-  const week = Array.from({ length: 70 }, (_, k) => daily(DAY + k, CIRCUITS, closing))
+  const week = Array.from({ length: 70 }, (_, k) => daily(DAY - 70 + k, CIRCUITS, closing))
   const races = week.filter(d => d.rule === 'survival')
   assert.equal(races.length, 10)
   for (const d of races) {

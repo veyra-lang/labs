@@ -377,11 +377,17 @@ test('every step of wheels and springs lifts the body and fits the simulation', 
   }
 })
 
-test('rivals are all of different kinds, the same for the same race', () => {
+test('two in three bots are Couriers, with varied models, liveries and stable replays', () => {
   for (const mine of ids)
     for (let seed = 0; seed < 40; seed++) {
       const field = rivalKinds(5, seed, { kind: mine, skin: seed % 8 })
-      assert.equal(new Set([mine, ...field.map(r => r.kind)]).size, 6)
+      assert.equal(field.filter(r => r.kind === 'courier').length, 3)
+      assert.equal(new Set(field.map(r => r.kind)).size, 3)
+      for (const n of [1, 2, 3, 4, 5, 7, 20, 29, 30, 100, 200]) {
+        const field = rivalKinds(n, seed, { kind: mine })
+        assert.equal(field.filter(r => r.kind === DEFAULT).length, Math.round((n * 2) / 3))
+        if (n >= 30) assert.equal(new Set(field.map(r => r.kind)).size, ids.length)
+      }
       assert.equal(new Set([seed % 8, ...field.map(r => r.skin)]).size, 6, 'and of other colours')
       assert.deepEqual(field, rivalKinds(5, seed, { kind: mine, skin: seed % 8 }))
     }

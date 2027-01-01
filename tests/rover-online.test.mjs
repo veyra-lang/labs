@@ -349,8 +349,12 @@ test('the bots of a race that counts are the same on the page and here', () => {
   assert.equal(drive(race.own), null, 'who stands still wins nothing')
 })
 
-test('circuit 51 is the same on the server', () => {
-  assert.equal(game.list.length, 51)
+test('the server keeps Frost Fair at 51 and includes both new regions', () => {
+  assert.equal(game.list.length, 71)
+  assert.equal(game.list[51].name, 'Apex Park')
+  assert.equal(game.list[70].name, 'Crown Traverse')
+  assert.ok(game.track({ track: 60 }).length > 1200)
+  assert.ok(game.track({ track: 70 }).length > 1200)
   assert.equal(game.list[50].name, 'Frost Fair')
   assert.ok(game.track({ track: 50 }).length > 200)
 })
@@ -411,12 +415,13 @@ test('players: friends, another device, a new name, and gone without a trace', a
   assert.match(tag, /^[A-Z2-9]{5}$/)
   assert.equal((await a.wait(a.net.follow(tag))).ok, true)
   assert.deepEqual(await a.wait(a.net.friends()), [
-    { tag, name: 'Bob', skin: 0, division: null, online: true, circuit: null },
+    { tag, name: 'Bob', skin: 0, division: null, mutual: false, online: true, circuit: null },
   ])
   assert.equal((await a.wait(a.net.board({ track: 1, friends: true }))).total, 2)
   assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 1)
   const card = await a.wait(a.net.player(tag))
   assert.equal(card.records[0].rank, 2)
+  assert.ok(Number.isSafeInteger(card.records[0].ghost) && card.records[0].ghost > 0)
   assert.equal(JSON.stringify(card).includes('address'), false)
   assert.equal((await a.wait(a.net.rename('Anna'))).name, 'Anna')
   assert.equal((await a.wait(a.net.rename('Annie'))).why, 'wait')
@@ -432,6 +437,67 @@ test('players: friends, another device, a new name, and gone without a trace', a
   assert.equal((await a.wait(never(a.net.player(tag)))).why, 'gone')
   const counts = e.records.counts()
   assert.deepEqual([counts.players, counts.runs], [1, 1])
+})
+
+test('welcome, auto-connect and resume share a single slow handshake and seat', async () => {
+  const e = evening()
+  const a = e.person({ delay: 640 })
+  // Before the queued open, during the upgrade, before hello and before ready.
+  a.net.connect()
+  for (const seconds of [0.1, 0.65, 0.45]) {
+    await e.run(seconds)
+    a.net.connect()
+    assert.equal(a.sockets.length, 1)
+  }
+  const room = await a.wait(a.net.host({ track: 2 }))
+  assert.equal(room.ok, true)
+  assert.equal(a.sockets.length, 1)
+  const tag = a.net.me.tag
+  a.sockets[0].close()
+  await e.run(0.01)
+  a.net.connect()
+  await e.run(0.3)
+  a.net.connect()
+  await e.run(3)
+  assert.deepEqual(
+    a.sockets.map(s => s.readyState),
+    [3, 1],
+  )
+  assert.equal(a.net.state.link, 'on')
+  assert.equal(a.net.me.tag, tag)
+  assert.equal(a.net.room.code, room.code)
+  assert.deepEqual(
+    a.net.room.players.map(p => p.tag),
+    [tag],
+  )
+  assert.deepEqual(a.log.errors, [])
+  a.net.disconnect()
+  await e.run(10)
+  assert.deepEqual(
+    a.sockets.map(s => s.readyState),
+    [3, 3],
+  )
+})
+
+test('a server that greets the page but never confirms the driver does not strand it', async () => {
+  const e = evening()
+  const a = e.person()
+  await e.run(0.01)
+  const first = a.sockets[0]
+  const receive = first.onmessage
+  first.onmessage = event => {
+    if (JSON.parse(event.data).op !== 'ready') receive(event)
+  }
+  await e.run(1)
+  assert.equal(a.net.state.link, 'connecting')
+  await e.run(6)
+  assert.deepEqual(
+    a.sockets.map(s => s.readyState),
+    [3, 1],
+  )
+  assert.equal(a.net.state.link, 'on')
+  assert.equal(a.net.state.server, 2)
+  assert.deepEqual(a.log.errors, [])
 })
 
 test('without a connection a lap waits and goes out later', async () => {

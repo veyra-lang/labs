@@ -4,9 +4,10 @@
 // Times belong to the number of the road (idOf): change the road and the time is gone, undo
 // the change and it is back.
 import { decode, encode } from './editor-link.mjs'
-import { idOf, planOf, roadOf } from './editor-sketch.mjs'
+import { SKIES, idOf, planOf, roadOf } from './editor-sketch.mjs'
 
-export const KEY = 'rover-rally-circuits-1'
+import { CIRCUITS as KEY, slotName } from './slots.mjs'
+export { KEY }
 export const MOST_KEPT = 80
 const TIMES = 12 // roads per circuit whose best lap is kept
 
@@ -18,7 +19,7 @@ export function shelf(store = globalThis.localStorage) {
     list = []
     let raw = null
     try {
-      raw = JSON.parse(store.getItem(KEY) ?? 'null')
+      raw = JSON.parse(store.getItem(slotName(KEY)) ?? 'null')
     } catch {
       failed = true
     }
@@ -47,7 +48,7 @@ export function shelf(store = globalThis.localStorage) {
   const write = () => {
     try {
       store.setItem(
-        KEY,
+        slotName(KEY),
         JSON.stringify({
           v: 1,
           list: read().map(({ key, code, mine, when, times, server, road }) => ({
@@ -72,6 +73,19 @@ export function shelf(store = globalThis.localStorage) {
     (record.id ??=
       (!record.mine && record.road) || idOf(planOf(record.sketch, roadOf(record.sketch))))
   const best = (record, id = numberOf(record)) => record.times.find(t => t[0] === id)?.[1] ?? 0
+  // Show a previous time under different road conditions without using
+  // that time (or its verification inputs) for a new leaderboard.
+  function otherWeather(record, plan) {
+    if (!record?.times?.length || best(record, plan.id)) return null
+    let first = null
+    for (const sky of SKIES) {
+      const weather = sky.id === 'clear' ? undefined : sky.id
+      if ((plan.weather || undefined) === weather) continue
+      const t = best(record, idOf({ ...plan, weather }))
+      if (t && (!first || t < first.time)) first = { time: t, weather: sky.name }
+    }
+    return first
+  }
   /** The time that the medals come from. */
   const author = (record, id = numberOf(record)) =>
     record.mine ? best(record, id) : record.claimed
@@ -79,6 +93,9 @@ export function shelf(store = globalThis.localStorage) {
     encode(record.mine && name ? { ...record.sketch, by: name } : record.sketch, author(record))
 
   return {
+    invalidate() {
+      list = null
+    },
     get list() {
       return read()
     },
@@ -91,6 +108,7 @@ export function shelf(store = globalThis.localStorage) {
     numberOf,
     best,
     author,
+    otherWeather,
     codeOf,
     /** A new entry. It is written only when something was done with it. */
     make(sketch, more = {}) {

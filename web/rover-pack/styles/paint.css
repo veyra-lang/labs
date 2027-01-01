@@ -1,7 +1,6 @@
 /* The paint shop. */
 [data-screen='paint'] #backplate {
-  filter: brightness(0.34) saturate(0.5) blur(9px);
-  transform: scale(1.04);
+  filter: brightness(0.61) saturate(0.85);
 }
 [data-screen='paint'] #shade {
   background: radial-gradient(ellipse at 62% 46%, transparent 30%, #06070688 90%);

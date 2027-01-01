@@ -4,10 +4,11 @@
 const rt = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 import { entry } from '../../rover-pack/tracks.mjs'
 import { WINTER } from '../../rover-pack/winter.mjs'
+import { extraCourses } from '../../rover-pack/course/index.mjs'
 import { winter } from '../../rover-pack/winter.mjs'
 import { known } from '../../rover-pack/tracks.mjs'
 import { circuit } from '../../rover-pack/tracks.mjs'
-const RoverPack = { entry, WINTER, winter, known, circuit }
+const RoverPack = { entry, WINTER, extraCourses, winter, known, circuit }
 export function game(RP = {}) {
   var Wn = (n, e, t) => Math.max(e, Math.min(t, n)),
     Oa = (n, e = 0) => (Number.isFinite(n) ? Wn(n, 0, 1) : e),
@@ -601,7 +602,7 @@ export function game(RP = {}) {
           par: S3[e],
         })
       })
-      .concat(RoverPack.WINTER)
+      .concat(RoverPack.WINTER, RoverPack.extraCourses)
   function w3(n, e, t) {
     let { length: i, nodes: s, step: r } = e,
       o = n[8].split(' ').map(a => {
@@ -793,6 +794,8 @@ export function game(RP = {}) {
       'Blue Hour',
       'Port Ember',
       RoverPack.WINTER.island,
+      'Grand Prix',
+      'High Pass',
     ],
     Gf = ['Asphalt', 'Brick', 'Timber', 'Sand', 'Mud', 'Snow', 'Ice', 'Wet pavement', 'Stone'],
     Wf = ['Rookie', 'Sport', 'Pro'],
@@ -976,6 +979,8 @@ export function game(RP = {}) {
     n.cargo = e.cargo ? Object.assign(n.cargo ?? {}, e.cargo) : null
   }
   function Xf(n, e, t, i, s) {
+    if (t.mixFrame && i > 0 && i < 1 && e.qw !== void 0)
+      return t.mixFrame(n, e, i, s, RP.between, I3, qf)
     if ((Fs(n, i < 1 ? e : t), i === 0 || i === 1)) return
     for (let o of I3) n[o] = wo(e[o], t[o], i)
     n.yaw = qf(e.yaw, t.yaw, i)

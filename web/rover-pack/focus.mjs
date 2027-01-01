@@ -40,13 +40,34 @@ export function focus(host, pack) {
 
   pack.step = way => {
     const list = all()
-    const here = document.activeElement
+    const active = document.activeElement
+    const selected = ui.querySelector('.nav-stack > .nav-choice.main')
+    const here =
+      selected && (!list.includes(active) || active.closest?.('.nav-stack')) ? selected : active
     if (!list.includes(here)) return first()?.focus()
     const others = list.filter(n => n !== here)
     const k = nearest(box(here), others.map(box), way)
     if (k >= 0) others[k].focus({ preventScroll: false })
     others[k]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
+
+  // A gap between slanted rows is not a new choice. Keep the last real
+  // target selected until the next mouse, keyboard or gamepad selection.
+  function highlight(event) {
+    if (event.pointerType === 'touch') return
+    const current = event.target.closest?.('.nav-stack > .nav-choice:not(:disabled)')
+    if (!current) return
+    const group = current.parentElement
+    const previous = group.querySelector('.nav-choice.main')
+    if (current === previous) return
+    previous?.classList.remove('main')
+    current.classList.add('main')
+  }
+  // pointerover also fires when a keyboard change moves the button
+  // underneath an idle cursor. Only real motion may reclaim selection.
+  ui.addEventListener('pointermove', highlight, { passive: true })
+  ui.addEventListener('pointerdown', highlight, { passive: true })
+  ui.addEventListener('focusin', highlight)
 
   // ---- controller ----
   const key = name =>

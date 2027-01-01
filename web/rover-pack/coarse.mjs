@@ -37,7 +37,7 @@ export function trim(position, index, least) {
   }
   const size = v => {
     const r = root(v) * 6
-    return Math.max(...[0, 1, 2].map(c => -box[r + 3 + c] - box[r + c]))
+    return Math.max(-box[r + 3] - box[r], -box[r + 4] - box[r + 1], -box[r + 5] - box[r + 2])
   }
   const to = new Int32Array(up.length).fill(-1)
   const points = []
@@ -46,7 +46,8 @@ export function trim(position, index, least) {
     const [a, b, c] = [index[i], index[i + 1], index[i + 2]]
     // Parts that came off are triangles without a size.
     if (a === b || b === c || size(a) < least) continue
-    for (const v of [a, b, c]) {
+    for (let j = i; j < i + 3; j++) {
+      const v = index[j]
       if (to[v] < 0) {
         to[v] = points.length / 3
         points.push(position[v * 3], position[v * 3 + 1], position[v * 3 + 2])
@@ -148,21 +149,35 @@ export function coarse(T) {
           ...leg,
           at: legs.instanceMatrix.array.subarray(k * 16, k * 16 + 16),
         }))
+        const wheel = (own.tire ?? tires.geometry).attributes.position.array
         hulls.push({
           body,
           lid,
           legs,
+          tires,
           mast: i === me ? null : find(MAST),
           shut: shape(join([hull, top, ...under])),
           bare: shape(join([hull, ...under])),
           top: shape(top),
         })
-        const wheel = (own.tire ?? tires.geometry).attributes.position.array
         list.push({ mesh: tires, shade: shape(drum(wheel, SIDES[quality])), mirror: own.tire })
         list.push({ mesh: body, mirror: own.body })
         list.push({ mesh: lid, mirror: own.lid })
         list.push({ mesh: legs, mirror: own.leg })
       })
+    },
+    distant(mesh, body) {
+      const model = hulls.find(item => item.body === body)
+      if (!model) return
+      // One distant rover also casts just one shadow, including its wheels.
+      const { tires, shut } = model
+      const disk = drum(tires.geometry.attributes.position.array, 12)
+      const rollers = Array.from({ length: tires.count }, (_, k) => ({
+        ...disk,
+        at: tires.instanceMatrix.array.subarray(k * 16, k * 16 + 16),
+      }))
+      const solid = { position: shut.attributes.position.array, index: shut.index.array }
+      list.push({ mesh, shade: shape(join([solid, ...rollers])) })
     },
     /** The reflection leaves out the lumps of snow and mud on the wheels. */
     others(root) {
@@ -173,6 +188,7 @@ export function coarse(T) {
     /** 'shade' or 'mirror' before the pass, null after it. */
     use(next) {
       if (next === pass) return
+      this.gridPass?.(next)
       while (swapped.length) {
         const own = swapped.pop()
         swapped.pop().geometry = own
@@ -213,6 +229,7 @@ export function coarse(T) {
     },
     clear() {
       this.use(null)
+      this.gridPass = null
       for (const g of made) g.dispose()
       made.clear()
       list = []

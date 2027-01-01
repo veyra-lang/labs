@@ -1,6 +1,8 @@
 // The time of day on a circuit. It follows the clock of the race, so everybody in
 // an online race and every replay sees the same sky. No browser code here.
 //
+import { EVENTS, showLength } from '../course/events.mjs'
+
 // One line per circuit: the hour at the start and the hour at the flag. A circuit
 // without a line keeps the light it always had. In a time attack nothing changes
 // during the run, because lap times are compared: it keeps the brighter end.
@@ -39,6 +41,7 @@ export const HOURS = {
   45: [21.2, 24.0], // Neon Canal: night all the way
   47: [13.0, 17.0], // Dry Freight: one long hot afternoon
   49: [18.2, 21.7], // Ember Crown: sunset on the way up, lamps on the way down
+  ...Object.fromEntries(Object.entries(EVENTS).map(([id, event]) => [id, event.hours])),
 }
 
 // Keys of a clear day: hour, sky above, sky at the horizon, sun or moon, light from
@@ -169,6 +172,9 @@ export function hourOf(id, seconds, length, laps, still = false) {
   if (!line) return null
   const [from, to] = line
   if (still) return Math.abs(from - 12.5) < Math.abs(to - 12.5) ? from : to
+  // A show can cross midnight. Leave the hours unwrapped, so shadows
+  // advance smoothly as the light passes through midnight into dawn.
+  if (EVENTS[id]) return mix(from, to, clamp(seconds / showLength(length)))
   // It goes on a little after the flag of the last rover, more and more slowly.
   const t = Math.max(0, seconds) / spell(length, laps)
   return from + (to - from) * (t < 1 ? t : 1 + 0.12 * (1 - Math.exp((1 - t) * 4)))
@@ -256,7 +262,8 @@ const PARTS = [
 /** The light of a circuit in a few words for the menus, or null if it has no hours. */
 export function wordsOf(id, still = false) {
   if (!HOURS[id]) return null
-  const name = h => PARTS.find(([end]) => h < end)[1]
+  if (!still && HOURS[id][1] - HOURS[id][0] >= 24) return 'A full day in one lap'
+  const name = h => PARTS.find(([end]) => h % 24 < end)[1]
   const from = name(hourOf(id, 0, 90, 3, still))
   const to = name(hourOf(id, 1e5, 90, 3, still))
   return from === to ? from : `${from} into ${to.toLowerCase()}`

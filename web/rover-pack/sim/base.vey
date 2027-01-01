@@ -10,15 +10,15 @@ const G = 9.81
 const PI = 3.1415927
 const TAU = 6.2831855
 
-// 30 opponents plus the local driver. Online grids use at most 30 slots.
-const CARS = 31
+// 200 opponents plus the local driver. Online grids use at most 30 slots.
+const CARS = 201
 const SPOKES = 8 // the most wheels a rover has
 const WHEELS = CARS * SPOKES
 const JOINTS = CARS * 4
 const SURFACES = CARS * 9
 const NODES = 2048
 const ACROSS = 65
-const SOLIDS = 48
+const SOLIDS = 192
 
 // Travel of a wheel, for a rover with a travel of 1.
 const DROOP = -.082
@@ -29,6 +29,13 @@ const RIM = 1.45 // what a wheel and its motor weigh at the rim
 struct V3 { x: real, y: real, z: real }
 
 field race[1] { tick: int }
+// For large grids the host first checks the footprint of every starting
+// position against the actual circuit. None of this is needed in a replay.
+field slot[CARS] { position: int, progress: real, lane: real }
+field order[CARS] { car: int, asleep: int, hit: int, link: int, far: int }
+field reserve[NODES] { left: real, right: real }
+field hazard[NODES] { active: int }
+field sector[1024] { first: int }
 
 // The columns that the game reads. A rover stands on `x, y, z`.
 field body[CARS] {
@@ -115,13 +122,11 @@ field cargo[CARS] {
 
 // The road, written by the host. `open` is the half width that is still there.
 field route[NODES] {
-    x: real, z: real, tx: real, tz: real, yaw: real,
-    curve: real, width: real, open: real,
+    x: real, z: real, tx: real, tz: real, yaw: real, curve: real, width: real, open: real,
     rough: int, soft: int,
     line: real, bend: real // the way round for the built-in driver, and how it curves
 }
 field ground[133120] { y: real }
-
 buffer kind: byte[133120]
 
 field kit[CARS] {
@@ -142,8 +147,7 @@ field mood[SURFACES] { grip: real }
 field gust[CARS] { x: real, z: real }
 // Upright boxes on the road. They may move, and nothing moves them.
 field solid[SOLIDS] {
-    x: real, z: real, yaw: real, hx: real, hz: real,
-    y0: real, y1: real, vx: real, vz: real
+    x: real, z: real, yaw: real, hx: real, hz: real, y0: real, y1: real, vx: real, vz: real
 }
 
 // What every wheel stands on.
@@ -153,12 +157,11 @@ field patch[WHEELS] {
 
 // Knocks of this tick, for damage and sound: the strongest per rover and thing.
 const KNOCKS = CARS * 8
-
+field trail[KNOCKS] { link: int }
 field knock[KNOCKS] {
     rover: int, other: int, what: int, x: real, y: real, z: real,
     nx: real, ny: real, nz: real, speed: real, slide: real, power: real
 }
-
 state knocks = 0
 
 // Worked out again on every step and after a load.
@@ -190,11 +193,8 @@ state beyond = 0 // what is past `open`: 0 nothing special, 1 a wall, 2 no groun
 state wallTop = 1.7 // a rover higher than this flies over the edge
 
 fn unit(a: V3) -> V3 = (a * (1.0 / sqrt(max(dot(a, a), .000000000001))))
-
 fn sign(x: real) -> real = x < 0.0 ? -1.0 : 1.0
-
 fn toward(x: real, to: real, by: real) -> real = x + clamp(to - x, -by, by)
-
 fn turn(x: real) -> real = x - TAU * floor((x + PI) / TAU)
 
 // Sine by a polynomial on half a turn. The error stays under 1e-6.
@@ -205,7 +205,6 @@ fn sinus(x: real) -> real {
     let y = r + r * q * (-.16666654 + q * (.0083321608 + q * -.00019515296))
     return (int(k) & 1) == 0 ? y : -y
 }
-
 fn cosinus(x: real) -> real = sinus(x + 1.5707964)
 
 fn angleOf(y: real, x: real) -> real {
@@ -229,19 +228,13 @@ fn angleOf(y: real, x: real) -> real {
 }
 
 fn around(s: real) -> real = s - length * floor(s / length)
-
 fn apart(d: real) -> real = around(d + length * .5) - length * .5
 
 fn right(c: int) -> V3 = V3(x: axes[c].ax, y: axes[c].ay, z: axes[c].az)
-
 fn over(c: int) -> V3 = V3(x: axes[c].ux, y: axes[c].uy, z: axes[c].uz)
-
 fn back(c: int) -> V3 = V3(x: axes[c].bx, y: axes[c].by, z: axes[c].bz)
-
 fn velocity(c: int) -> V3 = V3(x: body[c].vx, y: body[c].vy, z: body[c].vz)
-
 fn spinning(c: int) -> V3 = V3(x: body[c].wx, y: body[c].wy, z: body[c].wz)
-
 fn centre(c: int) -> V3 = V3(x: body[c].gx, y: body[c].gy, z: body[c].gz)
 
 // A point given in the frame of the rover, measured from the centre of mass.

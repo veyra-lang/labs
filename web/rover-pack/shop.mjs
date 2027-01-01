@@ -113,7 +113,7 @@ export const complete = g =>
 const share = v => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0)
 /** The dirt of a rover as the game keeps it, or null when it is clean or broken. */
 function dirt(raw) {
-  if (!Array.isArray(raw?.wheels) || raw.wheels.length !== 6) return null
+  if (!Array.isArray(raw?.wheels) || ![4, 6].includes(raw.wheels.length)) return null
   const wheels = raw.wheels.map(w =>
     Object.fromEntries(['mud', 'snow', 'wet', 'archMud', 'archSnow'].map(k => [k, share(w?.[k])])),
   )
@@ -142,7 +142,8 @@ export function rovers(raw, usual, first) {
 /** Another rover of the player has this part, so it costs half here. */
 export const known = (all, key) =>
   Object.entries(all.fleet).some(([kind, g]) => kind !== all.kind && has(g, key))
-const cost = (price, half) => (half ? Math.max(5, Math.round(price / 10) * 5) : price)
+// Credits are whole. Round the half-credit in the driver's favour.
+export const cost = (price, half) => (half ? Math.floor(price / 2) : price)
 
 /**
  * Everything about one thing of the shop, for this rover. `half(key)` says

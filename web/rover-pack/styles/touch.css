@@ -605,19 +605,6 @@
   font-size: var(--unit);
   white-space: nowrap;
 }
-.hud.touch #connection {
-  right: var(--rhs);
-  top: calc(var(--readout) + 4.8em);
-  font-size: 13px;
-  font-family: Barlow, sans-serif;
-  font-style: normal;
-  text-transform: none;
-  background: #101215bf;
-  padding: 3px 6px;
-}
-.hud.touch #connection:empty {
-  display: none;
-}
 .hud.touch .skip-flight {
   position: absolute;
   right: var(--rhs);
@@ -720,9 +707,6 @@
   .hud.touch #recover,
   .hud.touch .stuck {
     bottom: var(--bottom);
-  }
-  .hud.touch #connection {
-    top: calc(var(--readout) + 2.5em);
   }
 }
 @media (max-width: 680px) and (orientation: landscape) {
@@ -877,21 +861,4 @@
   .hud.touch .weather-sign:not(.early) {
     display: none;
   }
-  .hud.touch #connection {
-    top: var(--readout);
-    left: var(--lhs);
-    right: auto;
-  }
-  .hud.touch.survives #connection:not(.alert) {
-    display: none;
-  }
-}
-.hud.touch #connection.alert {
-  top: var(--readout);
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  background: #17191c;
-  color: var(--acid);
-  z-index: 3;
 }

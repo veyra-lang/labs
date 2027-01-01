@@ -1,6 +1,43 @@
 // Puts the maps of the tracks on the graphics card, a small rectangle at a time.
 import { farMap, nearMap, treadLog } from './treads.mjs'
 
+export function printBands(data, dirty, rows, cols) {
+  // A long winter lap can have thousands of untouched rows. Repaint only
+  // the marked lateral range within each band. Adjacent uploads coalesce
+  // through the same bounded list as ordinary wheel strokes.
+  const bandSize = 32
+  const bands = Math.ceil(rows / bandSize)
+  const first = new Uint16Array(bands).fill(cols)
+  const last = new Uint16Array(bands)
+  function repaint(keep) {
+    for (let band = 0; band < bands; band++) {
+      const right = last[band]
+      if (!right) continue
+      const left = first[band]
+      const a = band * bandSize
+      const b = Math.min(rows, a + bandSize)
+      for (let row = a; row < b; row++) {
+        const from = (row * cols + left) * 2
+        const to = (row * cols + right) * 2
+        if (!keep) data.fill(0, from, to)
+        else for (let i = from; i < to; i++) data[i] *= keep
+      }
+      dirty.add(a, b, left, right)
+      if (!keep) {
+        first[band] = cols
+        last[band] = 0
+      }
+    }
+  }
+
+  function mark(row, left, right) {
+    const band = Math.floor(row / bandSize)
+    first[band] = Math.min(first[band], left)
+    last[band] = Math.max(last[band], right)
+  }
+  return { mark, repaint }
+}
+
 const RGBA = 1023
 const RG = 1030
 const LINEAR = 1006
@@ -14,10 +51,27 @@ export const SIZES = [
   { cols: 512, rows: 1024, cell: 0.0216, lean: true },
   { cols: 1024, rows: 2048, cell: 0.0108 },
   { cols: 1024, rows: 2048, cell: 0.0108 },
+  { cols: 1536, rows: 3072, cell: 0.0072 },
 ]
+
+/** Keep complete laps on small GPUs. Road IDs are categorical, so
+ * resample whole rows without averaging one surface into another. */
+export function fitStrip(texture, maximum) {
+  const image = texture?.image
+  if (!image?.data || !(image.height > maximum)) return
+  const stride = image.data.length / image.height
+  const data = new image.data.constructor(stride * maximum)
+  for (let row = 0; row < maximum; row++) {
+    const source = Math.floor((row * image.height) / maximum) * stride
+    data.set(image.data.subarray(source, source + stride), row * stride)
+  }
+  texture.image = { ...image, height: maximum, data }
+  texture.needsUpdate = true
+}
 
 /** Copy the rectangles that changed. Rows of a ring wrap at its end. */
 export function upload(renderer, texture, map, bytes) {
+  if (!map.dirty.list.length) return 0
   const store = renderer.properties?.get(texture)
   if (!store?.__webglTexture) return 0 // three.js sends the whole picture first
   const gl = renderer.getContext()
@@ -56,12 +110,22 @@ export function upload(renderer, texture, map, bytes) {
  * The tracks of one stage. `log` is the log of a race that is simulated here;
  * without one the tracks follow the rovers that the stage shows.
  */
-export function prints(T, stage, log) {
+export function prints(T, stage, log, full = false, snow = false) {
   const { track, quality, camera, renderer, roadUniforms, maps } = stage
   const own = log ? null : treadLog(track)
   const book = log ?? own
-  const near = nearMap(book, SIZES[quality] ?? SIZES[1])
-  const far = farMap(book, quality ? {} : { cols: 144, density: 5 })
+  const near = nearMap(book, {
+    ...(SIZES[full ? 3 : quality] ?? SIZES[1]),
+    snow: snow && quality > 0,
+  })
+  if (near.bands) roadUniforms.printSpan = { value: near.bands.bounds }
+  const limit = renderer.capabilities?.maxTextureSize ?? 8192
+  fitStrip(maps.roadAtlas, limit)
+  const far = farMap(book, {
+    bands: printBands,
+    cols: full ? 256 : quality ? 192 : 144,
+    density: Math.min(full ? 10 : quality ? 7 : 5, limit / book.length),
+  })
   const picture = (map, format) => {
     const t = new T.Data(map.data, map.cols, map.rows, format, BYTE)
     t.magFilter = t.minFilter = LINEAR
@@ -102,6 +166,7 @@ export function prints(T, stage, log) {
       const size = near.rows * near.cs
       const back = along > -0.25 ? 4.5 : along < -0.45 ? size - 4.5 : size / 2
       near.show(car.s - back, tick)
+      near.bands?.update()
       far.show(tick)
       const mod = (v, n) => v - n * Math.floor(v / n)
       window.x = mod(near.start, near.N)

@@ -2,15 +2,37 @@
 // already has a small store there (IndexedDB), and its list of up to eight
 // saved wraps: `choices` and `selected` in the profile.
 import { LIMITS, fromDecal, picsOf, tidy } from './art.mjs'
+import { COLLECTION, slotName } from '../slots.mjs'
 
 export const MOST = { pics: 40, designs: 8 }
 const SIDE = LIMITS.side
 
-/** A picture as a data URL, small enough to keep. */
+// Even if WebKit falls back to lossless PNG, forty new pictures together
+// should leave room for designs, laps and the garage in a device transfer.
+const MAX_URL = 720 * 1024
 export function toData(canvas, quality = 0.9) {
-  const webp = canvas.toDataURL('image/webp', quality)
-  return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png')
+  const encoded = canvas.toDataURL('image/webp', quality)
+  return /^data:image\/(webp|png);base64,/.test(encoded) ? encoded : canvas.toDataURL('image/png')
 }
+
+function picture(source) {
+  let side = SIDE
+  for (;;) {
+    const canvas = shrink(source, side)
+    try {
+      const src = toData(canvas, side === SIDE ? 0.9 : 0.8)
+      if (src.length <= MAX_URL) return src
+      // Scale area to the observed encoded size. Only resize a new import
+      // when needed, always resampling the original to preserve fine edges.
+      const long = Math.max(canvas.width, canvas.height)
+      if (long <= 1) throw Error('This picture does not fit in your tray.')
+      side = Math.max(1, Math.floor(long * 0.97 * Math.sqrt(MAX_URL / src.length)))
+    } finally {
+      canvas.width = canvas.height = 0
+    }
+  }
+}
+
 /** A canvas with the picture, its longer side at most `side` pixels. */
 export function shrink(image, side = SIDE) {
   const [w, h] = [image.naturalWidth || image.width, image.naturalHeight || image.height]
@@ -24,14 +46,84 @@ export function shrink(image, side = SIDE) {
   return c
 }
 
-export function closet(host) {
+const keysOf = raw => (Array.isArray(raw) ? raw.filter(k => typeof k === 'string') : [])
+const references = (design, key) =>
+  Array.isArray(design?.items) && design.items.some(item => item?.id === '#' + key)
+
+// The host opens this same collection for individual records. A picture and
+// its position need one read/write transaction, including across browser tabs.
+function openTray() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(slotName(COLLECTION), 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('collection')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => resolve(request.result)
+  })
+}
+
+export function closet(host, pack) {
   const at = host.paint3d
   const known = new Map() // key -> { key, src, name, sticker, image }
-  let list = null
+  const index = async () => keysOf(await at.store('pics'))
+  const writable = () => pack?.garage?.canWrite?.() !== false
 
-  const index = async () => {
-    list ??= ((await at.store('pics')) ?? []).filter(k => typeof k === 'string')
-    return list
+  async function editTray(key, record, shown) {
+    const name = 'pic-' + key
+    function next(keys) {
+      if (!writable()) throw Error('This tray changed in another tab. Reload to continue.')
+      if (!record) return keys.filter(k => k !== key)
+      if (!shown || keys.includes(key)) return keys
+      if (keys.length < MOST.pics) return [key, ...keys]
+      if (shown === 'optional') return keys // A saved design can use an unlisted picture.
+      throw Error(`Your tray is full: ${MOST.pics} pictures. Delete one first.`)
+    }
+    const db = await openTray().catch(() => null)
+    if (!db) {
+      // The host has a page-local fallback for browsers with storage blocked.
+      const keys = next(await index())
+      await at.store('pics', keys)
+      if (!record) {
+        for (const id of host.profile().choices)
+          if (references(await at.store('art-' + id), key)) return false
+      }
+      await at.store(name, record)
+      return false
+    }
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('collection', 'readwrite')
+        const store = tx.objectStore('collection')
+        let failure
+        tx.onabort = () =>
+          reject(failure ?? Error('Could not save your tray. Check browser storage.'))
+        tx.oncomplete = () => { pack?.sync?.file(name,'pics');resolve(true) }
+        const read = store.get('pics')
+        read.onsuccess = () => {
+          try {
+            const keys = keysOf(read.result)
+            const updated = next(keys)
+            if (updated !== keys) store.put(updated, 'pics')
+            if (record) {
+              store.add(record, name)
+            } else {
+              // An existing wrap can keep a hidden picture. Check the records
+              // in this transaction, even if another tab created the design.
+              const designs = store.openCursor(IDBKeyRange.bound('art-', 'art-\uffff'))
+              designs.onsuccess = () => {
+                const cursor = designs.result
+                if (!cursor) store.delete(name)
+                else if (!references(cursor.value, key)) cursor.continue()
+              }
+            }
+          } catch (e) {
+            failure = e
+            tx.abort()
+          }
+        }
+      })
+    } finally {
+      db.close()
+    }
   }
   async function pic(key) {
     if (known.has(key)) return known.get(key)
@@ -51,39 +143,24 @@ export function closet(host) {
     }
     return out
   }
-  const fresh = () =>
-    Date.now().toString(36) +
-    Math.floor(Math.random() * 1296)
-      .toString(36)
-      .padStart(2, '0')
+  const fresh = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
 
   /** Puts a picture into the tray. `source` is an image or a canvas. */
   async function add(source, { name = '', sticker = false, key = fresh(), shown = true } = {}) {
-    const keys = await index()
-    if (shown && !keys.includes(key) && keys.length >= MOST.pics)
-      throw Error(`Your tray is full: ${MOST.pics} pictures. Delete one first.`)
-    const canvas = shrink(source)
-    let src = toData(canvas)
-    if (src.length > 900_000) src = toData(shrink(canvas, 640), 0.8)
+    const src = picture(source)
     const image = await at.load(src)
     const record = { src, name: String(name).slice(0, 40), sticker, made: Date.now() }
-    const kept = await at.store('pic-' + key, record)
-    if (shown && !keys.includes(key)) {
-      keys.unshift(key)
-      await at.store('pics', keys)
-    }
+    const kept = await editTray(key, record, shown)
     known.set(key, { ...record, key, image })
-    return { ...known.get(key), kept: kept !== false }
+    return { ...known.get(key), kept }
   }
   async function drop(key) {
-    const keys = await index()
-    const i = keys.indexOf(key)
-    if (i >= 0) keys.splice(i, 1)
-    await at.store('pics', keys)
-    // A design that uses the picture keeps it.
-    for (const id of host.profile().choices)
-      if (picsOf((await at.store('art-' + id)) ?? {}).includes(key)) return
-    await at.store('pic-' + key, null)
+    try {
+      await editTray(key, null)
+      known.delete(key)
+    } catch (error) {
+      host.notice(error.message, 4500)
+    }
   }
   async function all() {
     const out = []
@@ -130,6 +207,7 @@ export function closet(host) {
   /** Saves a design. Without an id it takes a new place. Returns what one can wear. */
   async function keep(id, design, pics, preview) {
     const we = host.profile()
+    if (!writable()) throw Error('This design changed in another tab. Reload to continue.')
     const clean = tidy(design)
     if (!clean) return null
     if (!id) {
@@ -140,7 +218,7 @@ export function closet(host) {
     const keys = await index()
     for (const key of picsOf(clean)) {
       if (keys.includes(key) || (await at.store('pic-' + key))) continue
-      if (pics[key]) await add(pics[key], { key, shown: keys.length < MOST.pics })
+      if (pics[key]) await add(pics[key], { key, shown: 'optional' })
     }
     const record = { v: 1, items: clean.items, src: preview }
     if (clean.bare) record.bare = true
@@ -151,12 +229,16 @@ export function closet(host) {
     return { ...art, kept: kept !== false }
   }
   async function forget(id) {
+    if (!writable()) return
     const we = host.profile()
     we.choices = we.choices.filter(x => x !== id)
     if (we.selected === id) we.selected = ''
+    for (const other of Object.values(pack?.garage?.fleet ?? {}))
+      if (other.art === id) delete other.art
+    pack?.garage?.keep?.()
     cache.delete(id)
     await at.store('art-' + id, null)
     at.save()
   }
-  return { pic, images, add, drop, all, load, keep, forget }
+  return { pic, images, add, drop, all, load, keep, forget, invalidate(){cache.clear();known.clear()} }
 }

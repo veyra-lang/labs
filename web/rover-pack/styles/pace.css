@@ -1,0 +1,310 @@
+/* The time to chase comes before the medal ladder. In portrait the board and
+   medal targets scroll together so a race can start at any scroll position. */
+.course-page .lap-cover {
+  display: none;
+}
+#ui .course-page:not(.of-day) .lap-top {
+  padding: 0 0 clamp(6px, 1.5vh, 16px);
+  margin: 0;
+}
+#ui .course-page:not(.of-day) .lap-top .kicker {
+  font-size: clamp(17px, 2.7vmin, 29px);
+}
+#ui .course-page:not(.of-day) .lap-top button {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+#ui .course-page:not(.of-day) .lap-top button strong {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The condensed italic face overhangs the layout box at the right edge of 7 and 1. */
+#ui .course-page:not(.of-day) .lap-top button b,
+#ui .course-page:not(.of-day) .lap-personal .big-time {
+  flex: none;
+  line-height:1.14;
+  padding: .07em .19em .07em .05em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#ui .course-page:not(.of-day) .lap-top button strong {
+  padding: .04em .16em .04em .04em;
+  line-height:1.12;
+}
+#ui .course-page .table .board:not(.own) li:first-child .row-line em {
+  color: var(--acid);
+  font-size: 1.16em;
+}
+#ui .course-page .table .board .row-line > .avatar {
+  margin: 0;
+}
+#ui .course-page:not(.of-day) .target {
+  display: block;
+  touch-action: pan-y;
+  overflow: auto;
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+#ui .course-page:not(.of-day) .lap-personal {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  order: 3;
+}
+#ui .course-page:not(.of-day) .lap-personal > .big-time {
+  margin: 0 0.5em;
+  color: #f0f2f5;
+  font-size: clamp(16px, 2.65vmin, 23px);
+}
+#ui .course-page:not(.of-day) .target .ladder {
+  margin-top: 1.1em;
+}
+#ui .course-page:not(.of-day) .target .money {
+  display: inline-flex;
+}
+@media (max-aspect-ratio: 91/100) {
+  #ui .course-page:not(.of-day) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overscroll-behavior: contain;
+    top: calc(var(--y) + 56px);
+    bottom: calc(var(--foot) + 104px);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  #ui .course-page:not(.of-day) > section {
+    flex: none;
+  }
+  #ui .course-page:not(.of-day) .lead {
+    position: relative;
+    min-height: clamp(120px, 19dvh, 212px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    padding: clamp(9px, 2.8vw, 21px);
+    isolation: isolate;
+    clip-path: polygon(
+      11px 0,
+      100% 0,
+      100% calc(100% - 11px),
+      calc(100% - 11px) 100%,
+      0 100%,
+      0 11px
+    );
+  }
+  #ui .course-page:not(.of-day) .lead:before,
+  #ui .course-page:not(.of-day) .lap-cover {
+    content: '';
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2;
+    pointer-events: none;
+  }
+  #ui .course-page:not(.of-day) .lead:before {
+    z-index: -1;
+    background:
+      linear-gradient(0deg, #07090afc, #0c0e10aa 39%, #090b0d1f 83%),
+      linear-gradient(130deg, #060a1382, transparent);
+  }
+  #ui .course-page:not(.of-day) .lead .title {
+    font-size: clamp(23px, 7vw, 48px);
+    text-shadow: 0 2px 6px #000;
+    max-width: 75%;
+  }
+  #ui .course-page:not(.of-day) .lead .facts {
+    font-size: clamp(12px, 3.45vw, 19px);
+    margin: 4px 0 0;
+    line-height: 1.22;
+  }
+  #ui .course-page:not(.of-day) .lead .advice {
+    font-size: clamp(14px, 3.55vw, 21px);
+    margin: 3px 0;
+    line-height: 1.18;
+  }
+  #ui .course-page:not(.of-day) .lead .course-map {
+    position: absolute;
+    right: 4%;
+    top: 7%;
+    width: 30%;
+    height: 44%;
+    margin: 0;
+  }
+  #ui .course-page:not(.of-day) .lead .nuts-had {
+    top: 7%;
+    left: 3%;
+    right: auto;
+  }
+  #ui .course-page:not(.of-day) .target {
+    display: contents;
+  }
+  #ui .course-page:not(.of-day) .lap-top {
+    order: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    border-left: 3px solid var(--acid);
+    background: #171c20;
+    min-height: 48px;
+  }
+  #ui .course-page:not(.of-day) .lap-top:empty {
+    display: none;
+  }
+  #ui .course-page:not(.of-day) .lap-top .kicker {
+    font-size: clamp(14px, 4.5vw, 24px);
+    margin: 0;
+    flex: none;
+    white-space: nowrap;
+  }
+  #ui .course-page:not(.of-day) .lap-top button {
+    flex: 1;
+    gap: 0.3em;
+  }
+  #ui .course-page:not(.of-day) .table {
+    order: 2;
+    margin: 0;
+    overflow: visible;
+  }
+  #ui .course-page:not(.of-day) #board {
+    overflow: visible;
+  }
+  #ui .course-page:not(.of-day) .table .tabs {
+    margin-bottom: 6px;
+    gap: 4px;
+  }
+  #ui .course-page:not(.of-day) .table .tab {
+    flex: 1;
+    min-width: 44px;
+    padding: 2px 5px;
+    font-size: clamp(14px, 4.2vw, 20px);
+  }
+  #ui .course-page:not(.of-day) .table .tab:nth-child(n + 4) {
+    flex: 1.3;
+  }
+  #ui .course-page:not(.of-day) .lap-personal {
+    padding: 0.22em 0;
+  }
+  #ui .course-page:not(.of-day) .lap-personal > .big-time {
+    font-size: 17px;
+    margin: 0;
+  }
+  #ui .course-page:not(.of-day) #ladder {
+    order: 5;
+  }
+  #ui .course-page:not(.of-day) .target .ladder {
+    margin-top: 0;
+  }
+}
+@media (min-aspect-ratio: 91/100) and (max-height: 480px) {
+  #ui .course-page:not(.of-day) .target .ladder {
+    margin-top: 7px;
+  }
+  #ui .course-page:not(.of-day) .lap-top .kicker {
+    font-size: 14px;
+  }
+  #ui .course-page:not(.of-day) .lap-top {
+    padding-bottom: 5px;
+  }
+  #ui .course-page:not(.of-day) .lap-top button {
+    font-size: 16px;
+  }
+}
+/* On a short phone keep the opponents in view while the driver reads the
+   circuit. Extra rows and the medal targets share one vertical scroll. */
+@media (min-aspect-ratio: 91/100) and (max-width: 910px) and (max-height: 570px),
+  (min-aspect-ratio: 91/100) and (max-width: 710px) {
+  #ui .course-page:not(.of-day) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-rows: 48px max-content max-content max-content;
+    align-content: start;
+    gap: 4px 3vw;
+    overflow: hidden auto;
+    pointer-events: auto;
+    touch-action: pan-y;
+  }
+  #ui .course-page:not(.of-day) .target {
+    display: contents;
+  }
+  #ui .course-page:not(.of-day) .lead {
+    grid-column: 1;
+    grid-row: 1/3;
+    align-self: start;
+    display: block;
+    min-height: max-content;
+  }
+  #ui .course-page:not(.of-day) .course-map {
+    display: block;
+    width: 100%;
+    height: clamp(46px, 17vh, 100px);
+    margin: 7px 0;
+    overflow: hidden;
+  }
+  #ui .course-page:not(.of-day) .nuts-had {
+    display: none;
+  }
+  #ui .course-page:not(.of-day) .lap-top {
+    grid-area: 1/2;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 0 8px;
+    margin-bottom: 3px;
+    border-left: 3px solid var(--acid);
+    background: #141a1ddd;
+  }
+  #ui .course-page:not(.of-day) .lap-top:empty {
+    display: none;
+  }
+  #ui .course-page:not(.of-day):has(.lap-top:empty) .table {
+    grid-row-start: 1;
+  }
+  #ui .course-page:not(.of-day) .lap-top .kicker {
+    font-size: clamp(14px, 2.6vw, 20px);
+    margin: 0;
+    flex: none;
+  }
+  #ui .course-page:not(.of-day) .lap-top button {
+    flex: 1;
+    min-height: 44px;
+    font-size: clamp(16px, 2.5vw, 21px);
+  }
+  #ui .course-page:not(.of-day) .table {
+    grid-area: 2/2/5;
+    align-self: start;
+    overflow: visible;
+  }
+  #ui .course-page:not(.of-day) .table .tabs {
+    margin: 0;
+    gap: 3px;
+  }
+  #ui .course-page:not(.of-day) .table .tabs .tab {
+    flex: 1 0 44px;
+    min-width: 44px;
+    padding: 0 3px;
+    font-size: clamp(13px, 2.25vw, 17px);
+  }
+  #ui .course-page:not(.of-day) .table .tabs .tab:nth-child(n + 4) {
+    flex-grow: 1.25;
+    flex-basis: 51px;
+  }
+  #ui .course-page:not(.of-day) .table #board {
+    overflow: visible;
+  }
+  #ui .course-page:not(.of-day) .lap-personal {
+    grid-area: 3/1;
+  }
+  #ui .course-page:not(.of-day) #ladder {
+    grid-area: 4/1;
+    align-self: start;
+  }
+}

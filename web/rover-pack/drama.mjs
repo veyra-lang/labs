@@ -1,6 +1,7 @@
 // The close moments: a pass on the last metres and a photo finish, shown again in slow motion.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { money } from './decals.mjs'
+import { avatar } from './avatar.mjs'
 import { HZ } from './race.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -19,17 +20,21 @@ export const CLOSE = {
 /** What happened on the last metres, or null: { kind, rival, gap, at, credits, title }. */
 export function moment({ results, replay, me }) {
   const mine = results?.find(r => r.index === me)
-  if (!mine?.finished || results.length < 2 || !replay?.seek) return null
+  if (!mine?.finished || results.length < 2 || !(replay?.seek || replay?.progressAt)) return null
   const end = mine.finished * HZ
   const from = Math.max(0, Math.ceil(end) - CLOSE.back * HZ)
   // Who was in front, a few seconds before the line, and when that changed.
   const ahead = new Map()
   const last = new Map()
   for (let t = from; ; t = Math.min(t + 6, Math.floor(end))) {
-    const { cars } = replay.seek(t)
+    const progress = replay.progressAt?.(t)
+    if (!progress && !replay.seek) return null
+    const cars = progress ? null : replay.seek(t).cars
     for (const r of results) {
       if (r.index === me) continue
-      const front = cars[r.index].progress > cars[me].progress
+      const front = progress
+        ? progress[r.index] > progress[me]
+        : cars[r.index].progress > cars[me].progress
       if (ahead.has(r.index) && ahead.get(r.index) !== front) last.set(r.index, t)
       ahead.set(r.index, front)
       if (t === from) last.delete(r.index)
@@ -84,12 +89,14 @@ export function drama(host, pack) {
   let reel = null
 
   const reward = pack.reward
+  const paid = new WeakSet()
   pack.reward = (race, car, base) => {
     const result = reward(race, car, base)
     // The menus look first, because achievements count it.
     const close = race.close === undefined ? moment(race) : race.close
     race.close = close
-    if (close?.credits) {
+    if (close?.credits && !paid.has(race.results) && !result.notice && !race.watch) {
+      paid.add(race.results)
       result.credits += close.credits
       result.payout?.push({
         name: close.kind === 'pass' ? 'Late pass' : 'Photo finish',
@@ -123,24 +130,40 @@ export function drama(host, pack) {
     // click to the results below (including Leave or Next race). Discard
     // only this tap. A fresh press cancels the guard immediately.
     if (event.type === 'pointerdown') {
+      // WebKit can retarget the tap to a newly visible control and report
+      // zero click detail. Start the grace period at lift, even if the first
+      // results frame is slow. Fresh pointer and keyboard input always wins.
+      let timer
       const release = () => {
         removeEventListener('click', swallow, true)
         removeEventListener('pointerdown', release, true)
+        removeEventListener('pointerup', lift, true)
+        removeEventListener('pointercancel', release, true)
+        removeEventListener('keydown', release, true)
         clearTimeout(timer)
+      }
+      const lift = up => {
+        if (up.pointerId !== event.pointerId) return
+        clearTimeout(timer)
+        timer = setTimeout(release, 800)
       }
       const swallow = click => {
         if (
-          !click.detail ||
-          Math.hypot(click.clientX - event.clientX, click.clientY - event.clientY) > 12
+          event.pointerType !== 'touch' &&
+          (!click.detail ||
+            Math.hypot(click.clientX - event.clientX, click.clientY - event.clientY) > 12)
         )
           return
         click.preventDefault()
         click.stopImmediatePropagation()
         release()
       }
-      const timer = setTimeout(release, 800)
+      timer = setTimeout(release, 4000)
       addEventListener('click', swallow, true)
       addEventListener('pointerdown', release, true)
+      addEventListener('pointerup', lift, true)
+      addEventListener('pointercancel', release, true)
+      addEventListener('keydown', release, true)
     }
     leave()
   }
@@ -158,11 +181,12 @@ export function drama(host, pack) {
     reel = { race, next, close, ...part, since: performance.now(), rung: false }
     Object.assign(race, { from: part.from, to: part.to, at: part.from, playing: true, cam: 7 })
     race.rate = part.speed(part.from)
-    const name = esc(race.players[close.rival].name)
+    const opponent = race.players[close.rival]
+    const name = avatar(opponent) + esc(opponent.name)
     host.finale.show(
       'replay',
       `<div class="closing-bars" aria-hidden="true"></div>
-<div class="closing-title" role="status"><b>${close.title}</b><span>${close.gap < 9 ? `${close.gap.toFixed(3)} s ${mine.place < rival.place ? 'ahead of' : 'behind'} ${name}` : `Ahead of ${name}`}</span>${close.credits ? `<em>+${money(close.credits)}</em>` : ''}</div>
+<div class="closing-title" role="status"><b>${close.title}</b><span>${close.gap < 9 ? `${close.gap.toFixed(3)} s ${mine.place < rival.place ? 'ahead of' : 'behind'} ${name}` : `Ahead of ${name}`}</span>${close.credits ? `<em>${money(close.credits, 'gain')}</em>` : ''}</div>
 <div class="closing-skip">${pack.touch?.handheld ? 'Tap to skip' : 'Any key to skip'}</div>
 <div hidden><button data-act="toggle-play"></button><input id="seek"><output id="stamp"></output></div>`,
     )

@@ -3,7 +3,7 @@
 // Everything that changes how a race goes stands in its description, plain JSON:
 //
 //   { rules, track, plan?, laps, seed, skill, players: [loadout, ...],
-//     mode: 'race' | 'trial' | 'daily', turbo, items: { cells, nuts }, rule?, sky? }
+//     mode: 'race' | 'trial' | 'daily' | 'bots', turbo, items: { cells, nuts }, rule?, sky? }
 //
 // The same description and the same inputs give the same race everywhere. That
 // is what prediction, replays and the tables of records stand on, so raise
@@ -110,13 +110,36 @@ const NAMES = [
   'Pip',
   'Bao',
 ]
-export const botName = (seed, k) => NAMES[(seed + k) % NAMES.length]
+const DRIVERS = [
+  ...new Set([
+    ...NAMES,
+    ...`
+Arlo Ava Basil Cleo Cruz Dara Eden Enzo Esme Finn Gia Hal Iris Jax Jin Jules Kira Koa Leni Lina Luc Lux Mara Miro Nico Nova Otto Pax Piper Pola Rio Sage Sora Uma Vega Yara Zoe
+Ajax Comet Pixel Dash Blink Chai Dune Ember Fern Flint Frost Gale Halo Indie Jazz Kiwi Lark Leaf Mist Moss Orbit Pico Pink Quinn Rain Reed Rush Sid Slate Sonic Sol Tango Tide Val West Wolf Yuki Ziggy
+Alden Ana Bao Beck Belle Birch Blue Cam Cass Cora Dale Dawn Echo Eli Etta Felix Flo Freya Hugo Jade Jess Kai Kato Knox Lake Leo Lola Lou Mae Mari Mika Milo Nia Noor Oak Ollie Opal Oscar Paris Puck Ray Rhea Rex Rocky Ruby Sam Skye Star Tess Theo Van Vic Wren Zack
+Aero Alpha Arrow Ash Astro Beau Bo Bolt Bri Cedar Cherry Coco Coral Delta Demi Dino Dust Eddy Elm Eva Faye Fox Gigi Gin Gray Hera Hope Ice Ivo June Ken Kite Lara Lee Lilac Link Liv Luca Luna Mako Mint Mira Mona Moon Ned Neon Nina Noel Odin Olive Ora Poppy Robin Rory Rose Rue Scout Sid Silva Snow Sonny Spark Steel Storm Sunny Teo Toby Vera Vivi Walt Willow Wynn Yas Zane
+Atlas Axel Bits Bob Bowie Chip Della Dex Dot Elle Elio Eva Fay Ford Gio Gus Hans Izzy Jet Jojo Lane Lotus Lulu Maggie Mars Maya Nell Ora Oz Pearl Remi Rex Rin River Robin Ronan Roy Salt Sea Sol Sid Soli Taro Tia Uma Violet Wade Zoe
+`
+      .trim()
+      .split(/\s+/),
+  ]),
+]
+export const botName = (seed, k) => DRIVERS[(seed + k) % DRIVERS.length]
 // Functions (loadout, about) -> loadout. `about` is what rival() got:
 //   k      1 for the first bot, 2 for the next ...
 //   track  the circuit
 //   mine   the loadout of the player whom they should match; missing = good parts
 export const RIVALS = []
-export function rival({ region, skill, k, seed = 0, old = false, track, mine }) {
+export function rival({
+  region,
+  skill,
+  k,
+  seed = 0,
+  old = false,
+  track,
+  mine,
+  grid = { count: k },
+}) {
   const tires = region === 3 || region === 5 ? 2 : region === 1 || region === 2 ? 1 : 0
   const skin = (seed + k) % 8
   let parts = classic({
@@ -127,18 +150,21 @@ export function rival({ region, skill, k, seed = 0, old = false, track, mine }) 
     guard: skin === 2,
   })
   if (!old)
-    for (const dress of RIVALS) parts = dress(parts, { region, skill, k, seed, track, mine })
+    for (const dress of RIVALS) parts = dress(parts, { region, skill, k, seed, track, mine, grid })
   return { name: botName(seed, k), loadout: parts }
 }
 
 /** The rovers of a race against bots that the server can drive again: the own one first. */
-export const grid = ({ own, track, skill, seed, count }) => [
-  own,
-  ...Array.from(
-    { length: count - 1 },
-    (_, k) => rival({ region: track.region, skill, k: k + 1, seed, track }).loadout,
-  ),
-]
+export const grid = ({ own, track, skill, seed, count }) => {
+  const grid = { count: count - 1 }
+  return [
+    own,
+    ...Array.from(
+      { length: grid.count },
+      (_, k) => rival({ region: track.region, skill, k: k + 1, seed, track, grid }).loadout,
+    ),
+  ]
+}
 
 /** The description of a lap or a run against the clock: one rover, standing start. */
 export const trial = ({

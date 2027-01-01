@@ -3,7 +3,7 @@
 //
 // Everything is drawn in metres. x grows to the east, z to the south, as on the map of a race.
 import { clamp, metresOf, mod, pose } from './editor-line.mjs'
-import { PLACES, PROPS, TIMES, valueAt } from './editor-sketch.mjs'
+import { PLACES, PROPS, TIMES, halfAt, valueAt } from './editor-sketch.mjs'
 
 const REGIONS = [
   {
@@ -79,16 +79,9 @@ const grain = (a, b) => {
 }
 
 /** What a picture needs to know about a road, worked out once. */
-export function survey(sketch, road) {
+export function survey(sketch, road, track = null) {
   const { count, x, z, y, u, step } = road
-  // Half widths that change over a few metres, as on the real road.
-  const raw = Float64Array.from(u, v => valueAt(sketch.width, v))
-  const reach = Math.max(1, Math.round(1.5 / step))
-  const half = raw.map((_, i) => {
-    let sum = 0
-    for (let k = -reach; k <= reach; k++) sum += raw[mod(i + k, count)]
-    return sum / (2 * reach + 1)
-  })
+  const half = Float64Array.from(u, (_, i) => halfAt(sketch, road, i * step, track))
   const nx = new Float64Array(count)
   const nz = new Float64Array(count)
   let [x0, z0, x1, z1] = [1e9, 1e9, -1e9, -1e9]
@@ -878,13 +871,14 @@ function glyph(t, item) {
 function extras(t) {
   const { ctx, at, info, road } = t
   for (const [u, d] of info.sketch.boosts) pad(t, metresOf(road, u), d)
-  for (const [kind, u, d] of info.sketch.props) {
+  for (const [kind, u, d, angle = 0, scale = 1] of info.sketch.props) {
     const s = metresOf(road, u)
     const [x, z] = at(s, d)
     ctx.save()
     ctx.translate(x, z)
     const p = pose(road, s)
-    ctx.rotate(Math.atan2(p.fx, -p.fz))
+    ctx.rotate(Math.atan2(p.fx, -p.fz) + (angle * Math.PI) / 180)
+    ctx.scale(scale, scale)
     thing(ctx, PROPS[kind][0])
     ctx.restore()
   }
@@ -951,10 +945,65 @@ export function thing(ctx, kind) {
       ])
         disc(x, y, 0.1, x > 0 ? '#e23b2e' : '#ff9d2e')
       break
+    case 'signLeft':
+      ctx.scale(-1, 1)
+    // fall through
     case 'sign':
       box(0.95, 0.2, '#f5c518')
-      box(0.2, 0.2, INK, -0.2)
-      box(0.2, 0.2, INK, 0.2)
+      quad(ctx, [-0.23, -0.1], [0.13, -0.1], [0.26, 0], [-0.12, 0], INK)
+      quad(ctx, [-0.12, 0], [0.26, 0], [0.13, 0.1], [-0.23, 0.1], INK)
+      break
+    case 'pallet':
+      box(0.86, 0.24, '#8d5839')
+      for (let i = -0.36; i < 0.41; i += 0.18) box(0.135, 0.24, '#d09b63', i, 0)
+      break
+    case 'bin':
+      disc(0, 0, 0.24, '#495963')
+      disc(0, 0, 0.18, '#a4b7c3')
+      box(0.2, 0.05, '#3d5157')
+      break
+    case 'planter':
+      box(0.72, 0.32, '#c68d52')
+      for (const i of [-0.22, 0, 0.22]) disc(i, 0, 0.13, '#68ad4d')
+      break
+    case 'sandbags':
+      for (const i of [-0.32, 0, 0.32]) box(0.295, 0.28, '#c5ad80', i, 0)
+      for (const i of [-0.15, 0.15]) box(0.28, 0.2, '#e5c691', i, 0)
+      break
+    case 'flag':
+      disc(0, 0, 0.13, INK)
+      box(0.6, 0.28, '#f25426', 0.26, 0)
+      box(0.57, 0.07, PAPER, 0.28, 0)
+      break
+    case 'lantern':
+      disc(0.09, 0, 0.32, '#ffea694f')
+      disc(0, 0, 0.15, INK)
+      box(0.28, 0.1, INK, 0.1, 0)
+      disc(0.23, 0, 0.12, '#fff48b')
+      break
+    case 'bush':
+      disc(-0.14, 0.02, 0.23, '#32712f')
+      disc(0.14, 0, 0.22, '#4c9641')
+      disc(0, -0.13, 0.21, '#88b945')
+      break
+    case 'leaves':
+      for (let i = 0; i < 12; i++)
+        disc(
+          0.28 * Math.cos(i * 2.24),
+          0.24 * Math.sin(i * 1.42),
+          0.12,
+          ['#df6c20', '#fac31a', '#ba420d'][i % 3],
+        )
+      break
+    case 'snow':
+      disc(0, 0, 0.4, '#cbe5f4')
+      disc(-0.05, -0.05, 0.31, PAPER)
+      break
+    case 'icicles':
+      for (const i of [-0.22, 0, 0.22]) {
+        disc(i, 0, 0.14, '#7bd4f2')
+        disc(i, 0, 0.085, '#f2faff')
+      }
       break
     case 'snowman':
       disc(0, 0, 0.34, '#ffffff')

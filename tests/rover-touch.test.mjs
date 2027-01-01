@@ -4,7 +4,7 @@ import { blank, revive } from '../web/rover-pack/driver.mjs'
 import { thumbs, turnAt, pedalAt } from '../web/rover-pack/thumbs.mjs'
 import { screenLight } from '../web/rover-pack/touch.mjs'
 import { separateTags } from '../web/rover-pack/hud.mjs'
-import { lampsLit } from '../web/rover-pack/startgate.mjs'
+import { boardRow, lampsLit } from '../web/rover-pack/startgate.mjs'
 import { batteryLimit } from '../web/rover-pack/perf.mjs'
 import { pacer, FLOOR } from '../web/rover-pack/pace.mjs'
 import { pack, unpack, coarse, REST } from '../web/rover-pack/wire.mjs'
@@ -332,4 +332,19 @@ test('tilt follows the right edge of the screen through all four rotations', asy
   assert.equal(lean(27), 1)
   assert.equal(lean(-70), -1)
   assert.ok(lean(8) > 0 && lean(8) < 0.25)
+})
+
+test('the gate waits for the return to the line before calling the next lap or the finish', () => {
+  const row = (progress, laps = 3, countdown = -9, lap = 0) =>
+    boardRow({ countdown, laps }, { progress, lap }, 180)
+  assert.equal(row(-20, 3, 2), 1)
+  assert.equal(row(-20), 0)
+  assert.equal(row(0.1, 1, -1), 0)
+  assert.equal(row(36, 3, -5), 0)
+  assert.equal(row(170), 2)
+  assert.equal(row(165, 2), 9)
+  assert.equal(row(170, 1), 10)
+  assert.equal(row(7 * 180 - 2, 9, -75, 6), 8)
+  assert.equal(row(8 * 180 - 2, 9, -85, 7), 9)
+  assert.equal(row(9 * 180 - 2, 9, -95, 8), 10)
 })

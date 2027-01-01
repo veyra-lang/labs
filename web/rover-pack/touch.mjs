@@ -203,6 +203,7 @@ function fitKeyboard(ui, viewport) {
       viewport.height < innerHeight - 8 &&
       viewport.scale <= 1.01 &&
       ui.contains(field) &&
+      !field.closest('dialog.room-chat') &&
       field.matches('input:not([type]), input[type="text"], textarea')
     ) {
       const group = field.closest('.friends-row, .first-name')?.getBoundingClientRect()
@@ -250,7 +251,26 @@ export function touch(host, pack) {
   const copy = offline(host, pack)
   const motion = tilt(host, pack)
   const progress = document.getElementById('progress')
+  function connected(room) {
+    if (!progress) return
+    let text = progress.querySelector('.loading-count')
+    if (!room?.total || room.status !== 'loading') {
+      text?.remove()
+      return
+    }
+    if (!text) {
+      text = document.createElement('span')
+      text.className = 'loading-count'
+      text.setAttribute('role', 'status')
+      progress.querySelector('small').after(text)
+    }
+    text.textContent = 'Drivers ready  ' + room.loaded + ' / ' + room.total
+  }
+  pack.net?.on(event => {
+    if (event.type === 'loading' && host.screen() === 'loading') connected(pack.net.room)
+  })
   function loading(track) {
+    connected(pack.net?.room)
     if (!handheld || !progress || !track?.nodes?.length) return
     const card = document.createElement('div')
     card.className = 'loading-grid'
@@ -389,7 +409,9 @@ export function touch(host, pack) {
     redraw = null
     if (keyboard && ui.style.translate) keyboard()
     motion.screen()
+    queueMicrotask(() => pack.sync?.resume())
     wake()
+    if (name === 'home' || name === 'garage') queueMicrotask(() => pack.warmRover?.())
     if (handheld && name === 'home') frameHome()
     if (handheld && name === 'circuits') showRegion()
     if (name === 'garage' || (handheld && ['settings', 'skins'].includes(name))) {
@@ -431,7 +453,7 @@ export function touch(host, pack) {
         ? 'Hold to drive. Slide left or right to steer. Pull down to brake, push up for turbo.'
         : (prefs.buttons
             ? 'Hold either arrow for a full turn.'
-            : 'Try it here. Slide toward the middle for a gentler turn.') +
+            : 'Slide toward the middle for a gentler turn.') +
           (prefs.latch
             ? ' Tap gas again to coast. Braking overrides the lock.'
             : ' Hold gas and slide across to brake.')
@@ -512,15 +534,9 @@ export function touch(host, pack) {
       '<i class="lights" aria-hidden="true">' + '<i></i>'.repeat(5) + '</i>',
     )
     const lamps = number.querySelector('.lights').children
-    const connection = root.querySelector('#connection')
-    let status
     let lit = -1
     return (state, countdown, net, quiet) => {
       update(state, countdown, net, quiet)
-      if (connection && status !== net?.status) {
-        status = net?.status
-        connection.classList.toggle('alert', status === 'loading' || status === 'reconnecting')
-      }
       const car = state.race.cars[state.me]
       const step = countdown > 3.02 ? 4 : countdown <= 0 ? 0 : Math.min(3, Math.ceil(countdown))
       const on = lampsLit(countdown)

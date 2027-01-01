@@ -3,7 +3,8 @@
 // wheels, pennant, plates, fire, name. It goes in a fifth of a second as a fine
 // grain, so nothing has to be sorted, the depth buffer stays right and the
 // shadow on the road still tells where the rival is.
-// Only in the chase camera of a race, never in replays, television or photos.
+// Chase views only. The same treatment is needed when seeking in a
+// large field, where several cars can sit directly inside the lens.
 
 /** Leave out points in the grain of film, first of all, before any light is counted. */
 const CUT = `uniform vec2 veil;
@@ -106,12 +107,21 @@ export function veil(host, pack) {
   let eye = null
   let car = null
   let mine = -1
+  let snap = false
+  // Network corrections are local to one driver. Keep this separate from
+  // the chase camera's hysteresis, including when switching model detail.
+  const visible = i => (i === mine ? 1 : 1 - (field[i]?.netFade ?? 0))
   const old = pack.eye
   pack.eye = (camera, cars, me, cam, ...rest) => {
     const out = old?.(camera, cars, me, cam, ...rest)
     const race = host.race()
+    const replay = cars.length > 31 && host.screen?.() === 'replay'
     const on =
-      cam === 0 && cars[me] && race && !race.results && !race.watch && !(race.countdown > 3.02)
+      cam === 0 &&
+      cars[me] &&
+      race &&
+      (replay || (!race.results && !race.watch && !(race.countdown > 3.02)))
+    snap = !!replay && (rest[2] || mine !== me)
     eye = on ? camera.position : null
     car = cars[me]
     field = cars
@@ -132,7 +142,25 @@ export function veil(host, pack) {
 
   pack.veil = {
     /** How much is left of rover i, 0..1: its name, its fire and its lamps go with it. */
-    left: i => left[i] ?? 1,
+    left: i => (left[i] ?? 1) * visible(i),
+    // The instance shader receives the same occlusion mask as an animated
+    // rival. It can be in front of us during a cut or a promotion.
+    batch(i, other, box, dt, cut) {
+      const far = eye && i !== mine ? gap(eye, other, box) : Infinity
+      if (far > 4.5) {
+        left[i] = 1
+        return visible(i)
+      }
+      const prev = left[i] ?? 1
+      const phase = prev < 0.5 ? 1 : 0
+      const goes = far < METRES[phase] || hidden(eye, car, other, box) >= POINTS[phase]
+      left[i] = cut
+        ? goes
+          ? 0
+          : 1
+        : Math.max(0, Math.min(1, prev + ((goes ? -1 : 1) * dt) / SECONDS))
+      return left[i] * visible(i)
+    },
     /**
      * A second material for the rover at `root`, the same but with holes. It is
      * used only while the rover is in the way, so that the usual one stays free
@@ -154,7 +182,8 @@ export function veil(host, pack) {
       }
       // One small mesh of each sort, for the first picture behind the loading
       // screen: it builds the shaders. They are gone before the race begins.
-      const first = new T.Group()
+      let first = new T.Group()
+      const copies = []
       first.visible = false
       const sorts = new Set()
       root.traverse(o => {
@@ -164,6 +193,7 @@ export function veil(host, pack) {
         sorts.add(sort)
         const m = sort ? new T.Instanced(o.geometry, made, 1) : new T.Mesh(o.geometry, made)
         if (sort > 1) m.instanceColor = o.instanceColor
+        copies.push([m, o])
         first.add(m)
       })
       root.add(first)
@@ -171,6 +201,11 @@ export function veil(host, pack) {
       let goes = false
       let rest = 1
       let open = false
+      const dissolve = amount => {
+        value.x = amount
+        value.y = (value.y + 0.618) % 1
+        return made
+      }
       const pierce = o => {
         if (o.material === material) o.material = made
       }
@@ -178,11 +213,27 @@ export function veil(host, pack) {
         if (o.material === made) o.material = material
       }
       return {
+        // Damage preparation replaces the shell buffers after this material
+        // is made. Reuse those final buffers: uploading the discarded shell
+        // here would keep an extra geometry alive per rival per restart.
+        prepare() {
+          for (const [copy, source] of copies) copy.geometry = source.geometry
+          copies.length = 0
+        },
+        // The single-mesh model shares the same precompiled material.
+        // It is always outside the chase camera's occlusion zone.
+        distant(i) {
+          left[i] = 1
+          const amount = visible(i)
+          return amount < 1 ? dissolve(amount) : material
+        },
         /** Before each picture; i: the number of the rover in the race. Returns what is left of it. */
         step(i, dt) {
-          if (first.parent) {
+          if (first?.parent) {
             for (const m of first.children) if (m.isInstancedMesh) m.dispose()
             root.remove(first)
+            first = null
+            copies.length = 0
           }
           if (!eye || i === mine) {
             goes = false
@@ -196,17 +247,22 @@ export function veil(host, pack) {
             const k = +goes
             // Far behind your rover it cannot hide anything.
             goes = far < METRES[k] || (far < 4.5 && hidden(eye, car, place, boxes[k]) >= POINTS[k])
-            rest = Math.max(0, Math.min(1, rest + ((goes ? -1 : 1) * dt) / SECONDS))
+            rest = snap
+              ? goes
+                ? 0
+                : 1
+              : Math.max(0, Math.min(1, rest + ((goes ? -1 : 1) * dt) / SECONDS))
           }
-          const holed = rest < 1
+          left[i] = rest
+          const amount = rest * visible(i)
+          const holed = amount < 1
           if (holed) {
-            value.x = rest
-            value.y = (value.y + 0.618) % 1
+            dissolve(amount)
             // New parts may have come since the last picture, so look at all of them.
             root.traverse(pierce)
           } else if (open) root.traverse(mend)
           open = holed
-          return (left[i] = rest)
+          return amount
         },
         dispose() {
           root.traverse(mend)

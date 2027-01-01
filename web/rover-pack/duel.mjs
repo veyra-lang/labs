@@ -1,6 +1,8 @@
 // A lap in a link: circuit, light, time, name and the line that was driven.
 const VERSION = 1
 const RATE = 5
+export const MAX_SAMPLES = RATE * 8 * 60 // the longest local race
+const MAX_LINK = Math.ceil(((9 + 48 + MAX_SAMPLES * 4 + 2) * 4) / 3)
 
 const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 export function pack(bytes) {
@@ -66,7 +68,7 @@ export function encode({ track, sky = null, time, name, skin = 0, path }) {
 }
 
 export function decode(text, load) {
-  if (typeof text !== 'string' || text.length < 20 || text.length > 6000)
+  if (typeof text !== 'string' || text.length < 20 || text.length > MAX_LINK)
     throw Error('This link is damaged.')
   const all = unpack(text)
   const view = new DataView(all.buffer)
@@ -83,7 +85,9 @@ export function decode(text, load) {
   const size = view.getUint8(7)
   const name = clean(new TextDecoder().decode(all.subarray(8, 8 + size))) || 'Racer'
   const from = 9 + size
-  const count = Math.floor((all.length - 2 - from) / 4)
+  const count = (all.length - 2 - from) / 4
+  if (size > 48 || !Number.isInteger(count) || count < 1 || count > MAX_SAMPLES)
+    throw Error('This link is damaged.')
   const path = Array.from({ length: count }, (_, k) => {
     const s = (view.getUint16(from + k * 4, true) / 65535) * track.length
     const d = (view.getInt8(from + k * 4 + 2) / 100) * track.sample(s).width

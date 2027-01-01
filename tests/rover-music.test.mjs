@@ -335,25 +335,77 @@ for (const song of Object.values(SONGS))
         }
   })
 
+const tiny = (id, high) => ({
+  ...SONGS.quay,
+  id,
+  room: { kind: 'wood', seconds: 0.1, size: 1, bright: 4000 },
+  players: { rim: { voice: 'rim', drum: 1, gain: 0 }, kick: { voice: 'kick', drum: 1, gain: 0 } },
+  drums: { a: { rim: '8...' }, b: { kick: '8...' } },
+  sections: {
+    calm: { chords: 'C', parts: { drums: 'a' } },
+    road: { chords: 'C', parts: { drums: high ? 'b' : 'a' } },
+  },
+  forms: Object.fromEntries(
+    ['calm', 'grid', 'road', 'last', 'win', 'podium', 'lost'].map(f => [
+      f,
+      [f === 'calm' ? 'calm' : 'road'],
+    ]),
+  ),
+})
+test('the studio retains its script through the first worker result and releases it once on failure', async t => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'Worker', descriptor)
+    else delete globalThis.Worker
+  })
+  const retired = []
+  let mode = 'ready',
+    worker
+  t.mock.method(URL, 'createObjectURL', () => 'blob:' + mode)
+  t.mock.method(URL, 'revokeObjectURL', url => retired.push(url))
+  globalThis.Worker = class {
+    constructor(url) {
+      assert.equal(url, 'blob:' + mode)
+      if (mode === 'constructor') throw Error('Blocked')
+      worker = this
+    }
+    postMessage(job) {
+      if (mode === 'post') throw Error('Cannot send')
+      this.sent = job
+    }
+    respond() {
+      const { id, list, room } = this.sent
+      this.onmessage({
+        data: { id, sounds: list.map(() => new Float32Array(1)), echo: room ? [] : null },
+      })
+    }
+    terminate() {
+      this.closed = true
+    }
+  }
+  const set = { one: tiny('one', false), two: tiny('two', false) }
+  const shop = workshop(set)
+  const one = shop.load('one')
+  assert.deepEqual(retired, [])
+  worker.respond()
+  await one
+  assert.deepEqual(retired, ['blob:ready'])
+  const two = shop.load('two')
+  worker.respond()
+  await two
+  assert.deepEqual(retired, ['blob:ready'])
+  for (mode of ['constructor', 'post', 'network']) {
+    const failed = workshop(set)
+    const loaded = failed.load('one')
+    if (mode === 'network') worker.onerror()
+    assert.ok((await loaded).sounds.length)
+    if (mode !== 'constructor') assert.equal(worker.closed, true)
+  }
+  assert.deepEqual(retired, ['blob:ready', 'blob:constructor', 'blob:post', 'blob:network'])
+})
+
 test('the studio: the quiet version first, then the rest, and the newest song before the old one', async () => {
   // Without a worker the page makes the sounds itself.
-  const tiny = (id, high) => ({
-    ...SONGS.quay,
-    id,
-    room: { kind: 'wood', seconds: 0.1, size: 1, bright: 4000 },
-    players: { rim: { voice: 'rim', drum: 1, gain: 0 }, kick: { voice: 'kick', drum: 1, gain: 0 } },
-    drums: { a: { rim: '8...' }, b: { kick: '8...' } },
-    sections: {
-      calm: { chords: 'C', parts: { drums: 'a' } },
-      road: { chords: 'C', parts: { drums: high ? 'b' : 'a' } },
-    },
-    forms: Object.fromEntries(
-      ['calm', 'grid', 'road', 'last', 'win', 'podium', 'lost'].map(f => [
-        f,
-        [f === 'calm' ? 'calm' : 'road'],
-      ]),
-    ),
-  })
   const shop = workshop({ one: tiny('one', true), two: tiny('two', true) })
   shop.prepare('one')
   const one = await shop.load('one')

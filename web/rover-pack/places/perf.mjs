@@ -4,7 +4,7 @@ export const places = [
   [
     'speed: draw in a steady rhythm',
     'function L1(n){let e=Sr?',
-    'function L1(n){if(RP.perf.wait(n)){requestAnimationFrame(L1);return}let PT=performance.now(),e=Sr?',
+    'function L1(n){if(RP.perf.wait(n)){requestAnimationFrame(L1);return}RP.perf.measure();let PT=performance.now(),e=Sr?',
   ],
   [
     'speed: how long the script of a frame took',
@@ -17,14 +17,60 @@ export const places = [
     'else if(e.quality<0&&it>0){let Ke=RP.perf.sharp;Ke!==v&&(v=Ke,J=!0)}',
   ],
   [
-    'speed: a race starts as sharp as the last one ended',
+    'speed: a new race measures this screen and stage afresh',
     'K.dataset.scene=Te,v=1,',
-    'K.dataset.scene=Te,v=RP.perf.sharp,',
+    'K.dataset.scene=Te,v=RP.perf.begin(Te,t.capabilities,e.quality),',
   ],
   [
-    'speed: a machine that is too slow takes the level below',
+    'speed: choose the detail at the start of a stage',
     'C=e.quality<0?Math.min(E,L)<510?0:1:e.quality',
-    'C=e.quality<0?RP.perf.auto(Math.min(E,L)<510?0:1,_):e.quality',
+    'C=RP.perf.base(e.quality,_)',
+  ],
+  [
+    'speed: ultra survives reloading the garage',
+    'i==="quality"?rt(Math.round(e.settings[i]),-1,2)',
+    'i==="quality"?rt(Math.round(e.settings[i]),-1,3)',
+  ],
+  [
+    'speed: rebuild the garage when switching between high and ultra',
+    '(_!=="pit"||N!==C)&&W("pit")',
+    '(_!=="pit"||N!==C||RP.perf.ultra!==(e.quality===3))&&W("pit")',
+  ],
+  [
+    'speed: bound render area on ultra and tall screens',
+    'Math.min(C===0?1.5:2,devicePixelRatio||1,Te/Math.sqrt(E*L*1.7778))',
+    'RP.perf.ratio(_,C,E,L,devicePixelRatio)',
+  ],
+  [
+    'speed: contact shadows have a separate budget',
+    'o.shadow.mapSize.setScalar(C===0?1024:2048)',
+    'o.shadow.mapSize.setScalar(C===0?1024:RP.perf.budget.shadow)',
+  ],
+  [
+    'speed: clearer surfaces at grazing angles',
+    'c.anisotropy=n.quality===0?1:4',
+    'c.anisotropy=n.quality===0?2:RP.perf.budget.filter',
+  ],
+  ['speed: longer sightlines on ultra', '(r[c][i]+d)**2', '(RP.perf.reach(r[c][i])+d)**2'],
+  [
+    'speed: a finer road mesh for detailed ruts',
+    'o=[.266,.215,.178][n.quality]',
+    'o=RP.perf.full?.142:[.266,.215,.178][n.quality]',
+  ],
+  [
+    'speed: the skin and light rigs share the stage quality',
+    'get current(){return _},suspend()',
+    'get quality(){return RP.perf.ultra?3:N},get current(){return _},suspend()',
+  ],
+  [
+    'speed: make the automatic choice visible in settings',
+    'xr("quality","Detail",i.quality,$a(["Auto","Low","Medium","High"],-1))',
+    'xr("quality","Detail",i.quality,$a([RP.perf.label(),"Low","Medium","High","Ultra"],-1))',
+  ],
+  [
+    'speed: explain the battery cost of maximum detail',
+    'ui("Detail and shadows update when you start the next race.")',
+    'ui("Auto adapts to your device. Ultra uses more power. Race detail updates at the next start.")',
   ],
   [
     // Behind the finishing pass a second set of all shaders was built and never used.
@@ -52,6 +98,12 @@ export const places = [
     'speed: the picture takes the fine shapes again',
     'finally{for(let ge of x)',
     'finally{RP.perf.rough.use(null);for(let ge of x)',
+  ],
+
+  [
+    'speed: update running lights on a distant rover',
+    'update:v,dispose:A,setDecal:S',
+    'update:v,signal:c.update,dispose:A,setDecal:S',
   ],
 
   // ---- the renderer ----

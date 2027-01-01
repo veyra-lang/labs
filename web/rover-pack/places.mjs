@@ -1,5 +1,6 @@
 // Every place in the published game that the pack changes. Each area has its own file.
 import * as core from './places/core.mjs'
+import * as accounts from './places/accounts.mjs'
 import * as garage from './places/garage.mjs'
 import * as ground from './places/ground.mjs'
 import * as world from './places/world.mjs'
@@ -21,9 +22,12 @@ import * as types from './places/types.mjs'
 import * as survival from './places/survival.mjs'
 import * as flag from './places/flag.mjs'
 import * as touch from './places/touch.mjs'
+import * as graphics from './places/graphics.mjs'
+import * as replay from './places/replay.mjs'
 
 const areas = [
   core,
+  accounts,
   garage,
   ground,
   world,
@@ -45,6 +49,8 @@ const areas = [
   survival,
   flag,
   touch,
+  graphics,
+  replay,
 ]
 export const places = areas.flatMap(a => a.places)
 export const skies = core.skies

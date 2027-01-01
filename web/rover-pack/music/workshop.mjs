@@ -21,6 +21,7 @@ function bench(studio, rate) {
 /** songs: { quay, … }. Returns { load, prepare }. */
 export function workshop(songs) {
   let worker = null
+  let source = null
   let broken = false
   let last = 0
   let busy = false
@@ -38,21 +39,32 @@ export function workshop(songs) {
     }
     return { sounds, echo: room ? own.room(room) : null }
   }
+  // WebKit may fetch the worker script after the constructor returns.
+  // Keep its Blob alive until we see a reply or abandon the worker.
+  function release() {
+    if (!source) return
+    URL.revokeObjectURL(source)
+    source = null
+  }
+  function offline() {
+    release()
+    broken = true
+    worker?.terminate()
+    worker = null
+    for (const w of waiting.values()) w.fail(Error('The worker stopped.'))
+    waiting.clear()
+  }
   function there(list, room) {
     if (!worker) {
       const code = `const studio=${studio};(${bench})(studio,${RATE})`
-      const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
-      worker = new Worker(url)
-      URL.revokeObjectURL(url)
+      source = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+      worker = new Worker(source)
       worker.onmessage = ({ data }) => {
+        release()
         waiting.get(data.id)?.done(data)
         waiting.delete(data.id)
       }
-      worker.onerror = () => {
-        broken = true
-        for (const w of waiting.values()) w.fail(Error('The worker stopped.'))
-        waiting.clear()
-      }
+      worker.onerror = worker.onmessageerror = offline
     }
     return new Promise((done, fail) => {
       const id = ++last
@@ -65,7 +77,7 @@ export function workshop(songs) {
       try {
         return await there(list, room)
       } catch {
-        broken = true
+        offline()
       }
     return here(list, room)
   }

@@ -12,9 +12,11 @@ const GRAPHITE = stuff('#33363b', 0.42, 0.45)
 const BRONZE = stuff('#a8773a', 0.34, 0.72)
 const GOLDEN = stuff('#d9a757', 0.26, 0.85)
 const SATIN = stuff('#1c1d20', 0.4, 0.4)
+const ROTOR = stuff('#495259', 0.57, 0.61)
 const MIRROR = stuff('#d9dde0', 0.17, 0.9)
-/** Round enough at every distance. */
-const ROUND = [73, 46, 60, 60]
+// Forge.seg scales these to 20, 20, 36 and 68 segments. Rubber and
+// brake bowl use the same vertices around the shared bead.
+export const ROUND = [91, 48, 60, 62]
 
 const around = (n, make) => {
   for (let k = 0; k < n; k++) make((k * TAU) / n, k)
@@ -105,7 +107,7 @@ const RIMS = [
         [y + 0.0372, 0.0005],
       ],
       BLACK,
-      56,
+      ROUND[f.detail],
       { open: true },
     )
     f.lathe(
@@ -116,7 +118,7 @@ const RIMS = [
         [y + 0.0446, 0.0005],
       ],
       DARK,
-      40,
+      [73, 48, 46, 42][f.detail],
       { open: true },
     )
     if (f.detail) f.hoop(y + 0.0398, 0.0428 * k, 0.0016, 0.0012, ALLOY, 40)
@@ -393,28 +395,49 @@ function plainHub(f, y, r) {
 }
 
 /** The side that looks at the body: a brake disc in a dark bowl. */
-export function inside(f, { R, i }) {
+export function inside(f, { R, i, bead = i + 0.0035 }) {
   const k = R / 0.0635
   const y = i + 0.0345
+  const high = f.detail > 0
+  const axis = y - (high ? 0.0265 : 0.02)
+  const cap = high ? 0.0165 * k : R
+  const join = high ? axis : bead
+  const steps = ROUND[f.detail]
+  // A fan closes the hub without the sub-millimetre hole left by
+  // revolving an open, almost-zero ring. The inboard side faces -y.
+  const n = f.seg(steps),
+    start = f.count
+  f.vertex(0, axis, 0, 0, -1, 0, IRON)
+  for (let j = 0; j < n; j++) {
+    const angle = (j * TAU) / n
+    const x = Math.sin(angle),
+      z = Math.cos(angle)
+    f.vertex(cap * x, join, cap * z, x * (join - axis), -cap, z * (join - axis), high ? IRON : DARK)
+    f.tri(start, start + 1 + ((j + 1) % n), start + 1 + j)
+  }
+  if (!high) return
   f.lathe(
-    f.detail
-      ? [
-          [y - 0.0265, 0.0005, IRON],
-          [y - 0.0265, 0.0165 * k, IRON],
-          [y - 0.0185, 0.0215 * k, IRON],
-          [y - 0.0185, 0.024 * k, STEEL],
-          [y - 0.019, 0.047 * k, STEEL],
-          [y - 0.0125, 0.0495 * k, SOOT],
-          [i, R - 0.001, DARK],
-        ]
-      : [
-          [y - 0.02, 0.0005, IRON],
-          [i, R - 0.001, DARK],
-        ],
+    [
+      [axis, cap, IRON],
+      [y - 0.0185, 0.0215 * k, IRON],
+      [y - 0.0185, 0.024 * k, ROTOR],
+      [y - 0.019, 0.047 * k, ROTOR],
+      ...(f.detail > 1 ? [[y - 0.0185, 0.048 * k, CAST]] : []),
+      [y - 0.0125, 0.0495 * k, SOOT],
+      [bead, R, DARK],
+    ],
     DARK,
-    [30, 40, 50, 46][f.detail],
+    steps,
     { open: true, sharp: f.detail > 2 },
   )
+  // Recessed cooling pockets on the inboard plate. They rotate with
+  // the hub. Keep the face behind them solid even at grazing angles.
+  if (f.detail > 1) {
+    around(f.detail === 2 ? 12 : 16, a => {
+      const [x, h, z] = spot(a, 0.039 * k, y - 0.01935)
+      f.at(x, h, z, Math.PI, 0, 0, () => f.disc(0, 0.00205 * k, SOOT, 8))
+    })
+  }
 }
 const SMALLER = [1, 0.96, 0.9, 0.86, 0.8]
 /** The rim of a step with the hub of the gears in it. */

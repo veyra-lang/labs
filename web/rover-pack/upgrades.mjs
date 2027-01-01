@@ -1,3 +1,4 @@
+import { moduleOf, tune } from './modules.mjs'
 // Everything the garage sells that changes how a rover drives: lines, levels,
 // effects and prices. No browser code here: the game, the tests, the models
 // and a server can all read it.
@@ -923,6 +924,7 @@ export function tidy(build) {
   if (TIRES.some(t => t.id === build.tire)) out.tire = build.tire
   if (ENGINES.some(e => e.id === build.engine)) out.engine = build.engine
   out.stage = whole(build.stage, 3)
+  if (moduleOf(build.module)) out.module = build.module
   for (const l of LINES) out[l.id] = whole(build[l.id], l.steps.length)
   // Fuel and air are for a turbine.
   if (!out.turbine) for (const l of LINES) if (l.needs) out[l.id] = 0
@@ -931,13 +933,19 @@ export function tidy(build) {
 /** A build as one short word, for keys and for the wire. */
 export const code = build => {
   const b = tidy(build)
-  return [b.tire, b.engine, b.stage + LINES.map(l => b[l.id]).join('')].join('.')
+  return [
+    b.tire,
+    b.engine,
+    b.stage + LINES.map(l => b[l.id]).join(''),
+    ...(b.module ? [b.module] : []),
+  ].join('.')
 }
 export function decode(text) {
-  const [tire, engine, levels] = String(text ?? '').split('.')
+  const [tire, engine, levels, module] = String(text ?? '').split('.')
   return tidy({
     tire,
     engine,
+    module,
     stage: Number(levels?.[0] ?? 0),
     ...Object.fromEntries(LINES.map((l, k) => [l.id, Number(levels?.[k + 1] ?? 0)])),
   })
@@ -995,7 +1003,7 @@ export function spec(build, kind) {
     at.grip = at.grip.map((g, k) => g * n[GROUND[k]])
     at.road = at.road.map((d, k) => (GROUND[k] === 'loose' ? d * n.sink : d))
   }
-  return at
+  return tune(at, b.module)
 }
 
 const KIT = ['mass', 'torque', 'free', 'range', 'springs', 'bias', 'drag', 'wing', 'plate', 'tread']

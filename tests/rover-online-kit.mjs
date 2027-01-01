@@ -21,12 +21,20 @@ const MORNING = Date.UTC(2026, 11, 30, 9)
 const FEATURES = {
   boards: true,
   profiles: true,
+  progress: true,
   friends: true,
+  invites: true,
   turbo: true,
   reactions: true,
   daily: true,
+  dayLive: true,
+  transfers: true,
   choice: true,
   rooms: true,
+  ranked: true,
+  avatars: true,
+  garage: true,
+  chat: true,
   matchmaking: true,
   tables: true,
 }
@@ -66,6 +74,7 @@ function spoken(text) {
 export function evening({
   file = ':memory:',
   seed = 1,
+  gridLimit = 0,
   from = MORNING,
   look = {},
   first = false,
@@ -85,12 +94,14 @@ export function evening({
   const open = protocol =>
     hall({
       protocol,
+      gridLimit,
       print,
       races,
       world: here,
       store: records,
       asks: questions,
       now: () => w.now,
+      date,
       random: dice(seed),
       raceSeed: () => 1 + Math.floor(roll() * (2 ** 31 - 2)),
       paint: checkPaint,

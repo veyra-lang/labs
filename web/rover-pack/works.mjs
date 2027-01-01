@@ -109,7 +109,8 @@ export function works(T, W, n) {
       const hill = hills(x, z) - 0.3 + (0.45 + rough * 0.6) * tall * smooth((distance - 1.5) / 5)
       y = mix(y, hill, far)
     }
-    const coast = side === outer && (SEASIDE.has(theme) || region === 1 || region === 4)
+    const coast =
+      region !== 7 && side === outer && (SEASIDE.has(theme) || region === 1 || region === 4)
     const shore = theme === 'pier' || theme === 'market' ? 1 : theme === 'dock' ? 6.5 : 3 + rough
     if (coast) y = mix(y, sea - 1.15, smooth((distance - shore) / 4.6))
     else y = Math.max(y, cut ? y : sea + 0.12)
@@ -137,6 +138,13 @@ export function works(T, W, n) {
     if (inside(cuts, s, 1.2)) return 'bank'
     const u = around(s, length) / length
     const sea = side === outer
+    if (region === 6 && (s <= 20 || s > length - 12)) return 'wall'
+    if (region === 6 && s < 60 && theme !== 'pier' && theme !== 'dock' && theme !== 'market')
+      return 'rail'
+    if (region === 7 && theme !== 'pit') {
+      if (sea || a.floor > 11 || (theme === 'cliff' && !sea)) return 'rail'
+      return theme === 'forest' || theme === 'fern' ? 'grove' : 'wall'
+    }
     if (theme === 'pier') return sea || (u > 0.24 && u < 0.42) ? 'quay' : 'planter'
     if (theme === 'beach') return 'sand'
     if (theme === 'pit') return 'quarry'

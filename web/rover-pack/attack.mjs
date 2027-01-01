@@ -135,9 +135,23 @@ export function ghostsFor({ best, kind, author, friend, me, rows = [] }) {
   const next = others.filter(r => (best ? r.time < best : false)).sort((a, b) => b.time - a.time)[0]
   const top = [...others].sort((a, b) => a.time - b.time)[0]
   if (next && next !== top)
-    list.push({ id: 'next', name: next.name, time: next.time, ghost: next.ghost, kind: next.kind })
+    list.push({
+      id: 'next',
+      tag: next.tag,
+      name: next.name,
+      time: next.time,
+      ghost: next.ghost,
+      kind: next.kind,
+    })
   if (top && (!best || top.time < best))
-    list.push({ id: 'record', name: top.name, time: top.time, ghost: top.ghost, kind: top.kind })
+    list.push({
+      id: 'record',
+      tag: top.tag,
+      name: top.name,
+      time: top.time,
+      ghost: top.ghost,
+      kind: top.kind,
+    })
   if (friend) list.push({ id: 'friend', name: friend.name, time: friend.time })
   if (author) list.push({ id: 'author', name: 'Author', time: author })
   list.push({ id: 'none', name: 'No ghost', time: 0 })

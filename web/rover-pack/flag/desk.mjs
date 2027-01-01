@@ -2,6 +2,7 @@
 // the page of the upgrades: lines on the left, what one can choose below, and the
 // rover wears at once what is selected, also what is not bought yet.
 import { BEATS, GLOWS, INKS, PARTS, SHAPES, colours, full, item, open, tidy } from '../flag.mjs'
+import { money } from '../decals.mjs'
 import { beat, portrait } from './art.mjs'
 
 const LINES = [
@@ -10,7 +11,7 @@ const LINES = [
   { id: 'glow', name: 'Light', list: GLOWS },
   { id: 'beat', name: 'Beat', list: BEATS },
 ]
-const num = n => Math.round(n).toLocaleString('en-US')
+const num = money
 
 export function desk(host, pack, page) {
   const { icon } = host
@@ -66,9 +67,8 @@ export function desk(host, pack, page) {
   function action({ x, act, short }) {
     if (act === 'worn') return button('flag-do', icon('check') + 'Equipped', 'action is-worn')
     if (act === 'prize') return `<p class="locked">${icon('lock')}${x.from}</p>`
-    if (act === 'short')
-      return button('flag-do', `Not enough: ${num(short)} more`, 'action is-short')
-    return button('flag-do', act === 'buy' ? `Buy · ${num(x.price)}` : 'Equip', 'action')
+    if (act === 'short') return button('flag-do', `Need ${num(short)} more`, 'action is-short')
+    return button('flag-do', act === 'buy' ? `Buy &amp; Equip ${num(x.price)}` : 'Equip', 'action')
   }
   const NOTES = {
     ink: x => (x.id === 'livery' ? 'It follows the paint of your rover.' : ''),
@@ -132,15 +132,21 @@ export function desk(host, pack, page) {
         const o = offer()
         if (o.act === 'worn') return
         if (o.act === 'short' || o.act === 'prize') return page.deny()
-        if (o.act === 'buy') {
-          pack.profile.flags[line + ':' + o.x.id] = 1
-          pack.save()
-          page.paid(o.x.price)
-        } else host.jingle('fit')
+        const paid = o.act === 'buy'
         const next = tidy({ ...worn(), [line]: o.x.id })
-        if (next) pack.garage.own.flag = next
-        else delete pack.garage.own.flag
-        pack.garage.keep()
+        if (
+          !pack.garage.change(() => {
+            if (paid) {
+              pack.profile.flags[line + ':' + o.x.id] = 1
+              host.profile().credits -= o.x.price
+            }
+            if (next) pack.garage.own.flag = next
+            else delete pack.garage.own.flag
+          },false,paid?{type:'flag',id:pack.garage.current,key:line+':'+o.x.id}:null)
+        )
+          return
+        if (paid) page.paid(o.x.price)
+        else host.jingle('fit')
         pack.pit.flash()
         page.draw(true)
       },

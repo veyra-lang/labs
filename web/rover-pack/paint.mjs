@@ -16,9 +16,8 @@ import { fromLink } from './paint/maker.mjs'
 import { forRoom, fromRoom } from './paint/room.mjs'
 import { SIX, shellOf, wrap } from './paint/shell.mjs'
 import { WIDTH, base, makeSheet } from './paint/sheet.mjs'
+import { NUMBERS } from './plates.mjs'
 import { tail } from './tail.mjs'
-
-const NUMBERS = ['07', '22', '31', '68', '12', '54', '16', '93']
 
 /** A part of a sheet as a canvas `width` pixels wide. */
 function cut(sheet, x, y, w, scale, width) {
@@ -34,7 +33,7 @@ function cut(sheet, x, y, w, scale, width) {
 export function paint(host, pack) {
   const at = host.paint3d
   useDigits(at.digits)
-  const store = closet(host)
+  const store = closet(host, pack)
   // Every part of a body goes through here and learns its place on the sheet.
   pack.tail = tail
   pack.vinyl = (mesh, kind) => wrap(mesh, shellOf(kind))
@@ -66,15 +65,31 @@ export function paint(host, pack) {
   pack.sheet = ({ skin, plate, kind, build, hero, quality, art }) => {
     listen()
     const use = !hero ? 'rival' : host.race() || host.screen() === 'loading' ? 'hero' : 'pit'
-    const sheet = makeSheet(at, WIDTH[use][Math.min(2, Math.max(0, quality))], {
+    // High-resolution stickers for the foreground without multiplying
+    // canvas memory across thirty rivals.
+    const width = pack.inspecting
+      ? 1792
+      : pack.perf?.full && hero
+        ? use === 'pit'
+          ? 3584
+          : 2560
+        : WIDTH[use][Math.min(2, Math.max(0, quality))]
+    const sheet = makeSheet(at, width, {
       skin,
       text: plate ?? NUMBERS[skin] ?? NUMBERS[0],
       shell: shellOf(kind),
       jets: jetsOf(build),
       ...lookOf(art),
     })
-    if (use === 'pit') pit = sheet
-    latest = use === 'pit' ? sheet : null
+    if (pack.perf?.full && hero) sheet.map.anisotropy = 12
+    if (art?.atlas) {
+      sheet.canvas
+        .getContext('2d')
+        .drawImage(art.atlas, 0, 0, sheet.canvas.width, sheet.canvas.height)
+      sheet.map.needsUpdate = true
+    }
+    if (use === 'pit' && !pack.inspecting) pit = sheet
+    latest = use === 'pit' && !pack.inspecting ? sheet : null
     let worn = art
     return {
       map: sheet.map,

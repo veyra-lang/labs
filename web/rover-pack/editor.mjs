@@ -18,7 +18,7 @@ import { shelf as makeShelf } from './editor-shelf.mjs'
 export function editor(host, pack) {
   let store = null
   try {
-    store = localStorage
+    store = pack.garage?.store ?? localStorage
   } catch {
     // Without storage circuits last until the page closes.
     const all = new Map()
@@ -45,6 +45,7 @@ export function editor(host, pack) {
     // An empty shelf opens the editor, so the way out of it leads to the page itself.
     home: record => (record ? pages.circuit(record) : pages.home()),
     share: pages.share,
+    revisit: pages.back,
     shelf,
     desk,
   }

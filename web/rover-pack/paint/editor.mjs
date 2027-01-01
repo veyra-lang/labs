@@ -401,7 +401,7 @@ ${mine
   )
   .join(
     '',
-  )}</div>${mine.length ? '' : '<p class="note">Your own stickers and pictures appear here. They stay on this device. A picture may have 20 MB; the game keeps it with 1024 pixels.</p>'}`
+  )}</div>${mine.length ? '' : '<p class="note">Up to 20 MB per image · Saved at up to 1024 px</p>'}`
         for (const b of tray.querySelectorAll('[data-take]')) picture(b, { id: b.dataset.take })
       } else if (tab === 'layers') {
         tray.innerHTML =
@@ -412,7 +412,7 @@ ${mine
             )
             .reverse()
             .join('')}</div>` +
-          (items.length ? '' : '<p class="note">Nothing on the rover yet.</p>') +
+          (items.length ? '' : '<p class="note">No layers</p>') +
           `<label class="ps-check"><input type="checkbox" data-plate ${bare ? '' : 'checked'}> Number plate on top</label>` +
           (items.length
             ? `<button type="button" class="ps-clear" data-do="clear">Take everything off</button>`
@@ -448,7 +448,7 @@ ${mine
         const p = mine.find(m => m.key === key)
         if (!pics[key] && p) pics[key] = p.image
         if (!picsOf({ items }).includes(key) && picsOf({ items }).length >= LIMITS.pics)
-          return say(`A rover can wear ${LIMITS.pics} different pictures of your own.`)
+          return say(`Up to ${LIMITS.pics} photos per design.`)
       }
       if (!spot) {
         const r = $('.ps-free').getBoundingClientRect()
@@ -1005,7 +1005,7 @@ ${mine
       stay: hush,
       async save() {
         if (await save()) {
-          host.notice('Saved. Your rover wears it.')
+          host.notice('Saved & equipped')
           leave()
         }
       },

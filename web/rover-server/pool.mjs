@@ -1,5 +1,7 @@
 // Spreads races over the cores of the machine. One more thread checks runs.
 import os from 'node:os'
+import { ingress } from './ingress.mjs'
+import { checkCareer } from './progress/replay.mjs'
 import { Worker } from 'node:worker_threads'
 
 const FILE = new URL('./racer.mjs', import.meta.url)
@@ -20,6 +22,9 @@ export async function pool({ threads = Math.max(1, os.availableParallelism() - 1
     new Promise((resolve, reject) => {
       const worker = new Worker(FILE, { workerData: { races: kind } })
       const slot = { worker, races: 0, busy: 0, kind }
+      if (kind === 'drive') {
+        slot.inputs = ingress(data => worker.postMessage({ op: 'inputs', data }, [data.buffer]))
+      }
       worker.on('message', m => {
         if (m.op === 'ready') return resolve(slot)
         if (m.op === 'load') return void (slot.busy = m.busy)
@@ -42,6 +47,7 @@ export async function pool({ threads = Math.max(1, os.availableParallelism() - 1
         reject(error)
       })
       worker.on('exit', async () => {
+        slot.inputs?.close()
         if (closed) return
         // The races of this thread are gone. A new one takes its place.
         for (const [id, race] of races)
@@ -55,8 +61,10 @@ export async function pool({ threads = Math.max(1, os.availableParallelism() - 1
         }
         try {
           const next = await start(kind)
-          if (kind === 'check') checker = next
-          else slots[slots.indexOf(slot)] = next
+          if (kind === 'check') {
+            checker = next
+            if (races.size) checker.worker.postMessage({ op: 'playing', on: true })
+          } else slots[slots.indexOf(slot)] = next
         } catch {
           log?.('A race thread could not start again.')
         }
@@ -67,6 +75,7 @@ export async function pool({ threads = Math.max(1, os.availableParallelism() - 1
     if (!race) return
     race.slot.races--
     races.delete(id)
+    if (!races.size && !closed) checker.worker.postMessage({ op: 'playing', on: false })
   }
   const slots = await Promise.all(Array.from({ length: threads }, () => start('drive')))
   let checker = await start('check')
@@ -86,11 +95,18 @@ export async function pool({ threads = Math.max(1, os.availableParallelism() - 1
       const slot = slots.reduce((a, b) => (b.races < a.races ? b : a))
       slot.races++
       races.set(id, { slot, on })
-      const post = message => slot.worker.postMessage({ id, ...message })
+      if (races.size === 1) checker.worker.postMessage({ op: 'playing', on: true })
+      const post = message => {
+        slot.inputs.flush()
+        slot.worker.postMessage({ id, ...message })
+      }
       post({ op: 'open', ...m })
       return {
         go: at => post({ op: 'go', at }),
-        take: (seat, data) => post({ op: 'take', seat, data }),
+        take(seat, data) {
+          if (m.wire === 2) slot.inputs.add(id, seat, data)
+          else post({ op: 'take', seat, data: new Uint8Array(data) })
+        },
         welcome: how => post({ op: 'welcome', ...how }),
         close() {
           post({ op: 'close' })
@@ -107,6 +123,7 @@ export async function pool({ threads = Math.max(1, os.availableParallelism() - 1
     },
     async close() {
       closed = true
+      for (const slot of slots) slot.inputs.close()
       await Promise.all([...slots, checker].map(s => s.worker.terminate()))
     },
   }
@@ -154,6 +171,7 @@ export function inline(racer, options = {}) {
       }
     },
     async check(run) {
+      if (run.career) return checkCareer(options.world, run.career)
       host.hear({ op: 'check', id: ++serial, run })
       return answer
     },

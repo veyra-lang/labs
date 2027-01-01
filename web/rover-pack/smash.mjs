@@ -10,10 +10,35 @@ import { stock } from './stock.mjs'
 import { flecks } from './flecks.mjs'
 import { blots } from './blots.mjs'
 import { tidy } from './wreck.mjs'
-import { FLIERS, dents, fitOf } from './damage.mjs'
+import { FLIERS, dents as deform, fitOf } from './damage.mjs'
 import { harm, things } from './rules.mjs'
 import { bangs } from './bangs.mjs'
 import { sketch } from './sketch.mjs'
+
+// Couple appearance to the same marks as sheet-metal deformation, without
+// adding any effect state to the shared physics, snapshots or save format.
+function dents(host, model, options) {
+  const body = deform(host, model, options)
+  const { show, heal } = body
+  let missing = ''
+  body.show = (marks, stress, lost) => {
+    const reshaped = show(marks, stress, lost)
+    const key = lost.join(',')
+    if (reshaped || key !== missing) {
+      model.missing = !!lost.length
+      model.kit?.faults?.inspect(marks, lost)
+      missing = key
+    }
+    return reshaped
+  }
+  body.heal = () => {
+    model.kit?.faults?.inspect(null)
+    model.missing = false
+    missing = ''
+    heal()
+  }
+  return body
+}
 
 /** Lost parts fly off. All of it goes to `notes`, for sounds and chips. */
 function shed(events, cars, field, fits, notes) {
@@ -152,6 +177,13 @@ export function smash(host, pack) {
   }
   /** What rover i of the race has lost. */
   api.lost = i => view?.harm?.lost(i) ?? []
+  // Query a single detached part without building an array per distant
+  // driver, every frame. The lid can be opened by the physics separately.
+  api.pennantLost = i => {
+    const harm = view?.harm
+    const slot = harm?.names?.(i)?.indexOf('pennant') ?? -1
+    return slot >= 0 && harm.stress(i, slot) >= 1
+  }
   pack.smash = api
   /** The garage built a rover. */
   pack.bench = (model, loadout, quality) => {
@@ -201,7 +233,7 @@ export function smash(host, pack) {
     view.stock.dispose()
     view.flecks.dispose()
     view.blots.dispose()
-    for (const r of view.rovers) r.dispose()
+    for (const r of view.rovers) r?.dispose()
   }
   const mount = pack.mount
   pack.mount = stage => {
@@ -228,14 +260,17 @@ export function smash(host, pack) {
       scene,
       tones: stage.players.map(p => parseInt(host.paint[p.loadout.skin]?.slice(1) ?? 'ffffff', 16)),
       rovers: (stage.models ?? []).map((model, i) =>
-        dents(host, model, {
-          quality,
-          hero: i === stage.me,
-          ready: true,
-          mounts: bodyOf(stage.players[i]?.loadout),
-        }),
+        model.batched && !model.solid
+          ? null
+          : dents(host, model.solid ?? model, {
+              quality,
+              hero: i === stage.me,
+              ready: true,
+              mounts: bodyOf(stage.players[i]?.loadout),
+            }),
       ),
-      seen: new Float64Array(16).fill(-1),
+      seen: new Float64Array(stage.players.length).fill(-1),
+      next: 0,
       hows: [],
       harm: null,
     }
@@ -243,16 +278,31 @@ export function smash(host, pack) {
     if (live.alone) live.fits = stage.players.map(p => fitOf(bodyOf(p.loadout)))
     if (live.alone)
       view.rovers.forEach((r, i) =>
-        r.wear(i === stage.me ? kept() : stage.players[i]?.loadout.damage),
+        r?.wear(i === stage.me ? kept() : stage.players[i]?.loadout.damage),
       )
     fresh = true
     api.view = view
+    // Distant drivers keep their simulation damage without eagerly cloning
+    // the hull. Restore it by race index on promotion, even after a seek.
+    api.attach = (i, model) => {
+      view.rovers[i]?.dispose()
+      view.rovers[i] = model
+        ? dents(host, model, { quality, ready: true, mounts: bodyOf(stage.players[i]?.loadout) })
+        : null
+      view.seen[i] = -1
+      if (model && view.harm) {
+        const damage = view.harm
+        view.rovers[i].show(damage.marks(i), k => damage.stress(i, k), damage.lost(i))
+        view.seen[i] = damage.version
+      }
+    }
   }
   const unmount = pack.unmount
   pack.unmount = () => {
     unmount()
     clear()
     view = api.view = null
+    api.attach = null
   }
   const resetStage = pack.resetStage
   pack.resetStage = () => {
@@ -308,7 +358,7 @@ export function smash(host, pack) {
     sound(context)
     bang?.stop()
     const { settings } = host
-    const to = pack.sound.master?.(context) ?? context.destination
+    const to = pack.sound.impacts?.(context) ?? pack.sound.master?.(context) ?? context.destination
     bang = bangs(context, to, () => (settings().muted ? 0 : settings().effects))
   }
   // Other areas hang their own calls on the hook.
@@ -353,6 +403,7 @@ export function smash(host, pack) {
     if (ground && e.speed < 2.6) return
     ring('hull', e.speed * 1.3, 2.2, car.x, car.y, car.z)
     if (ground || e.speed < 1.6) return
+    view.rovers[e.rover]?.model.kit?.faults?.hit(e)
     const c = Math.cos(car.yaw)
     const s = Math.sin(car.yaw)
     const x = car.x + c * e.x - s * e.z
@@ -386,12 +437,20 @@ export function smash(host, pack) {
       seen.fill(-1)
       for (let i = 0; i < rovers.length; i++) hows[i] = k => harm.stress(i, k)
     }
-    let worked = false
-    for (let i = 0; i < rovers.length; i++) {
-      // One rover a frame, so that a crash of six costs no long frame.
-      if (seen[i] === harm.version || (worked && !quick)) continue
+    // Do the driver's car first. A second collision at the front must not
+    // starve someone at the back of a large field of their damage updates.
+    const me = host.race()?.me ?? 0
+    function refresh(i) {
+      if (!rovers[i] || seen[i] === harm.version) return false
       seen[i] = harm.version
-      worked = rovers[i].show(harm.marks(i), hows[i], harm.lost(i))
+      const lost = harm.lost(i)
+      return rovers[i].show(harm.marks(i), hows[i], lost)
+    }
+    if (rovers[me]) refresh(me)
+    for (let k = 0; k < rovers.length; k++) {
+      const i = view.next
+      view.next = (i + 1) % rovers.length
+      if (refresh(i) && !quick) break
     }
     // Parts that fly and lie about.
     out.clear()
@@ -422,7 +481,7 @@ export function smash(host, pack) {
     }
     // After a jump back in the replay they sit on the rover again.
     for (let i = 0; i < rovers.length; i++) {
-      if (!rovers[i].away.size) continue
+      if (!rovers[i]?.away.size) continue
       for (let form = 0; form < FLIERS.length; form++)
         if (rovers[i].away.has(FLIERS[form].name) && !out.has(i * 64 + form))
           rovers[i].recall(FLIERS[form].name)
@@ -490,7 +549,7 @@ export function smash(host, pack) {
     wearRovers(field, harm, tick, fresh)
     dark.clear()
     for (let i = 0; i < view.rovers.length; i++)
-      if (view.rovers[i].lost('pennant') && cars[i]) dark.add(cars[i])
+      if (cars[i] && (view.rovers[i]?.lost('pennant') ?? api.pennantLost(i))) dark.add(cars[i])
     view.camera.updateMatrixWorld()
     view.stock.update(field, view.camera, car, tick, time, fresh)
     view.blots.update(field, fresh)

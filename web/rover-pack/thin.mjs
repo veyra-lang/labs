@@ -123,12 +123,12 @@ export function strip(index, across, list) {
 }
 
 //             phone  laptop  best
-const DOT = [0.9, 0.8, 0.6] // pieces smaller than this part of a dot are left out
-const SHADE = [0.06, 0.03, 0.03] // metres: smaller pieces throw no shadow
-const HALF = [9, 13, 20] // metres: from here on every second row of the road
-const QUARTER = [22, 32, 50]
-const STRETCH = [Infinity, 45, 40] // metres of a bank in one mesh; a phone takes no more calls
-const TILE = [Infinity, 80, 64] // metres of land in one mesh
+const DOT = [0.9, 0.8, 0.6, 0.45] // pieces smaller than this part of a dot are left out
+const SHADE = [0.06, 0.03, 0.03, 0.018] // metres: smaller pieces throw no shadow
+const HALF = [9, 13, 20, 30] // metres: from here on every second row of the road
+const QUARTER = [22, 32, 50, 70]
+const STRETCH = [Infinity, 45, 40, 40] // metres of a bank in one mesh; a phone takes no more calls
+const TILE = [Infinity, 80, 64, 64] // metres of land in one mesh
 
 export function thin(T) {
   let things = [] // { box, range, ends, all, shade, mesh }

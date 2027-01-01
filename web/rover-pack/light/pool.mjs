@@ -7,7 +7,7 @@ const LINEAR = 1006
 const SMOOTH = 1008
 
 export function pool(T, quality) {
-  const [w, h] = quality === 1 ? [512, 288] : [960, 540]
+  const [w, h] = quality === 1 ? [512, 288] : quality === 3 ? [1344, 756] : [960, 540]
   const target = new T.Target(w, h, {
     type: HALF,
     minFilter: SMOOTH,

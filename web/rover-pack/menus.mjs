@@ -12,13 +12,22 @@ import {
   splitsOf,
   worth,
 } from './attack.mjs'
-import { LOANERS, RACES, SKIES, loan, ruleOf, daily, left, today } from './calendar.mjs'
+import { LOANERS, RACES, SKIES, loan, ruleOf, daily, left, today, dayKit } from './calendar.mjs'
+import { dayLeaders, paintDayRecord, personalRecord } from './day-page.mjs'
+import { dailySession } from './day-session.mjs'
 import { chooser } from './choose.mjs'
 import { solo } from './solo.mjs'
-import { statusLine, liveNumbers } from './match.mjs'
+import { avatar } from './avatar.mjs'
+import { canOpenRecord, driverFrame, refreshDriver } from './driver-view.mjs'
+import { roster, driverRow } from './roster.mjs'
+import { showcase } from './showcase.mjs'
+import { inspectRover } from './profile-view.mjs'
+import { driverPaint } from './profile-look.mjs'
+import { statusLine, raceState } from './match.mjs'
 import { waiting } from './waiting.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
+import { driverName } from './driver-name.mjs'
 import { moment } from './drama.mjs'
 import { decode, encode, line } from './duel.mjs'
 import { showInvite } from './invite.mjs'
@@ -31,7 +40,6 @@ import { among, standing, standingLine, tables } from './tables.mjs'
 import { clock, timed } from './splits.mjs'
 import { TIRES } from './upgrades.mjs'
 
-const NAME = /^[\p{L}\p{M}\p{N}_. '’-]{1,16}$/u
 const ITEMS = { cells: true, nuts: true }
 
 export function menus(host, pack) {
@@ -43,6 +51,11 @@ export function menus(host, pack) {
   const now = () => host.now?.() ?? Date.now()
   const shotOf = id => host.shot(id)
   const later = (fn, ms = 30) => setTimeout(fn, ms)
+  function driverNotice(who, text, ms) {
+    host.notice(text, ms)
+    const notice = document.getElementById('notice')
+    if (notice?.textContent === text) notice.insertAdjacentHTML('afterbegin', avatar(who))
+  }
   let sharing = false
   pack.sharing = () => sharing
   pack.menus = { page, net }
@@ -78,20 +91,25 @@ export function menus(host, pack) {
   }
   const circuit = id => open('c' + id, { id })
   const dayNow = () => today(now())
+  const leaders = dayLeaders(host, pack, net)
+  dailySession(host, pack, net)
   function challenge() {
     const d = daily(dayNow(), list.length)
     turnTo(profile, d.day)
     const loaner = LOANERS[d.loaner]
-    return open('d' + d.day, {
+    const own = host.profile().kit
+    const c = open('d' + d.day + ':' + own.kind, {
       id: d.track,
       day: d.day,
       laps: d.laps,
       rule: d.rule,
       field: RACES[d.rule]?.field ?? 0, // rovers in a race with rivals
       sky: d.sky,
-      rover: loaner?.name ?? 'Your rover',
-      loadout: loaner ? loan(loaner, host.kit()) : null,
+      rover: loaner?.name ?? (pack.kindName(own.kind) || 'Your rover'),
+      loadout: loaner ? loan(loaner, own) : null,
     })
+    c.dailyRide = dayKit(d, own, c.track)
+    return c
   }
   const bestOf = c => ms((c.day ? profile.dailyBest[c.day] : profile.laps[c.id]) || 0)
   function reference(c) {
@@ -118,6 +136,7 @@ export function menus(host, pack) {
     if (c.rival)
       all.unshift({
         id: 'rival',
+        tag: c.rival.tag,
         name: c.rival.name,
         time: c.rival.time,
         ghost: c.rival.ghost,
@@ -125,7 +144,14 @@ export function menus(host, pack) {
       })
     return all
   }
-  const picked = c => chosen(choices(c), c.want ?? (c.friend ? 'friend' : profile.chase))
+  const picked = c => {
+    const all = choices(c)
+    if (!c.friend && c.want == null && (!profile.chase || (c.day && profile.chase !== 'none'))) {
+      const rival = all.find(g => g.id === 'next') ?? all.find(g => g.id === 'record')
+      if (rival) return rival
+    }
+    return chosen(all, c.want ?? (c.friend ? 'friend' : profile.chase))
+  }
   /** The line of a ghost: 30 poses a second. */
   async function lineOf(c, ghost) {
     if (ghost.id === 'best') {
@@ -173,6 +199,7 @@ export function menus(host, pack) {
     reference: reference(c),
     marks: c.marks,
     display: clock,
+    ...(c.day ? { dailyRide: c.dailyRide } : {}),
   })
   pack.plans.trial = () => planOf(circuit(at && !at.day ? at.id : host.profile().track))
   const raceOf = c => ({
@@ -283,9 +310,7 @@ export function menus(host, pack) {
     run.day = c.day
     if (c.field) {
       run.medal = [null, 'gold', 'silver', 'bronze'][run.place] ?? null
-      const before = bestOf(c)
-      if (run.place === 1 && run.finished && (!before || ms(run.finished) < before))
-        later(() => submit(race, c))
+      if (run.place === 1 && run.finished) void submit(race, c, run)
       return
     }
     run.medal = medal(run.finished, race.plan.reference)
@@ -307,67 +332,110 @@ export function menus(host, pack) {
         skin: race.players[0].loadout.skin,
         path: race.local.actual.trace,
       })
+    // A retry reuses the race object and replaces its inputs. Capture the
+    // completed attempt before waiting for a ghost or the results animation.
+    void submit(race, c, run)
     later(async () => {
-      race.next = await chaseOf(c)
-      if (better) await submit(race, c)
+      const next = await chaseOf(c)
+      if (race.run === run && race.results) race.next = next
     })
   }
   const hasTable = c => net.can(c.day ? 'daily' : 'boards')
-  async function submit(race, c) {
-    // Without a table the lap is still handed over: pack.net keeps it and sends it later.
+  const recordKey = c => (c.day ? { daily: c.day } : { track: c.id })
+  const official = c => (c.verified?.tag === net.me?.tag ? c.verified : null)
+  function rememberRank(c, board) {
+    if (board) c.verified = board.me?.mine && board.me.time > 0 ? board.me : null
+  }
+  function paintRecord(c) {
+    if (c.day) {
+      paintDayRecord(host, pack, c.day, c.top ? { ...c.top, me: official(c) } : null)
+      return
+    }
+    const node = $('.lap-personal')
+    if (!node) return
+    const pb = personalRecord(bestOf(c), official(c), pack.net?.pendingRun?.(recordKey(c)))
+    if (!pb.time) return
+    const value = node.querySelector('.big-time')
+    if (value) {
+      value.classList.remove('none')
+      value.textContent = host.time(pb.time)
+    }
+    const label = node.querySelector('.subhead')
+    if (label) label.textContent = pb.status === 'Pending' ? 'Pending' : pb.status + ' best'
+  }
+
+  async function submit(race, c, run) {
     if (!pack.net?.submit) return
-    const { actual, inputs } = race.local
-    const { run } = race
+    const label = c.day ? 'Today' : 'World'
+    const checked = official(c)
+    // PB belongs to this device. A slower lap can still be the driver's
+    // first verified time, or a better time than the existing server entry.
+    if (checked && checked.time <= run.finished) {
+      race.rank = standingLine(label, { rank: checked.rank })
+      return
+    }
+    const local = race.local
+    const { actual, inputs } = local
+    if (!inputs?.length || !actual?.tick) {
+      race.rank = '<small>Local only · Race again to post a time</small>'
+      return
+    }
+    const current = () => race.local === local && race.run === run && !!race.results
+    const say = html => {
+      race.rank = html
+      const node = $('#rank')
+      if (node && host.race() === race) node.innerHTML = html
+    }
+    race.rank = '<small>Pending · Checking run</small>'
     const answer = await net.ask(
       'submit',
       { ok: false },
       {
         track: c.id,
         laps: c.laps,
-        loadout: race.players[0].loadout,
+        loadout: race.plan.dailyRide ?? race.players[0].loadout,
         inputs: inputs.slice(0, actual.tick),
         time: run.finished,
         bestLap: run.bestLap,
-        ...(c.day ? { daily: c.day } : {}),
+        ...recordKey(c),
       },
     )
-    if (race.run !== run || !hasTable(c)) return
-    const label = c.day ? 'Today' : 'World'
-    const say = html => {
-      race.rank = html
-      const node = $('#rank')
-      if (node && host.race() === race) node.innerHTML = html
+    if (!current()) return
+    if (!answer.ok) {
+      const queued = pack.net.pendingRun?.(recordKey(c))
+      const note = queued
+        ? pack.net.state?.other
+          ? 'Pending · Waiting for game update'
+          : 'Pending · Will retry automatically'
+        : answer.text || 'Race again to verify your time'
+      say(`<small>${queued ? '' : 'Local only · '}${esc(note)}</small>`)
+      return
     }
+    say(standingLine(label, { rank: answer.rank }))
+    if (!hasTable(c)) return
+    const where = { ...recordKey(c), around: true, limit: 5 }
+    const [world, crew] = await Promise.all([
+      net.ask('board', null, where),
+      net.can('friends') ? net.ask('board', null, { ...where, friends: true }) : null,
+    ])
+    if (!current()) return
+    rememberRank(c, world)
+    const gap = s => s.toFixed(3)
     say(
-      answer.ok
-        ? standingLine(label, { rank: answer.rank })
-        : answer.text
-          ? `<small>${esc(answer.text)}</small>`
-          : '',
+      standingLine(label, standing(world) ?? { rank: answer.rank }, gap) +
+        (crew?.total > 1 ? standingLine('Friends', standing(crew), gap) : ''),
     )
-    if (answer.ok) {
-      // Who is next, in the world and among friends.
-      const where = { ...(c.day ? { daily: c.day } : { track: c.id }), around: true, limit: 5 }
-      const [world, crew] = await Promise.all([
-        net.ask('board', null, where),
-        net.can('friends') ? net.ask('board', null, { ...where, friends: true }) : null,
-      ])
-      if (race.run !== run) return
-      const gap = s => s.toFixed(3)
-      say(
-        standingLine(label, standing(world) ?? { rank: answer.rank }, gap) +
-          (crew?.total > 1 ? standingLine('Friends', standing(crew), gap) : ''),
-      )
-    }
     await table(c, c.day ? 'all' : 'around')
-    race.next = await chaseOf(c)
+    if (!current()) return
+    const next = await chaseOf(c)
+    if (current()) race.next = next
   }
 
   // ---- tables ----
   const TABS = [
+    ['all', 'All', { span: 'all' }],
     ['day', 'Day', { span: 'day' }],
     ['week', 'Week', { span: 'week' }],
-    ['all', 'All', { span: 'all' }],
     ['around', 'Near me', { span: 'all', around: true }],
     ['friends', 'Friends', { span: 'all', friends: true }],
   ]
@@ -376,9 +444,18 @@ export function menus(host, pack) {
     const { span, ...only } = query
     const where = c.day ? { daily: c.day } : { track: c.id, kind: 'lap', span }
     const got = await net.ask('board', null, { ...where, ...only, limit: 10, offset: 0 })
+    if (tab === 'all' || tab === 'around') rememberRank(c, got)
+    if (c.day && tab === 'all') {
+      c.top = got
+      leaders.update(c.day, got)
+    }
     if (got)
-      for (const r of got.rows)
-        if (r.ghost && !c.rows.some(x => x.ghost === r.ghost)) c.rows.push(r)
+      for (const r of got.rows) {
+        if (!r.ghost) continue
+        const k = c.rows.findIndex(x => x.id === r.id)
+        if (k === -1) c.rows.push(r)
+        else c.rows[k] = r
+      }
     return got
   }
   let shown = { rows: [] }
@@ -391,6 +468,9 @@ export function menus(host, pack) {
       n.classList.toggle('on', on)
       n.setAttribute('aria-selected', on)
     }
+    const label = $('[data-pace-leader]')
+    if (label) label.replaceChildren()
+    paintRecord(c)
     if (!hasTable(c)) {
       const none = net.link === 'off' ? 'no connection.' : 'not open yet.'
       node.innerHTML = c.day
@@ -400,9 +480,28 @@ export function menus(host, pack) {
     }
     node.innerHTML = page.board({ busy: true })
     const got = await table(c, tab)
-    if (at !== c || c.tab !== tab || !$('#board')) return
+    if (at !== c || c.tab !== tab || !node.isConnected) return
     shown = got ?? { rows: [], why: 'No connection.' }
     $('#board').innerHTML = page.board(shown, now())
+    paintRecord(c)
+    const leader = $('[data-pace-leader]')
+    if (leader) {
+      const first = shown.rows?.find(r => r.rank === 1)
+      const label =
+        tab === 'day'
+          ? 'Today'
+          : tab === 'week'
+            ? 'This week'
+            : tab === 'friends'
+              ? 'Friends'
+              : 'World'
+      leader.innerHTML = first
+        ? `<p class="kicker">${label} leader</p><button data-act="rival:0">${driverRow(first, '', pack.kindName(first.kind))}<b>${host.time(first.time)}</b></button>`
+        : shown.total === 0
+          ? '<p class="quiet">Set the first time.</p>'
+          : ''
+    }
+    pack.roster?.mount(node.closest('.course-page'))
     ghostBox(c)
   }
   const ghostBox = c => {
@@ -412,17 +511,20 @@ export function menus(host, pack) {
 
   // ---- pages ----
   pack.home = () =>
-    host.garage(
-      page.home({
-        link: net.link,
-        people: net.people,
-        open: profile.days.last !== dayNow(),
-        editor: !!pack.editor?.open,
-        solo: local.home(),
-        activity: net.activity,
-      }),
-      'home',
-    )
+    pack.garage?.first
+      ? welcome()
+      : host.garage(
+          page.home({
+            link: net.link,
+            people: net.people,
+            open: profile.days.last !== dayNow(),
+            editor: !!pack.editor?.open,
+            solo: local.home(),
+            today: todayCard(),
+            activity: net.activity,
+          }),
+          'home',
+        )
   screens.home = pack.home
   /** The challenge of today in a few words. */
   const todayCard = () => {
@@ -430,11 +532,32 @@ export function menus(host, pack) {
     return {
       ...d,
       name: ruleOf(d.rule).name,
-      rover: LOANERS[d.loaner]?.name ?? 'Your rover',
+      rover: LOANERS[d.loaner]?.name ?? (pack.kindName(host.profile().kit.kind) || 'Your rover'),
+      leader: leaders.get()?.rows?.[0] ?? null,
       best: profile.dailyBest[d.day] || 0,
       done: profile.days.last === d.day,
       medal: profile.dailyMedal[d.day] || 0,
       streak: streakNow(profile, d.day),
+    }
+  }
+  // Fill the real world records without moving the circuit selector.
+  async function showLeaders() {
+    const root = $('.circuits:not(.choose)')
+    if (!root || !net.can('tables')) return
+    const got = await net.ask('records', null, { span: 'all' })
+    if (!root.isConnected || !got) return
+    const top = new Map(got.rows.map(r => [r.track, r]))
+    for (const el of root.querySelectorAll('[data-lap-leader]')) {
+      const id = +el.dataset.lapLeader,
+        r = top.get(id),
+        own = profile.laps[id]
+      if (!r) continue
+      const gap = own && own > r.time + 0.0005 ? '+' + (own - r.time).toFixed(3) : ''
+      el.innerHTML = `${avatar(r)}<b>${esc(r.name)}</b><em>${host.time(r.time)}</em>${gap ? `<small>${gap}</small>` : ''}`
+      el.setAttribute(
+        'aria-label',
+        `Leader ${r.name} ${host.time(r.time)}${gap ? ', you ' + gap : ''}`,
+      )
     }
   }
   screens.circuits = region => {
@@ -444,6 +567,7 @@ export function menus(host, pack) {
     tellTime()
     choose.outline()
     measure()
+    showLeaders()
   }
   const tabsOf = c =>
     !hasTable(c)
@@ -487,6 +611,41 @@ export function menus(host, pack) {
     show(circuit(id))
   }
   screens.daily = () => show(challenge())
+  pack.net?.on?.(e => {
+    if (e.type === 'record' && at && at.id === e.track && (at.day || undefined) === e.daily) {
+      const c = at
+      if (host.screen() === 'circuit') {
+        paintRecord(c)
+        if (e.phase === 'accepted' && hasTable(c) && c.tab !== 'own') void fill(c, c.tab)
+      }
+      if (e.retry && e.phase !== 'pending' && host.screen() === 'award') {
+        const race = host.race()
+        const run = race?.run
+        if (race?.plan?.course === c && run?.finished === e.time) {
+          const display = text => {
+            if (host.race() !== race || race.run !== run || host.screen() !== 'award') return
+            race.rank = text
+            const node = $('#rank')
+            if (node) node.innerHTML = text
+          }
+          if (e.phase === 'accepted')
+            void table(c, c.day ? 'all' : 'around').then(board => {
+              if (board?.me)
+                display(standingLine(c.day ? 'Today' : 'World', { rank: board.me.rank }))
+            })
+          else display('<small>Local only · Race again to verify your time</small>')
+        }
+      }
+    }
+    if (
+      e.type === 'link' &&
+      at &&
+      host.screen() === 'circuit' &&
+      !$('.card-box') &&
+      hasTable(at) === (at.tab === 'own')
+    )
+      show(at)
+  })
   /** Light and weather of a course in a few words, from the areas that make them. */
   function airOf(c) {
     const mode = c.day ? 'daily' : 'trial'
@@ -505,6 +664,20 @@ export function menus(host, pack) {
   }
   /** Hours and minutes until the next challenge. */
   function tellTime() {
+    const featured = $('[data-race-day]')
+    if (
+      featured &&
+      Number(featured.dataset.raceDay) !== dayNow() &&
+      !$('dialog[open],.card-veil')
+    ) {
+      if (host.screen() === 'circuit' && at?.day) return screens.daily()
+      if (host.screen() === 'home') return pack.home()
+      if (host.screen() === 'circuits') {
+        const current = $('.circuits [aria-selected=true]')?.dataset.act
+        return screens.circuits(current ? Number(current.split(':')[1]) : undefined)
+      }
+    }
+    leaders.refresh()
     const min = Math.ceil(left(now()) / 6e4)
     const text = [Math.floor(min / 60), min % 60].map(n => String(n).padStart(2, '0')).join(':')
     for (const node of ui.querySelectorAll('[data-next-day]')) node.textContent = text
@@ -547,14 +720,24 @@ export function menus(host, pack) {
   }
   measure.done = new Set()
 
+  showcase(host, pack)
+  roster(host, pack)
+  let personal = null
   screens.player = () => {
-    host.garage(page.player({ me: net.me, card: pack.menus.mine }), 'player', 'garage')
-    if (net.me?.tag && net.can('profiles') && !pack.menus.mine)
-      net.ask('player', null, net.me.tag).then(card => {
-        pack.menus.mine = card
-        if (card && host.screen() === 'player' && document.activeElement?.id !== 'call-sign')
-          screens.player()
-      })
+    const tag = net.me?.tag
+    const data = pack.menus.mine?.tag === tag ? pack.menus.mine : null
+    const state = (personal = { tag, self: true, who: data, tab: 'overview', busy: !!tag })
+    host.menu(driverFrame(host, pack, state), 'player', null)
+    state.root = $('.driver-file')
+    refreshDriver(host, pack, state)
+    stand()
+    if (!tag || !net.can('profiles')) return
+    net.ask('player', null, tag).then(who => {
+      if (personal !== state || !state.root?.isConnected || !who) return
+      pack.menus.mine = state.who = who
+      state.busy = false
+      refreshDriver(host, pack, state)
+    })
   }
   let decalNow = null
   screens.achievements = () => {
@@ -566,25 +749,22 @@ export function menus(host, pack) {
   }
 
   // ---- names ----
-  async function rename(name) {
-    const own = host.profile()
-    const text = name.trim()
-    if (!text || text === own.name) return true
-    if (!NAME.test(text)) {
-      host.notice('Use letters and numbers, up to 16.')
-      return false
-    }
-    // Without an answer the new name stays; pack.net tells the server later.
-    const got = net.can('profiles') ? await net.ask('rename', null, text) : null
-    if (got && !got.ok) {
-      host.notice(got.text ?? 'Choose another name.')
-      return false
-    }
-    own.name = got?.name ?? text
-    host.credit(0)
-    return true
-  }
+  const rename = driverName(host, pack)
   let onward = null // where to go once there is a name
+  let submittingName = false
+  const chooseFirst = () => pack.open('rover', 'first')
+  function welcome() {
+    if (profile.seen.name) return chooseFirst()
+    onward = chooseFirst
+    screens.name()
+    pack.connect?.()
+  }
+  acts['starter-back'] = () => {
+    if (!pack.garage.first) return
+    profile.seen.name = false
+    save()
+    welcome()
+  }
   function goOn() {
     profile.seen.name = true
     save()
@@ -599,9 +779,21 @@ export function menus(host, pack) {
     screens.name()
   }
   acts['name-save'] = async () => {
-    if (await rename($('#new-name')?.value ?? '')) goOn()
+    const field = $('#new-name')
+    if (submittingName || !field) return
+    submittingName = true
+    const submit = $('[data-act=name-save]')
+    if (submit) submit.disabled = true
+    try {
+      if ((await rename(field.value)) && field.isConnected) goOn()
+    } finally {
+      if (submit?.isConnected) submit.disabled = false
+      submittingName = false
+    }
   }
-  acts['name-skip'] = goOn
+  acts['name-skip'] = () => {
+    if (!submittingName) goOn()
+  }
   ui.addEventListener('change', e => {
     if (e.target.id === 'call-sign' && host.screen() === 'player')
       rename(e.target.value).then(() => (e.target.value = host.profile().name))
@@ -609,7 +801,6 @@ export function menus(host, pack) {
   ui.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing) return
     if (e.target.id === 'new-name') acts['name-save']()
-    else if (e.target.id === 'moved') acts.recover()
     else if (e.target.id === 'ticket') acts.join()
     else if (e.target.id === 'call-sign') e.target.blur()
     else return
@@ -647,8 +838,35 @@ export function menus(host, pack) {
     return c && { id, name: c.name, last: !!seen.chose }
   }
   const meets = () => net.link === 'on' && net.can('choice')
+  let invited = false
+  let ticketDraft = ''
+  function validateTicket(message = '') {
+    const input = $('#ticket'),
+      join = $('[data-act="join"]')
+    if (!input || !join) return
+    const code = input.value.trim().toUpperCase()
+    ticketDraft = code
+    const valid = /^[A-Z2-9]{5}$/.test(code)
+    join.disabled = net.link !== 'on' || !valid
+    const hint = $('#ticket-help')
+    if (hint) {
+      const reason =
+        message || (code.length >= 5 && !valid ? 'Use five letters or digits 2–9.' : '')
+      hint.textContent = reason
+      hint.hidden = !reason
+      input.setAttribute('aria-invalid', String(!!reason))
+    }
+  }
+  ui.addEventListener('input', e => {
+    if (e.target.id === 'ticket') validateTicket()
+  })
+  ui.addEventListener('change', e => {
+    if (e.target.dataset.option === 'share') sharing = e.target.checked
+  })
   pack.lounge = mode => {
     choose.close()
+    pack.leavePit?.()
+    if (mode !== 'refresh') invited = mode === 'code'
     if (net.link === 'unknown') pack.connect?.()
     // An invite can arrive before the first handshake. Redraw the disabled
     // Join button when the link comes up, keeping even a partly typed code.
@@ -656,7 +874,10 @@ export function menus(host, pack) {
     const editing = entered && entered === document.activeElement
     const code =
       entered?.value ??
-      (mode === 'code' && !seeking ? new URLSearchParams(location.search).get('room') : '')
+      (mode === 'code' && !seeking
+        ? new URLSearchParams(location.search).get('room') || ticketDraft
+        : ticketDraft)
+    const scroll = $('.match-hub')?.scrollTop ?? 0
     seeking = null
     drawn = loungeKey()
     host.menu(
@@ -671,10 +892,15 @@ export function menus(host, pack) {
         activity: net.activity,
         people: net.people,
         human: net.can('matchmaking'),
+        ranked: net.can('ranked'),
+        me: net.me,
+        solo: local.home(),
+        invite: invited && !!code,
       }),
       'online',
-      shotOf(40),
+      null,
     )
+    if (mode === 'refresh') $('.match-hub').scrollTop = scroll
     if (code || editing) {
       const ticket = $('#ticket')
       ticket.value = code.toUpperCase()
@@ -682,8 +908,9 @@ export function menus(host, pack) {
         ticket.focus({ preventScroll: true })
         ticket.setSelectionRange(entered.selectionStart, entered.selectionEnd)
       }
-      ticket.scrollIntoView({ block: 'nearest' })
+      if (editing || invited) ticket.scrollIntoView({ block: 'nearest' })
     }
+    validateTicket()
     // One of a player: ask for its name once.
     if (seen.circuit > 999 && !mine() && net.can('circuits'))
       net.ask('circuit', null, seen.circuit).then(c => {
@@ -694,8 +921,8 @@ export function menus(host, pack) {
     openRooms()
     if (net.can('friends'))
       net.ask('friends', []).then(friends => {
-        if (friends.length && !$('#crew'))
-          $('.public-games')?.insertAdjacentHTML(
+        if (friends.length && !$('.hub-friends .crew'))
+          $('.hub-friends')?.insertAdjacentHTML(
             'beforeend',
             '<h2 class="subhead">Friends</h2>' + page.crew(friends),
           )
@@ -720,8 +947,12 @@ export function menus(host, pack) {
   acts.tire = id => {
     const { own } = pack.garage
     if (!own.tires.includes(id)) return
-    own.build.tire = id
-    pack.garage.keep()
+    if (
+      !pack.garage.change(() => {
+        own.build.tire = id
+      })
+    )
+      return
     host.jingle('fit')
     for (const node of ui.querySelectorAll('.up-next [data-act]')) {
       const on = node.dataset.act === 'tire:' + id
@@ -740,13 +971,18 @@ export function menus(host, pack) {
         ? pack.net.host(options)
         : pack.net.join(
             kind === 'queue'
-              ? { kind: 'quick', wish: options.wish }
+              ? { kind: 'quick', wish: options.wish, ranked: options.ranked }
               : { kind: 'code', code: options.code },
           ))
       if (got && got.ok === false && seeking === me) {
         seeking = null
         screens.online()
-        if (got.why !== 'left') host.notice(got.text || 'Could not join this race.')
+        if (got.why !== 'left') {
+          if (kind === 'code' && options.code === ticketDraft) {
+            validateTicket(got.text || 'Check the code and try again.')
+            $('#ticket')?.scrollIntoView({ block: 'nearest' })
+          } else host.notice(got.text || 'Could not join this race.')
+        }
       }
       return
     }
@@ -759,6 +995,7 @@ export function menus(host, pack) {
   /** The circuit of the player, if the server knows it. */
   const wish = () => (host.profile().track < net.circuits ? host.profile().track : 0)
   acts.find = () => {
+    if (net.can('ranked')) return void named(() => seek('queue', { ranked: true }))
     const track = meets() && mine()?.last ? mine().id : undefined
     named(() => seek('queue', { track: wish(), skill: 1, wish: track }))
   }
@@ -792,7 +1029,7 @@ export function menus(host, pack) {
     return local.against(id)
   }
   acts['try-online'] = () => {
-    if (navigator.onLine === false) return host.notice('Connect to the internet to play online.')
+    if (navigator.onLine === false) return host.notice('No connection.')
     pack.connect?.()
     pack.lounge('refresh')
   }
@@ -844,13 +1081,25 @@ export function menus(host, pack) {
     if (!list.isConnected) return
     if (rows) for (const r of rows) if (r.circuit) choose.learn(r.circuit)
     roomCount = rows?.length ?? -1
+    const count = $('[data-open]')
+    if (count)
+      count.textContent = !rows
+        ? 'Refresh'
+        : rows.length
+          ? rows.length + ' public'
+          : 'No rooms open'
     const html = page.openRooms(rows, choose.about)
     if (list.saved === html) return
     const held = list.contains(document.activeElement) && document.activeElement.dataset.act
     list.innerHTML = list.saved = html
     if (held) list.querySelector(`[data-act="${held}"]`)?.focus({ preventScroll: true })
   }
-  acts['refresh-rooms'] = () => openRooms()
+  acts['refresh-rooms'] = () => {
+    const el = $('[data-act="refresh-rooms"] .icon')
+    if (!host.settings().reduced)
+      el?.animate([{ transform: 'none' }, { transform: 'rotate(-360deg)' }], { duration: 430 })
+    return openRooms()
+  }
   setInterval(() => host.screen() === 'online' && !document.hidden && openRooms(), 5000)
   // A phone can paste the invitation itself into the five-character field.
   ui.addEventListener('paste', event => {
@@ -860,6 +1109,7 @@ export function menus(host, pack) {
     if (!/^[A-Z2-9]{5}$/i.test(code)) return
     event.preventDefault()
     event.target.value = code.toUpperCase()
+    validateTicket()
   })
   acts.join = () => {
     const code = ($('#ticket')?.value ?? '').trim().toUpperCase()
@@ -876,6 +1126,8 @@ export function menus(host, pack) {
   pack.exits.daily = () => screens.daily()
   pack.lobby = state => {
     const room = net.room(state)
+    pack.queueScreen?.(room)
+    if (room) ticketDraft = ''
     if (room && seeking && !seeking.met) {
       seeking.met = true
       if (Number.isInteger(seeking.wish) && !room.private && room.track !== seeking.wish)
@@ -908,7 +1160,7 @@ export function menus(host, pack) {
   }
   // The clock of the room ticks without drawing the page again: pictures stay and so does the focus.
   let lobbyKey = ''
-  const keyOf = room => room && JSON.stringify({ ...room, wait: 0, rtt: 0 })
+  const keyOf = room => room && JSON.stringify({ ...room, wait: 0, queued: 0, rtt: 0 })
   function patch(room) {
     if (keyOf(room) !== lobbyKey) return false
     const node = $('#wait')
@@ -919,10 +1171,11 @@ export function menus(host, pack) {
   // ---- pictures of rovers ----
   const looks = new Map()
   /** A cut-out picture of a rover, made by the garage view of the game. */
-  function portrait(look, mine) {
-    const art = mine ? host.paint3d?.worn?.() : null
-    const key = (mine ? 'me:' + host.profile().selected + ':' : '') + JSON.stringify(look)
-    if (looks.has(key)) return looks.get(key)
+  function portrait(look, mine, art, identity = '') {
+    if (mine) art = host.paint3d?.worn?.()
+    const key = (mine ? 'me:' + host.profile().selected + ':' : identity) + JSON.stringify(look)
+    const reusable = !art?.atlas && !Object.keys(art?.pics ?? {}).length
+    if (reusable && looks.has(key)) return looks.get(key)
     let url = ''
     try {
       const stage = host.stage()
@@ -969,18 +1222,47 @@ export function menus(host, pack) {
     } catch {
       /* The paint of the rover stands there instead. */
     }
+    if (!reusable) return url
     if (looks.size >= 48) looks.delete(looks.keys().next().value)
     looks.set(key, url)
     return url
   }
   /** Put pictures into the empty stands of a page, one per frame. */
-  function stand() {
+  async function stand() {
     const node = $('.stand:not([data-done])')
     if (!node) return
     node.dataset.done = ''
-    const url = portrait(JSON.parse(node.dataset.look), !!node.closest('.mine'))
-    if (url) node.innerHTML = `<img alt="" src="${url}">`
-    host.stage().suspend()
+    const room = net.room()
+    const member = room?.players.find(r => r.id === +node.dataset.seatPortrait)
+    const mine = !!node.closest('.mine') || node.hasAttribute('data-self')
+    let art = null,
+      identity = ''
+    const sheet = member?.sheet
+    const shared = node.dataset.stickers
+    if (!mine && node.hasAttribute('data-profile-portrait') && card?.root?.contains(node)) {
+      art = await driverPaint(host, pack, card).catch(() => null)
+      identity = 'card:' + (shared || '') + ':' + (sheet ?? '') + ':'
+    } else if (!mine && (Number.isInteger(sheet) || shared)) {
+      const data = Number.isInteger(sheet)
+        ? await pack.net.paint(sheet)
+        : { code: shared, pics: [] }
+      if (data) art = await pack.paint3d.receive(data).catch(() => null)
+      identity =
+        room?.code && sheet != null
+          ? room.code + ':' + sheet + ':'
+          : 'sticker:' + (shared || '') + ':'
+    }
+    if (
+      node.isConnected &&
+      ['lobby', 'player', 'tables', 'online', 'circuit', 'circuits', 'award'].includes(
+        host.screen(),
+      )
+    ) {
+      const url = portrait(JSON.parse(node.dataset.look), mine, art, identity)
+      if (url) node.innerHTML = `<img alt="" src="${url}">`
+      if (art) node.dataset.decorated = 'true'
+      host.stage().suspend()
+    }
     requestAnimationFrame(stand)
   }
 
@@ -1004,7 +1286,7 @@ export function menus(host, pack) {
     const points = n => `${n} ${n === 1 ? 'point' : 'points'}`
     const own = among(crew, all.me)
     race.rank =
-      standingLine('Drivers', standing(all, 'rating'), points) +
+      standingLine('World', standing(all, 'rating'), points) +
       (own.total > 1 ? standingLine('Friends', standing(own, 'rating'), points) : '')
     const node = $('#rank')
     if (node) node.innerHTML = race.rank
@@ -1014,39 +1296,187 @@ export function menus(host, pack) {
     net,
     today: todayCard,
     named,
-    keep: got => (shown = got),
+    inspectTrack: (id, span) => {
+      circuit(id).tab = span
+      screens.track(id)
+    },
+    chase: (row, day) => {
+      const c = challenge()
+      if (c.day === day && row.ghost && !row.mine) {
+        c.rival = row
+        c.want = 'rival'
+      }
+      show(c)
+    },
   })
 
   // ---- other players ----
   let card = null
-  function drawCard() {
-    $('.card-box')?.remove()
-    const box = document.createElement('div')
-    box.className = 'card-box'
-    box.innerHTML = page.card({ ...card, friends: net.can('friends') })
-    ui.append(box)
-    box.querySelector('[data-first],button')?.focus()
+  pack.net.on(event => {
+    if (event.type !== 'wrap-removed' || !card?.root?.isConnected || card.who?.wrap !== event.stamp)
+      return
+    card.closeView?.()
+    card.photo = null
+    delete card.who.wrap
+    card.root.querySelector('.pilot-machine')?.replaceChildren()
+    refreshDriver(host, pack, card)
     stand()
-  }
+  })
   function closeCard() {
     if (!card) return false
+    const previous = card
     card = null
-    const box = $('.card-box')
-    box?.remove()
-    return !!box
+    const wasOpen = !!previous.root?.isConnected
+    previous.observer?.disconnect()
+    previous.closeView?.()
+    previous.photo = null
+    previous.box?.remove()
+    if (wasOpen && previous.trigger?.isConnected) previous.trigger.focus({ preventScroll: true })
+    return wasOpen
   }
   async function openCard(tag, row) {
-    card = { row, busy: !!tag }
-    const mine = card
-    drawCard()
+    closeCard()
+    const box = document.createElement('div')
+    const mine = (card = {
+      row,
+      tag,
+      tab: 'overview',
+      busy: !!tag,
+      trigger: document.activeElement,
+      box,
+    })
+    box.className = 'card-box'
+    box.innerHTML = '<div class="card-veil" data-close></div>' + driverFrame(host, pack, mine)
+    const root = (mine.root = box.querySelector('.driver-file'))
+    root.setAttribute('role', 'dialog')
+    root.setAttribute('aria-modal', 'true')
+    box.onkeydown = e => {
+      if (e.key !== 'Tab') return
+      const choices = [...root.querySelectorAll('button:enabled,input:enabled')].filter(
+        e => e.offsetWidth,
+      )
+      const first = choices[0],
+        last = choices.at(-1)
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    ui.append(box)
+    mine.observer = new MutationObserver(() => {
+      if (card === mine && !box.isConnected) closeCard()
+    })
+    mine.observer.observe(ui, { childList: true })
+    refreshDriver(host, pack, mine)
+    box.querySelector('[data-act=card-close]').focus({ preventScroll: true })
+    stand()
     if (!tag) return
     const [who, crew] = await Promise.all([
       net.ask('player', null, tag),
       net.can('friends') ? net.ask('friends', []) : [],
     ])
-    if (card !== mine) return
-    Object.assign(card, { who, busy: false, following: crew.some(f => f.tag === tag) })
-    drawCard()
+    if (card !== mine || !root.isConnected) return
+    Object.assign(mine, { who, busy: false, following: crew.some(f => f.tag === tag) })
+    refreshDriver(host, pack, mine)
+    stand()
+  }
+  // Rebuild the original standings, including an open driver card, when
+  // leaving a public replay. Preserve the chosen period and scroll position.
+  pack.returnToRecords = () => {
+    const screen = host.screen()
+    const times = at
+    const table = screen === 'tables' ? charts.revisit() : null
+    const selected = card?.root?.isConnected ? card : null
+    const active = selected ?? (screen === 'player' ? personal : null)
+    const tab = active?.tab
+    const scroll = $('#board')?.scrollTop ?? 0
+    closeCard()
+    return () => {
+      host.leaveRace()
+      if (table) table()
+      else if (screen === 'circuit' && times) {
+        show(times)
+        if (scroll) {
+          const node = $('#board')
+          if (node) {
+            const observe = new MutationObserver(() => {
+              node.scrollTop = scroll
+              if (node.scrollTop || !node.isConnected) observe.disconnect()
+            })
+            observe.observe(node, { childList: true })
+            setTimeout(() => observe.disconnect(), 3000)
+          }
+        }
+      } else if (screen === 'player') screens.player()
+      else pack.home()
+      if (selected) void openCard(selected.tag, selected.row)
+      if (tab) acts['pilot-tab'](tab)
+    }
+  }
+  const currentCard = () => (card?.root?.isConnected ? card : personal)
+  acts['inspect-rover'] = () => inspectRover(host, pack, currentCard())
+  acts['wrap-sharing'] = async () => {
+    const state = currentCard()
+    if (!state?.self || !state.who || state.changing || !pack.showcase.authorized(state.tag)) return
+    const off = !!state.who.wrap
+    if (!off && !pack.showcase.custom()) return
+    state.changing = true
+    refreshDriver(host, pack, state)
+    try {
+      const done = await pack.showcase.send(off ? 'clear' : 'publish', state.tag)
+      if (!done?.ok) throw Error('Could not update this profile.')
+      state.who.wrap = done.wrap
+      state.message = off
+        ? 'Shared wrap removed. Original pictures are private.'
+        : 'Only mutual friends can see this wrap. Turn off to delete the shared copy.'
+    } catch (e) {
+      state.message = e?.message || 'Could not save. Try again.'
+    } finally {
+      state.changing = false
+      refreshDriver(host, pack, state)
+      if (state.root?.isConnected)
+        state.root.querySelector('[data-act=wrap-sharing]')?.focus({ preventScroll: true })
+    }
+  }
+  acts['pilot-tab'] = key => {
+    const state = currentCard()
+    if (!state?.root?.isConnected) return
+    state.tab = key
+    refreshDriver(host, pack, state)
+  }
+  acts['record-lap'] = key => {
+    const source = currentCard()
+    if (!source?.root?.isConnected || !canOpenRecord(host, pack)) return
+    const id = Number(key)
+    if (!Number.isInteger(id) || !host.list[id]) return
+    const row = source.who?.records.find(record => record.track === id)
+    const mine = source.self || source.row?.mine || source.tag === pack.net?.me?.tag
+    const local = mine ? profile.laps[id] : null
+    if (!row && !local) return
+    const c = circuit(id)
+    c.tab = 'all'
+    c.rival = null
+    c.want = null
+    if (local && (!row?.ghost || local < row.time - 0.0005)) c.want = 'best'
+    else if (row?.ghost) {
+      c.rival = { ...row, tag: source.tag, name: mine ? 'Your best' : source.who.name }
+      c.want = 'rival'
+    }
+    closeCard()
+    screens.track(id)
+  }
+  acts['copy-tag'] = async () => {
+    const tag = currentCard()?.tag
+    if (!tag) return
+    try {
+      await navigator.clipboard.writeText('#' + tag)
+      host.notice('Tag copied')
+    } catch {
+      host.notice('#' + tag)
+    }
   }
   for (const name of ['kick', 'crown']) {
     const act = acts[name]
@@ -1059,7 +1489,13 @@ export function menus(host, pack) {
     const row = k === 'me' ? shown.me : shown.rows[+k]
     if (row) openCard(row.tag, row)
   }
-  acts.card = tag => void openCard(tag)
+  acts.card = tag => {
+    const row = ui.querySelector(`[data-act="card:${tag}"]`)
+    void openCard(
+      tag,
+      row?.dataset.name ? { name: row.dataset.name, skin: +row.dataset.skin } : null,
+    )
+  }
   acts['card-close'] = () => void closeCard()
   acts['chase-rival'] = () => {
     if (!at || !card?.row) return
@@ -1069,13 +1505,21 @@ export function menus(host, pack) {
     ghostBox(at)
   }
   acts.follow = async () => {
-    const { who, following } = card
-    card.following = !following
-    drawCard()
-    await net.ask('follow', null, who.tag, !following)
+    const state = card
+    if (!state?.who || state.sending) return
+    const next = !state.following
+    state.sending = true
+    refreshDriver(host, pack, state)
+    const got = await net.ask('follow', null, state.who.tag, next)
+    if (state !== card || !state.root.isConnected) return
+    state.sending = false
+    if (got) state.following = next
+    else host.notice('Could not change follow status. Try again.')
+    refreshDriver(host, pack, state)
   }
   ui.addEventListener('click', e => {
     if (e.target.matches?.('[data-close]')) closeCard()
+    else if (e.target.closest?.('[data-rover-cutout]')) acts['inspect-rover']()
   })
 
   /** What is earned outside a race, as in the garage: count it now and say so. */
@@ -1091,6 +1535,17 @@ export function menus(host, pack) {
   // ---- reactions, results of a room ----
   acts.react = k => void pack.net?.react?.(+k)
   pack.menus.hear = event => {
+    if (event?.type === 'me') {
+      if (net.me?.tag !== pack.menus.mine?.tag) pack.menus.mine = null
+      if (host.screen() === 'player' && personal && !personal.tag && net.me?.tag) {
+        personal.tag = net.me.tag
+        const b = personal.root.querySelector('.pilot-tag')
+        b.textContent = '#' + personal.tag
+        b.disabled = false
+        refreshDriver(host, pack, personal)
+      }
+    }
+    if (event?.type === 'link' && host.screen() === 'circuits' && net.can('tables')) showLeaders()
     if (event?.type === 'late') {
       if (host.screen() !== 'lobby') return
       screens.online()
@@ -1115,13 +1570,14 @@ export function menus(host, pack) {
       say.textContent = text
       node?.querySelector('q')?.remove()
       if (node) node.append(say)
-      else host.notice(`${who.name}: ${text}`)
+      else driverNotice(who, `${who.name} · ${text}`)
       later(() => say.remove(), 3200)
     } else if (event?.type === 'results') {
       const race = host.race()
       const mine = race && event.rows.find(r => r.player === race.me)
-      if (!mine?.after) return
-      race.rating = { before: mine.before, after: mine.after }
+      if (!mine?.after && !mine?.noElo) return
+      pack.menus.mine = null
+      race.rating = mine
       const node = $('#rating')
       if (node) node.innerHTML = page.rating(race.rating)
       climbed(race)
@@ -1129,7 +1585,12 @@ export function menus(host, pack) {
       if (host.screen() === 'online') {
         if (!seeking && drawn !== loungeKey()) return pack.lounge('refresh')
         const line = $('[data-activity]')
-        if (line) line.textContent = liveNumbers(net.activity, net.people)
+        const view = raceState(net.link, net.people, net.activity, net.can('ranked'), net.first)
+        if (line) line.textContent = view.online
+        const hub = $('.match-hub')
+        if (hub) hub.dataset.hot = String(view.hot)
+        const hint = $('[data-act="find"] small')
+        if (hint) hint.textContent = view.hint
         if (event.type === 'activity' && event.open !== roomCount) openRooms()
       }
       if (host.screen() !== 'home') return
@@ -1174,7 +1635,12 @@ export function menus(host, pack) {
         : page.race(race, {
             reactions: !!race.net && net.can('reactions'),
             room: !!race.net && !!net.room()?.private,
-            vote: !!race.net && net.can('choice') && !net.room()?.private && !race.watch,
+            vote:
+              !!race.net &&
+              net.can('choice') &&
+              !race.plan?.ranked &&
+              !net.room()?.private &&
+              !race.watch,
             next: race.mode === 'bots' && !race.watch ? ahead() : null,
           })
 
@@ -1224,34 +1690,6 @@ export function menus(host, pack) {
       if (box && item) box.innerHTML = page.decalInfo(item)
     },
     share: (_, __, race) => void share(race),
-    keys: async () => {
-      const got = await net.ask('recovery', null)
-      const box = $('#keys')
-      if (!got?.code) return void host.notice(net.link === 'off' ? 'No connection.' : 'Not now.')
-      if (box) box.innerHTML = page.keys(got.code)
-      $('#moved')?.focus()
-    },
-    recover: async () => {
-      const code = $('#moved').value.trim()
-      if (!code) return
-      const got = await net.ask('recover', { ok: false, text: 'No connection.' }, code)
-      host.notice(got.ok ? 'This device has your online name now.' : (got.text ?? 'Wrong code.'))
-      if (!got.ok || host.screen() !== 'player') return
-      if (net.me?.name) host.profile().name = net.me.name
-      host.credit(0)
-      screens.player()
-    },
-    erase: async () => {
-      const b = $('[data-act=erase]')
-      if (!b.dataset.sure) {
-        b.dataset.sure = 1
-        b.textContent = 'Delete it now?'
-        return
-      }
-      const got = await net.ask('erase', { ok: false })
-      host.notice(got.ok ? 'Online data deleted.' : 'No connection.')
-      if (host.screen() === 'player') screens.player()
-    },
   })
   async function share(race) {
     const url = new URL(location.href)
@@ -1312,7 +1750,7 @@ export function menus(host, pack) {
         pack.friend = lap
         history.replaceState(null, '', location.pathname + location.search)
         screens.track(lap.track)
-        host.notice(`${lap.name} drove ${host.time(lap.time)} here.`, 4500)
+        driverNotice(lap, `${lap.name} drove ${host.time(lap.time)} here.`, 4500)
         return
       } catch (error) {
         host.notice(error.message, 4500)

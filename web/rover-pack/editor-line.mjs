@@ -657,7 +657,7 @@ export const notch = (u, n) => mod(round(u * 64) / 64, n)
 
 /** A whole circuit from one stroke of a finger, or null if the stroke is too small. */
 export function fromStroke(stroke, options = {}) {
-  if (stroke.length < 3) return null
+  if (stroke.length < 3 || stroke.length > 8000 || lengthOf(stroke) > 1800) return null
   const line = spread(stroke, 1, true)
   if (lengthOf([...line, line[0]]) < 12) return null
   const box = list => {
@@ -679,7 +679,7 @@ export function fromStroke(stroke, options = {}) {
     [1400, 2],
   ]
   for (const [turns, grow] of tries) {
-    let now = soften(line, turns, true)
+    let now = soften(line, turns + (options.smooth || 0), true)
     // A small doodle grows, a huge one shrinks and moves into the frame.
     const length = lengthOf([...now, now[0]])
     const [a, b, c, d] = box(now)

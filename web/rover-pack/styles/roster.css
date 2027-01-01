@@ -1,0 +1,333 @@
+/* A fixed-size space keeps scores still as the public lineup arrives.
+   The badge stays useful as the fallback when no build was shared. */
+#ui .grid-driver {
+  --picture: clamp(60px, 8.4vmin, 94px);
+  --title: clamp(15px, 2.1vmin, 24px);
+  --small: clamp(12px, 1.66vmin, 18px);
+  min-width: 0;
+  display: flex;
+  flex: 1 1 auto;
+  gap: clamp(7px, 1.34vmin, 17px);
+  align-items: center;
+  color: var(--paper);
+  text-transform: none;
+  text-align: left;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+#ui .grid-model {
+  width: var(--picture);
+  height: calc(var(--picture) * 0.9);
+  flex: none;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+}
+#ui .grid-model > img:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(1px 3px 3px #0009);
+}
+#ui .grid-model > img[hidden] {
+  display: none;
+}
+#ui .grid-model .avatar {
+  margin: 0;
+  font-size: calc(var(--picture) * 0.46);
+}
+#ui .grid-driver[data-rendered] .grid-model {
+  background: radial-gradient(ellipse at center 69%, #7890a22d, transparent 71%);
+}
+#ui .grid-driver[data-rendered] .grid-model .avatar {
+  position: absolute;
+  top: 1%;
+  right: 0;
+  font-size: clamp(13px, calc(var(--picture) * 0.23), 36px);
+  box-shadow:
+    0 0 0 1.5px #0c1015,
+    0 2px 6px #0008;
+}
+#ui .grid-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#ui .grid-driver .grid-name > * {
+  margin: 0;
+  padding: 0;
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font:
+    700 var(--small)/1.16 Barlow,
+    sans-serif;
+  color: #bac6d0;
+}
+#ui .grid-driver .grid-name strong {
+  font:
+    800 var(--title)/1.16 Barlow,
+    sans-serif;
+  color: inherit;
+}
+#ui .grid-driver .grid-tune {
+  color: #a4dbec;
+  font-weight: 760;
+}
+#ui .grid-driver[data-source='missing'] .grid-tune {
+  color: #a3adb6;
+}
+#ui .is-me .grid-name strong,
+#ui .mine .grid-name strong,
+#ui .rk-btn:hover .grid-name strong {
+  color: var(--acid);
+}
+#ui .is-online .grid-name small {
+  color: #9af9c4;
+}
+#ui .rankings .rk-holder {
+  padding: 5px 10px;
+}
+#ui .rk-holder > .grid-driver {
+  --picture: 58px;
+  --title: 15px;
+  --small: 12px;
+  margin-inline-start: 0;
+  flex: 1;
+}
+#ui .rk-holder-gap {
+  font-size: clamp(12px, 1.49vmin, 16px);
+}
+#ui .rk-hero-id .grid-driver {
+  --picture: clamp(70px, 18vw, 107px);
+  --title: clamp(16px, 2.83vmin, 30px);
+}
+#ui .rk-hero-id .grid-name small {
+  color: #ffde87;
+  order: -1;
+}
+#ui .rk-hero-id .grid-model {
+  background: radial-gradient(ellipse at center 62%, #ffc1523b, transparent 72%);
+}
+#ui .rk-hero-id .grid-driver[data-rendered] .avatar {
+  box-shadow:
+    0 0 0 1.7px #ffe8a5,
+    0 3px 8px #0009;
+}
+#ui .course-page .grid-driver {
+  --picture: clamp(52px, 7.3vmin, 75px);
+  --title: clamp(15px, 1.88vmin, 22px);
+  --small: clamp(12px, 1.52vmin, 17px);
+}
+#ui .course-page .table .board .row-line.grid-time {
+  min-height: 64px;
+  padding: 4px 5px;
+  display: grid;
+  grid-template-columns: minmax(18px, auto) minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: clamp(6px, 1vmin, 14px);
+  row-gap: 2px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+#ui .course-page .grid-time > b,
+#ui .course-page .grid-time > .grid-driver {
+  grid-row: 1/3;
+  min-width: 0;
+}
+#ui .course-page .grid-time > b {
+  font-size: clamp(16px, 2.1vmin, 25px);
+}
+#ui .course-page .grid-time > em {
+  grid-area: 1/3;
+  align-self: end;
+  font-size: clamp(18px, 2.5vmin, 31px);
+  min-width: 0;
+}
+#ui .course-page .grid-time > small {
+  display: block;
+  grid-area: 2/3;
+  align-self: start;
+  font:
+    700 clamp(12px, 1.5vmin, 17px)/1.2 Barlow,
+    sans-serif;
+  min-width: 0;
+}
+#ui .course-page .grid-time > small:empty + em {
+  grid-row: 1/3;
+  align-self: center;
+}
+@media (min-width: 850px) and (min-height: 530px) {
+  #ui .rk-hero-id .grid-driver {
+    --picture: clamp(116px, min(17.4vw, 23vh), 228px);
+    --title: clamp(23px, 3.2vmin, 42px);
+    --small: clamp(14px, 1.9vmin, 22px);
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+  }
+  #ui .rk-hero-id .grid-name {
+    text-align: center;
+    max-width: 100%;
+    gap: 5px;
+  }
+  #ui .rk-event-lead h2 {
+    margin-bottom: min(1.3vh, 13px);
+  }
+}
+@media (max-width: 530px), (orientation: landscape) and (max-width: 734px) {
+  #ui .grid-driver {
+    --picture: 54px;
+    gap: 6px;
+  }
+  #ui .rk-timed .rk-row:not(.rk-headings) {
+    grid-template-columns: var(--rank-width) minmax(0, 1fr) var(--score);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 1px;
+    min-height: 69px;
+  }
+  #ui .rk-timed .rk-num,
+  #ui .rk-timed .rk-driver {
+    grid-row: 1/3;
+  }
+  #ui .rk-timed .rk-list li:has(.rv-timed-actions) {
+    grid-template-columns: minmax(0, 1fr) 49px;
+  }
+  #ui .rk-timed .rk-list .rv-timed-actions {
+    display: grid;
+    gap: 0;
+    padding-block: 2px;
+    justify-content: start;
+    align-content: center;
+    justify-items: center;
+  }
+  #ui .rk-timed .rk-list .rk-chase {
+    min-width: 44px;
+    margin: 0;
+  }
+  #ui .rk-timed:has(.rv-timed-actions) {
+    --extra: 49px;
+  }
+  #ui .rk-timed .rk-list .rk-gap {
+    grid-area: 2/3;
+    align-self: start;
+  }
+  #ui .rk-timed .rk-list .rk-score {
+    grid-area: 1/3;
+    align-self: end;
+  }
+  #ui .rk-timed .rk-headings {
+    grid-template-columns: var(--rank-width) minmax(0, 1fr) var(--score);
+  }
+  #ui .rk-timed .rk-headings > span:nth-child(3) {
+    display: none;
+  }
+  #ui .rankings .rk-friend {
+    gap: 7px;
+    padding-inline: 7px;
+  }
+  #ui .rk-friends li {
+    gap: 3px;
+  }
+  #ui .rk-hero-id .grid-driver {
+    --picture: clamp(65px, 20vw, 82px);
+  }
+}
+@media (max-width: 380px) {
+  #ui .grid-driver {
+    --picture: 49px;
+  }
+  #ui .rk-hero-id .grid-driver {
+    --picture: 62px;
+  }
+  #ui .rk-hero-id .grid-name {
+    gap: 1px;
+  }
+  #ui .rk-hero-id .grid-name small {
+    font-size: 11.5px;
+  }
+  #ui .rk-holder > .grid-driver {
+    --picture: 48px;
+  }
+  #ui .rankings .rk-holder {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+}
+
+#ui .grid-driver[data-source='last'] .grid-tune {
+  white-space: normal;
+  color: #c9d1d5;
+}
+#ui .rk-timed .rk-list .rk-chase {
+  min-width: 44px;
+}
+#ui .rk-timed:has(.rv-timed-actions) .rk-list .rv-timed-actions {
+  gap: 3px;
+}
+#ui .rk-timed .rk-caption .rv-timed-actions {
+  flex: none;
+}
+#ui .rankings .rk-hero-id .grid-tune {
+  color: #fff9df;
+}
+#ui .rankings .rk-hero-id .grid-model {
+  background: radial-gradient(ellipse at center 66%, #e5ba643a, transparent 73%);
+}
+#ui .course-page:not(.of-day) .lap-top button:has(.grid-driver) {
+  min-height: 62px;
+  padding-block: 5px;
+}
+#ui .course-page:not(.of-day) .lap-top:has(.grid-driver) {
+  flex-shrink: 0;
+  height: auto;
+  min-height: 62px;
+}
+@media (orientation: landscape) and (max-height: 529px) {
+  #ui .rk-hero-id .grid-driver {
+    --picture: 55px;
+  }
+}
+@media (min-width: 850px) and (min-height: 530px) {
+  #ui .rk-podium:not(.rk-vacant) .rk-cover::after {
+    background: linear-gradient(0deg, #090f15 0%, #0c121cce 55%, #11151870 100%);
+  }
+}
+@media (min-width: 531px) {
+  #ui .rk-timed:has(.rv-timed-actions) {
+    --extra: clamp(103px, 12.1vmin, 138px);
+  }
+}
+@media (max-width: 734px) and (orientation: landscape) {
+  #ui .rk-timed:has(.rv-timed-actions) {
+    --extra: 49px;
+  }
+}
+@media (max-width: 409px), (max-width: 734px) and (orientation: landscape) {
+  #ui .course-page:not(.of-day) .lap-top:has(.grid-driver) {
+    gap: 5px;
+    padding-inline: 6px;
+  }
+  #ui .course-page:not(.of-day) .lap-top:has(.grid-driver) .kicker {
+    width: 3.4em;
+    white-space: normal;
+    line-height: 1.1;
+  }
+  #ui .course-page .lap-top .grid-driver {
+    --picture: 46px;
+  }
+}
+
+@media (min-aspect-ratio: 91/100) and (max-width: 910px) and (max-height: 570px),
+  (min-aspect-ratio: 91/100) and (max-width: 710px) {
+  #ui .course-page:not(.of-day):has(.lap-top .grid-driver) {
+    grid-template-rows: max-content max-content max-content max-content;
+  }
+}

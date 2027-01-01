@@ -7,6 +7,7 @@
 // does not need the weather. The file uses only + - * /, square roots, whole
 // numbers and tables, because sin, cos and exp differ between browsers in the
 // last digit. The map of the road is rounded to bytes for the same reason.
+import { EVENTS, showLength } from './course/events.mjs'
 import { dice } from './race.mjs'
 
 const HZ = 120
@@ -40,6 +41,8 @@ const CLIMATE = [
   { snow: 7, fog: 1.5, wind: 1, storm: 'blizzard' },
   { rain: 5, fog: 2.5, wind: 1, storm: 'storm' },
   { snow: 8, fog: 1, storm: 'blizzard' },
+  { rain: 5, wind: 2, fog: 0.5, storm: 'storm' },
+  { fog: 4, wind: 4, rain: 2, storm: 'storm' },
 ]
 // Circuits where it always drizzles in time attack: the ones with rain in the
 // original game.
@@ -351,7 +354,26 @@ export function weatherOf(
 ) {
   // Laps against the clock compare only in the same wind.
   if (mode === 'trial') seed = 0
-  const list = fronts(track, { seed, laps, mode, kind, sky })
+  const event = !kind && mode !== 'build' && sky !== 'storm' && sky !== 'mist' && EVENTS[track.id]
+  const changes =
+    event &&
+    event.steps.map(([percent, kind, power]) => ({
+      t: Math.round((showLength(track.length) * percent) / 100),
+      kind,
+      power,
+    }))
+  // A front fades into the next. Every replay and every racer sees the
+  // same changes, even if the race has fewer laps or cars. Never present a
+  // player-edited road as one of these official events.
+  const list = changes
+    ? changes.flatMap(({ t, kind, power }, i) => {
+        if (kind === 'clear') return []
+        const to = changes[i + 1]?.t ?? ALWAYS
+        const rise = Math.min(5, (to - t) / 2)
+        const fall = Math.min(5, ((changes[i + 2]?.t ?? ALWAYS) - to) / 2)
+        return [{ kind, from: t || -ALWAYS, to, rise, fall, power }]
+      })
+    : fronts(track, { seed, laps, mode, kind, sky })
   const duration = lengthOf(track, laps)
   const roll = dice(Math.imul(track.id + 77, 48271) ^ Math.imul(seed | 0, 69621))
   roll()
@@ -547,11 +569,18 @@ export function weatherOf(
 
   /** Moments when something begins or ends, for signs and for the forecast. */
   const turns = []
-  for (const f of list) {
-    if (f.constant || f.kind === 'cloud') continue
-    if (f.from > 0) turns.push({ t: f.from, kind: f.kind, on: true })
-    if (f.to > 0 && f.to < duration * 1.05) turns.push({ t: f.to, kind: f.kind, on: false })
-  }
+  if (changes) {
+    for (let i = 1; i < changes.length; i++) {
+      const { t, kind } = changes[i]
+      const on = kind !== 'clear'
+      turns.push({ t, kind: on ? kind : changes[i - 1].kind, on })
+    }
+  } else
+    for (const f of list) {
+      if (f.constant || f.kind === 'cloud') continue
+      if (f.from > 0) turns.push({ t: f.from, kind: f.kind, on: true })
+      if (f.to > 0 && f.to < duration * 1.05) turns.push({ t: f.to, kind: f.kind, on: false })
+    }
   turns.sort((a, b) => a.t - b.t)
   const first = list.find(f => f.from <= 0)
   const lapOf = t => Math.min(laps, Math.floor((t / duration) * laps) + 1)
@@ -564,7 +593,11 @@ export function weatherOf(
     forecast.push({
       t: q.t,
       lap: lapOf(q.t),
-      kind: q.on ? q.kind : WET.includes(q.kind) || q.kind === 'fog' ? 'cloud' : 'clear',
+      kind: q.on
+        ? q.kind
+        : !changes && (WET.includes(q.kind) || q.kind === 'fog')
+          ? 'cloud'
+          : 'clear',
       ends: q.on ? undefined : q.kind,
     })
   for (const q of forecast) q.name = NAME[q.kind]
@@ -573,6 +606,12 @@ export function weatherOf(
     return q.lap > 1 ? `from lap ${q.lap}` : `after about ${s} seconds`
   }
   const text = (() => {
+    if (changes) {
+      const names = changes.map(q => KINDS[q.kind])
+      if (names.length <= 4) return names.join(' → ')
+      const peak = changes.find(q => STORMS.has(q.kind)) ?? changes[1]
+      return `${names[0]} → ${KINDS[peak.kind]} → ${names.at(-1)}`
+    }
     const start = first ? NAME[first.kind] : 'Dry'
     if (!turns.length)
       return first ? start : list.some(f => f.kind === 'cloud') ? 'Dry, more clouds later' : 'Dry'
@@ -615,10 +654,13 @@ export function weatherOf(
     bolts,
     turns,
     forecast,
+    event: event?.show,
     text,
     kind: kindOf,
     /** Names of the strongest weather of the race: for an icon in a list. */
-    main: list.find(f => f.kind !== 'cloud')?.kind ?? (list.length ? 'cloud' : 'clear'),
+    main:
+      (changes && list.find(f => STORMS.has(f.kind))?.kind) ||
+      (list.find(f => f.kind !== 'cloud')?.kind ?? (list.length ? 'cloud' : 'clear')),
     rain: rainAt,
     snowfall: snowAt,
     dust: dustAt,
@@ -638,6 +680,9 @@ export function weatherOf(
     sign(t) {
       for (const q of turns) {
         const left = q.t - t
+        // Rapid changes get one brief countdown, leaving the HUD free
+        // and showing the entire forecast at the start.
+        if (changes && (t < 2.5 || left > 4 || left < -0.75)) continue
         if (left > 10 || left < -1.5) continue
         const s = Math.ceil(left)
         const what = NAME[q.kind]

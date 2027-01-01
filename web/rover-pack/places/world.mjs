@@ -1,16 +1,24 @@
 // Places in the game for the winter circuit and the things to pick up: [name, before, after].
 export const places = [
-  ['circuit 51 in the list', 'par:S3[e]}})', 'par:S3[e]}}).concat(RoverPack.WINTER)'],
+  [
+    'extra circuits in the list',
+    'par:S3[e]}})',
+    'par:S3[e]}}).concat(RoverPack.WINTER,RoverPack.extraCourses)',
+  ],
   [
     'the road of circuit 51',
     'function So(n){',
     'function So(n){if(n===RoverPack.WINTER.id)return RoverPack.winter();',
   ],
-  ['records of circuit 51', 'us(+s,49)&&', 'us(+s,50)&&'],
-  ['the last circuit can be 51', 'us(e.track,49)&&', 'us(e.track,50)&&'],
-  ['the last island can be the sixth', 'us(e.island,4)&&', 'us(e.island,5)&&'],
-  ['the sixth island', '"Port Ember"],Gf=', '"Port Ember",RoverPack.WINTER.island],Gf='],
-  ['the sixth island on the map', '[46,79]]', '[46,79],[89,80]]'],
+  ['records through the last circuit', 'us(+s,49)&&', 'us(+s,hi.length-1)&&'],
+  ['the selected circuit belongs to this catalog', 'us(e.track,49)&&', 'us(e.track,hi.length-1)&&'],
+  ['the selected island belongs to this catalog', 'us(e.island,4)&&', 'us(e.island,Hf.length-1)&&'],
+  [
+    'the extra islands',
+    '"Port Ember"],Gf=',
+    '"Port Ember",RoverPack.WINTER.island,"Grand Prix","High Pass"],Gf=',
+  ],
+  ['extra islands on the map', '[46,79]]', '[46,79],[89,80],[47,43],[15,80]]'],
   [
     'the picture of circuit 51',
     'function Co(n){',
@@ -19,14 +27,16 @@ export const places = [
   [
     'number of circuit 51',
     '<div class="subhead">${wn(t.id+1)} / 50 ',
-    '<div class="subhead">${wn(t.id+1)}${t.id<50?" / 50":""} ',
+    '<div class="subhead">${wn(t.id+1)} / ${hi.length} ',
   ],
   [
     'no list for an island with one circuit',
     '<div class="roll-nav">${hi.slice(n.island*10,n.island*10+10)',
-    '<div class="roll-nav"${n.island>4?" hidden":""}>${hi.slice(n.island*10,n.island*10+10)',
+    '<div class="roll-nav"${n.island===5?" hidden":""}>${hi.filter(a=>a.region===n.island)',
   ],
   ['studs for rivals on snow', 'd=sn.region===3?2:', 'd=sn.region===3||sn.region===5?2:'],
+  // The mountain pass has its own alpine treeline, without seaside planters.
+  ['no sea gardens at altitude', 'e==="cliff"&&Rb(n)', 'e==="cliff"&&t!==7&&Rb(n)'],
   // The scenery of the game, told what the winter island is.
   ['snow on the winter island', 'l=o===3,h={sails', 'l=o===3||o===5,h={sails'],
   ['wet shine on the winter island', 'tunnel:.95}[a]', 'tunnel:.95,fair:.24}[a]'],

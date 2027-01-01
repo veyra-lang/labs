@@ -7,6 +7,7 @@
 //              server passes it on at once and lets the slowest line be up to
 //              WAIT late before it drives on without it. So a short stall
 //              never corrects the rover of the player who has it.
+import { followRoom } from './progress/online.mjs'
 import {
   BOT,
   FRAME,
@@ -51,12 +52,17 @@ function judge(sim, humans, names, helped, late = () => false) {
         return sim.over || (end > 0 && tick >= end)
       }
       if (!end) {
-        const at = humans.filter(i => cars[i].finished > 0)
-        if (at.length && at.length === humans.length) end = tick + TAIL
-        else if (at.length) {
-          const first = Math.min(...at.map(i => cars[i].finished)) * HZ
-          if (tick >= first + PATIENCE) end = tick
+        let done = 0
+        let first = Infinity
+        for (const i of humans) {
+          const at = cars[i].finished
+          if (at > 0) {
+            done++
+            first = Math.min(first, at)
+          }
         }
+        if (done && done === humans.length) end = tick + TAIL
+        else if (done && tick >= first * HZ + PATIENCE) end = tick
       }
       return end > 0 && tick >= end
     },
@@ -74,6 +80,7 @@ function judge(sim, humans, names, helped, late = () => false) {
           out: c.out ? (sim.survival?.lapOf(index) ?? 1) : 0,
           // A bot drove for this person for a while: no time for the tables.
           helped: helped(index),
+          ...(sim.creditsOf ? { coins: sim.creditsOf(index) } : {}),
         }))
         .sort((a, b) => a.place - b.place),
   }
@@ -197,7 +204,8 @@ export function frames({ sim, seats, round, send }) {
 }
 
 /** Protocol 2. `rate` is how often a packet goes out, in ms. */
-export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
+export function streams({ sim, seats, round, send, rate = 33, wait = WAIT, laps = 1 }) {
+  const tracker = followRoom(sim, seats, laps)
   const n = seats.length
   const humans = seats.flatMap((s, i) => (s.bot ? [] : [i]))
   const list = seats.map(() => ({}))
@@ -208,7 +216,16 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       line.set(0, BOT)
       line.end = Infinity
     }
-    return { line, bot: !!s.bot, claim: 0, sent: 0, word: REST, seen: 0, helped: false }
+    return {
+      line,
+      bot: !!s.bot,
+      claim: 0,
+      sent: 0,
+      word: REST,
+      seen: 0,
+      helped: false,
+      competed: false,
+    }
   })
   const court = judge(
     sim,
@@ -233,6 +250,13 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
       const t = sim.tick
       for (let i = 0; i < n; i++) inputs[i] = unpack(lines[i].line.at(t), list[i])
       sim.step(inputs)
+      tracker?.step(inputs)
+      // A parked tab or a takeover at the start isn't an Elo opponent.
+      // Count real progress before any automatic driving, on the server.
+      if (t % 60 === 0)
+        for (const i of humans)
+          if (!lines[i].competed && !lines[i].helped && sim.cars[i].progress >= 25)
+            lines[i].competed = true
       sim.harm?.events() // Nobody listens here.
       sim.harm?.struck()
       if (sim.tick % 240 === 0) check = [sim.tick, checkOf(sim.save())]
@@ -260,12 +284,12 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
     for (const i of humans) {
       const s = lines[i]
       if (s.sent === s.line.end) continue
-      mask += 2 ** i
+      mask |= 1 << i
       putSpan(to, s.line, s.sent, s.line.end)
       s.sent = s.line.end
     }
     if (check) {
-      mask += wide ? 2 ** n : 64
+      mask |= wide ? 1 << n : 64
       to.int(check[0]).word(check[1])
       check = null
     }
@@ -295,7 +319,10 @@ export function streams({ sim, seats, round, send, rate = 33, wait = WAIT }) {
     get tick() {
       return home?.from ?? sim.tick
     },
-    results: court.results,
+    results() {
+      const rows = court.results().map(r => ({ ...r, competed: lines[r.index].competed }))
+      return tracker?.apply(rows) ?? rows
+    },
     go(at) {
       start = at
       for (const s of lines) s.seen = at

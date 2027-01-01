@@ -1,6 +1,7 @@
 // Plays the short sounds of things.mjs (files/things.js) for the events of the game.
 
 // event: list of [thing, seconds later, loudness]; a function gets the value of the event.
+import { releasePath } from '../version.mjs'
 const EVENTS = {
   // Only where the motors cannot run: else the turbine itself is heard.
   burner: [['burner', 0, 1]],
@@ -37,6 +38,11 @@ const EVENTS = {
     ['lamp', 0.09, 0.8],
   ],
   knock: [['knock', 0, 1.1]],
+  powder: [['powder', 0, 0.36]],
+  squelch: [['squelch', 0, 0.33]],
+  spray: [['spray', 0, 0.3]],
+  pebble: [['pebble', 0, 0.28]],
+  clutch: [['clutch', 0, 0.24]],
   level: [['bell', 0, 1]],
   sticker: [['sticker', 0, 1]],
   thunder: [['thunder', 0.35, 1]],
@@ -110,7 +116,10 @@ function shelfOf(context) {
     list[version] = buffer
     shelf.ready.set(name, list)
   }
-  const url = new URL(globalThis.RoverFiles?.['pack/things.js'] ?? 'pack/things.js', location.href)
+  const url = new URL(
+    globalThis.RoverFiles?.['pack/things.js'] ?? releasePath('pack/things.js'),
+    location.href,
+  )
   const slowly = async () => {
     try {
       const { ORDER, thing } = await import(url.href)
@@ -167,3 +176,14 @@ export function play(context, to, name, value, at = context.currentTime + 0.005,
 export const warm = context => void shelfOf(context)
 /** `room(at, left, seconds)` is called when others have to step back for an effect. */
 export const onRoom = (context, room) => void (shelfOf(context).room = room)
+
+// A lab button can be the first gesture of the session. Wait for its
+// samples to arrive, then play exactly one event if the graph is still live.
+export async function audition(context, to, name) {
+  const shelf = shelfOf(context)
+  const events = eventList(name)
+  const loaded = () => events.every(([id]) => shelf.ready.get(id)?.some(Boolean))
+  for (let i = 0; i < 120 && context.state === 'running' && !loaded(); i++)
+    await new Promise(done => setTimeout(done, 20))
+  if (context.state === 'running' && loaded()) play(context, to, name)
+}

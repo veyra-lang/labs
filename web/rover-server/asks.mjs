@@ -4,7 +4,12 @@
 // inputs and got the same time.
 import * as calendar from '../rover-pack/calendar.mjs'
 import { RULES, WRAPS, loadout as tidy } from '../rover-pack/arena.mjs'
+import { stillWebp } from '../rover-pack/paint/art.mjs'
+import { visibleKit, standardCode, checkedWrap } from '../rover-pack/public-rover.mjs'
+import { levelOf } from '../rover-pack/driver.mjs'
 import { hashOf } from './hall.mjs'
+import { transfers } from './transfers.mjs'
+import { progressAPI } from './progress/api.mjs'
 import { check as nameOf } from './names.mjs'
 import { dayOf, division, letters } from './store.mjs'
 
@@ -49,11 +54,11 @@ export function asks({
   const spent = new Map() // address -> work asked for in this minute. Only in memory.
   let minute = 0
   /** Checks cost real time, so nobody may ask for too many. */
-  function budget(c, cost, most = 60) {
+  function budget(c, cost, most = 60, group = '') {
     const now = Math.floor(clock() / 60000)
     if (now !== minute) spent.clear()
     minute = now
-    const key = c.address + ':' + (c.player?.id ?? '')
+    const key = group + c.address + ':' + (c.player?.id ?? '')
     const sum = (spent.get(key) ?? 0) + cost
     if (sum > most) say('slow')
     spent.set(key, sum)
@@ -61,7 +66,31 @@ export function asks({
   }
   const need = c => hall.need(c) ?? say('who')
 
+  const devices = transfers({ store, clock, need, no })
+  const progress = progressAPI({
+    store,
+    clock,
+    no,
+    races,
+    notify: (id, rev) => hall.changed(id, rev),
+  })
   const ghosts = new Map()
+  // Only the owner's trusted devices and mutual friends may resolve the
+  // private edition. Check at card lookup AND image fetch (access may change).
+  const allowedWrap = (c, id) => {
+    if (
+      !id ||
+      !c.key ||
+      !c.same ||
+      !c.player ||
+      c.version !== 2 ||
+      !c.open ||
+      !store.progress.allowed(c.player.id, c.key)
+    )
+      return false
+    const viewer = c.player.id
+    return id === viewer || (store.follows(id, viewer) && store.follows(viewer, id))
+  }
   const known = id => (id > 999 ? store.circuit(id) : null)
   function isTrack(id) {
     return Number.isInteger(id) && ((id >= 0 && id < world.list.length) || !!known(id))
@@ -84,10 +113,10 @@ export function asks({
     return rows
   }
 
-  /** The challenge of a day as a run. On most days everybody drives the same rover. */
+  /** Derive every competition setting from the calendar, including tuning. */
   function challenge(day, own) {
     const d = daily(day, world.list.length)
-    const lent = d.loaner >= 0 ? calendar.LOANERS[d.loaner] : null
+    const road = d.day >= calendar.DAILY_GRID ? world.track({ track: d.track }) : null
     return {
       track: d.track,
       laps: d.laps,
@@ -98,7 +127,7 @@ export function asks({
       ...(calendar.RACES?.[d.rule]
         ? { count: calendar.RACES[d.rule].field, seed: day, skill: 1.2 }
         : {}),
-      loadout: lent ? tidy(calendar.loan(lent, own)) : own,
+      loadout: tidy(calendar.dayKit(d, own, road)),
     }
   }
 
@@ -127,7 +156,11 @@ export function asks({
         const today = dayOf(clock())
         const day = whole(m.daily, today - 30, today + 1, -1)
         if (day < 0) say('day')
-        return store.board({ ...at, track: day, kind: 'daily', span: 'all' })
+        return {
+          ...store.board({ ...at, track: day, kind: 'daily', span: 'all' }),
+          live: hall.dayCount(day),
+          ...(m.standing === true && c.player ? { standing: store.placeOf(c.player) } : {}),
+        }
       }
       if (!isTrack(m.track)) say('track')
       const kind = m.kind === 'race' ? 'race' : 'lap'
@@ -144,9 +177,23 @@ export function asks({
         const { daily: day } = m.run
         if (day !== today && !(day === today - 1 && clock() % 864e5 < LATE)) say('day')
         const run = { ...challenge(day, loadout), inputs }
+        if (run.track !== m.run.track) say('day')
         if (run.count && !Object.hasOwn(WRAPS, run.rule))
           no('old', 'This race has no table on the server yet.')
         const result = await drive(run, time, wrong)
+        if (!store.byId(player.id) || c.player?.id !== player.id) say('gone')
+        // Repeated uploads, including simultaneous retries from two tabs,
+        // must not add duplicate records or inflate the favourite track.
+        const old = store.board({
+          player: player.id,
+          track: day,
+          kind: 'daily',
+          span: 'all',
+          limit: 1,
+          offset: 0,
+        }).me
+        if (old && old.time <= result.time)
+          return { ok: true, rank: old.rank, before: old.time, best: false }
         const kept = { ...run, player: player.id, kind: 'daily', track: day, real: run.track }
         const { rank, before, best } = store.record({ ...kept, time: result.time })
         return { ok: true, rank, before, best }
@@ -184,14 +231,115 @@ export function asks({
       // Driven with an earlier simulation, the same inputs may leave the road today.
       if (!result || (r.print !== print && Math.abs(result.time - r.time) > SAME)) say('ghost')
       const path = Buffer.from(result.path).toString('base64url')
-      const out = { name: r.name, tag: r.tag, skin: r.skin, time: r.time, path }
+      // Public replay metadata is allow-listed. No steering, garage
+      // snapshot, uploaded decals, damage history or private car names.
+      const { kind, skin, build, flag } = tidy(JSON.parse(r.loadout))
+      const how = r.how ? JSON.parse(r.how) : null
+      const view = {
+        track: r.track,
+        laps: r.laps,
+        kind,
+        skin,
+        build,
+        flag,
+        daily: how?.mode === 'daily',
+        sky: how?.sky ?? null,
+      }
+      const out = { name: r.name, tag: r.tag, skin: r.skin, time: r.time, path, view }
       if (ghosts.size > 300) ghosts.delete(ghosts.keys().next().value)
       ghosts.set(id, out)
       return out
     },
     player(c, m) {
       const p = typeof m.tag === 'string' ? store.byTag(m.tag.toUpperCase()) : null
-      return store.profile(p?.id ?? 0) ?? no('gone', 'There is no player with this tag.')
+      const profile = store.profile(p?.id ?? 0) ?? no('gone', 'There is no player with this tag.')
+      if (profile.wrap && !allowedWrap(c, p.id)) delete profile.wrap
+      return profile
+    },
+    roster(c, m) {
+      if (!c.same || !c.open || c.version !== 2 || c.wire.late > 262144) say('gone')
+      budget(c, 1, 120, 'roster:')
+      if (!Array.isArray(m.tags) || m.tags.length > 8) return []
+      const tags = [...new Set(m.tags)].filter(
+        t => typeof t === 'string' && /^[A-Z2-9]{5}$/.test(t),
+      )
+      if (!tags.length) return []
+      // A stamp is only a hint to request a published preview. publicWrap
+      // checks the current edition, account and mutual following again.
+      return store
+        .roster(tags)
+        .map(({ id, stamp, ...row }) =>
+          stamp && c.player?.id !== id && allowedWrap(c, id) ? { ...row, wrap: stamp } : row,
+        )
+    },
+    showcase(c, m) {
+      if (
+        !c.open ||
+        !c.key ||
+        !c.same ||
+        c.version !== 2 ||
+        !c.player ||
+        m.tag !== c.player.tag ||
+        !store.progress.allowed(c.player.id, c.key)
+      )
+        say('who')
+      const id = c.player.id
+      const previous = store.published(id)
+      // Revocation always works, including while the private save is stale.
+      if (m.action === 'clear') {
+        if (previous) {
+          store.clearWrap(id)
+          hall?.withdraw?.(previous)
+        }
+        return { ok: true, wrap: null }
+      }
+      if (!['update', 'publish'].includes(m.action) || c.room?.status === 'racing') say('gone')
+      const photo = m.action === 'publish'
+      budget(c, photo ? 4 : 1, 90, 'showcase:')
+      const src = photo && m.consent === true ? checkedWrap(m.image) : null
+      if (photo && !src) no('image', 'Choose a valid rover paint preview.')
+      const slot = typeof m.slot === 'string' && /^[a-f0-9]{32}$/.test(m.slot) ? m.slot : ''
+      if (photo && !slot) no('image', 'Refresh the current rover first.')
+      let kit = visibleKit(m.kit)
+      if (!kit.kind || !kit.build) no('kit', 'No rover selected.')
+      const saved = store.progress.current(id)
+      if ((saved?.rev ?? 0) !== m.rev) no('stale', 'Sync your garage first.')
+      if (saved) {
+        const { garage, book } = saved.state
+        const g = garage.fleet[garage.current]
+        const real = visibleKit({ ...g, level: levelOf(book.xp).level })
+        if (kit.kind !== real.kind || kit.skin !== real.skin) no('stale', 'Sync your garage first.')
+        kit = real
+      }
+      const code = standardCode(m.stickers)
+      const binding = JSON.stringify([
+        kit.kind,
+        kit.skin,
+        Math.min(2, kit.build.turbine),
+        slot,
+        code,
+      ])
+      const wrap = store.showcase(id, kit, code, binding, src)
+      if (previous && previous !== wrap) hall?.withdraw?.(previous)
+      return { ok: true, wrap }
+    },
+    publicWrap(c, m) {
+      if (
+        !c.same ||
+        !c.open ||
+        c.version !== 2 ||
+        typeof m.tag !== 'string' ||
+        typeof m.stamp !== 'string' ||
+        !/^[A-Z2-9]{20}$/.test(m.stamp) ||
+        c.wire.late > 262144
+      )
+        say('gone')
+      budget(c, 1, 120, 'wrap:')
+      const p = store.byTag(m.tag)
+      const image = p && allowedWrap(c, p.id) && store.publicWrap(p.id, m.stamp)
+      if (!image) say('gone')
+      hall?.seenWrap?.(c, m.stamp)
+      return { image }
     },
     rename(c, m) {
       const player = need(c)
@@ -207,6 +355,11 @@ export function asks({
       hall.renew(player.id)
       return { ok: true, name, tag: player.tag }
     },
+    invitation(c, m) {
+      if (!hall.invites) say('old')
+      budget(c, m.action === 'send' ? 5 : 1, 60, 'invites:')
+      return hall.invites.request(c, m)
+    },
     friends(c) {
       if (!c.player) return []
       return store.friends(c.player.id).map(p => {
@@ -215,11 +368,36 @@ export function asks({
         const room = at?.room?.listed ? at.room : null
         return {
           ...listed(p),
+          mutual: p.mutual,
           online: !!at,
           circuit: at?.circuit ?? null,
           ...(room ? { room: { code: room.code, track: room.track } } : {}),
         }
       })
+    },
+    avatars(c, m) {
+      budget(c, 1, 150)
+      if (!Array.isArray(m.tags)) return []
+      const out = []
+      for (const tag of new Set(m.tags.slice(0, 5))) {
+        if (typeof tag !== 'string' || !/^[A-Z2-9]{5}$/.test(tag)) continue
+        const p = store.byTag(tag)
+        if (p) out.push([tag, store.avatar(p.id)])
+      }
+      return out
+    },
+    avatar(c, m) {
+      budget(c, 5)
+      const p = need(c)
+      let v = m.value
+      if (!Number.isInteger(v) || v < 0 || v >= 135) {
+        const got = stillWebp(v, 8000)
+        if (!got || got.width > 128 || got.width !== got.height) no('image', 'Try another picture.')
+        v = got.src
+      }
+      store.setAvatar(p.id, v)
+      hall.renew(p.id)
+      return { ok: true, tag: p.tag }
     },
     self: c => hall.me(need(c)),
     /** Those who follow this player and are not followed back. */
@@ -244,15 +422,42 @@ export function asks({
       if (!other) no('gone', 'There is no player with this tag.')
       if (other.id === player.id) no('self', 'That is you.')
       if (store.follow(player.id, other.id, !!m.on) === false) no('full', 'Your list is full.')
+      if (!m.on) {
+        hall?.withdraw(store.published(other.id), player.id)
+        hall?.withdraw(store.published(player.id), other.id)
+        hall?.invites?.unfriend(player.id, other.id)
+      }
       return { ok: true }
     },
     /** A code for another device. A new code replaces the old one, and it works once. */
+    transfer: devices.request,
+    progress: progress.request,
     recovery(c) {
       const player = need(c)
       budget(c, 10)
       const code = [letters(4), letters(4), letters(4), letters(4)].join('-')
       store.setRecovery(player.id, hashOf(code))
       return { code }
+    },
+    // The pre-migration code restores only a server profile. It must never
+    // move a key bound to the current tab or copy its local balance.
+    legacyDevice(c, m) {
+      if (!c.same || c.version !== 2 || !c.key || !c.open || c.room)
+        no('busy', 'Return to the garage and reconnect.')
+      budget(c, 12)
+      const invalid = () => no('code', 'This older code is not right, or it was already used.')
+      if (typeof m.code !== 'string' || !/^([A-HJ-NP-Z2-9]{4}-){3}[A-HJ-NP-Z2-9]{4}$/.test(m.code))
+        invalid()
+      const hash = hashOf(m.code)
+      const p = store.byRecovery(hash)
+      if (!p) invalid()
+      if (m.device === undefined)
+        return { tag: p.tag, name: p.name, skin: p.skin, avatar: store.avatar(p.id) }
+      if (m.tag !== p.tag || typeof m.device !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(m.device))
+        invalid()
+      const key = Buffer.from(m.device, 'base64url')
+      if (store.byKey(key) || !store.recover(hash, key)) no('device', 'Cannot link this device.')
+      return { ok: true }
     },
     recover(c, m) {
       if (!c.key) say('who')
@@ -266,11 +471,19 @@ export function asks({
       hall.know(c, player.id)
       return { ok: true, me: hall.me(player) }
     },
-    erase(c) {
+    erase(c, m) {
+      if (m.tag !== undefined && c.player?.tag !== m.tag) say('who')
       if (c.player) {
         const { id } = c.player
+        if (!store.progress.allowed(id, c.key) && store.progress.head(id))
+          no('who', 'Use a device linked with the original save.')
         for (const [ghost, g] of ghosts) if (g.tag === c.player.tag) ghosts.delete(ghost)
+        hall.invites?.erase(id)
+        devices.erase(id)
+        progress.erase(id)
+        const old = store.published(id)
         store.erase(id)
+        if (old) hall.withdraw?.(old)
         tops.clear()
         hall.renew(id)
       }
@@ -319,14 +532,18 @@ export function asks({
     like(c, m) {
       const player = need(c)
       const id = whole(m.circuit, 1000, 2 ** 40, 0)
-      if (!store.circuit(id)) say('gone')
+      const circuit = store.circuit(id, player.id)
+      if (!circuit) say('gone')
+      if (circuit.mine) no('self', 'Drivers cannot like their own circuit.')
       if (m.on && !store.hasLap(player.id, id)) no('drive', 'Finish a lap here first.')
       return { ok: true, likes: store.mark(id, 'like', player.id, !!m.on) }
     },
     flag(c, m) {
       const player = need(c)
       const id = whole(m.circuit, 1000, 2 ** 40, 0)
-      if (!store.circuit(id)) say('gone')
+      const circuit = store.circuit(id, player.id)
+      if (!circuit) say('gone')
+      if (circuit.mine) no('self', 'Drivers cannot report their own circuit.')
       store.mark(id, 'flag', player.id, true)
       return { ok: true }
     },
@@ -341,6 +558,8 @@ export function asks({
   const polite = new Set(['submit', 'rename', 'publish', 'follow', 'recover', 'like', 'flag'])
 
   return {
+    devices,
+    progress,
     attach: h => (hall = h),
     async answer(c, m) {
       if (!Object.hasOwn(answers, m.what))

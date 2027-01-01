@@ -70,7 +70,7 @@ const P_SIMPLE = 47 // how loud the simple form of a voice is, to match the full
 const P_QUIET = 45 // how much louder the quiet moments are than in life
 
 // ---- what it does now ----
-const AIM = 24
+const AIM = 40
 const A_REV = 0 // turns a second
 const A_AIR = 1 // throttle
 const A_LOAD = 2 // how hard it works
@@ -85,6 +85,27 @@ const A_BURN = 10
 const A_LITE = 11 // 1 = the cheap version
 const A_CRANK = 12 // the starter turns
 const A_WHEEL = 13 // six wheels, turns a second
+const A_BODY = 19 // low resonance, -1..1
+const A_EDGE = 20 // intake or coil brightness, -1..1
+const A_HURT = 21 // mechanical damage, 0..1
+const A_SURGE = 22 // transient when a gear engages
+const A_REGEN = 23 // electric braking
+const A_SPEED = 24 // speed over the ground, metres per second
+const A_WEIGHT = 25 // loaded fraction of all six wheels
+const A_SLIP = 26
+const A_MUD = 27
+const A_SNOW = 28
+const A_GRIT = 29
+const A_WET = 30
+const A_ICE = 31
+const A_WOOD = 32
+const A_BRICK = 33
+const A_STONE = 34
+const A_TREAD = 35
+const A_WAKE = 36 // entry into water
+const A_CRACKLE = 37 // exhaust burble, -1..1
+const A_VANE = 38 // turbine imbalance
+const A_BOOM = 39 // transmission impulse at a gear change
 
 const HEAD = 256
 const PIPE = 512
@@ -95,6 +116,12 @@ buffer aim: real[V * AIM]
 buffer now: real[V * AIM]
 buffer mid: real[V * AIM]
 buffer out: real[V * QUANTUM]
+buffer contact: real[V * QUANTUM]
+field road[V] {
+    seed: int, deep: real, mid: real, top: real, dc: real,
+    pitch: real, bubble: real, throat: real, grain: real, board: real,
+    beat: real, seam: real, turn1: real, gain: real, pitch2: real,
+}
 
 field cyl[V * CYL] {
     fire: real, bank: int, length: int,
@@ -115,7 +142,6 @@ buffer airway: real[V * AIRWAY]
 
 // Six ways the block rings: y = b x + c y1 - d y2.
 const MODES = 6
-
 field mode[V * MODES] { b: real, c: real, d: real, y1: real, y2: real }
 
 field bank[V * 2] {
@@ -127,20 +153,17 @@ field voice[V] {
     hiss: real, throat: real, tick: real, knock: real, burst: real,
     whine: real, whistle: real, lobes: real, spool: real, flutter: real, wasAir: real,
     dc: real, dcOut: real, low: real, dark: real, distance: real, pops: real,
-    jetTone: real, jetTone2: real, jetLow: real, jetLow2: real,
-    jetMid: real, jetMid2: real, jetHigh: real, jetSway: real,
-    jetSpin: real, jetBurn: real, jetDeep: real, jetPuff: real,
-    jetVent: real, jetWas: real, jetVentLow: real, rumble: real,
+    jetTone: real, jetTone2: real, jetLow: real, jetLow2: real, jetMid: real, jetMid2: real, jetHigh: real, jetSway: real,
+    jetSpin: real, jetBurn: real, jetDeep: real, jetPuff: real, jetVent: real, jetWas: real, jetVentLow: real, rumble: real,
     lift: real, whip: real, buzz: real, form: real, mend: real,
+    regen: real, knockTone: real,
 }
-
 buffer wheelPhase: real[V * 6]
 buffer sway: real[V * 6]
 buffer uneven = [0.0, 0.0031, -0.0047, 0.0083, -0.0112, 0.0058]
 
 // Two waves for the electric motor, one under load and one that coasts.
 const WAVE = 2048
-
 buffer pull: real[WAVE + 1]
 buffer coast: real[WAVE + 1]
 
@@ -172,11 +195,9 @@ pub fn begin(hz: real) {
         // Orders of one turn of the motor: its own beat, the coils, the gears
         // and the gears again an octave up, each with the wobble of its shaft.
         pull[i] = 0.10 * sin(a) + 0.16 * sin(2.0 * a + 0.4) + 0.62 * sin(4.0 * a)
-        + 0.34 * sin(8.0 * a + 1.1) + 0.10 * sin(7.0 * a + 0.2) +
-            0.09 * sin(9.0 * a + 2.0)
+        + 0.34 * sin(8.0 * a + 1.1) + 0.10 * sin(7.0 * a + 0.2) + 0.09 * sin(9.0 * a + 2.0)
         + 0.24 * sin(12.0 * a + 0.7) + 0.11 * sin(24.0 * a + 2.2)
-        + 0.05 * sin(23.0 * a + 0.9) + 0.05 * sin(25.0 * a + 1.7) +
-            0.035 * sin(36.0 * a + 0.3)
+        + 0.05 * sin(23.0 * a + 0.9) + 0.05 * sin(25.0 * a + 1.7) + 0.035 * sin(36.0 * a + 0.3)
         coast[i] = 0.12 * sin(a) + 0.10 * sin(2.0 * a + 1.4) + 0.22 * sin(4.0 * a + 0.5)
         + 0.36 * sin(8.0 * a) + 0.16 * sin(7.0 * a + 1.0) + 0.14 * sin(9.0 * a + 0.3)
         + 0.05 * sin(12.0 * a + 2.0) + 0.05 * sin(16.0 * a + 0.8)
@@ -242,6 +263,23 @@ pub fn clear(v: int) {
     }
     now[v * AIM + A_GAIN] = 0.0
     mid[v * AIM + A_GAIN] = 0.0
+    road[v].seed = 1277 + v * 1553
+    road[v].deep = 0.0
+    road[v].mid = 0.0
+    road[v].top = 0.0
+    road[v].dc = 0.0
+    road[v].pitch = 0.0
+    road[v].bubble = 0.0
+    road[v].throat = 0.0
+    road[v].grain = 0.0
+    road[v].board = 0.0
+    road[v].beat = 0.0
+    road[v].seam = 0.0
+    road[v].turn1 = 0.0
+    road[v].gain = 0.0
+    road[v].pitch2 = 0.0
+    voice[v].regen = 0.0
+    voice[v].knockTone = 0.0
     voice[v].phase = chance()
     voice[v].distance = aim[v * AIM + A_FAR]
     voice[v].whip = aim[v * AIM + A_FAR]
@@ -279,7 +317,6 @@ pub fn bang(v: int, power: real) {
 buffer was: real[V * AIM]
 
 const STRETCH = 16
-
 buffer raw: real[STRETCH]
 buffer soft16: real[STRETCH]
 buffer draw: real[STRETCH]
@@ -319,13 +356,23 @@ fn burning(v: int) {
     let spark = on > 0.4 && aim[a + A_CUT] < 0.5
     let idle = sat(1.0 - high * 3.4) * sat(1.0 - load * 1.6)
     let calm = sat(load * 1.3 + high * 0.6)
-    let rough = mix(spec[s + P_ROUGH], spec[s + P_EVEN], calm)
+    let hurt = sat(now[a + A_HURT])
+    let surge = sat(now[a + A_SURGE])
+    let body = clamp(now[a + A_BODY], -1.0, 1.0)
+    let bite = clamp(now[a + A_EDGE], -1.0, 1.0)
+    let eight = count == 8
+    let diesel = count == 6
+    let rough = mix(spec[s + P_ROUGH], spec[s + P_EVEN], calm) + 0.19 * hurt
     let late = spec[s + P_LATE] * (0.35 + 0.65 * idle)
-    let miss = spec[s + P_SKIP] * idle
-    let power = 0.15 + 0.85 * pow(air, 1.25)
+    let miss = spec[s + P_SKIP] * idle + hurt * hurt * 0.21
+    let power = (0.15 + 0.85 * pow(air, 1.25)) * (1.0 + surge * 0.26 + load * 0.12)
+    // The plenum rings at the interval between power strokes. A cross-plane
+    // V8 has a second, uneven order from the opposite bank.
+    let weight = (eight ? 0.085 : (diesel ? 0.076 : 0.052)) * (1.0 + body * 0.88)
+    let throatTone = weight * (0.03 + 0.98 * load * load + 0.77 * surge) * on * (spark ? 1.0 : 0.24)
+    let kick = sat(now[a + A_BOOM])
     let slow = fade(spec[s + P_SOFT] * (1.2 - 0.5 * load))
-    let fast = fade(mix(spec[s + P_EDGE], spec[s + P_SHARP],
-            sat(0.8 * load + 0.35 * high)))
+    let fast = fade(mix(spec[s + P_EDGE], spec[s + P_SHARP], sat(0.8 * load + 0.35 * high)))
     let opens = spec[s + P_OPENS]
     let push = spec[s + P_PUSH] * high
     let gas = spec[s + P_HISS] * (0.45 + 0.55 * load)
@@ -335,8 +382,7 @@ fn burning(v: int) {
         voice[v].swayTo = white()
     }
     voice[v].sway += (voice[v].swayTo - voice[v].sway) * 0.02
-    let drift = 1.0 + 0.035 * voice[v].wander * (0.3 + idle) +
-        spec[s + P_LOPE] * idle * voice[v].sway
+    let drift = 1.0 + (eight ? 0.069 : 0.035) * voice[v].wander * (0.3 + idle) + (spec[s + P_LOPE] + (eight ? 0.045 : 0.0)) * idle * voice[v].sway
 
     var rev = was[a + A_REV]
     let dRev = (revs - rev) * step
@@ -362,15 +408,16 @@ fn burning(v: int) {
     let nThroat = max(STRETCH + 1, int(spec[s + P_THROAT]))
     let twin = int(spec[s + P_TWIN])
     let aside = spec[s + P_ASIDE]
-    let loudEx = spec[s + P_EXHAUST]
-    let loudIn = spec[s + P_INTAKE]
+    let loudEx = spec[s + P_EXHAUST] * (1.0 + 0.37 * body + 0.13 * surge)
+    let loudIn = spec[s + P_INTAKE] * (1.0 + 0.61 * bite + 0.19 * load)
     let loudBlock = spec[s + P_BLOCK]
-    let ticks = spec[s + P_TICK] * (0.25 + 0.75 * high)
+    let ticks = spec[s + P_TICK] * (0.25 + 0.75 * high + 0.62 * hurt)
     // Diesel knocks hardest cold and at idle, and when fuel comes suddenly.
-    let knocks = spec[s + P_KNOCK] * (0.75 + 0.45 * load - 0.35 * high) * on
+    let knocks = (spec[s + P_KNOCK] * (0.75 + 0.45 * load - 0.35 * high + 0.51 * surge) + 0.5 * hurt) * on
     // So many of a hundred strokes; the same number of cracks a second at any revs.
-    let pops = spec[s + P_POPS] * max(over,
-        spark ? 0.0 : 0.8 * on) * 60.0 / max(10.0, 0.5 * revs * real(count))
+    let crackle = clamp(now[a + A_CRACKLE], -1.0, 1.0)
+    let lateFuel = spec[s + P_POPS] * (1.0 + crackle) + max(0.0, crackle) * 0.09 + hurt * 0.051
+    let pops = lateFuel * max(over, spark ? 0.0 : 0.8 * on) * 60.0 / max(10.0, 0.5 * revs * real(count))
     let popSlow = fade(0.0028)
     let popFast = fade(0.00012)
     let popGas = fade(0.0055)
@@ -392,21 +439,20 @@ fn burning(v: int) {
     voice[v].flutter *= 0.9905
     voice[v].spool = spool
     let flutter = voice[v].flutter
-    let whistleAt = spec[s + P_CHARGER_AT] * (0.16 +
-            0.84 * spool) * (1.0 + 0.012 * voice[v].wander) / rate
+    let whistleAt = spec[s + P_CHARGER_AT] * (0.16 + 0.84 * spool) * (1.0 + 0.012 * voice[v].wander) / rate
     let whistleLoud = loudCharger * spool * spool
-    let bass = spec[s + P_BASS] - 1.0
+    let bass = spec[s + P_BASS] - 1.0 + 0.68 * body + 0.26 * load
     let hard = spec[s + P_HARD]
     let thin = 1.0 - exp(-TAU * spec[s + P_THIN] / rate)
     let level = spec[s + P_LEVEL]
     // It comes up slowly, like an ear that rests: a gear change stays a gap.
     let liftTo = mix(spec[s + P_QUIET], 1.0, pow(sat(load + 0.62 * high), 0.4))
-    voice[v].lift = max(1.0, voice[v].lift) +
-        (liftTo - max(1.0, voice[v].lift)) * (liftTo > voice[v].lift ? 0.007 : 0.12)
+    voice[v].lift = max(1.0, voice[v].lift) + (liftTo - max(1.0, voice[v].lift)) * (liftTo > voice[v].lift ? 0.007 : 0.12)
     let lift = voice[v].lift
     let lowCut = 1.0 - exp(-TAU * 22.0 / rate)
     let lowEnd = 1.0 - exp(-TAU * 120.0 / rate)
-    let darkness = 1.0 - exp(-TAU * (5200.0 + 5200.0 * load) / rate)
+    let darkness = 1.0 - exp(-TAU * (4600.0 + 5650.0 * load) * (1.0 + bite * 0.62) / rate)
+    var knockTone = voice[v].knockTone
 
     // Every pipe is longer than a short stretch of samples, so each part can
     // work through the stretch alone before the next one needs its result.
@@ -475,12 +521,9 @@ fn burning(v: int) {
                         }
                         // Fuel that did not burn in here burns in the hot pipe: a crack,
                         // in clusters, most of them small.
-                        if pops > 0.0 && chance() < pops * (0.15 +
-                                1.7 * abs(voice[v].sway)) {
+                        if pops > 0.0 && chance() < pops * (0.15 + 1.7 * abs(voice[v].sway)) {
                             let b = v * 2 + cyl[c].bank
-                            let hit = (0.35 +
-                                    2.2 * sqr(sqr(chance()))) * 0.7 / max(1.0,
-                                voice[v].lift)
+                            let hit = (0.35 + 2.2 * sqr(sqr(chance()))) * 0.7 / max(1.0, voice[v].lift)
                             bank[b].pop += hit
                             bank[b].crack += hit
                             bank[b].popNoise += hit
@@ -497,19 +540,16 @@ fn burning(v: int) {
                 let open = max(0.0, 4.0 * x * (1.0 - x))
                 let z = (u - 0.50) * 3.333
                 draw[n] += max(0.0, z * (1.0 - z) * (1.6 - 1.2 * z))
-                let flow = (tail - rise +
-                        push * open * (0.3 + heat)) * (1.0 + gas * soft16[n])
+                let flow = (tail - rise + push * open * (0.3 + heat)) * (1.0 + gas * soft16[n])
                 if lite {
                     sums[side + n] += flow
                 } else {
                     // Down the header, and what the joint sent back.
                     let i = at + n
                     let near = base + ((i - long) & (HEAD - 1))
-                    let back = 0.72 * headB[near] +
-                        0.24 * headB[base + ((i - long - 1) & (HEAD - 1))]
+                    let back = 0.72 * headB[near] + 0.24 * headB[base + ((i - long - 1) & (HEAD - 1))]
                     sums[side + n] += headF[near]
-                    headF[base + (i & (HEAD - 1))] = flow +
-                        (0.86 - 0.5 * open) * back + 1.0e-15
+                    headF[base + (i & (HEAD - 1))] = flow + (0.86 - 0.5 * open) * back + 1.0e-15
                 }
             }
             cyl[c].edge = edge
@@ -538,16 +578,13 @@ fn burning(v: int) {
                 pop1 = pop1 * popSlow + 1.0e-20
                 pop2 = pop2 * popFast + 1.0e-20
                 pop3 = pop3 * popGas + 1.0e-20
-                let sum = sums[side + n] + 2.6 * (pop1 - pop2) +
-                    1.5 * pop3 * soft16[n] + 1.0e-15
+                let sum = sums[side + n] + 2.6 * (pop1 - pop2) + 1.5 * pop3 * soft16[n] + 1.0e-15
                 let jb = joinB[base + ((at + n - lJoin) & (PIPE - 1))]
-                let joint = lite ? plain * sum * wide +
-                    0.8 * jb : wide * (sum + yJoin * jb)
+                let joint = lite ? plain * sum * wide + 0.8 * jb : wide * (sum + yJoin * jb)
                 joints[n] = joint
                 joinF[base + here] = lite ? joint : joint - jb
                 // A loud wave runs a little faster at its crest and grows steep.
-                let ahead = steep * clamp(joinF[base +
-                            ((at + n - lJoin) & (PIPE - 1))], -0.8, 2.4)
+                let ahead = steep * clamp(joinF[base + ((at + n - lJoin) & (PIPE - 1))], -0.8, 2.4)
                 let whole = floor(ahead)
                 let j = at + n - lJoin + int(whole)
                 let j0 = joinF[base + (j & (PIPE - 1))]
@@ -584,8 +621,7 @@ fn burning(v: int) {
                         let long = cyl[c].length
                         for n in 0..STRETCH {
                             let i2 = at + n
-                            headB[base2 + (i2 & (HEAD - 1))] = joints[n] -
-                                headF[base2 + ((i2 - long) & (HEAD - 1))]
+                            headB[base2 + (i2 & (HEAD - 1))] = joints[n] - headF[base2 + ((i2 - long) & (HEAD - 1))]
                         }
                     }
                 }
@@ -630,16 +666,14 @@ fn burning(v: int) {
             if whine > 0.0 {
                 for n in 0..STRETCH {
                     whinePhase = fract(whinePhase + rev * whineAt)
-                    loud[n] += whine * (turn(whinePhase) +
-                            0.4 * turn(2.0 * whinePhase + 0.2))
+                    loud[n] += whine * (turn(whinePhase) + 0.4 * turn(2.0 * whinePhase + 0.2))
                 }
             }
             if blower > 0.0 {
                 let pace = rev * 11.4 / rate
                 for n in 0..STRETCH {
                     lobes = fract(lobes + pace)
-                    loud[n] += blower * (turn(lobes) + 0.55 * turn(2.0 * lobes + 0.3) +
-                            0.25 * turn(3.0 * lobes) + 0.35 * soft16[n])
+                    loud[n] += blower * (turn(lobes) + 0.55 * turn(2.0 * lobes + 0.3) + 0.25 * turn(3.0 * lobes) + 0.35 * soft16[n])
                 }
             }
             if loudCharger > 0.0 {
@@ -649,8 +683,7 @@ fn burning(v: int) {
                     whistle = fract(whistle + whistleAt)
                     let thin2 = white() - soft16[n]
                     buzz = fract(buzz + pace)
-                    loud[n] += whistleLoud * (turn(whistle) +
-                            0.3 * turn(2.0 * whistle + 0.1) + 0.9 * thin2 * spool)
+                    loud[n] += whistleLoud * (turn(whistle) + 0.3 * turn(2.0 * whistle + 0.1) + 0.9 * thin2 * spool)
                     + choke * max(0.0, turn(buzz)) * thin2
                 }
             }
@@ -660,31 +693,39 @@ fn burning(v: int) {
                 // Every piston that squeezes its air holds the crank back: the tone
                 // sinks and swells with it, and the teeth are never quite even.
                 let ease = turn((phase + turned * real(n)) * real(count))
-                buzz = fract(buzz +
-                        rev * (108.0 + 21.0 * ease + 5.0 * soft16[n]) / rate)
-                let teeth = turn(buzz) + 0.7 * turn(2.0 * buzz + 0.1) +
-                    0.5 * turn(3.0 * buzz + 0.2)
-                loud[n] += 0.034 * starter * (1.0 -
-                        0.72 * ease) * (teeth * (0.7 +
-                            0.8 * abs(soft16[n])) + 1.5 * soft16[n])
+                buzz = fract(buzz + rev * (108.0 + 21.0 * ease + 5.0 * soft16[n]) / rate)
+                let teeth = turn(buzz) + 0.7 * turn(2.0 * buzz + 0.1) + 0.5 * turn(3.0 * buzz + 0.2)
+                loud[n] += 0.034 * starter * (1.0 - 0.72 * ease) * (teeth * (0.7 + 0.8 * abs(soft16[n])) + 1.5 * soft16[n])
             }
         }
 
         for n in 0..STRETCH {
             gain += dGain
             var y = loud[n]
+            let bodyPhase = phase - turned * real(STRETCH - n)
+            let order = bodyPhase * real(count)
+            let resonant = turn(order + 0.03)
+            if !lite {
+                let second = eight ? turn(3.0 * bodyPhase + 0.21) : turn(2.0 * order + 0.17)
+                y += throatTone * (1.0 + 0.56 * voice[v].wander + 0.18 * voice[v].sway) * (resonant + second * (eight ? 0.89 : 0.27))
+                knockTone = fract(knockTone + (96.0 + 70.0 * high) / rate)
+                y += (kick * 0.14 + hurt * 0.039 * load) * turn(knockTone)
+                y += hurt * 0.085 * soft16[n] * max(0.0, turn(2.0 * bodyPhase)) * (0.4 + high)
+            } else {
+                y += throatTone * resonant
+            }
             dc += (y - dc) * lowCut
             y -= dc
             low += (y - low) * lowEnd
             y += bass * low
             dark += (y - dark) * darkness
             let x = clamp(dark * hard * lift, -3.0, 3.0)
-            out[v * QUANTUM + part * STRETCH + n] =
-                level * gain * x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
+            out[v * QUANTUM + part * STRETCH + n] = level * gain * x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
         }
     }
     voice[v].at = (first + QUANTUM) & 0x3fffffff
     voice[v].phase = phase
+    voice[v].knockTone = knockTone
     voice[v].hiss = hiss
     voice[v].throat = throat
     voice[v].tick = tick
@@ -704,8 +745,13 @@ fn electric(v: int) {
     let a = v * AIM
     let lite = aim[a + A_LITE] > 0.5
     let load = sat(now[a + A_LOAD])
-    let coils = spec[s + P_COILS]
-    let teeth = spec[s + P_TEETH]
+    let hurt = sat(now[a + A_HURT])
+    let regen = sat(now[a + A_REGEN])
+    let surge = sat(now[a + A_SURGE])
+    let body = clamp(now[a + A_BODY], -1.0, 1.0)
+    let edge = clamp(now[a + A_EDGE], -1.0, 1.0)
+    let coils = spec[s + P_COILS] * (1.0 + 0.48 * edge + 0.29 * surge)
+    let teeth = spec[s + P_TEETH] * (1.12 + 0.56 * body + 0.36 * hurt)
     let level = spec[s + P_LEVEL]
     var fast = 0.0
     for k in 0..6 {
@@ -729,6 +775,9 @@ fn electric(v: int) {
     let motors = lite ? 2 : 6
     let form = lite ? 2.0 : 1.0
     var mend = voice[v].mend
+    var carrier = voice[v].regen
+    let rotor = (182.0 + pace * 1470.0) / rate
+    let fieldPower = sqrt(pace) * (0.038 * load + 0.154 * regen + 0.061 * surge)
     let heal = exp(-1.0 / (0.004 * rate))
     let part = 1.0 / sqrt(real(motors))
     out.fill(0.0, v * QUANTUM, (v + 1) * QUANTUM)
@@ -757,12 +806,13 @@ fn electric(v: int) {
         hiss += (noise - hiss) * 0.3
         // The whisper at the end keeps the numbers out of the slow range near zero.
         let dry = out[v * QUANTUM + n] + (rush + 1.0e-7) * hiss
-        var y = 1.5 * dry
+        carrier = fract(carrier + rotor * (1.0 + 0.033 * hurt * noise))
+        var y = 1.5 * dry + fieldPower * (turn(carrier) + 0.49 * turn(carrier * 2.0 + 0.2))
+        y += hurt * pace * (0.15 * hiss + 0.081 * turn(carrier * 3.0 + 0.25 * noise))
         if !lite {
             for m in 0..MODES {
                 let i = v * MODES + m
-                let r = mode[i].b * dry + mode[i].c * mode[i].y1 -
-                    mode[i].d * mode[i].y2 + 1.0e-20
+                let r = mode[i].b * dry + mode[i].c * mode[i].y1 - mode[i].d * mode[i].y2 + 1.0e-20
                 mode[i].y2 = mode[i].y1
                 mode[i].y1 = r
                 y += r
@@ -789,6 +839,7 @@ fn electric(v: int) {
     voice[v].hiss = hiss
     voice[v].dark = dark
     voice[v].mend = mend
+    voice[v].regen = carrier
     voice[v].low = low
     voice[v].dc = dc
 }
@@ -801,8 +852,7 @@ fn jet(v: int) {
     let size = spec[s + P_JET]
     let spin = sat(now[a + A_SPIN])
     let fire = sat(now[a + A_BURN])
-    guard spin > 0.01 || fire > 0.01 || voice[v].jetVent > 0.004 ||
-        voice[v].jetPuff > 0.004 else {
+    guard spin > 0.01 || fire > 0.01 || voice[v].jetVent > 0.004 || voice[v].jetPuff > 0.004 else {
         voice[v].jetWas = 0.0
         return
     }
@@ -815,8 +865,7 @@ fn jet(v: int) {
     }
     voice[v].jetWas = fire
     voice[v].jetSway += (white() - voice[v].jetSway) * 0.05
-    let tone = spec[s + P_JET_TONE] * (0.12 + 0.88 * spin) * (1.0 +
-            0.004 * voice[v].jetSway) / rate
+    let tone = spec[s + P_JET_TONE] * (0.12 + 0.88 * spin) * (1.0 + 0.004 * voice[v].jetSway) / rate
     let thin = 0.05 * spin * spin * (1.0 - 0.4 * fire)
     let breath = 0.05 * spin * spin
     let roar = 1.15 * size * fire
@@ -826,7 +875,8 @@ fn jet(v: int) {
     let kHigh = 1.0 - exp(-TAU * 5200.0 / rate)
     let puffFade = fade(0.075)
     let ventFade = fade(0.16)
-    let sway = 1.0 + 0.55 * voice[v].jetSway
+    let bent = sat(now[a + A_VANE])
+    let sway = 1.0 + 0.55 * voice[v].jetSway + 0.3 * bent * turn(voice[v].jetTone2)
     var gain = was[a + A_GAIN]
     let dGain = (now[a + A_GAIN] - gain) / real(QUANTUM)
     var p = voice[v].jetTone
@@ -854,10 +904,9 @@ fn jet(v: int) {
         p = fract(p + tone)
         q = fract(q + tone * 1.0273)
         // Hot gas tears the air: its pressure peaks are higher than its dips.
-        let torn = (1.5 * low2 + 2.1 * mid3 + 0.05 * high) * sway
+        let torn = (1.5 * low2 + 2.1 * mid3 + (0.05 + 0.34 * bent) * high) * sway
         let rough = torn + 1.1 * torn * abs(torn) * (torn > 0.0 ? 1.0 : 0.3)
-        var y = roar * rough + thin * (turn(p) + 0.8 * turn(q) +
-                0.25 * turn(2.0 * p)) + breath * (high - mid2)
+        var y = roar * rough + thin * (turn(p) + 0.8 * turn(q) + 0.25 * turn(2.0 * p)) + breath * (high - mid2)
         puff = puff * puffFade + 1.0e-20
         thump = min(4.0, thump + (30.0 + 58.0 * puff) / rate)
         y += size * puff * (0.8 * turn(thump) + 1.3 * low2 + 1.2 * mid3)
@@ -923,9 +972,145 @@ fn air(base: int, here: int, delay: real, bounce: real) -> real {
     let whole = int(d)
     let f = d - real(whole)
     let i = here - whole
-    let y = airway[base + (i & (AIRWAY - 1))] * (1.0 - f) +
-        airway[base + ((i - 1) & (AIRWAY - 1))] * f
+    let y = airway[base + (i & (AIRWAY - 1))] * (1.0 - f) + airway[base + ((i - 1) & (AIRWAY - 1))] * f
     return y + 0.34 * airway[base + ((i - int(bounce)) & (AIRWAY - 1))]
+}
+
+// ---- Tread on the road. A second audio bus keeps the Road fader
+// independent of Motors. Work is per nearby rover, not per wheel.
+// A separate noise state keeps the engine's firing sequence independent
+// of whether the contact sound is enabled.
+fn rolling(v: int) {
+    let a = v * AIM
+    let start = v * QUANTUM
+    if max(was[a + A_WEIGHT], now[a + A_WEIGHT]) < 0.0001 || max(was[a + A_SPEED], now[a + A_SPEED]) < 0.01 {
+        contact.fill(0.0, start, start + QUANTUM)
+        road[v].gain = 0.0
+        road[v].bubble = 0.0
+        road[v].board = 0.0
+        return
+    }
+    let speed = clamp(now[a + A_SPEED], 0.0, 29.0)
+    let load = sat(now[a + A_WEIGHT])
+    let slip = sat(now[a + A_SLIP])
+    let mud = sat(now[a + A_MUD])
+    let powder = sat(now[a + A_SNOW])
+    let grit = sat(now[a + A_GRIT])
+    let wet = sat(now[a + A_WET])
+    let ice = sat(now[a + A_ICE])
+    let wood = sat(now[a + A_WOOD])
+    let brick = sat(now[a + A_BRICK])
+    let stone = sat(now[a + A_STONE])
+    let wake = sat(now[a + A_WAKE])
+    let rubber = 1.0 - sat(mud + powder + ice + grit + wood + brick + stone)
+    let pulse = sat(wood + brick + stone)
+    let tread = sat(now[a + A_TREAD])
+    let fast = sat(speed * 0.087)
+    let lite = aim[a + A_LITE] > 0.5
+    let step = speed / rate
+    let bed = 0.77 * rubber + 0.85 * brick + 1.2 * stone + 0.45 * wood + 0.24 * ice
+    let grab = (0.08 + slip * 0.92) * (0.6 * rubber + 0.85 * ice + 0.31 * stone + 0.2 * brick)
+    let breath = sat(wet + wake * 0.75)
+    let granules = sat(0.93 * powder + grit + 0.26 * stone + 0.15 * ice)
+    let pebbles = step * (21.0 + 92.0 * powder + 1.7 * slip + 62.0 * grit)
+    let suck = step * (3.8 + 3.1 * fast + 8.0 * slip)
+    let period = step * (0.47 + 1.24 * wood + 3.36 * brick + 2.92 * stone)
+    let kBass = 1.0 - exp(-TAU * (92.0 + 136.0 * fast) / rate)
+    let kMid = 1.0 - exp(-TAU * (440.0 + 660.0 * fast) / rate)
+    let kHigh = 1.0 - exp(-TAU * (2100.0 + 3200.0 * fast) / rate)
+    let kOut = 1.0 - exp(-TAU * 44.0 / rate)
+    let crystal = fade(0.00069 + 0.0015 * powder)
+    let give = fade(0.023)
+    let slap = fade(0.014 + 0.022 * wood)
+    let edge = 0.026 * fast + 0.038 * slip
+    let packed = powder * (0.21 + 0.79 * slip)
+    let crunch = 0.53 - 0.32 * powder
+    let glass = (480.0 + 75.0 * speed + 920.0 * ice) / rate
+    var roll = road[v].seed
+    var deep = road[v].deep
+    var mid1 = road[v].mid
+    var top = road[v].top
+    var dc = road[v].dc
+    var pitch = road[v].pitch
+    var bubble = road[v].bubble
+    var throat = road[v].throat
+    var grain = road[v].grain
+    var board = road[v].board
+    var beat = road[v].beat
+    var seam = road[v].seam
+    var turn1 = road[v].turn1
+    var gain = road[v].gain
+    var pitch2 = road[v].pitch2
+    let level = sqrt(fast) * sat(speed * 1.6) * load * now[a + A_GAIN]
+    let up = (level - gain) / real(QUANTUM)
+    for n in 0..QUANTUM {
+        roll = roll *% 1664525 +% 1013904223
+        let noise = real(roll) * 4.6566129e-10
+        deep += kBass * (noise - deep)
+        mid1 += kMid * (noise - mid1)
+        top += kHigh * (noise - top)
+        let rumble = deep * 2.45 + (mid1 - deep) * 0.51
+        let hiss = top - mid1
+        var y = bed * (0.275 * rumble + 0.031 * hiss) + breath * (0.36 * rumble + 0.134 * hiss + edge * (noise - top))
+        // Granular compression on snow, spray from a spinning tire and
+        // wet sand. Crystals have a longer, softer fracture than gravel.
+        grain = grain * crystal + 1.0e-18
+        if abs(noise) < pebbles {
+            grain = 0.25 + abs(hiss) * 1.7
+        }
+        y += granules * ((0.066 + grain * crunch) * hiss + (0.21 + 0.27 * grain) * rumble)
+        // The hollow thump of compacted powder sits below the gravel
+        // band. Under side load the frozen tread briefly squeaks.
+        y += powder * ((0.11 + 0.28 * grain) * rumble + 0.064 * mid1)
+        // Slats and masonry excite a different cavity resonance. The
+        // distance between joints, not a fixed interval, sets the rhythm.
+        seam += period
+        if seam >= 1.0 {
+            seam -= 1.0
+            board = pulse * (0.52 + 0.43 * noise)
+        }
+        board = board * slap + 1.0e-18
+        beat = fract(beat + (145.0 + 82.0 * brick + 140.0 * stone) / rate)
+        y += board * (0.19 * turn(beat) + 0.17 * rumble + 0.089 * hiss)
+        if !lite {
+            // Each release of the suction in mud has its own upward
+            // pitch sweep and an irregular wet slap on the mudguard.
+            if abs(noise) < suck {
+                bubble = 1.0
+                throat = 65.0 + 85.0 * abs(top)
+            }
+            bubble = bubble * give + 1.0e-18
+            pitch = fract(pitch + (throat + 145.0 * (1.0 - bubble)) / rate)
+            y += mud * (0.52 * rumble + 0.1 * mid1 + bubble * (0.21 * turn(pitch) + 0.31 * hiss))
+            // Tire scrub and steel studs. Both lose their voice as a
+            // wheel unloads, even if it is still spinning.
+            pitch2 = fract(pitch2 + glass * (1.0 + 0.16 * deep + 0.1 * mid1))
+            turn1 = fract(turn1 + step * (15.2 + 8.5 * tread))
+            y += (0.092 * grab + packed * (0.016 + grain * 0.126)) * turn(pitch2) + 0.14 * grab * hiss
+            y += tread * (0.054 * turn(turn1) + 0.055 * mid1)
+        } else {
+            y += 0.54 * mud * rumble + 0.07 * grab * hiss
+        }
+        dc += (y - dc) * kOut
+        gain += up
+        let x = clamp((y - dc) * 2.4, -3.0, 3.0)
+        contact[start + n] = gain * 0.19 * x * (27.0 + x * x) / (27.0 + 9.0 * x * x)
+    }
+    road[v].seed = roll
+    road[v].deep = deep
+    road[v].mid = mid1
+    road[v].top = top
+    road[v].dc = dc
+    road[v].pitch = pitch
+    road[v].bubble = bubble
+    road[v].throat = throat
+    road[v].grain = grain
+    road[v].board = board
+    road[v].beat = beat
+    road[v].seam = seam
+    road[v].turn1 = turn1
+    road[v].gain = level
+    road[v].pitch2 = pitch2
 }
 
 /// 128 samples of voice v into out[v * 128 ..].
@@ -944,5 +1129,6 @@ pub fn render(v: int) -> real {
         jet(v)
     }
     travel(v)
+    rolling(v)
     return voice[v].spool
 }

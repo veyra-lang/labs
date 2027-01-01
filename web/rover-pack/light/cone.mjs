@@ -50,7 +50,7 @@ void main(){
 }`
 
 export function cone(T, world) {
-  const steps = world.quality ? 6 : 4
+  const steps = world.quality === 3 ? 10 : world.quality ? 6 : 4
   const { at, index } = shape()
   const geometry = new T.Geometry()
   geometry.setAttribute('position', new T.Attribute(new Float32Array(at), 3))

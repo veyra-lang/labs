@@ -7,6 +7,7 @@
 // records, other threads drive the races and check records.
 import fs from 'node:fs'
 import { createServer } from 'node:http'
+import { monitorEventLoopDelay } from 'node:perf_hooks'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
@@ -48,15 +49,25 @@ export async function serve(options = {}) {
   const features = {
     boards: true,
     profiles: true,
+    showcase: true,
+    roster: true,
+    progress: true,
     friends: true,
+    invites: true,
     turbo: true,
     reactions: true,
     daily: true,
+    dayLive: true,
+    transfers: true, // non-contact rovers on the challenge circuit
     winter: game.list.length > 50,
     circuits: !!game.build,
     survival: !!game.survival,
     choice: true, // a quick race on the circuit of one's choice
     rooms: true, // private rooms with all settings, and a list of open ones
+    ranked: true,
+    avatars: true,
+    garage: true,
+    chat: true,
     matchmaking: true, // wait for another driver, live counts without names or codes
     tables: true, // drivers by rating, the record of every circuit, who follows me
   }
@@ -68,6 +79,8 @@ export async function serve(options = {}) {
     store: records,
     asks: questions,
     now: clock,
+    gridLimit: o.gridLimit,
+    deferLobby: send => setTimeout(send, 16).unref(),
     paint: (await optional('../rover-pack/paint/art.mjs'))?.checkPaint,
     features,
     protocol: o.protocol,
@@ -75,6 +88,18 @@ export async function serve(options = {}) {
   })
   questions.attach(lobby)
 
+  // A healthy simulation thread can coexist with a blocked socket thread.
+  // Report the last complete window even when no one was polling /health.
+  const loop = monitorEventLoopDelay({ resolution: 20 })
+  let delay = {}
+  loop.enable()
+  const sample = () => {
+    delay = {
+      loopMaxMs: Math.round(loop.max / 1e6),
+      loopP99Ms: Math.round(loop.percentile(99) / 1e6),
+    }
+    loop.reset()
+  }
   const started = Date.now()
   const status = () => ({
     ok: !lobby.closing,
@@ -86,9 +111,13 @@ export async function serve(options = {}) {
     rooms: lobby.rooms.size,
     maxRovers: lobby.most,
     racing: lobby.running,
+    rovers: lobby.activeRovers,
+    gridLimit: o.gridLimit || null,
+    waitingForGrid: lobby.waitingForGrid,
     threads: races.threads,
     busy: Math.round(races.busy * 100) / 100, // of the busiest thread, 1 is all of it
     memory: Math.round(process.memoryUsage().rss / 1048576),
+    ...delay,
     ...lobby.totals,
   })
   const http = createServer((q, r) => {
@@ -151,7 +180,7 @@ export async function serve(options = {}) {
       )
       ws.on('message', (data, binary) => {
         ws.alive = true
-        line.message(binary ? new Uint8Array(data) : data.toString('utf8'))
+        line.message(binary ? data : data.toString('utf8'))
       })
       ws.on('pong', () => (ws.alive = true))
       ws.on('error', () => {})
@@ -169,6 +198,7 @@ export async function serve(options = {}) {
   const idle = setInterval(() => lobby.running || warm() || clearInterval(idle), 120)
   const timers = [
     idle,
+    setInterval(sample, 10000),
     setInterval(() => lobby.step(), 250),
     // Lines whose other end is gone without a word.
     setInterval(() => {
@@ -201,6 +231,7 @@ export async function serve(options = {}) {
       const until = Date.now() + wait
       while (lobby.running && Date.now() < until) await new Promise(r => setTimeout(r, 200))
       timers.forEach(clearInterval)
+      loop.disable()
       lobby.cutAll()
       await new Promise(r => setTimeout(r, 100))
       for (const ws of sockets.clients) ws.terminate()
@@ -229,6 +260,7 @@ async function main() {
     proxies: number('ROVER_PROXIES', 0),
     protocol: number('ROVER_PROTOCOL', 2),
     lines: number('ROVER_LINES', 4000),
+    gridLimit: number('ROVER_GRID_LIMIT', 0),
     perAddress: number('ROVER_PER_ADDRESS', 40),
   })
   let asked = 0

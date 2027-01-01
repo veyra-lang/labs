@@ -27,6 +27,8 @@ export function palette(colors) {
 
 const SHAPE = `
 uniform vec4 shape;  // length, how torn it is, where it starts, brightness
+uniform vec4 rupture; // damaged nozzle, force, sole flame, direction
+float pulse(float nozzle) { return abs(rupture.x-nozzle)<0.25 ? rupture.y : 0.0; }
 uniform vec4 lean;   // where the tip goes: x, y; seconds; how wide it is
 float wide(float u) { return mix(0.8+0.22*smoothstep(0.0,0.18,u),0.3,smoothstep(0.16,0.95,u))*lean.w; }
 vec2 middle(float u) { return lean.xy*u*u; }
@@ -37,9 +39,12 @@ varying vec3 at; varying vec3 eye; varying vec2 own;
 ${SHAPE}
 void main() {
   own = jet;
-  float far = shape.x*(0.8+0.2*jet.y);
+  float spit = pulse(jet.x);
+  if (rupture.z>.5 && spit<.001) { gl_Position=vec4(2.,2.,2.,1.); return; }
+  float far = shape.x*(0.8+0.2*jet.y)*(1.+spit*.24);
   float u = position.z;
   vec3 p = vec3(position.xy*(wide(u)*1.5+0.25+0.5*u)+middle(u),u*far);
+  p.xy += vec2(rupture.w*.68,.82)*spit*u*u;
   at = p;
   mat4 place = modelMatrix*instanceMatrix;
   eye = (inverse(place)*vec4(cameraPosition,1.0)).xyz;
@@ -50,7 +55,9 @@ varying vec3 at; varying vec3 eye; varying vec2 own;
 uniform sampler2D noise; uniform vec3 root; uniform vec3 body; uniform vec3 tip; uniform float inside; uniform float glass;
 ${SHAPE}
 void main() {
-  float far = shape.x*(0.8+0.2*own.y);
+  float spit = pulse(own.x);
+  float far = shape.x*(0.8+0.2*own.y)*(1.+spit*.24);
+  vec2 lift = vec2(rupture.w*.68,.82)*spit;
   vec3 way = normalize(at-eye);
   // Where the line of sight enters and leaves the volume.
   float a = inside>0.5 ? 0.0 : length(at-eye);
@@ -61,7 +68,7 @@ void main() {
   // A cylinder around the bent flame.
   float reach = 1.75*lean.w+0.35;
   vec2 bow = lean.xy*0.33;
-  reach += length(lean.xy)*0.7;
+  reach += length(lean.xy + lift)*0.7;
   vec2 o = eye.xy-bow;
   float qa = dot(way.xy,way.xy)+1e-6, qb = dot(o,way.xy), qc = dot(o,o)-reach*reach;
   float root2 = qb*qb-qa*qc;
@@ -80,12 +87,12 @@ void main() {
   for(int k=0;k<STEPS;k++) {
     vec3 p = eye+way*(a+(float(k)+jitter)*step1);
     float u = clamp(p.z/far,0.0,1.0);
-    vec2 q = p.xy-middle(u);
+    vec2 q = p.xy-middle(u)-lift*u*u;
     // Gas that tears more and more on its way. It runs backwards with the jet.
     vec2 n1 = texture2D(noise,vec2(q.x*0.085+seed*0.13,p.z*0.030-time*2.3)).rg;
     vec2 n2 = texture2D(noise,vec2(q.y*0.085+seed*0.37,p.z*0.034-time*2.7+0.4)).ba;
     vec2 swirl = vec2(n1.x-0.5,n2.x-0.5);
-    float torn = shape.y;
+    float torn = shape.y + spit*.22;
     q += swirl*(0.25+2.3*u*u+torn*1.2)*lean.w;
     float r = length(q);
     float start = smoothstep(shape.z-0.7,shape.z+1.1+torn*2.0,p.z+(n1.y-0.5)*2.0*min(1.0,shape.z));
@@ -113,6 +120,7 @@ void main() {
     vec3 warm = mix(body,vec3(1.0,0.66,0.3),0.5);
     vec3 hue = root*(1.0-smoothstep(0.0,0.36,v))+body*smoothstep(0.1,0.52,v)+warm*1.6*cool*(1.0-cool);
     hue = mix(hue,tip,smoothstep(0.42,0.98,v));
+    hue = mix(hue,vec3(1.6,.19,.008),spit*smoothstep(.08,.43,v));
     vec3 hot = mix(0.5*max(root,vec3(0.35))+0.5,warm,smoothstep(0.08,0.46,v));
     // The tail is thin: one sees the road through it.
     gas *= 1.0-0.78*smoothstep(0.2,0.95,u);
@@ -200,6 +208,7 @@ function hull(T) {
 export function jets(T, Data, { steps = 14 } = {}) {
   const uniforms = {
     shape: { value: new T.V4(12, 0, 0, 0) },
+    rupture: { value: new T.V4(0, 0, 0, 0) },
     lean: { value: new T.V4(0, 0, 0, 1) },
     root: { value: new T.V3() },
     body: { value: new T.V3() },
@@ -259,7 +268,8 @@ export function jets(T, Data, { steps = 14 } = {}) {
       uniforms.tip.value.set(...p.tip)
     },
     /** Length, how torn, where it starts, brightness; its lean x, y; seconds; width. */
-    set(long, torn, start, light, x, y, time, wide) {
+    set(long, torn, start, light, x, y, time, wide, port = 0, force = 0, solo = false, side = 0) {
+      uniforms.rupture.value.set(port, force, +solo, side)
       uniforms.shape.value.set(long, torn, start, light)
       uniforms.lean.value.set(x, y, time % 300, wide)
       mesh.visible = light > 0.01 && mesh.count > 0

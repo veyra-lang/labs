@@ -1,0 +1,684 @@
+/* The picture, name and fitted part count form one large hit target.
+   The check follows the car being driven. The yellow surface follows the
+   comparison, which can be changed without equipping a different rover. */
+#ui [data-page='rover'] .rover-rack {
+  --mini: clamp(52px, 10.4vh, 108px);
+  --rack-gap: clamp(4px, 0.68vh, 9px);
+  gap: var(--rack-gap);
+  pointer-events: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #727f8690 transparent;
+  scroll-padding-block: 4px;
+  overscroll-behavior: contain;
+}
+#ui .rover-rack .gear {
+  display: grid;
+  grid-template-columns: var(--mini) minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  justify-items: start;
+  column-gap: clamp(6px, 1.5vmin, 17px);
+  row-gap: 2px;
+  padding: 3px 10px 3px 6px;
+  font-size: clamp(19px, 2.86vmin, 36px);
+  min-height: 50px;
+  min-width: 0;
+  color: var(--paper);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  background: linear-gradient(104deg, #333e43f7, #141c21f5 64%);
+}
+#ui .rover-rack .gear b {
+  font: inherit;
+  line-height: 1;
+  white-space: nowrap;
+  align-self: end;
+}
+#ui .rover-rack .gear small {
+  align-self: start;
+  font-size: clamp(12px, 1.83vmin, 20px);
+  color: #d3d9db;
+  line-height: 1.12;
+}
+#ui .rover-rack .gear.worn:not([aria-pressed='true']) {
+  box-shadow: inset 3px 0 var(--acid);
+}
+#ui .rover-rack .gear.worn small {
+  color: var(--acid);
+}
+#ui .rover-rack .gear[aria-pressed='true'] {
+  color: #101411;
+  background: linear-gradient(110deg, #fbff67, var(--acid) 46%);
+}
+#ui .rover-rack .gear[aria-pressed='true'] small {
+  color: #313714;
+}
+#ui .rover-rack .rover-mini {
+  grid-area: 1/1/3/2;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  pointer-events: none;
+  isolation: isolate;
+}
+.rover-mini img:not([src]) {
+  visibility: hidden;
+}
+.rover-mini:has(img:not([src]))::before {
+  content: '';
+  position: absolute;
+  inset: 9% 14%;
+  background: currentColor;
+  opacity: 0.32;
+  mask: var(--silhouette) center/contain no-repeat;
+  -webkit-mask: var(--silhouette) center/contain no-repeat;
+}
+.rover-mini img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  filter: drop-shadow(0 2px 2px #06101150);
+}
+.rover-mini i {
+  position: absolute;
+  inset: auto 0 2px auto;
+  display: none;
+  width: clamp(16px, 2.35vmin, 29px);
+  aspect-ratio: 1;
+  color: var(--acid);
+  background: #10181b;
+  box-shadow: 0 1px 5px #0005;
+  border-radius: 50%;
+}
+.rover-mini .icon {
+  width: 80%;
+  height: 80%;
+}
+.rover-rack .worn .rover-mini i {
+  display: grid;
+  place-items: center;
+}
+@media (hover: hover) {
+  #ui .rover-rack .gear:not([aria-pressed='true']):hover {
+    background: linear-gradient(104deg, #465457, #212c33);
+  }
+  #ui .rover-rack .gear:hover b {
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
+  }
+}
+@media (min-aspect-ratio: 91/100) and (min-height: 521px) {
+  /* The whole fleet stays visible beside the full-scale model. */
+  #ui .bench[data-page='rover'] .rover-rack {
+    inset: calc(var(--y) + max(55px, 7.8vh)) auto var(--foot) var(--x);
+    width: clamp(170px, 21vw, 360px);
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(50px, 1fr);
+    align-content: start;
+    overflow: hidden auto;
+    touch-action: pan-y;
+    mask-image: none;
+    --mini: clamp(49px, min(9.5vh, 8.2vw), 107px);
+  }
+  #ui .rover-rack .gear {
+    font-size: clamp(19px, min(2.58vw, 3.15vh), 39px);
+  }
+  #ui .rover-rack .gear small {
+    font-size: clamp(12px, min(1.57vw, 1.84vh), 22px);
+  }
+}
+@media (max-aspect-ratio: 91/100) and (min-height: 981px) and (min-width: 620px) {
+  #ui .bench[data-page='rover'] .rover-rack {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
+    grid-auto-rows: clamp(62px, 6.4vh, 88px);
+    --mini: clamp(55px, 8.5vw, 90px);
+    touch-action: pan-y;
+    gap: 6px;
+    mask-image: none;
+  }
+  #ui .rover-rack .gear {
+    font-size: clamp(19px, 2.9vw, 30px);
+  }
+  #ui .rover-rack .gear small {
+    font-size: clamp(12px, 1.89vw, 18px);
+  }
+}
+@media (max-aspect-ratio: 91/100) and (max-height: 980px),
+  (max-aspect-ratio: 91/100) and (max-width: 619px),
+  (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  /* Leave the next picture partly in view so sideways scrolling is obvious. */
+  #ui .bench[data-page='rover'] .rover-rack {
+    display: flex;
+    flex-flow: row nowrap;
+    height: clamp(59px, 8.9vh, 82px);
+    --mini: clamp(46px, 14vw, 67px);
+    gap: 6px;
+    overflow: auto hidden;
+    touch-action: pan-x;
+    scroll-padding-inline: var(--x);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  #ui .bench[data-page='rover'] .rover-rack .gear {
+    flex: 0 0 clamp(139px, 43.2vw, 198px);
+    min-height: 52px;
+    font-size: clamp(18px, 5vw, 24px);
+    padding-inline: 5px 7px;
+    column-gap: 5px;
+    scroll-snap-align: start;
+  }
+  #ui .rover-rack .gear small {
+    font-size: clamp(12px, 3.25vw, 15px);
+  }
+}
+@media (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  #ui .bench[data-page='rover'] .rover-rack {
+    height: clamp(55px, 16.5vh, 72px);
+    --mini: clamp(42px, 13vh, 58px);
+    scroll-padding-inline: 2px;
+  }
+  #ui .bench[data-page='rover'] .rover-rack .gear {
+    flex-basis: clamp(130px, 19.2vw, 172px);
+    font-size: clamp(17px, 4.4vh, 22px);
+    padding-inline: 4px 6px;
+    column-gap: 4px;
+  }
+  #ui .rover-rack .gear small {
+    font-size: clamp(12px, 3vh, 14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .rover-rack .gear {
+    transition: none;
+  }
+}
+.rover-index {
+  display: none;
+}
+#ui .bench[data-page='rover'] .versus button {
+  min-height: 44px;
+}
+#ui .bench[data-page='rover'] .figures h3 {
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  white-space: normal;
+}
+@media (max-aspect-ratio: 91/100) and (max-height: 980px),
+  (max-aspect-ratio: 91/100) and (max-width: 619px),
+  (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  #ui .bench[data-page='rover'] .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .rover-index {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #dae1e5;
+    font:
+      700 clamp(13px, 1.8vmin, 18px)/1.2 Barlow,
+      sans-serif;
+    letter-spacing: 0;
+  }
+  .rover-index .icon {
+    color: var(--acid);
+    font-size: 1.28em;
+  }
+}
+
+/* Instances and the showroom share a camera and rail. A change of shelf
+   replaces only the comparison and the list, preserving the garage scene. */
+#ui .bench[data-fleet-tab] {
+  --rail-width: clamp(170px, 21vw, 360px);
+  --rail-top: calc(var(--y) + max(55px, 7.8vh));
+  --rail-switch: 51px;
+}
+#ui .bench[data-first-rover] {
+  --rail-switch: 0px;
+}
+#ui .rover-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: absolute;
+  top: var(--rail-top);
+  left: var(--x);
+  width: var(--rail-width);
+  pointer-events: auto;
+  gap: 3px;
+}
+#ui .rover-tabs button {
+  font: var(--font);
+  font-size: clamp(15px, 1.65vw, 25px);
+  line-height: 1;
+  min-height: 44px;
+  min-width: 0;
+  gap: 0.26em;
+  padding: 5px 3px;
+  margin: 0;
+  color: #d1dadf;
+  background: #131b21f5;
+  border-bottom: 3px solid #bac9cc3d;
+}
+#ui .rover-tabs button[aria-selected='true'] {
+  background: #283138f5;
+  color: var(--acid);
+  border-color: currentColor;
+}
+#ui .rover-tabs button small {
+  color: inherit;
+  font:
+    700 clamp(12px, 1.4vmin, 16px)/1 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+}
+#ui .rover-rack .gear b {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#ui .rover-rack .gear small .money {
+  color: inherit;
+  font: var(--font);
+  font-size: clamp(16px, 2.4vmin, 28px);
+  letter-spacing: 0.015em;
+}
+#ui .rover-rack .gear small .money .coin {
+  height: 1.05em;
+  width: 1.05em;
+}
+#ui .rover-rack .rover-add {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.55em;
+  color: var(--acid);
+  font: var(--font);
+  font-size: clamp(18px, 2.6vmin, 29px);
+  min-height: 46px;
+  margin: 0;
+  padding: 3px 12px;
+  border: 1px dashed #c4d43e8c;
+  background: #0d1317e8;
+  pointer-events: auto;
+  scroll-snap-align: start;
+}
+#ui [data-fleet-tab] .title {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  gap: 10px;
+}
+/* Sprint's italic cap overhangs its advance width (in particular R, 2 and W).
+   Leave ink space on both edges. The title can wrap, rail labels ellipsise. */
+#ui [data-fleet-tab] .title > span,
+#ui .rover-rename > span {
+  display: block;
+  min-width: 0;
+  padding-inline: 0.045em 0.15em;
+  margin-inline-start: -0.045em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.02;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+#ui .rover-rack .gear b,
+#ui .whose.active-fleet b,
+#ui .bench-kind span {
+  padding-inline: 0.045em 0.145em;
+  margin-inline-start: -0.045em;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+#ui .rover-rename {
+  display: flex;
+  align-items: center;
+  gap: 0.34em;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 0 5px 0 0;
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: 1.1;
+}
+#ui .rover-rename .icon {
+  font-size: clamp(16px, 2.6vmin, 30px);
+  color: var(--acid);
+  flex: none;
+}
+#ui [data-fleet-tab] .rover-index {
+  flex: none;
+}
+#ui .rover-welcome {
+  align-items: center;
+  gap: 12px;
+}
+#ui .rover-welcome h2 {
+  min-width: 0;
+  color: var(--paper);
+  font: var(--font);
+  font-size: clamp(26px, 4.7vmin, 55px);
+  text-align: center;
+  line-height: 1.04;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+#ui .rover-welcome .return {
+  min-height: 44px;
+  flex: none;
+}
+#ui .rover-welcome #funds {
+  flex: none;
+  font: var(--font);
+  font-size: clamp(20px, 3.45vmin, 39px);
+}
+#ui .rover-offer {
+  color: #f4f6f2;
+  padding: 0.65em 0.8em;
+  border-left: 3px solid var(--acid);
+  background: #172026ed;
+  font:
+    700 clamp(14px, 2.1vh, 21px)/1.25 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  margin: 0;
+}
+#ui .rover-offer .money {
+  font-size: 1.14em;
+  color: var(--acid);
+  line-height: 1;
+}
+#ui .bench[data-fleet-tab] .figures h3 > span:first-child {
+  overflow-wrap: anywhere;
+}
+#ui [data-fleet-tab] .rover-buy {
+  gap: 0.53em;
+  white-space: nowrap;
+  font-size: clamp(22px, min(3.3vw, 4.1vh), 48px);
+}
+#ui [data-fleet-tab] .rover-buy .money {
+  font-size: 0.92em;
+  color: inherit;
+  white-space: nowrap;
+  line-height: 1;
+}
+#ui [data-fleet-tab] .action:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+#ui .rover-prompt {
+  width: min(438px, calc(100vw - var(--x) * 2));
+  max-width: none;
+  max-height: calc(100dvh - var(--y) - var(--foot) - 8px);
+  inset: var(--y) var(--x) var(--foot);
+  margin: auto;
+  border: 0;
+  border-top: 4px solid var(--acid);
+  background: linear-gradient(133deg, #242d32, #11171c);
+  color: var(--paper);
+  padding: clamp(14px, 3vmin, 28px);
+  overflow: auto;
+  touch-action: pan-y;
+  pointer-events: auto;
+  font:
+    700 clamp(15px, 2.05vmin, 19px)/1.32 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.rover-prompt::backdrop {
+  background: #030506d9;
+}
+.rover-prompt form {
+  display: grid;
+  gap: clamp(10px, 2.4vmin, 20px);
+}
+.rover-prompt-head,
+.rover-after {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+}
+.rover-prompt-head img {
+  width: clamp(70px, 16vmin, 107px);
+  height: clamp(76px, 20vmin, 117px);
+  object-fit: contain;
+}
+.rover-prompt-head h2 {
+  font: var(--font);
+  font-size: clamp(27px, 5.5vmin, 46px);
+  text-transform: uppercase;
+  line-height: 0.99;
+  text-wrap: balance;
+}
+.rover-prompt p {
+  color: #d7dfe2;
+}
+.rover-after {
+  justify-content: space-between;
+  color: #e8ecee;
+}
+.rover-after .money {
+  font: var(--font);
+  font-size: 1.43em;
+  color: var(--acid);
+}
+#ui .rover-prompt input {
+  box-sizing: border-box;
+  height: 52px;
+  color: var(--paper);
+  padding: 0 0.8em;
+  font:
+    700 18px/1.1 Barlow,
+    sans-serif;
+  width: 100%;
+  min-width: 0;
+  letter-spacing: 0;
+  text-transform: none;
+  background: #0b1014;
+  border: 1px solid #fff4;
+}
+#ui .rover-prompt input:focus {
+  border-color: var(--acid);
+  outline: 0;
+}
+.rover-prompt footer {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  gap: 10px;
+}
+#ui .rover-prompt footer button {
+  min-height: 48px;
+  background: #303d45;
+  font: var(--font);
+  font-size: clamp(22px, 3.6vmin, 31px);
+  gap: 0.4em;
+  padding: 5px 8px;
+  margin: 0;
+}
+#ui .rover-prompt footer button[type='submit'] {
+  color: #0e1518;
+  background: var(--acid);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+#ui .rover-prompt footer .money {
+  color: inherit;
+  font-size: 1em;
+}
+#ui .rover-prompt footer button:disabled {
+  opacity: 0.65;
+}
+@media (min-aspect-ratio: 91/100) and (min-height: 521px) {
+  #ui .bench[data-page='rover'] .rover-rack {
+    top: calc(var(--rail-top) + var(--rail-switch));
+    grid-auto-rows: clamp(
+      54px,
+      calc((100dvh - var(--rail-top) - var(--rail-switch) - var(--foot) - 8 * var(--rack-gap)) / 9),
+      110px
+    );
+    scroll-padding-block: 0;
+  }
+  #ui .bench[data-fleet-tab] .bench-info {
+    pointer-events: auto;
+    max-height: calc(100dvh - var(--y) - var(--foot) - max(54px, 7.8vh));
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    align-content: start;
+    justify-content: start;
+  }
+  #ui .bench[data-fleet-tab] .bench-info > .action {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex: none;
+    min-height: 48px;
+  }
+}
+@media (max-aspect-ratio: 91/100) {
+  #ui .bench[data-fleet-tab] .rover-tabs {
+    order: 1;
+    position: static;
+    display: grid;
+    flex: none;
+    width: auto;
+    padding-inline: var(--x);
+  }
+  #ui .bench[data-fleet-tab] .rover-tabs button {
+    font-size: clamp(18px, 3.6vw, 28px);
+  }
+  #ui .rover-welcome {
+    gap: 7px;
+  }
+  #ui .rover-welcome h2 {
+    font-size: clamp(19px, 5.4vw, 34px);
+  }
+  #ui .rover-welcome .return {
+    font-size: clamp(18px, 5vw, 26px);
+    gap: 0.25em;
+  }
+  #ui .rover-welcome #funds {
+    font-size: clamp(17px, 4.6vw, 31px);
+  }
+  #ui [data-fleet-tab] .rover-buy {
+    font-size: clamp(21px, 5.4vw, 36px);
+  }
+}
+@media (max-aspect-ratio: 91/100) and (min-height: 981px) and (min-width: 620px) {
+  #ui .bench[data-page='rover'] .rover-rack {
+    --line: clamp(62px, 6.4vh, 88px);
+    max-height: calc(var(--line) * 3 + 12px);
+    overflow: auto hidden;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+}
+@media (max-aspect-ratio: 91/100) and (max-height: 980px),
+  (max-aspect-ratio: 91/100) and (max-width: 619px),
+  (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  #ui .rover-add {
+    flex: 0 0 clamp(128px, 38vw, 172px);
+  }
+}
+@media (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  #ui .bench[data-fleet-tab] .rover-tabs {
+    top: var(--y);
+    left: 50%;
+    transform: translateX(-50%);
+    width: clamp(194px, 40vw, 355px);
+    z-index: 1;
+  }
+  #ui .rover-tabs button {
+    font-size: clamp(16px, 3.6vmin, 22px);
+  }
+  #ui .rover-welcome h2 {
+    font-size: clamp(21px, 4vw, 32px);
+  }
+  #ui .rover-offer {
+    font-size: 13px;
+    padding: 5px 8px;
+  }
+  #ui .rover-prompt {
+    width: min(550px, calc(100vw - var(--x) * 2));
+    padding-block: 10px;
+  }
+  .rover-prompt form {
+    gap: 8px;
+  }
+  .rover-prompt-head img {
+    height: 54px;
+    width: 54px;
+  }
+  .rover-prompt-head h2 {
+    font-size: 25px;
+  }
+  #ui .rover-prompt footer button {
+    min-height: 44px;
+  }
+}
+@media (max-aspect-ratio: 91/100) and (max-height: 980px),
+  (max-aspect-ratio: 91/100) and (max-width: 619px),
+  (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  #ui .bench[data-fleet-tab='showroom'] .rover-rack .gear {
+    flex-basis: clamp(119px, 38.2vw, 182px);
+  }
+  #ui .bench[data-fleet-tab='mine'] .rover-rack:not(:has(:nth-child(3))) > :is(.gear, .rover-add) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+@media (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  #ui .bench[data-fleet-tab='showroom'] .rover-rack .gear {
+    flex-basis: clamp(112px, 16vw, 152px);
+  }
+  #ui .rover-index {
+    font-size: 12px;
+    gap: 5px;
+  }
+  #ui .rover-index .icon {
+    font-size: 1.08em;
+  }
+}
+#ui .whose.active-fleet {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+#ui .whose.active-fleet b,
+#ui .bench-kind span {
+  display: block;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#ui .bench-kind {
+  min-width: 0;
+  max-width: 100%;
+}
+#ui .bench-kind .icon {
+  flex: none;
+}

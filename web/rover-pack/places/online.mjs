@@ -8,6 +8,21 @@ export const places = [
     `data: ${SERVER}"`,
   ],
   ['the address of the server', 'eS="wss://mp.leonida-drive.io/rally/ws"', `eS="${SERVER}"`],
+  [
+    'preserve the pit and practice until the room needs the driver',
+    'u.code&&(s=!0),(u.status==="lobby"',
+    'u.code&&(s=!0);if(RP.keepMenu(u))return;(u.status==="lobby"',
+  ],
+  [
+    'return from practice without disconnecting',
+    'function R1(){if(Nt)',
+    'function R1(){if(RP.stopPractice())return;if(Nt)',
+  ],
+  [
+    'return to the queue at the end of the warm-up lap',
+    'P1(t.local.finish());return',
+    'if(!RP.stopPractice())P1(t.local.finish());return',
+  ],
   ['the connection', 'r=o1({url:eS,', 'r=RP.client({url:eS,'],
   [
     'the saved name when the page has no field for it',
@@ -18,7 +33,7 @@ export const places = [
   [
     'the circuit of a quick race',
     'r.quick({track:o,skill:c})',
-    'r.quick({track:o,skill:c,wish:Ai.wish,rival:!0})',
+    'r.quick({track:o,skill:c,wish:Ai.wish,rival:!0,ranked:Ai.ranked})',
   ],
   [
     'the rule of a new room',

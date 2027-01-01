@@ -275,7 +275,7 @@ export const ENGINES = {
 
 /** The engine of a build with the parts of its stage. */
 export function engineOf(build) {
-  const id = ENGINES[build?.engine] ? build.engine : 'electric'
+  const id = Object.hasOwn(ENGINES, build?.engine) ? build.engine : 'electric'
   const base = ENGINES[id]
   const stage = Math.max(0, Math.min(3, build?.stage | 0))
   return { id, stage, ...base, ...base.stages[stage] }

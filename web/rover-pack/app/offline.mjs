@@ -1,7 +1,7 @@
 // Saving is explicit: the player can be on a mobile data plan. Do not copy
 // accounts, room traffic or personal artwork. Keep the last complete game if
 // storage fills up, the release changes, or the connection is lost mid-save.
-import { VERSION } from '../version.mjs'
+import { VERSION, releasePath } from '../version.mjs'
 
 const MB = bytes => Math.ceil(bytes / 1e6) + ' MB'
 
@@ -92,7 +92,7 @@ export function offline(host, pack) {
     return worker?.active?.scriptURL === script ? data : null
   }
   async function inventory() {
-    const response = await fetch(index, { cache: 'no-cache' })
+    const response = await fetch(base + releasePath('offline.json'), { cache: 'no-cache' })
     if (!response.ok) throw Error()
     const result = await response.json()
     if (result.version !== VERSION || !result.files.some(([file]) => file === 'index.html'))
@@ -161,7 +161,7 @@ export function offline(host, pack) {
         const [file, integrity] = files[next++]
         const url = new URL(file, base).href
         if (!url.startsWith(base) || !/^sha256-[a-zA-Z0-9+/]{43}=$/.test(integrity)) throw Error()
-        const res = await fetch(url, {
+        const res = await fetch(new URL(releasePath(file), base).href, {
           integrity,
           cache: 'no-cache',
           signal: abort.signal,
@@ -244,6 +244,17 @@ export function offline(host, pack) {
     } catch {
       host.notice('Use your browser’s install menu.')
     }
+  }
+  // An installed 2.5 copy cannot read garages with repeated models.
+  // Leave the download opt-in, and explain how to update the offline game.
+  if (allowed() && navigator.serviceWorker.controller?.scriptURL === script) {
+    copyInfo()
+      .then(info => {
+        if (!info || info.version === VERSION || busy) return
+        if (host.screen() === 'home')
+          host.notice('Update your offline copy in Settings → Device before racing offline.', 7000)
+      })
+      .catch(() => {})
   }
   return { panel, open }
 }

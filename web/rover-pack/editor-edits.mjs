@@ -23,6 +23,11 @@ import {
 import {
   MOST,
   PROPS,
+  CLEAR,
+  halfAt,
+  halfWidth,
+  scenery,
+  startOf,
   carry,
   element,
   fit,
@@ -33,7 +38,6 @@ import {
   reverse,
   roadOf,
   step,
-  valueAt,
 } from './editor-sketch.mjs'
 
 /** Why something does not work, for the player. */
@@ -51,7 +55,8 @@ export const WHY = {
   full: 'No room for it',
   many: 'That is the most',
   few: 'Four points are the least',
-  stroke: 'No road fits this line',
+  stroke: 'Try a larger loop with gentler corners',
+  section: 'Start and end on the road',
 }
 const no = (kind, at = null) => ({ no: kind, at })
 
@@ -82,8 +87,20 @@ export function arrange({ sketch, line, ...more }) {
     items.push(stays ? a : { ...a, u: notch(placeOf(line, at), line.span) })
     same &&= stays
   }
-  if (same && !lost) return { sketch, line, ...more }
-  return { sketch: { ...sketch, items: byU(items) }, line, lost, ...more }
+  // A narrower road or a moved grid must not leave a prop beyond the wall
+  // or under the rover. Re-anchor only what no longer fits.
+  const props = sketch.props
+    .map(([k, u, d, angle, size = 1]) => {
+      const [where, side] = spot(sketch, line, metresOf(line, u), d, PROPS[k][2] * size + 0.08)
+      return scenery(k, where, side, angle, size)
+    })
+    .sort((a, b) => a[1] - b[1])
+  const boosts = sketch.boosts
+    .map(([u, d]) => spot(sketch, line, metresOf(line, u), d, 0.8))
+    .sort((a, b) => a[0] - b[0])
+  const fixed = props.length || boosts.length ? { ...sketch, props, boosts } : sketch
+  if (same && !lost) return { sketch: fixed, line, ...more }
+  return { sketch: { ...fixed, items: byU(items) }, line, lost, ...more }
 }
 const byU = list => [...list].sort((a, b) => a.u - b.u)
 
@@ -142,20 +159,21 @@ function sameBridges(raw, line) {
 }
 
 /** A stroke from road to road replaces that part. Any other stroke is a new line. */
-export function draw({ sketch, line }, stroke) {
+export function draw({ sketch, line }, stroke, section = false) {
+  if (stroke.length < 2 || stroke.length > 8000 || lengthOf(stroke) > 1800) return no('stroke')
   const [a, b] = [stroke[0], stroke.at(-1)]
   const ends = [a, b].map(p => nearest(line, p.x, p.z).off)
   // One that comes back to where it began is a whole lap, wherever that is.
   const loop = Math.hypot(a.x - b.x, a.z - b.z) < Math.min(14, lengthOf(stroke) * 0.12)
-  if (loop || Math.max(...ends) > 7) return drawNew(sketch, stroke)
+  if (loop || Math.max(...ends) > 7) return section ? no('section') : drawNew(sketch, stroke)
   const made = patch(line, sketch.points, stroke, { over: sketch.over })
   if (!made) return no('stroke')
   const raw = { ...sketch, points: made.points, start: made.start }
   return redo(carry(raw, line, made.road))
 }
 /** Begin again with another line. Place, light and name stay. */
-export function drawNew(sketch, stroke) {
-  const made = lengthOf(stroke) > 14 && fromStroke(stroke, {})
+export function drawNew(sketch, stroke, smooth = 0) {
+  const made = lengthOf(stroke) > 14 && fromStroke(stroke, { smooth })
   if (!made) return no('stroke')
   return {
     sketch: {
@@ -173,7 +191,55 @@ export function drawNew(sketch, stroke) {
   }
 }
 export function moveStart({ sketch, line }, s) {
-  return redo({ ...sketch, start: notch(placeOf(line, s), line.span) })
+  const start = notch(placeOf(line, s), line.span)
+  const proposed = metresOf(line, start)
+  // The objects don't move just because the driver dragged the flag.
+  const offset = u => mod(metresOf(line, u) - proposed, line.length)
+  const blocks = (at, length) => at < CLEAR.after || at + length > line.length - CLEAR.before
+  if (
+    sketch.items.some(a => blocks(offset(a.u), a.length)) ||
+    sketch.props.some(([, u]) => blocks(offset(u), 0.6)) ||
+    sketch.boosts.some(([u]) => blocks(offset(u), 1))
+  )
+    return no('start', pose(line, proposed))
+  if (Math.abs(pose(line, proposed).bend) > 0.17) return no('tight', pose(line, proposed))
+  return redo({ ...sketch, start })
+}
+
+export function bestStart(now) {
+  const { sketch, line } = now
+  const calm = startOf(sketch.points, {
+    over: sketch.over,
+    wide: u => sketch.width.findLast(k => k[0] <= u)?.[1] ?? sketch.width.at(-1)[1],
+  })
+  if (calm) {
+    const use = moveStart(now, metresOf(line, calm.start))
+    if (!use.no) return use
+  }
+  const choices = []
+  for (let at = 0; at < line.length; at += 2) {
+    let curvature = 0
+    for (let d = -6; d < 8; d += 1)
+      curvature = Math.max(curvature, Math.abs(pose(line, at + d).bend))
+    choices.push({ at, curvature })
+  }
+  for (const { at } of choices.sort((a, b) => a.curvature - b.curvature)) {
+    const use = moveStart(now, at)
+    if (!use.no) return use
+  }
+  return no('full')
+}
+
+export function smoothPoint(now, k) {
+  const list = now.sketch.points
+  const a = list.at(k - 1),
+    b = list[k],
+    c = list[(k + 1) % list.length]
+  const p = Math.hypot(b.x - a.x, b.z - a.z)
+  const q = Math.hypot(c.x - b.x, c.z - b.z)
+  const t = p / (p + q || 1)
+  const adjust = axis => clamp(a[axis] + (c[axis] - a[axis]) * t - b[axis], -5, 5) * 0.32 + b[axis]
+  return movePoint(now, k, adjust('x'), adjust('z'))
 }
 export function swapBridge({ sketch }, k) {
   return redo({ ...sketch, over: sketch.over ^ (1 << k) })
@@ -217,13 +283,13 @@ export function between(line, a, b) {
   return ahead <= line.length / 2 ? [a, ahead] : [b, line.length - ahead]
 }
 export function paintRoad({ sketch, line }, what, from, run, value) {
+  if (what === 'width') value = halfWidth(value)
   const list = paint(sketch[what], line, mod(from, line.length), run, value)
   if (list.length > MOST.knots) return no('many')
   return redo({ ...sketch, [what]: list })
 }
 
 // ---- elements ----
-const halfAt = (sketch, line, s) => valueAt(sketch.width, placeOf(line, s))
 /** How far from the middle an element may lie on this piece of road. */
 function sideways(sketch, line, item) {
   const w = halfAt(sketch, line, metresOf(line, item.u) + item.length / 2)
@@ -301,7 +367,7 @@ export function dropItem({ sketch, line }, k) {
 }
 
 // ---- things to break and turbo pads ----
-const free = (line, s) => clamp(s, 3, line.length - 3)
+const free = (line, s) => clamp(s, CLEAR.after + 0.15, line.length - CLEAR.before - 1)
 function spot(sketch, line, s, d, room) {
   const at = free(line, mod(s, line.length))
   const w = Math.max(0, halfAt(sketch, line, at) - room)
@@ -311,12 +377,46 @@ export function addThing({ sketch, line }, kind, s, d) {
   if (sketch.props.length >= MOST.props) return no('many')
   return setThing({ sketch, line }, -1, s, d, kind)
 }
-export function setThing({ sketch, line }, k, s, d, kind = sketch.props[k][0]) {
-  const thing = [kind, ...spot(sketch, line, s, d, PROPS[kind][2] + 0.1)]
+export function setThing(
+  { sketch, line },
+  k,
+  s,
+  d,
+  kind = sketch.props[k][0],
+  angle = sketch.props[k]?.[3] ?? 0,
+  scale = sketch.props[k]?.[4] ?? 1,
+) {
+  if (!Number.isInteger(kind) || !PROPS[kind]) return no('full')
+  const [where, side] = spot(sketch, line, s, d, PROPS[kind][2] * scale + 0.08)
+  const thing = scenery(kind, where, side, angle, scale)
   const props = sketch.props.filter((_, i) => i !== k)
   props.push(thing)
   props.sort((a, b) => a[1] - b[1])
   return { sketch: { ...sketch, props }, line, pick: props.indexOf(thing) }
+}
+export function transformThing(now, k, { angle, size, side } = {}) {
+  const [kind, u, d] = now.sketch.props[k]
+  return setThing(now, k, metresOf(now.line, u), side ?? d, kind, angle, size)
+}
+export function copyThing(now, k) {
+  const { sketch, line } = now
+  if (sketch.props.length >= MOST.props) return no('many')
+  const [kind, u, d, angle, size = 1] = sketch.props[k]
+  const spacing = Math.ceil(10 * (2 * PROPS[kind][2] * size + 0.35)) / 10
+  for (let n = 1; n <= MOST.props + 1; n++) {
+    const next = setThing(now, -1, metresOf(line, u) + n * spacing, d, kind, angle, size)
+    const [, newU, newD] = next.sketch.props[next.pick]
+    const at = metresOf(line, newU)
+    if (
+      !sketch.props.some(
+        ([other, where, side, , scale = 1]) =>
+          Math.hypot(at - metresOf(line, where), newD - side) <
+          PROPS[kind][2] * size + PROPS[other][2] * scale + 0.05,
+      )
+    )
+      return next
+  }
+  return no('full')
 }
 export function dropThing({ sketch, line }, k) {
   return { sketch: { ...sketch, props: sketch.props.filter((_, i) => i !== k) }, line }

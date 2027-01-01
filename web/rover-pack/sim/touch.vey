@@ -2,21 +2,19 @@
 //
 // Every contact pushes two bodies apart along `n`, which points to rover `a`.
 // The other side is the ground (-1) or rover `b`.
-const TOUCHES = 640
+const TOUCHES = 2400
 const ROUNDS = 6
 
 // What a rover touched: 1 the ground, 2 a wall, 3 a rover, 4 a thing.
 field contact[TOUCHES] {
     a: int, b: int, what: int,
-    nx: real, ny: real, nz: real, tx: real, ty: real,
-    tz: real, qx: real, qy: real, qz: real,
+    nx: real, ny: real, nz: real, tx: real, ty: real, tz: real, qx: real, qy: real, qz: real,
     rx: real, ry: real, rz: real, ox: real, oy: real, oz: real, // arms on a and on b
     sx: real, sy: real, sz: real, // the arm of the friction on a
     vx: real, vy: real, vz: real, // speed of the ground side
     push: real, mass: real, massT: real, massQ: real, rub: real,
     jn: real, jt: real, jq: real, closing: real, slide: real
 }
-
 state touches = 0
 
 // How easily a point moves along `n`.
@@ -28,9 +26,8 @@ fn ease(c: int, r: V3, n: V3) -> real {
     return axes[c].im + p * p * axes[c].ix + q * q * axes[c].iy + s * s * axes[c].iz
 }
 
-fn touch(a: int, b: int, what: int, r: V3, n: V3,
-    depth: real, rub: real, bounce: real, v: V3) {
-    if touches >= TOUCHES {
+fn touch(a: int, b: int, what: int, r: V3, n: V3, depth: real, rub: real, bounce: real, v: V3) {
+    if touches >= TOUCHES || (fleet <= 31 && touches >= 640) {
         return
     }
     let i = touches
@@ -75,8 +72,7 @@ fn touch(a: int, b: int, what: int, r: V3, n: V3,
     if slide > .0001 {
         t = (t * (1.0 / slide))
     } else {
-        t = unit(cross(n, abs(n.x) < .7 ? V3(x: 1.0,
-                    y: 0.0, z: 0.0) : V3(x: 0.0, y: 0.0, z: 1.0)))
+        t = unit(cross(n, abs(n.x) < .7 ? V3(x: 1.0, y: 0.0, z: 0.0) : V3(x: 0.0, y: 0.0, z: 1.0)))
     }
     let q = cross(n, t)
     contact[i].tx = t.x
@@ -87,8 +83,7 @@ fn touch(a: int, b: int, what: int, r: V3, n: V3,
     contact[i].qz = q.z
     contact[i].closing = closing
     contact[i].slide = slide
-    contact[i].push = max(bounce * max(0.0, closing - .5),
-        min(.5, max(0.0, depth - .003) * 28.0))
+    contact[i].push = max(bounce * max(0.0, closing - .5), min(.5, max(0.0, depth - .003) * 28.0))
     var e = ease(a, r, n)
     var et = ease(a, s, t)
     var eq = ease(a, s, q)
@@ -155,7 +150,6 @@ fn solve() {
 // A rover that is pushed at a corner turns, and its tail lets go for a moment.
 // But no hit spins anybody round: the turning speed that one can add has a limit.
 const SHOVE = 1.6
-
 fn shove(c: int) {
     let u = over(c)
     let now = dot(spinning(c), u)
@@ -165,8 +159,7 @@ fn shove(c: int) {
     if size_ > SHOVE || fresh {
         let rest = max(0.0, size_ - SHOVE)
         let most = min(size_, SHOVE) + rest * 1.4 / (rest + 1.4)
-        let cut = sign(more_) * (fresh ? max(most,
-                3.0 * size_ / (size_ + .5)) : most) - more_
+        let cut = sign(more_) * (fresh ? max(most, 3.0 * size_ / (size_ + .5)) : most) - more_
         body[c].wx += u.x * cut
         body[c].wy += u.y * cut
         body[c].wz += u.z * cut
@@ -177,19 +170,21 @@ fn shove(c: int) {
 }
 
 // Remember the strongest knock of a rover with each thing.
-fn note(c: int, other: int, what: int, at: V3, n: V3,
-    speed: real, slide: real, power: real) {
-    var i = 0
-    while i < knocks {
-        if knock[i].rover == c && knock[i].other == other && knock[i].what == what {
+fn note(c: int, other: int, what: int, at: V3, n: V3, speed: real, slide: real, power: real) {
+    var i = order[c].hit
+    while i >= 0 {
+        if knock[i].other == other && knock[i].what == what {
             break
         }
-        i += 1
+        i = trail[i].link
     }
-    if i == knocks {
-        if knocks >= KNOCKS {
+    if i < 0 {
+        if knocks >= KNOCKS || (fleet <= 31 && knocks >= 248) {
             return
         }
+        i = knocks
+        trail[i].link = order[c].hit
+        order[c].hit = i
         knocks += 1
         knock[i].speed = -1.0
         knock[i].power = 0.0
@@ -263,12 +258,10 @@ fn corner(c: int, i: int) -> V3 {
     let x = (i & 1) == 0 ? -1.0 : 1.0
     let z = (i & 2) == 0 ? -1.0 : 1.0
     if i < 4 {
-        return V3(x: x * (shape[c].waist - .07),
-            y: shape[c].low + .17, z: z * (l - .066))
+        return V3(x: x * (shape[c].waist - .07), y: shape[c].low + .17, z: z * (l - .066))
     }
     if i < 8 {
-        return V3(x: x * (shape[c].waist - .045),
-            y: shape[c].high - .045, z: z * (l - .051))
+        return V3(x: x * (shape[c].waist - .045), y: shape[c].high - .045, z: z * (l - .051))
     }
     if i == 8 {
         return V3(x: 0.0, y: shape[c].high + .105, z: .146 - l)
@@ -306,7 +299,6 @@ fn hull(c: int) {
 // A tire that turns against a wall climbs: its front goes down, the rover goes
 // up. Slow hits only scrub; the hardest ones can throw a rover over.
 const CLIMB = 8.0
-
 fn climb(c: int, w: int, n: V3) -> V3 {
     let hard = -dot(velocity(c), n)
     let k = c * SPOKES + w
@@ -335,8 +327,7 @@ fn walls(c: int) {
         let top = i > 3
         let x = (top ? shape[c].waist : shape[c].wide) - .048
         let z = shape[c].long - .048
-        let r = arm(c, (i & 1) == 0 ? -x : x, top ? shape[c].high -
-                .05 : hub[c * SPOKES].radius + .025,
+        let r = arm(c, (i & 1) == 0 ? -x : x, top ? shape[c].high - .05 : hub[c * SPOKES].radius + .025,
             (i & 2) == 0 ? -z : z)
         let p = (at + r)
         locate(p.x, p.z, body[c].s, 1)
@@ -350,8 +341,7 @@ fn walls(c: int) {
         // Where the road gets narrower the wall looks back along the road.
         let row = min(int(roadS * inverse), nodes - 1)
         let slope = clamp((verge(row + 2) - verge(row - 1)) * inverse / 3.0, -1.0, 1.0)
-        let n = unit(V3(x: slope * rightZ - rightX * side,
-                y: 0.0, z: -slope * rightX - rightZ * side))
+        let n = unit(V3(x: slope * rightZ - rightX * side, y: 0.0, z: -slope * rightX - rightZ * side))
         let level = 1.0 / sqrt(1.0 + slope * slope)
         land(roadS, side * edge)
         if p.y > height + wallTop {
@@ -360,8 +350,7 @@ fn walls(c: int) {
         let soft = route[min(int(roadS * inverse), nodes - 1)].soft
         let rim = top ? V3(x: 0.0, y: 0.0, z: 0.0) :
         climb(c, (i & 1) + ((i & 2) == 0 ? 0 : shape[c].wheels - 2), n)
-        touch(c, -1, 2, (r + n * -.048), n, -gap * level,
-            soft != 0 ? .50 : .40, soft != 0 ? .05 : .22, rim)
+        touch(c, -1, 2, (r + n * -.048), n, -gap * level, soft != 0 ? .50 : .40, soft != 0 ? .05 : .22, rim)
     }
 }
 
@@ -455,10 +444,79 @@ fn balls(a: int, b: int) {
 fn ghost(c: int) -> bool = body[c].out != 0 || body[c].ghost > 0.0
 // Who has finished does not stand in the way of those who still race.
 fn apart_(a: int, b: int) -> bool = (body[a].finished > 0.0) != (body[b].finished > 0.0)
-
 fn reach(c: int) -> real = shape[c].wide + shape[c].long * .85
 
+// The widest possible pair reaches 1.82 m. A grid of two metre squares
+// needs only the eight neighbours and the square itself. The hash wraps,
+// so distant squares can share a bucket but a neighbour never appears twice.
+fn bucket(x: int, z: int) -> int = (x * 31 + z) & 1023
+
+// On a flat road in the distance two upright hulls can meet in the
+// horizontal plane. Test the four normals of their rounded footprints
+// and apply a single impulse at the overlap. Both bodies still carry
+// their mass, speed, angular inertia, grip and individual damage.
+fn footprint(c: int, n: V3) -> real =
+    abs(dot(n, right(c))) * (shape[c].wide - RR) +
+    abs(dot(n, back(c))) * (shape[c].long - RR) + RR
+
+fn bumper(a: int, b: int, gap: V3) {
+    var normal_ = V3(x: 0.0, y: 0.0, z: 0.0)
+    var depth = 2.0
+    for i in 0..4 {
+        let c = i < 2 ? a : b
+        let dir = (i & 1) == 0 ? right(c) : back(c)
+        let n = unit(V3(x: dir.x, y: 0.0, z: dir.z))
+        let along = dot(n, gap)
+        let hit = footprint(a, n) + footprint(b, n) - abs(along)
+        if hit <= 0.0 {
+            return
+        }
+        if hit < depth {
+            normal_ = (n * sign(along))
+            depth = hit
+        }
+    }
+    touch(a, b, 3, (gap * -.5), normal_, depth, .22, .18, V3(x: 0.0, y: 0.0, z: 0.0))
+}
+
+fn traffic() {
+    for i in 0..1024 {
+        sector[i].first = -1
+    }
+    for a in 0..fleet {
+        if ghost(a) || body[a].finished > 0.0 {
+            continue
+        }
+        let x = int(floor(body[a].gx * .5))
+        let z = int(floor(body[a].gz * .5))
+        for r in 0..3 {
+            for k in 0..3 {
+                var b = sector[bucket(x + r - 1, z + k - 1)].first
+                while b >= 0 {
+                    let gap = (centre(a) - centre(b))
+                    if dot(gap, gap) <= sqr(reach(a) + reach(b)) {
+                        if order[a].far > 0 && order[b].far > 0 && abs(gap.y) < .2 {
+                            bumper(a, b, gap)
+                        } else {
+                            balls(b, a)
+                            balls(a, b)
+                        }
+                    }
+                    b = order[b].link
+                }
+            }
+        }
+        let cell = bucket(x, z)
+        order[a].link = sector[cell].first
+        sector[cell].first = a
+    }
+}
+
 fn meet() {
+    if fleet > 31 {
+        traffic()
+        return
+    }
     for a in 0..fleet {
         if ghost(a) {
             continue
@@ -513,8 +571,7 @@ fn things(c: int) {
             if q > .000001 {
                 let len = sqrt(q)
                 deep = RR - len
-                n = V3(x: (ex * cs - ez * sn) / len,
-                    y: ey / len, z: (ex * sn + ez * cs) / len)
+                n = V3(x: (ex * cs - ez * sn) / len, y: ey / len, z: (ex * sn + ez * cs) / len)
             } else {
                 let sx = solid[i].hx - abs(lx)
                 let sz = solid[i].hz - abs(lz)

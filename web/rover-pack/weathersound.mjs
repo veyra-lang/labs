@@ -4,15 +4,17 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 
 /** Volumes of the voices for a moment of the weather: 0 is silence. */
 export function loudness(now) {
-  const open = now.inside ? 0.28 : 1
+  const roof = clamp(now.shelter ?? (now.inside ? 1 : 0))
+  const open = 1 - 0.78 * roof
   return {
-    rain: 0.27 * Math.sqrt(now.rain) * open,
+    rain: 0.21 * Math.sqrt(now.rain) * open,
+    snow: 0.22 * now.snowfall * (0.47 + now.gale * 0.65) * open,
     // A roof keeps the rain outside: a dull hush is left.
-    bright: now.inside ? 620 : 2300 + 2400 * now.rain,
-    lid: 0.13 * clamp(now.rain * 1.15) * (now.inside ? 0 : 1),
-    wind: 0.38 * now.gale ** 1.4 * (now.inside ? 0.5 : 1),
+    bright: 620 + (1680 + 2400 * now.rain) * (1 - roof),
+    lid: 0.13 * clamp(now.rain * 1.15) * (1 - roof),
+    wind: 0.38 * now.gale ** 1.4 * (1 - 0.67 * roof),
     pitch: 170 + 330 * now.gale,
-    howl: 0.075 * clamp((now.gale - 0.45) * 2) * (now.inside ? 1.5 : 1),
+    howl: 0.075 * clamp((now.gale - 0.45) * 2) * (1 - 0.52 * roof),
     grains: 0.17 * Math.max(now.dust, now.snowfall * now.gale) * open,
   }
 }
@@ -62,6 +64,8 @@ export function voices(context, destination) {
   out.gain.value = 0
   out.connect(destination)
   const parts = {}
+  const rolls = new Set()
+  let sleeping = null
   let noise = null
   let heard = 0
   let stopped = false
@@ -85,11 +89,23 @@ export function voices(context, destination) {
         node = node.connect(f)
         gain.filter ??= f
       }
-      node.connect(gain).connect(out)
+      const pan = context.createStereoPanner?.()
+      node.connect(gain)
+      if (pan) gain.connect(pan).connect(out)
+      else gain.connect(out)
       source.start(0, Math.random() * 3)
-      return { source, gain: gain.gain, filter: gain.filter }
+      source.onended = () => {
+        source.disconnect()
+        gain.disconnect()
+        pan?.disconnect()
+      }
+      return { source, gain: gain.gain, filter: gain.filter, pan: pan?.pan }
     }
     parts.rain = play(noise, 1, ['lowpass', 7000, 0.3], ['highpass', 700, 0.3])
+    // The far side of a squall arrives at the other ear with a darker
+    // colour and a different noise phase. Powder has no hard lid clicks.
+    parts.shower = play(noise, 0.82, ['bandpass', 1750, 0.47])
+    parts.powder = play(noise, 0.49, ['bandpass', 880, 0.57], ['lowpass', 2700, 0.3])
     parts.lid = play(loop(context, 3.7, taps), 1, ['highpass', 380, 0.4])
     parts.wind = play(noise, 0.61, ['bandpass', 240, 0.9], ['lowpass', 900, 0.4])
     parts.howl = play(noise, 0.83, ['bandpass', 760, 14])
@@ -97,7 +113,7 @@ export function voices(context, destination) {
   }
 
   /** A crack if it is near, then a long roll that comes in waves. */
-  function thunder(near) {
+  function thunder(near, side, shelter) {
     const t = context.currentTime + 0.02
     const source = context.createBufferSource()
     source.buffer = noise
@@ -110,7 +126,7 @@ export function voices(context, destination) {
     low.frequency.exponentialRampToValueAtTime(150 + 60 * near, t + 0.5 + 0.5 * near)
     low.frequency.exponentialRampToValueAtTime(90, t + 4.5)
     const gain = context.createGain()
-    const top = 0.35 + 0.75 * near
+    const top = (0.35 + 0.75 * near) * (1 - 0.58 * shelter)
     gain.gain.setValueAtTime(0.0001, t)
     gain.gain.linearRampToValueAtTime(top, t + (near > 0.6 ? 0.012 : 0.25))
     const steps = 9
@@ -121,23 +137,73 @@ export function voices(context, destination) {
         t + 0.2 + k * (0.42 + 0.16 * Math.random()),
       )
     }
-    source.connect(low).connect(gain).connect(out)
+    const pan = context.createStereoPanner?.()
+    source.connect(low).connect(gain)
+    if (pan) {
+      gain.connect(pan).connect(out)
+      pan.pan.setValueAtTime(side * 0.84, t)
+      pan.pan.linearRampToValueAtTime(-side * 0.41, t + 1.92)
+      pan.pan.linearRampToValueAtTime(0, t + 4.5)
+    } else gain.connect(out)
     source.start(t, Math.random() * 3)
     source.stop(t + 6)
-    source.onended = () => gain.disconnect()
+    rolls.add(source)
+    source.onended = () => {
+      rolls.delete(source)
+      source.disconnect()
+      low.disconnect()
+      gain.disconnect()
+      pan?.disconnect()
+    }
   }
 
+  function release() {
+    clearTimeout(sleeping)
+    sleeping = null
+    for (const key of Object.keys(parts)) {
+      parts[key].source.stop()
+      delete parts[key]
+    }
+    for (const source of rolls) source.stop()
+    rolls.clear()
+    noise = null
+  }
+  function rest() {
+    if (noise && !sleeping) sleeping = setTimeout(release, 950)
+  }
   return {
     /** Every frame of a race with weather. `volume` is 0 when the sound is off. */
-    update(now, volume) {
+    update(now, volume, camera) {
       if (stopped || context.state !== 'running') return
       const t = context.currentTime
       out.gain.setTargetAtTime(volume, t, 0.12)
       if (now.thunder < heard) heard = now.thunder
       const some = now.rain + now.dust + now.snowfall + now.gale > 0.03
-      if (!noise && !some) return
+      if (!volume || (!some && !rolls.size && now.thunder <= heard)) {
+        heard = now.thunder
+        out.gain.setTargetAtTime(0, t, 0.12)
+        rest()
+        return
+      }
+      clearTimeout(sleeping)
+      sleeping = null
       start()
       const v = loudness(now)
+      const x = camera?.[0] ?? 1,
+        z = camera?.[2] ?? 0
+      const vx = now.wind?.[0] ?? 0,
+        vz = now.wind?.[1] ?? 0
+      const side = clamp((vx * x + vz * z) / Math.max(1, Math.hypot(vx, vz)), -1, 1)
+      parts.wind.pan?.setTargetAtTime(-side * 0.67, t, 0.23)
+      parts.howl.pan?.setTargetAtTime(side * 0.72, t, 0.34)
+      parts.rain.pan?.setTargetAtTime(-0.49 - side * 0.19, t, 0.33)
+      parts.shower.pan?.setTargetAtTime(0.58 - side * 0.17, t, 0.33)
+      parts.lid.pan?.setTargetAtTime(side * 0.23, t, 0.12)
+      parts.grains.pan?.setTargetAtTime(-side * 0.8, t, 0.21)
+      parts.powder.pan?.setTargetAtTime(side * 0.48, t, 0.24)
+      parts.shower.gain.setTargetAtTime(v.rain * 0.87, t, 0.24)
+      parts.shower.filter.frequency.setTargetAtTime(v.bright * 0.65, t, 0.18)
+      parts.powder.gain.setTargetAtTime(v.snow, t, 0.27)
       parts.rain.gain.setTargetAtTime(v.rain, t, 0.25)
       parts.rain.filter.frequency.setTargetAtTime(v.bright, t, 0.12)
       parts.lid.gain.setTargetAtTime(v.lid, t, 0.12)
@@ -148,17 +214,24 @@ export function voices(context, destination) {
       parts.grains.gain.setTargetAtTime(v.grains, t, 0.3)
       if (now.thunder > heard) {
         heard = now.thunder
-        if (volume > 0) thunder(now.thunderNear)
+        const tx = now.thunderX ?? 0,
+          tz = now.thunderZ ?? 0
+        thunder(
+          now.thunderNear,
+          clamp((x * tx + z * tz) / Math.max(0.01, Math.hypot(tx, tz)), -1, 1),
+          now.shelter ?? +!!now.inside,
+        )
       }
     },
     /** Between races. */
     hush() {
       heard = 0
-      out.gain.setTargetAtTime(0, context.currentTime, 0.2)
+      out.gain.setTargetAtTime(0, context.currentTime, 0.12)
+      rest()
     },
     stop() {
       stopped = true
-      for (const p of Object.values(parts)) p.source.stop()
+      release()
       out.disconnect()
     },
   }

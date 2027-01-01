@@ -1,0 +1,220 @@
+/* Reserve the button's footprint. A second digit never nudges Ready or Leave. */
+#ui .chat-key {
+  position: relative;
+  gap: 0.33em;
+  overflow: visible;
+}
+#ui .chat-key .icon {
+  width: 1.08em;
+  height: 1.08em;
+}
+#ui .chat-key.chat-hot {
+  color: var(--acid);
+}
+#ui .chat-key.chat-hot::before {
+  background: #161e22;
+  border-color: var(--acid);
+}
+#ui .chat-key small:empty {
+  display: none;
+}
+#ui .chat-key small:not(:empty) {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 1.66em;
+  height: 1.66em;
+  padding: 0 0.28em;
+  font:
+    700 clamp(13px, 1.67vmin, 18px)/1 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  border-radius: 1em;
+  color: var(--ink);
+  background: var(--acid);
+  box-shadow:
+    0 0 0 2px #131719,
+    0 3px 12px #090d10a8;
+  pointer-events: none;
+  text-shadow: none;
+  letter-spacing: 0;
+}
+#ui .top .chat-key.chat-dock {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  margin: 0;
+  min-height: 44px;
+  min-width: 48px;
+  padding: 0.32em 0.64em;
+  font-size: clamp(18px, 2.9vmin, 28px);
+}
+@media (max-width: 440px) {
+  #ui .top .chat-dock span {
+    display: none;
+  }
+  #ui .top .chat-dock .icon {
+    display: block;
+  }
+}
+@media (max-width: 390px), (max-height: 405px) {
+  #ui .pit-footer .chat-key .icon {
+    display: none;
+  }
+}
+
+/* Only the active lobby or a reserved bay can show a preview. */
+#ui .chat-preview {
+  --life: 4800ms;
+  position: fixed;
+  z-index: 8;
+  left: var(--free, var(--x));
+  right: var(--x);
+  margin-inline: auto;
+  max-width: calc(100% - var(--free, var(--x)) - var(--x));
+  width: clamp(324px, 42vw, 440px);
+  min-height: 62px;
+  overflow: hidden;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: clamp(9px, 1.55vmin, 15px);
+  padding: 9px 13px 11px 11px;
+  border-left: 4px solid var(--acid);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  color: var(--paper);
+  background: linear-gradient(116deg, #263039 0%, #12191efc 78%);
+  font:
+    700 clamp(15px, 1.9vmin, 19px)/1.18 Barlow,
+    sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  touch-action: manipulation;
+}
+#ui .chat-preview::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--acid);
+  transform-origin: left;
+}
+#ui .chat-preview > .avatar {
+  font-size: clamp(29px, 4.2vmin, 40px);
+  flex: none;
+}
+#ui .chat-preview > span {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+#ui .chat-preview strong,
+#ui .chat-preview span span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+#ui .chat-preview strong {
+  color: var(--acid);
+}
+#ui .chat-preview span span {
+  font:
+    500 clamp(14px, 1.8vmin, 18px)/1.2 system-ui,
+    sans-serif;
+}
+#ui .chat-preview > .pit-emote {
+  width: 63px;
+  height: 50px;
+  flex: none;
+}
+#ui .chat-preview > .pit-emote text {
+  font:
+    italic 900 26px/1 Sprint,
+    Impact,
+    sans-serif;
+  letter-spacing: 0;
+}
+#ui .chat-preview > .icon {
+  font-size: 21px;
+  color: var(--acid);
+  flex: none;
+}
+#ui .room-chat[data-mini] [data-new-lines] {
+  font-size: 13px;
+  padding-inline: 4px;
+}
+#ui .chat-preview[data-narrow] {
+  gap: 6px;
+  padding: 6px 7px 8px;
+  min-height: 54px;
+}
+#ui .chat-preview[data-narrow] > .avatar {
+  font-size: 23px;
+}
+#ui .chat-preview[data-narrow] > .pit-emote {
+  width: 47px;
+  height: 41px;
+}
+#ui .chat-preview[data-narrow] > .icon {
+  display: none;
+}
+#ui .chat-preview[data-narrow] span span {
+  font-size: 13px;
+}
+#ui .chat-preview:is(:hover, :focus-visible) {
+  background: #263742;
+}
+#ui .chat-preview:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--paper);
+}
+#ui .room-chat [data-new-lines] {
+  margin-right: auto;
+  padding: 0 9px;
+  color: var(--acid);
+  background: #2b343a;
+  font:
+    700 clamp(14px, 2vmin, 18px)/1.1 Barlow,
+    sans-serif;
+  text-transform: none;
+}
+:root:has(dialog[open], [aria-modal='true']) #ui .chat-preview,
+:root:is([data-screen='race'], [data-screen='replay'], [data-screen='pause']) #ui .chat-preview {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #ui .chat-preview:not([data-still]) {
+    animation: chat-arrive 0.19s ease-out;
+  }
+  #ui .chat-preview:not([data-still])::after {
+    animation: chat-life var(--life) linear forwards;
+  }
+  #ui .chat-key.chat-hot small:not(:empty) {
+    animation: chat-count 0.22s ease-out;
+  }
+}
+@keyframes chat-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes chat-life {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes chat-count {
+  0% {
+    scale: 0.78;
+  }
+  55% {
+    scale: 1.12;
+  }
+}

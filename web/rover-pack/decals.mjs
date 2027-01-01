@@ -80,10 +80,12 @@ const flame = (x, y, s) =>
 export const coinIcon = `<svg class="icon coin" viewBox="-21.500 -21.500 45 45" aria-hidden="true">${coin(0, 0, 1)}</svg>`
 export const bigCoinIcon = `<svg class="icon coin" viewBox="-21.500 -21.500 45 45" aria-hidden="true">${coin(0, 0, 1, true)}</svg>`
 
-/** Credits as the page shows them: the coin and a number. */
-export const money = n => {
-  const text = Math.round(n).toLocaleString('en-US')
-  return `<span class="money" role="text" aria-label="${text} credits">${coinIcon}${text}</span>`
+/** The sign belongs to the number. The coin is always the first flex item. */
+export const money = (n, format) => {
+  const value = Math.round(n).toLocaleString('en-US')
+  const text = format === 'gain' ? '+' + value : value
+  const label = text
+  return `<span class="money" role="text" aria-label="${label} credits">${coinIcon}${text}</span>`
 }
 
 // ---- medals: the wheel of the rover with its six bolts ----

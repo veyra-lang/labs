@@ -723,7 +723,9 @@
 .money {
   display: inline-flex;
   align-items: center;
-  gap: 0.28em;
+  vertical-align: middle;
+  gap: 0.23em;
+  white-space: nowrap;
 }
 .money .icon,
 .loot .icon {
@@ -871,7 +873,7 @@
   font-size: 1.12em;
   color: #fff9;
 }
-.row-line > i {
+.row-line > i:not(.avatar) {
   width: 0.55em;
   height: 1.15em;
   background: var(--paint);
@@ -940,6 +942,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ghost-pick b .avatar,
+.aim .rival .avatar,
+.delta .avatar {
+  margin-inline-end: 0.35em;
+  font-size: 0.9em;
+  vertical-align: middle;
 }
 .ghost-pick em {
   font-variant-numeric: tabular-nums;
@@ -1213,7 +1222,7 @@
   font: var(--font);
   font-size: 1.15em;
 }
-.finish i {
+.finish li > i {
   width: 0.5em;
   height: 1.1em;
   background: var(--paint);

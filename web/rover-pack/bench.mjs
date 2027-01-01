@@ -1,17 +1,21 @@
 // The screens of the garage: the first page, Upgrades, Style, Rover and Repair.
 // The rover stands in the middle of every page and wears what is selected.
 import { GLOWS, HORNS, TRAILS, levelOf, unlocked, placePay } from './driver.mjs'
+import { benchCamera } from './bay-frame.mjs'
+import { moduleShelf } from './module-shelf.mjs'
 import { money } from './decals.mjs'
 import { FIGURES, bar, figures } from './figures.mjs'
 import { desk } from './flag/desk.mjs'
 import { GAINS } from './gains.mjs'
-import { KINDS, livery, mounts } from './kinds.mjs'
+import { KINDS, mounts } from './kinds.mjs'
 import { mend, wounds } from './repair.mjs'
-import { buy, count, equip, item, next, offer, shelf, spoken } from './shop.mjs'
+import { buy, equip, item, next, offer, shelf, spoken } from './shop.mjs'
+import { rackFrame } from './rover-rack.mjs'
+import { fitted, roverSelection } from './rover-selection.mjs'
 import { rimArt, tread } from './tire-art.mjs'
-import { ENGINES, GROUPS, LINES, ROADS, line, plain, tire } from './upgrades.mjs'
+import { ENGINES, GROUPS, LINES, ROADS, line, tire } from './upgrades.mjs'
 
-const num = n => Math.round(n).toLocaleString('en-US')
+const num = money
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
 
 // The figures a line is about. Others appear when a step changes them too.
@@ -31,8 +35,6 @@ const ABOUT = {
   lights: ['light'],
   lidar: ['sight', 'air'],
 }
-// What tells one kind of rover from another.
-const KIND = ['top', 'start', 'corner', 'turn', 'loose', 'bumps', 'clear', 'air', 'mass', 'armour']
 const LOOKS = {
   trail: { name: 'Turbo trail', list: TRAILS },
   glow: { name: 'Underglow', list: GLOWS },
@@ -56,7 +58,7 @@ const sound = id =>
 
 export function bench(host, pack) {
   const { h, icon, ui } = host
-  const { keep, half } = pack.garage
+  const { half, change } = pack.garage
   const own = () => pack.garage.own
   /** Is it a rover on belts? */
   const tracked = () => !!mounts({ kind: pack.garage.kind }).track
@@ -69,10 +71,8 @@ export function bench(host, pack) {
   let page = null // 'upgrades' | 'style' | 'rover' | 'repair'
   let at = null // what is selected on this page
   let run = null // a preview of an engine or a turbine
-  let dressed = false // compare rovers with their upgrades on
   let tapped = false // the last click came from a finger or a mouse
   let tried = {} // looks that are only tried on
-  const designs = new Map() // what other rovers wear, by the id of the design
 
   // ---- pieces ----
   const button = (act, html, cls = 'tab', more = '') =>
@@ -138,36 +138,53 @@ export function bench(host, pack) {
   }
 
   const plural = n => (n ? `${n} upgrade${n > 1 ? 's' : ''}` : 'Stock')
-  /** "Courier · 7 upgrades" */
-  const state = kind =>
-    `<b>${esc(KINDS.find(k => k.id === kind)?.name)}</b> · ${plural(count(pack.garage.of(kind)))}`
-  /** Every rover has its own parts, so each page of the shop says whose they are. */
+  const activeName = () => pack.garage.name || kindName()
+  const state = () =>
+    `<b title="${esc(activeName())}">${esc(activeName())}</b> · ${plural(fitted(own().build))}`
+  /** A model can have more than one tune. Name the actual instance. */
   const whose = () =>
-    `<div class="bench-for"><span>Upgrades for</span>${button('rover', `${esc(kindName())}${SWAP}`, 'bench-kind', `aria-label="${esc(kindName())}. Change the rover"`)}</div>`
+    `<div class="bench-for"><span>Upgrades for</span>${button('rover', `<span>${esc(activeName())}</span>${SWAP}`, 'bench-kind', `aria-label="${esc(activeName())}. Change the rover"`)}</div>`
 
   // ---- the first page ----
   pack.garage.hub = back => {
+    const reserved = pack.inGarage?.()
+    if (reserved) back = 'room-back'
     page = null
     const hurt = wounds(own().damage)
     const wash = !!host.profile().wear?.wheels
     const paint = pack.paint3d ? 'paint' : 'skins'
     const entry = (act, name, art, main) => h.Yt(act, name, art, main)
+    const garageCount = pack.garage.list.length
+    const received = pack.garage.gifted
+    const count = received
+      ? `<span class="fleet-total gift" aria-label="All ${KINDS.length} original models are yours">
+      <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="2"><path d="M2 8h20v5H2zM4 13v8h16v-8M12 8v13M12 8C9 1 5 2 5 5q0 3 7 3C15 1 19 2 19 5q0 3-7 3"/></svg>
+      <span>All ${KINDS.length}</span></span>`
+      : `<span class="fleet-total">${garageCount}</span>`
     host.garage(
-      h.Xn(host.profile(), back, back === 'home' ? 'Home' : 'Back') +
+      h.Xn(host.profile(), back, reserved ? 'Room' : back === 'home' ? 'Home' : 'Back') +
         h.vr(
           'Garage',
-          `<p class="whose">${state(pack.garage.kind)}</p>` +
+          `<p class="whose active-fleet">${state()}</p>` +
             h.ks(
               entry('upgrades', 'Upgrades', 'bolt', true),
-              entry('rover', 'Rover', 'garage'),
+              entry('rover', 'Rovers' + count, 'garage'),
+              entry('modules', 'Modules', 'tune'),
               entry(paint, 'Paint &amp; stickers', 'paint'),
               entry('style', 'Style', 'star'),
               hurt.credits || wash ? entry('repair', 'Repair', 'settings') : '',
             ),
         ) +
-        h.ti(h.jt('test', 'Test run', 'race'), h.jt('returnRace', 'Race', 'arrow', 'tab')),
+        (reserved
+          ? h.ti('', h.jt('room-back', 'Back to room', 'arrow'))
+          : h.ti(h.jt('test', 'Test run', 'race'), h.jt('returnRace', 'Race', 'arrow', 'tab'))),
       'garage',
     )
+    if (pack.garage.gifted) {
+      pack.garage.gifted = false
+      pack.profile.seen.garageGift = true
+      pack.save()
+    }
   }
 
   // ---- Upgrades ----
@@ -209,12 +226,12 @@ export function bench(host, pack) {
     const { act, it } = o
     if (act === 'worn') return button('bench-do', icon('check') + 'Equipped', 'action is-worn')
     if (act === 'equip') return button('bench-do', 'Equip', 'action')
-    if (act === 'buy') return button('bench-do', `Buy · ${num(it.price)}`, 'action')
+    if (act === 'buy') return button('bench-do', `Buy &amp; Equip ${num(it.price)}`, 'action')
     if (act === 'first')
       return button('bench-pick:' + it.first, `First: ${esc(o.first.name)}`, 'action is-first')
     return button(
       'bench-do',
-      `<span>${num(o.short)} more needed<small>Earn credits · ${placePay(1)} for a solo win</small></span>`,
+      `<span><span>${num(o.short)} more needed</span><small>Solo win ${money(placePay(1), 'gain')}</small></span>`,
       'action is-short',
     )
   }
@@ -252,7 +269,7 @@ export function bench(host, pack) {
       o.act === 'first' && o.it.group !== o.first.group
         ? '<p class="hint">It works with a turbine only.</p>'
         : o.it.half
-          ? '<p class="hint">Half price: another rover of yours has it.</p>'
+          ? '<p class="hint">Owned on another rover · −50%</p>'
           : ''
     const it = spoken(o.it, tracked())
     return `<h1 class="title">${esc(it.name)}</h1><p class="note">${esc(it.text)}</p>${note}<div class="figures">${bars(o.it)}</div>${action(o)}`
@@ -304,7 +321,7 @@ export function bench(host, pack) {
     const it = item(own(), at)
     const k = kit()
     stop()
-    k?.wear?.(it.build, show ? { show } : undefined)
+    k?.wear?.(it.build, show && !host.settings().reduced ? { show } : undefined)
     pack.pit.redraw()
     if (!show || it.worn !== bought) return
     if (it.group === 'engine') play(it.build, 'engine', bought)
@@ -345,6 +362,7 @@ export function bench(host, pack) {
     draw(!same)
     const show = group === 'engine' && ENGINES.some(e => e.id === id) ? 'engine' : id
     preview(show)
+    pack.workshop.focus(group)
     pack.pit.go(show)
   }
   function upgrades() {
@@ -417,10 +435,10 @@ export function bench(host, pack) {
     const open = unlocked(pack.profile, x)
     const note =
       kind === 'trail' && !own().build.turbine
-        ? 'It shows while the turbo burns. This rover has no turbine yet.'
+        ? 'Trails require a turbine.'
         : kind === 'horn'
           ? matchMedia('(pointer: coarse)').matches
-            ? 'In a race the horn is beside the camera button.'
+            ? 'Horn beside the camera control'
             : 'Press H in a race.'
           : ''
     $('.bench-info').innerHTML =
@@ -480,95 +498,26 @@ export function bench(host, pack) {
     draw: whole => drawLooks(whole),
     tapped: () => tapped,
     paid(price) {
-      const before = credits()
-      host.credit(-price)
-      runDown(before, credits())
+      runDown(credits() + price, credits())
       host.jingle('unlock')
     },
   })
 
   // ---- which rover ----
-  function rover() {
+  const fleetView = roverSelection(host, pack, { button, top, barHtml, hold, center, swap: SWAP })
+  function rover(value) {
     undress()
     page = 'rover'
-    at = pack.garage.kind
-    pack.paint3d?.list?.().then(list => list.forEach(d => designs.set(d.id, d.art)))
-    host.garage(
-      top() +
-        `<section class="bench" data-page="rover" style="--row:${Math.ceil(KINDS.length / 2)}"><div class="bench-info" aria-live="polite"></div><div class="bench-steps">${KINDS.map(
-          k =>
-            button(
-              'kind-pick:' + k.id,
-              `<b>${esc(k.name)}</b><small></small>`,
-              'gear',
-              `data-key="${k.id}"`,
-            ),
-        ).join('')}</div></section>`,
-      'rover',
-      'rover',
-    )
-    drawKind()
+    at = null
+    fleetView.open(value)
     begin()
-  }
-  const drawKind = () => hold(drawRover)
-  function drawRover() {
-    const k = KINDS.find(x => x.id === at)
-    for (const n of all('.gear')) {
-      const mine = n.dataset.key === pack.garage.kind
-      n.setAttribute('aria-pressed', String(n.dataset.key === at))
-      n.toggleAttribute('data-first', n.dataset.key === at)
-      n.classList.toggle('worn', mine)
-      n.lastElementChild.innerHTML =
-        (mine ? icon('check') : '') + plural(count(pack.garage.of(n.dataset.key)))
-    }
-    const mine = at === pack.garage.kind
-    const n = count(pack.garage.of(at))
-    // Bare against bare, so that one sees the rover and not what was bought for it.
-    const parts = kind => (dressed && pack.garage.of(kind)?.build) || plain()
-    const a = figures(parts(pack.garage.kind), pack.garage.kind)
-    const b = figures(parts(at), at)
-    const some = n || count(own())
-    const choice = (on, name) =>
-      button('kind-with:' + (on ? 1 : 0), name, '', `aria-pressed="${dressed === on}"`)
-    $('.bench-info').innerHTML =
-      `<h1 class="title">${esc(k.name)}</h1><p class="note">${esc(k.text)}</p><p class="built">Best at: ${esc(
-        k.home.toLowerCase(),
-      )}</p><div class="figures"><h3>${mine ? 'What it can do' : `Against your ${esc(kindName())}`}${
-        some
-          ? `<span class="versus">${choice(false, 'Stock')}${choice(true, 'With upgrades')}</span>`
-          : ''
-      }</h3>${KIND.map(key => barHtml(bar(key, a[key], b[key]))).join('')}</div>${button(
-        'kind-wear',
-        mine ? icon('check') + 'Your rover' : 'Choose',
-        'action' + (mine ? ' is-worn' : ''),
-      )}`
-    center()
-  }
-  /** Build the rover of another kind in the garage. */
-  function body(kind) {
-    const p = host.profile()
-    const mine = kind === pack.garage.kind
-    const g = pack.garage.of(kind)
-    const { damage: _, ...kit } = p.kit
-    host.stage().pit(
-      {
-        ...kit,
-        kind,
-        skin: mine ? kit.skin : (g?.skin ?? livery(kind)),
-        build: g?.build ?? plain(),
-        ...(g?.damage ? { damage: g.damage } : {}),
-      },
-      mine ? host.art() : (designs.get(g?.art) ?? null),
-      'rover',
-      mine ? p.wear : (g?.wear ?? null),
-    )
   }
 
   // ---- Repair ----
   function repair() {
     undress()
     page = 'repair'
-    const w = wounds(own().damage)
+    const w = wounds(own().damage, own().build)
     at = w.list[0]?.id ?? null
     const wash = !!host.profile().wear?.wheels
     host.garage(
@@ -581,7 +530,7 @@ export function bench(host, pack) {
                     `<li>${button('wound:' + x.id, `<b>${x.name}</b><span>${x.text}</span>`, 'wound' + (x.slow ? ' slows' : ''), `aria-pressed="${x.id === at}"`)}</li>`,
                 )
                 .join('')}</ol>`
-            : `<p class="note">${wash ? 'Only dirt. Nothing is broken.' : 'Nothing is broken.'}</p>`
+            : `<p class="note">${wash ? 'Wash · Free' : 'No damage'}</p>`
         }${pack.garage.repairButton() || (wash ? button('fix', 'Wash', 'action') : '')}</div></section>`,
       'repair',
       'repair',
@@ -595,7 +544,7 @@ export function bench(host, pack) {
     const short = price - credits()
     return button(
       'fix',
-      short > 0 ? `Not enough: ${num(short)} more` : `Repair · ${num(price)}`,
+      short > 0 ? `Need ${num(short)} more` : `Repair ${num(price)}`,
       cls + (short > 0 ? ' is-short' : ''),
       'data-fix',
     )
@@ -603,11 +552,16 @@ export function bench(host, pack) {
   function fix() {
     const { credits: price } = wounds(own().damage)
     if (price > credits()) return deny()
-    host.credit(-price)
-    own().damage = null
+    if (
+      !change(() => {
+        host.profile().credits -= price
+        host.profile().wear = null
+        own().damage = null
+      },false,price?{type:'repair',id:pack.garage.current,damage:own().damage}:null)
+    )
+      return
     host.clean()
     mend(pack)
-    keep()
     host.jingle('fit')
     pack.pit.flash()
     if (page === 'repair') {
@@ -638,17 +592,19 @@ export function bench(host, pack) {
     if (o.act === 'first') return pick(o.it.first)
     if (o.act === 'short') return pack.wallet(o.it)
     const bought = o.act === 'buy'
+    const before = credits()
+    if (
+      !change(() => {
+        if (bought) host.profile().credits -= buy(own(), at, before, half)
+        else equip(own(), at)
+      },false,bought?{type:'part',id:pack.garage.current,key:at}:null)
+    )
+      return
     if (bought) {
-      const before = credits()
-      host.credit(-buy(own(), at, before, half))
       runDown(before, credits())
       host.jingle('unlock')
       pack.pit.flash()
-    } else {
-      equip(own(), at)
-      host.jingle('fit')
-    }
-    keep()
+    } else host.jingle('fit')
     if (bought) pack.menus?.award?.()
     const id = last.line[last.group]
     const show = ENGINES.some(e => e.id === id) ? 'engine' : id
@@ -672,29 +628,11 @@ export function bench(host, pack) {
   // ---- the rover on the picture ----
   /** Where the middle of the rover stands, beside the controls of the page. */
   function begin() {
-    pack.pit.frame(({ tall, wide }) => {
-      const flag = page === 'style' && last.look === 'flag'
-      if (tall)
-        return page === 'upgrades'
-          ? pack.touch?.handheld
-            ? { x: 0.5, y: 0.265, zoom: 0.68 }
-            : { x: 0.5, y: 0.29, zoom: 0.82 }
-          : {
-              // The pennant stands beside the rover: it comes to the middle, before the plain wall.
-              x: flag ? (pennant.left ? 0.72 : 0.24) : 0.5,
-              y: page === 'repair' ? 0.25 : 0.26,
-              zoom: pack.touch?.handheld && !flag ? 0.76 : 0.86,
-            }
-      // Tires and kinds of rovers stand in two rows, so the rover stands higher.
-      const rows =
-        innerHeight > 520 &&
-        (page === 'rover' || (page === 'upgrades' && last.line[last.group] === 'tires'))
-      const low = page === 'upgrades' && last.group === 'body'
-      return page === 'upgrades'
-        ? { x: wide > 1.92 ? 0.455 : rows || low ? 0.48 : 0.47, y: rows ? 0.39 : 0.42, zoom: 0.88 }
-        : page === 'repair'
-          ? { x: 0.44, y: 0.44, zoom: 0.88 }
-          : { x: flag && pennant.left ? 0.78 : 0.46, y: rows ? 0.4 : 0.42, zoom: 1 }
+    const compose = benchCamera(ui)
+    pack.pit.frame(options => {
+      const { tall, wide } = options
+      if (page === 'rover') return rackFrame(tall, wide, innerHeight)
+      return compose(options, kit(), at)
     })
     pack.pit.ticker(() => {
       if (!run) return false
@@ -707,6 +645,7 @@ export function bench(host, pack) {
   }
   /** Back to what the rover really wears. */
   pack.garage.rest = () => {
+    fleetView.leave()
     page = null
     tried = {}
     pennant.rest()
@@ -719,11 +658,13 @@ export function bench(host, pack) {
     name === 'flag'
       ? pennant.view()
       : name === 'repair' && at
-        ? wounds(own().damage).list.find(x => x.id === at)?.view
+        ? wounds(own().damage, own().build).list.find(x => x.id === at)?.view
         : undefined
-  pack.garage.view = () => mounts({ kind: page === 'rover' && at ? at : pack.garage.kind }).view
+  pack.garage.view = () =>
+    mounts({ kind: page === 'rover' ? fleetView.kind : pack.garage.kind }).view
 
   // ---- commands ----
+  moduleShelf(host, pack)
   Object.assign(pack.screens, { upgrades, style, rover, repair })
   const rest = (value, whole) => whole.slice(whole.indexOf(':') + 1)
   Object.assign(pack.acts, {
@@ -783,24 +724,7 @@ export function bench(host, pack) {
       pack.pit.flash()
       drawLooks(true)
     },
-    'kind-pick'(id) {
-      if (id === at) return
-      at = id
-      body(id)
-      drawKind()
-    },
-    'kind-with'(on) {
-      dressed = on === '1'
-      drawKind()
-    },
-    'kind-wear'() {
-      if (at === pack.garage.kind) return
-      const kind = at
-      pack.garage.drive(kind).then(() => page === 'rover' && at === kind && body(kind))
-      host.jingle('fit')
-      pack.pit.flash()
-      drawKind()
-    },
+    ...fleetView.acts,
     wound(id) {
       at = id
       for (const n of all('.wound'))
