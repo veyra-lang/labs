@@ -1,173 +1,173 @@
-# Что изменилось в Veyra 0.4.0
+# What changed in Veyra 0.4.0
 
-[Как попробовать](../README.md#run-the-040-source-build) · [Повторы и скорость](play/README.md) · [Исходные измерения](play/results)
+[Run the example](../README.md#run-the-040-source-build) · [Game replays and timings](play/README.md) · [Raw measurements](play/results)
 
-В этом срезе собраны решения по 14 пунктам аудита. Для каждого пункта указаны проверка, принятое решение и его ограничения. Новые программы можно запустить прямо из исходников Labs.
+These 14 design decisions describe what changed, how to check it and where the limits are. You can run the examples directly from a Labs checkout.
 
-## 1. Переполнение целых
+## 1. Integer overflow
 
-**Как отличить ошибку в лечении от намеренного переполнения хеша?**
+**How can a program catch an overflow in a healing action while allowing a hash to wrap?**
 
-Команды run и test проверяют целые при запуске из исходников. Операторы +%, -% и *% явно задают вычисление по модулю. Для build проверки включает --checked. В Wasm можно убрать отдельную проверку, если компилятор доказал допустимый диапазон после вычисления операндов.
+`run` and `test` check integer arithmetic in source programs. Use `+%`, `-%` and `*%` for intentional wrapping. For compiled modules, use `build --checked`. The Wasm backend can omit a check when it proves the result is in range after evaluating the operands.
 
-Ошибка в третьем вызове лечения даёт V3009. У 112 программ совпали 57 344 результата, включая 16 286 остановок. Ещё 41 148 вызовов проверяют границы, счётчики и пересекающиеся записи.
+The third healing call reports `V3009`. Across 112 generated programs, all 57,344 results agreed, including 16,286 traps. A further 41,148 calls exercised bounds, counters and overlapping writes.
 
-Если предел неизвестен, проверка остаётся. Например, внутренний цикл может довести счётчик до предела перед следующей прибавкой. Для этого случая есть отдельный тест на C и Wasm.
+When the range is uncertain, the check stays in place. One regression test covers an inner loop that can bring a counter to its limit just before the next increment in both C and Wasm.
 
-[Исходники и проверка](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/host/checked.py)
+[Checked arithmetic tests](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/host/checked.py)
 
-## 2. Причина остановки
+## 2. Runtime diagnostics
 
-**Как показать индекс, если функция, которая его вычисляет, меняет состояние?**
+**How can an error report an index when computing it changes state?**
 
-Программа сохраняет уже вычисленные значения. При выходе за границу видны файл, позиция, полный путь к полю, индекс и длина. Для среза видны обе границы, для переполнения — операция и операнды. Неверный номер варианта теперь показывает сам номер и число допустимых вариантов.
+The runtime keeps the values it has already evaluated. An out-of-bounds access reports the file, location, full field path, index and length. A slice reports both bounds. Overflow reports the operator and operands. An invalid variant tag reports its value and the number of valid variants.
 
-Проверены два поля с одинаковыми именами в разных массивах, номер оси тензора, повреждённые данные, срез, заполнение, вызов из другого файла, Unicode, CRLF и следующий успешный тест после остановки.
+Tests cover fields with the same name in two arrays, tensor axes, corrupt data, slices, fills, calls across files, Unicode, CRLF and a successful test immediately after a trap.
 
-Повторно вычислять выражение ради сообщения нельзя. Модуль, выпущенный без метаданных, не содержит таблицы исходных позиций.
+Reevaluating an expression to format an error could repeat its side effects. A module built without metadata has no source location table.
 
-[Исходники и проверка](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/host/quality.py)
+[Runtime diagnostic tests](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/host/quality.py)
 
-## 3. Несколько диагностик
+## 3. Multiple diagnostics
 
-**Где можно продолжить разбор без каскада ложных ошибок?**
+**Where can parsing resume without generating misleading follow-up errors?**
 
-После ошибки компилятор переходит к следующему независимому телу с известными границами. Одна ошибка на тело, максимум 20 за обращение. CLI, JSON, браузерный компилятор и языковой сервер читают один список.
+The compiler resumes at the next independent body with known boundaries. It reports one error per body, up to 20 per request. The CLI, JSON output, browser compiler and language server share the same list.
 
-Пять ошибок совпали с результатами пяти отдельных запусков. У 25 неверных функций показаны первые 20. Проверены повторное использование компилятора и области видимости в связанных файлах.
+Five diagnostics matched five separate compilations. A file with 25 invalid functions produced the first 20 errors. Tests also cover compiler reuse and scopes across linked files.
 
-Если сканер или заголовок не дают надёжной границы, разбор останавливается. Каждая специализация одной и той же ошибки не порождает новое сообщение.
+Parsing stops if the scanner or a malformed header leaves the next boundary uncertain. Specializing a function multiple times does not duplicate the same diagnostic.
 
-[Исходники и проверка](../tests/checked-runtime.test.mjs)
+[Diagnostic tests](../tests/checked-runtime.test.mjs)
 
-## 4. Точность double
+## 4. Double precision
 
-**Должен ли внешний тип менять результат уже вычисленного значения?**
+**When should a conversion affect the precision of a literal?**
 
-Десятичная дробь без суффикса в double(0.1) округляется сразу до binary64. Переменная real, суффикс f32 и целочисленное деление сохраняют исходную точность.
+An unsuffixed decimal in `double(0.1)` rounds directly to binary64. A value already stored as `real`, a literal with the `f32` suffix and an integer division keep their original precision.
 
-double(0.1) совпадает с 0.1f64. Явное double(real(0.1)) воспроизводит прежнее значение 0.10000000149011612.
+`double(0.1)` now equals `0.1f64`. Writing `double(real(0.1))` explicitly reproduces the previous value of `0.10000000149011612`.
 
-Ранее записанное double(0.1) может изменить результаты старой симуляции. Для воспроизведения прежней точности нужен явный real.
+Older simulations using `double(0.1)` can produce different results. Use the explicit `real` conversion when replaying them at their original precision.
 
-[Исходники и проверка](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/compiler/engine/types.vey)
+[Literal type checking](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/compiler/engine/types.vey)
 
-## 5. Сборка под свой процессор
+## 5. CPU targeting
 
-**Как избежать случайной раздачи бинарника с инструкциями одного процессора?**
+**How can a developer avoid shipping a binary that requires local CPU features?**
 
-Опция --cpu native доступна для явно выбранной нативной программы и библиотеки. Компилятор выбирает флаг для архитектуры, а кеш различает переносимую и локальную сборки.
+`--cpu native` requires an explicit native executable or library target. The compiler selects an architecture-specific flag and keeps local and portable builds in separate cache entries.
 
-Проверены смена профиля, возврат к переносимому коду, повторное использование объекта, смена заголовков и отказ при неизвестном или повторном значении флага.
+Tests switch profiles, return to portable code, reuse objects, change headers and reject unknown or repeated flag values.
 
-Локальную сборку стоит запускать на том процессоре, для которого она сделана. Ускорение зависит от программы. Повторное использование объекта C не гарантирует более короткую сборку маленького примера.
+Run a CPU-specific build on a compatible processor. Speedups depend on the workload. Reusing a C object may save little time on a small example.
 
-[Исходники и проверка](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/compiler/object-cache.h)
+[Native object cache](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/compiler/object-cache.h)
 
-## 6. Структуры и перечисления
+## 6. Records and variants
 
-**Как избежать частичной записи и не перепутать поля с одинаковыми именами?**
+**How can a program avoid partial writes and distinguish fields with the same name?**
 
-Структуры и перечисления можно хранить в state, const, буферах и вкладывать друг в друга. Событие может нести целый предмет с позицией. Все поля вычисляются до первой записи. Публичные структуры со скалярными полями передаются по именованным позициям. Статические библиотеки с таким интерфейсом используют ABI 2.
+Records and variants can be nested and stored in `state`, `const` and buffers. An event can carry an item and its position. The compiler evaluates every field before the first write. Public records with scalar fields use named slots. Static libraries with this interface use ABI 2.
 
-В карточной игре совпали 3 000 состояний, подарки декодируются в Gift. Модуль с метаданными уменьшился с 15 938 до 15 620 байт. Навигация с Corners прошла 1 600 маршрутов и 640 снимков. Размер уменьшился с 10 598 до 10 420 байт.
+All 3,000 card game states matched after decoding gifts as `Gift`. The module with metadata shrank from 15,938 to 15,620 bytes. Navigation with `Corners` passed 1,600 routes and 640 snapshots, and its module shrank from 10,598 to 10,420 bytes.
 
-Значение не может содержать само себя. Внутри события проверяются только активные варианты. Для сохранений игры оставлены три числовых ID подарков. Неизвестный ID даёт Invalid. Перечисления и int? пока остаются внутри программы.
+A value cannot contain itself. Only the active variant in an event is checked. Saved games keep the three numeric gift IDs, and unknown IDs decode to `Invalid`. Variants and `int?` remain internal to the program.
 
-[Исходники и проверка](../gallery/cards/extension.vey)
+[Card game example](../gallery/cards/extension.vey)
 
-## 7. Векторы и повторы Rover
+## 7. Vectors and Rover replays
 
-**Как не вызвать функцию трижды при сложении двух трёхмерных векторов?**
+**How can two 3D vectors be added without calling an operand function three times?**
 
-Операнды вычисляются слева направо один раз. Поддержаны сложение, вычитание, масштабирование, деление, dot, length и трёхмерное cross. В Rover Rally удалены шесть вспомогательных функций.
+The compiler evaluates each operand once, from left to right. Supported operations include addition, subtraction, scaling, division, `dot`, `length` and 3D `cross`. These operations replaced six helper functions in Rover Rally.
 
-На пяти трассах Rover 2.8.0 с 1, 6, 31 и 201 машиной совпали 150 снимков, включая восстановление с тика 1 200. Обычная сборка занимает 92 191 байт с метаданными, рабочая версия занимает 88 021 байт.
+All 150 snapshots matched across five Rover 2.8.0 tracks with 1, 6, 31 and 201 cars, including recovery from tick 1,200. The new build is 92,191 bytes with metadata. The deployed build is 88,021 bytes.
 
-Новая сборка меняет сетевой отпечаток. Рабочий сервер и клиенты используют прежние байты с отпечатком 6352b3c7586aa724. Векторные операции требуют однородных полей real или double.
+Recompilation changes the network fingerprint. The live server and clients retain the original bytes with fingerprint `6352b3c7586aa724`. Vector fields must all have the same type, either `real` or `double`.
 
-[Исходники и проверка](rover.mjs)
+[Rover replay checks](rover.mjs)
 
-## 8. Отсутствующее значение
+## 8. Optional integers
 
-**Как представить пустой ответ, если любой int, включая 0 и −1, может быть результатом?**
+**How can a lookup represent a missing result when every integer, including zero and −1, is valid?**
 
-В int? признак наличия хранится отдельно. Поиск возвращает none при отсутствии результата. guard let извлекает значение после успешной проверки. Запасное выражение после else вычисляется только при отсутствии.
+`int?` stores presence separately. A failed lookup returns `none`. A successful `guard let` extracts the value. The fallback after `else` runs only when the value is absent.
 
-Ноль, −1 и обе границы int остаются допустимыми значениями. Проверены none внутри if, ?: и match. Счётчик подтвердил, что запасная ветка при успешном поиске не выполняется. Навигация Engine использует int? в поиске соседней клетки.
+Zero, −1 and both integer limits remain valid results. Tests cover `none` in `if`, `?:` and `match`. A counter confirms that successful lookups skip the fallback. Engine navigation uses `int?` to find a neighboring cell.
 
-Реализован конкретный вариант для int. Для нескольких исходов или разных типов полезной нагрузки остаются перечисления.
+The optional type currently supports integers. Variants can represent multiple outcomes or different payload types.
 
-[Исходники и проверка](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/option.vey)
+[Optional integer tests](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/option.vey)
 
-## 9. Целые без потери старших битов
+## 9. Wide integers
 
-**Как передать число больше 2⁵³ без потери точности в JavaScript?**
+**How can JavaScript receive an integer larger than 2⁵³ without losing precision?**
 
-Добавлены u32, i64 и u64 в литералах, константах, локальных переменных, закрытых функциях и буферах. Для 64-битных буферов JavaScript использует BigInt64Array и BigUint64Array. На границе Godot доступны точные пары слов.
+`u32`, `i64` and `u64` are available in literals, constants, locals, private functions and buffers. JavaScript uses `BigInt64Array` and `BigUint64Array` for 64-bit buffers. Godot can exchange exact pairs of words.
 
-В 39 750 вызовах ответы C, Wasm и Python совпали, включая 1 668 остановок. Для широких сумм проверены ещё 3 200 вызовов на режим и 1 552 случая со сдвигом окна. FNV-1a совпал с C по всем 64 битам.
+C, Wasm and Python agreed on 39,750 calls, including 1,668 traps. Wide sums passed 3,200 additional calls per mode and 1,552 shifted-window cases. All 64 bits of the FNV-1a result matched C.
 
-Публичные числовые параметры, поля записей, state и GPU не расширены до 64 бит. Передача через Number могла бы незаметно исказить значение.
+Public numeric parameters, record fields, `state` and GPU interfaces still exclude 64-bit integers. Passing a wide value through JavaScript `Number` could silently lose bits.
 
-[Исходники и проверка](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/words.vey)
+[Wide integer tests](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/words.vey)
 
-## 10. Полнота match и копирование
+## 10. Exhaustive matches and record updates
 
-**Достаточно ли одной ветки с условием, если условие может оказаться ложным?**
+**Can a guarded arm cover a case when its condition might be false?**
 
-Добавлены 0..5 и 0..=5, объединение вариантов, условия, короткие имена .Case и копия с заменой полей. Полное разбиение int, u32, i64, u64 или bool обходится без else.
+Patterns now support ranges such as `0..5` and `0..=5`, alternatives, guards and short names such as `.Case`. A record can be copied with selected fields replaced. A complete partition of `int`, `u32`, `i64`, `u64` or `bool` can omit `else`.
 
-На 2 712 проверках обе формы match дали те же ответы, что и независимый поиск Python. Компилятор находит пропуск одного значения среди 2⁶⁴. Проверены границы знака, пустые и пересекающиеся интервалы, условия и однократное вычисление исходной записи.
+Both forms of `match` agreed with an independent Python search in 2,712 checks. The compiler detects a single missing value in a domain of 2⁶⁴ values. Tests cover signed boundaries, empty and overlapping intervals, guards and single evaluation of the original record.
 
-Ветка с условием не закрывает случай. Объединённые варианты с разными привязками нужно записать раздельно.
+A guarded arm leaves its case open. Alternatives that bind different names require separate arms.
 
-[Исходники и проверка](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/patterns.vey)
+[Pattern tests](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/tests/patterns.vey)
 
-## 11. Локальные модули
+## 11. Local modules
 
-**Какие файлы может открыть исходная программа и кому принадлежит её состояние?**
+**Which files can a program load, and who owns their state?**
 
-Файловые команды разрешают относительные импорты, упорядочивают зависимости и загружают общий файл один раз. Состояние принадлежит экземпляру. Навигация Engine и стартовый 2D-проект используют отдельные модули.
+File-based commands resolve relative imports, order dependencies and load each shared file once. Each instance owns its state. Engine navigation and the 2D starter project use separate modules.
 
-В 2D-проекте сверены все 1 204 тика, включая события и память. Финальный хеш 27267b29 сохранился. В примере доставки импортируется отдельное депо с собственным счётчиком.
+All 1,204 ticks of the 2D project matched, including events and memory. The final hash remained `27267b29`. The delivery example imports a depot with its own counter.
 
-URL, абсолютные пути, выход вверх, ссылки в пути импорта и циклы отклоняются. В браузере исходники передаёт хост. Видимость в языке не скрывает состояние от самого хоста.
+Imports reject URLs, absolute paths, parent traversal, symbolic links and cycles. In a browser, the host supplies source files. Language visibility rules cannot hide state from that host.
 
-[Исходники и проверка](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/examples/dispatch/run.vey)
+[Delivery example](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/examples/dispatch/run.vey)
 
-## 12. Общие числовые функции
+## 12. Shared numeric functions
 
-**Сколько сложности нужно для одной сортировки трёх типов?**
+**What does it take to share one sorting algorithm across three types?**
 
-Закрытая функция может иметь один параметр T с ограничением number. Библиотека Numeric даёт сортировку кучей, нижнюю границу и поиск для int[], real[] и double[].
+A private function can declare one type parameter `T` constrained to `number`. The `Numeric` library provides heapsort, lower bound and search for `int[]`, `real[]` and `double[]`.
 
-Проверены пустые массивы, повторы, согласование типов элементов и отклонение смешанных аргументов. После самосборки заново сгенерированные C и Wasm байт в байт совпали с исходной сборкой.
+Tests cover empty arrays, duplicates, matching element types and rejection of mixed arguments. After self-compilation, the regenerated C and Wasm matched the original build byte for byte.
 
-Три специализации увеличивают код даже при одном используемом типе. Общие пользовательские типы, интерфейсы и вычисления на этапе сборки не потребовались.
+Generating three specializations adds code even when a program uses only one type. This implementation leaves generic user types, interfaces and compile-time evaluation out of scope.
 
-[Исходники и проверка](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/library/numeric.vey)
+[Numeric library](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/library/numeric.vey)
 
-## 13. Скорость программ
+## 13. Runtime performance
 
-**Какие записи можно убрать и на каких программах ускорение сохраняется?**
+**Which writes can be skipped, and where do the speedups hold?**
 
-Компилятор сохраняет только изменённые столбцы, обрабатывает группы значений SIMD и использует границы индексов. При риске переполнения выполняет группу по одному элементу, сохраняя исходный порядок ошибок и записей.
+The compiler writes only changed columns, processes groups of values with SIMD and uses known index bounds. When a group could overflow, scalar execution preserves the original order of faults and writes.
 
-На 216 программах совпали 20 736 результатов, включая 3 645 остановок. Запись одного поля совпала с ручной версией в 231 байт. В трёх записях игры обычная сборка заняла на 9,4% и 14,9% меньше времени, чем C++ в Node 22 и 25, и на 32,7% меньше на ARM64.
+All 20,736 results from 216 programs matched, including 3,645 traps. Updating one field produced the same 231 bytes as a manual update. Across three recorded game runs, the default build took 9.4% less time than C++ in Node 22, 14.9% less in Node 25 and 32.7% less on ARM64.
 
-Результат зависит от программы и устройства. В той же игре Wasm с проверками целых занял на 28% и 17% больше времени, чем C++ в Node 22 и 25. Штатный Engine с лимитом работы за кадр занял на 39% и 26% больше. В этих измерениях у C++ нет аналогичного лимита.
+The workload and execution mode matter. In the same game, Wasm with checked integers took 28% and 17% longer than C++ in Node 22 and 25 respectively. Engine with a per-frame work budget took 39% and 26% longer. The C++ measurements did not impose an equivalent budget.
 
-[Исходники и проверка](play/README.md)
+[Replay methodology and timings](play/README.md)
 
-## 14. Модели и снимки тестов
+## 14. Model evaluation and test snapshots
 
-**Как отделить умение менять программу от умения повторить образец и не принять ошибку за эталон?**
+**How can a test distinguish editing a program from copying an example, and avoid accepting an error as the expected result?**
 
-В репозитории два эксперимента по 30 задач. Один проверяет изменения в проектах, другой сравнивает одинаковые правила в Veyra, Zig и MoonBit. test --update показывает правки. Опция -o записывает новый файл после перепроверки. Существующий файл остаётся без изменений.
+Two experiments use 30 tasks each. One tests edits to existing projects. The other compares equivalent rules in Veyra, Zig and MoonBit. The `test --update` command previews changes. With `-o`, it rechecks the result before writing a new file and leaves the existing file intact.
 
-Проведено 2 294 вызова трёх локальных моделей. Лучший результат правок в проектах с примерами и обратной связью составил 9 из 30. В отдельном сравнении языков принятые выражения проверены на всех 16 641 парах входов.
+The experiments made 2,294 calls to three local models. The best project-editing result with examples and feedback was 9 of 30. In the language comparison, each accepted expression was checked against all 16,641 input pairs.
 
-Один детерминированный запуск с небольшими моделями не даёт рейтинга языков. Снимки ограничены однократными expect для int и bool. Для дробей и допусков остаются обычные проверки.
+One deterministic run with small models cannot establish a language ranking. Snapshot updates support single-evaluation `expect` assertions for `int` and `bool`. Use ordinary assertions for floating-point values and tolerances.
 
-[Исходники и проверка](../bench/exam/README.md)
+[Evaluation methods](../bench/exam/README.md)

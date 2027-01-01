@@ -89,6 +89,7 @@ async function browsers() {
 }
 save()
 if (suite !== 'browser') {
+  run(python, '-B', 'tools/check-docs.py')
   task('check:language')
   run(python, '-B', 'tools/engine.py')
   task('check:layout')

@@ -1,6 +1,6 @@
 # Veyra 0.4.0 checkpoint
 
-[Run the delivery example](../examples/dispatch/run.vey) · [Language](https://github.com/veyra-lang/veyra/tree/11636ed125bb7983afefc65a0d78d0e632b2c74b) · [Engine](https://github.com/veyra-lang/engine/tree/c70d5998ff84d5c1929796062efa3ad83e8c621b) · [Game timings](play/README.md) · [Design review in Russian](review.md)
+[Run the delivery example](../examples/dispatch/run.vey) · [Language](https://github.com/veyra-lang/veyra/tree/11636ed125bb7983afefc65a0d78d0e632b2c74b) · [Engine](https://github.com/veyra-lang/engine/tree/c70d5998ff84d5c1929796062efa3ad83e8c621b) · [Game timings](play/README.md) · [Design review](review.md)
 
 The source build includes checked source runs and tests, explicit wrapping arithmetic, precise fault locations, a multi-error interface, typed records and variants in storage, vectors, optional integers, wide words, exhaustive matches, module imports and numeric buffer algorithms. See the [language guide](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/docs/language.md) for the supported types and the [compiler interface](https://github.com/veyra-lang/veyra/blob/11636ed125bb7983afefc65a0d78d0e632b2c74b/compiler/README.md) for host contracts.
 

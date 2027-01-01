@@ -97,6 +97,7 @@ def main():
         ci = [npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"]
         if options.offline:
             ci.append("--offline")
+        run(sys.executable, '-B', 'tools/check-docs.py')
         run(*ci)
         run(sys.executable, "tools/language.py")
         run("node", "tools/layout.mjs")
