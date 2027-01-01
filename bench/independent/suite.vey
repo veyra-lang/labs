@@ -1,0 +1,256 @@
+// Five input planes, followed by three output planes. No host calls.
+buffer a: int[16384]
+buffer e: int[16384]
+buffer x: real[16384]
+buffer y: real[16384]
+buffer t: byte[16384]
+buffer b: int[16384]
+buffer c: int[16384]
+buffer z: real[16384]
+
+pub fn task0() -> int {
+    for i in 0..16384 {
+        b[i] = min(255, (a[i] + 16384 + (t[i] & 127)) >> 7)
+    }
+    return b[0] + b[767] + b[16383]
+}
+
+pub fn task1() -> int {
+    for row in 1..127 {
+        for col in 1..127 {
+            let p = row * 128 + col
+            let hi = max(a[p], max(max(a[p - 1], a[p + 1]), max(a[p - 128], a[p + 128])))
+            let lo = min(a[p], min(min(a[p - 1], a[p + 1]), min(a[p - 128], a[p + 128])))
+            b[p] = hi - lo
+        }
+    }
+    return b[129] ^ b[529] ^ b[16254]
+}
+
+pub fn task2() -> int {
+    for k in 0..64 {
+        b[k] = 0
+        c[k] = 0
+    }
+    for i in 0..16384 {
+        let channel = t[i] >> 2
+        b[channel] += a[i]
+        c[channel] += 1
+    }
+    return b[3] ^ b[57] ^ c[31]
+}
+
+pub fn task3() -> int {
+    var count = 0
+    for i in 0..16384 {
+        if a[i] >= 0 && t[i] < 128 {
+            b[count] = i
+            c[count] = e[i]
+            count += 1
+        }
+    }
+    return count
+}
+
+fn visit(cell: int, distance: int, tail: int) -> int {
+    if b[cell] == 0 && (t[cell] & 7) != 0 {
+        b[cell] = distance
+        c[tail] = cell
+        return tail + 1
+    }
+    return tail
+}
+
+pub fn task4() -> int {
+    for i in 0..9216 {
+        b[i] = 0
+    }
+    c[0] = 0
+    b[0] = 1
+    var head = 0
+    var tail = 1
+    while head < tail {
+        let at = c[head]
+        head += 1
+        let d = b[at] + 1
+        let col = at % 96
+        if col > 0 {
+            tail = visit(at - 1, d, tail)
+        }
+        if col < 95 {
+            tail = visit(at + 1, d, tail)
+        }
+        if at >= 96 {
+            tail = visit(at - 96, d, tail)
+        }
+        if at < 9120 {
+            tail = visit(at + 96, d, tail)
+        }
+    }
+    return tail + b[9215]
+}
+
+pub fn task5() -> int {
+    var length = 0
+    for i in 0..16384 {
+        let key = a[i]
+        var low = 0
+        var high = length
+        while low < high {
+            let mid = (low + high) >> 1
+            if b[mid] < key {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        b[low] = key
+        if low == length {
+            length += 1
+        }
+    }
+    return length
+}
+
+pub fn task6() -> int {
+    for i in 0..2048 {
+        var best = 4096.0
+        var chosen = 0
+        for j in 0..16 {
+            let dx = x[i] - x[2048 + j]
+            let dy = y[i] - y[2048 + j]
+            let d = dx * dx + dy * dy
+            if d < best {
+                best = d
+                chosen = j
+            }
+        }
+        b[i] = chosen
+        z[i] = best
+    }
+    return b[15] + b[2047]
+}
+
+pub fn task7() -> int {
+    var count = 0
+    for i in 0..160 {
+        for j in i + 1..160 {
+            let span = t[i] + t[j]
+            if abs(a[i] - a[j]) <= 128 + span && abs(e[i] - e[j]) <= 64 + span {
+                count += 1
+            }
+        }
+    }
+    return count
+}
+
+pub fn task8() -> int {
+    for lag in 0..8 {
+        var sum = i64(0)
+        for i in 0..2048 {
+            sum += i64(a[i]) * i64(e[i + lag])
+        }
+        b[lag] = int(sum)
+        c[lag] = int(sum >>> 32)
+    }
+    return b[1] ^ c[5]
+}
+
+pub fn task9() -> real {
+    var level = 0.0
+    for i in 0..16384 {
+        let value = abs(x[i] - y[i])
+        let speed = value > level ? 0.125 : 0.03125
+        level += (value - level) * speed
+        z[i] = level
+    }
+    return level
+}
+
+pub fn task10() -> real {
+    for i in 2..16382 {
+        z[i] = (x[i - 2] + x[i - 1] * 4.0 + x[i] * 6.0 + x[i + 1] * 4.0 + x[i + 2]) * 0.0625
+    }
+    return z[45] + z[16000]
+}
+
+pub fn task11() -> int {
+    var count = 0
+    for i in 0..16384 {
+        let u = x[i] - 16.0
+        let v = y[i] - 16.0
+        z[i] = u * 0.8 + v * 0.6
+        if u * 0.6 - v * 0.8 >= 0.0 {
+            count += 1
+        }
+    }
+    return count
+}
+
+pub fn task12() -> real {
+    for row in 0..32 {
+        for col in 0..32 {
+            var sum = 0.0
+            for k in 0..32 {
+                sum += x[row * 32 + k] * y[k * 32 + col]
+            }
+            z[row * 32 + col] = sum
+        }
+    }
+    return z[0] + z[1023]
+}
+
+fn findRoot(start: int) -> int {
+    var node = start
+    while b[node] != node {
+        b[node] = b[b[node]]
+        node = b[node]
+    }
+    return node
+}
+
+pub fn task13() -> int {
+    for i in 0..4096 {
+        b[i] = i
+    }
+    var groups = 4096
+    for i in 0..16384 {
+        let u = findRoot(a[i] & 4095)
+        let v = findRoot(e[i] & 4095)
+        if u != v {
+            b[max(u, v)] = min(u, v)
+            groups -= 1
+        }
+    }
+    return groups
+}
+
+pub fn task14() -> int {
+    var escaped = false
+    var quoted = false
+    var count = 0
+    for i in 0..16384 {
+        let ch = t[i]
+        if escaped {
+            escaped = false
+        } else if quoted && ch == 92 {
+            escaped = true
+        } else if ch == 34 {
+            quoted = !quoted
+        } else if !quoted && ch == 44 {
+            b[count] = i
+            count += 1
+        }
+    }
+    return count
+}
+
+pub fn task15() -> int {
+    var sum = 0
+    for i in 0..16384 {
+        let n = popcnt(a[i] ^ e[i])
+        b[i] = n
+        sum += n
+    }
+    return sum
+}
