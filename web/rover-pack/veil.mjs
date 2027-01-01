@@ -108,6 +108,9 @@ export function veil(host, pack) {
   let car = null
   let mine = -1
   let snap = false
+  // Network corrections are local to one driver. Keep this separate from
+  // the chase camera's hysteresis, including when switching model detail.
+  const visible = i => (i === mine ? 1 : 1 - (field[i]?.netFade ?? 0))
   const old = pack.eye
   pack.eye = (camera, cars, me, cam, ...rest) => {
     const out = old?.(camera, cars, me, cam, ...rest)
@@ -139,21 +142,24 @@ export function veil(host, pack) {
 
   pack.veil = {
     /** How much is left of rover i, 0..1: its name, its fire and its lamps go with it. */
-    left: i => left[i] ?? 1,
+    left: i => (left[i] ?? 1) * visible(i),
     // The instance shader receives the same occlusion mask as an animated
     // rival. It can be in front of us during a cut or a promotion.
     batch(i, other, box, dt, cut) {
-      if (!eye || i === mine) return (left[i] = 1)
-      const far = gap(eye, other, box)
-      if (far > 4.5) return (left[i] = 1)
+      const far = eye && i !== mine ? gap(eye, other, box) : Infinity
+      if (far > 4.5) {
+        left[i] = 1
+        return visible(i)
+      }
       const prev = left[i] ?? 1
       const phase = prev < 0.5 ? 1 : 0
       const goes = far < METRES[phase] || hidden(eye, car, other, box) >= POINTS[phase]
-      return (left[i] = cut
+      left[i] = cut
         ? goes
           ? 0
           : 1
-        : Math.max(0, Math.min(1, prev + ((goes ? -1 : 1) * dt) / SECONDS)))
+        : Math.max(0, Math.min(1, prev + ((goes ? -1 : 1) * dt) / SECONDS))
+      return left[i] * visible(i)
     },
     /**
      * A second material for the rover at `root`, the same but with holes. It is
@@ -195,6 +201,11 @@ export function veil(host, pack) {
       let goes = false
       let rest = 1
       let open = false
+      const dissolve = amount => {
+        value.x = amount
+        value.y = (value.y + 0.618) % 1
+        return made
+      }
       const pierce = o => {
         if (o.material === material) o.material = made
       }
@@ -208,6 +219,13 @@ export function veil(host, pack) {
         prepare() {
           for (const [copy, source] of copies) copy.geometry = source.geometry
           copies.length = 0
+        },
+        // The single-mesh model shares the same precompiled material.
+        // It is always outside the chase camera's occlusion zone.
+        distant(i) {
+          left[i] = 1
+          const amount = visible(i)
+          return amount < 1 ? dissolve(amount) : material
         },
         /** Before each picture; i: the number of the rover in the race. Returns what is left of it. */
         step(i, dt) {
@@ -235,15 +253,16 @@ export function veil(host, pack) {
                 : 1
               : Math.max(0, Math.min(1, rest + ((goes ? -1 : 1) * dt) / SECONDS))
           }
-          const holed = rest < 1
+          left[i] = rest
+          const amount = rest * visible(i)
+          const holed = amount < 1
           if (holed) {
-            value.x = rest
-            value.y = (value.y + 0.618) % 1
+            dissolve(amount)
             // New parts may have come since the last picture, so look at all of them.
             root.traverse(pierce)
           } else if (open) root.traverse(mend)
           open = holed
-          return (left[i] = rest)
+          return amount
         },
         dispose() {
           root.traverse(mend)

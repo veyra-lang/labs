@@ -7,6 +7,7 @@ import { RULES, WRAPS, loadout as tidy } from '../rover-pack/arena.mjs'
 import { stillWebp } from '../rover-pack/paint/art.mjs'
 import { hashOf } from './hall.mjs'
 import { transfers } from './transfers.mjs'
+import { progressAPI } from './progress/api.mjs'
 import { check as nameOf } from './names.mjs'
 import { dayOf, division, letters } from './store.mjs'
 
@@ -64,6 +65,13 @@ export function asks({
   const need = c => hall.need(c) ?? say('who')
 
   const devices = transfers({ store, clock, need, no })
+  const progress = progressAPI({
+    store,
+    clock,
+    no,
+    races,
+    notify: (id, rev) => hall.changed(id, rev),
+  })
   const ghosts = new Map()
   const known = id => (id > 999 ? store.circuit(id) : null)
   function isTrack(id) {
@@ -292,6 +300,7 @@ export function asks({
     },
     /** A code for another device. A new code replaces the old one, and it works once. */
     transfer: devices.request,
+    progress: progress.request,
     recovery(c) {
       const player = need(c)
       budget(c, 10)
@@ -331,11 +340,15 @@ export function asks({
       hall.know(c, player.id)
       return { ok: true, me: hall.me(player) }
     },
-    erase(c) {
+    erase(c, m) {
+      if (m.tag !== undefined && c.player?.tag !== m.tag) say('who')
       if (c.player) {
         const { id } = c.player
+        if (!store.progress.allowed(id, c.key) && store.progress.head(id))
+          no('who', 'Use a device linked with the original save.')
         for (const [ghost, g] of ghosts) if (g.tag === c.player.tag) ghosts.delete(ghost)
         devices.erase(id)
+        progress.erase(id)
         store.erase(id)
         tops.clear()
         hall.renew(id)
@@ -408,6 +421,7 @@ export function asks({
 
   return {
     devices,
+    progress,
     attach: h => (hall = h),
     async answer(c, m) {
       if (!Object.hasOwn(answers, m.what))

@@ -49,6 +49,7 @@ export async function serve(options = {}) {
   const features = {
     boards: true,
     profiles: true,
+    progress: true,
     friends: true,
     turbo: true,
     reactions: true,
@@ -75,6 +76,8 @@ export async function serve(options = {}) {
     store: records,
     asks: questions,
     now: clock,
+    gridLimit: o.gridLimit,
+    deferLobby: send => setTimeout(send, 16).unref(),
     paint: (await optional('../rover-pack/paint/art.mjs'))?.checkPaint,
     features,
     protocol: o.protocol,
@@ -84,11 +87,14 @@ export async function serve(options = {}) {
 
   // A healthy simulation thread can coexist with a blocked socket thread.
   // Report the last complete window even when no one was polling /health.
-  const loop = monitorEventLoopDelay({resolution:20})
+  const loop = monitorEventLoopDelay({ resolution: 20 })
   let delay = {}
   loop.enable()
   const sample = () => {
-    delay = {loopMaxMs: Math.round(loop.max / 1e6),loopP99Ms: Math.round(loop.percentile(99) / 1e6)}
+    delay = {
+      loopMaxMs: Math.round(loop.max / 1e6),
+      loopP99Ms: Math.round(loop.percentile(99) / 1e6),
+    }
     loop.reset()
   }
   const started = Date.now()
@@ -102,6 +108,9 @@ export async function serve(options = {}) {
     rooms: lobby.rooms.size,
     maxRovers: lobby.most,
     racing: lobby.running,
+    rovers: lobby.activeRovers,
+    gridLimit: o.gridLimit || null,
+    waitingForGrid: lobby.waitingForGrid,
     threads: races.threads,
     busy: Math.round(races.busy * 100) / 100, // of the busiest thread, 1 is all of it
     memory: Math.round(process.memoryUsage().rss / 1048576),
@@ -168,7 +177,7 @@ export async function serve(options = {}) {
       )
       ws.on('message', (data, binary) => {
         ws.alive = true
-        line.message(binary ? new Uint8Array(data) : data.toString('utf8'))
+        line.message(binary ? data : data.toString('utf8'))
       })
       ws.on('pong', () => (ws.alive = true))
       ws.on('error', () => {})
@@ -186,7 +195,7 @@ export async function serve(options = {}) {
   const idle = setInterval(() => lobby.running || warm() || clearInterval(idle), 120)
   const timers = [
     idle,
-    setInterval(sample,10000),
+    setInterval(sample, 10000),
     setInterval(() => lobby.step(), 250),
     // Lines whose other end is gone without a word.
     setInterval(() => {
@@ -248,6 +257,7 @@ async function main() {
     proxies: number('ROVER_PROXIES', 0),
     protocol: number('ROVER_PROTOCOL', 2),
     lines: number('ROVER_LINES', 4000),
+    gridLimit: number('ROVER_GRID_LIMIT', 0),
     perAddress: number('ROVER_PER_ADDRESS', 40),
   })
   let asked = 0

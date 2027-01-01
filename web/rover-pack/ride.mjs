@@ -153,6 +153,8 @@ export function ride(raised = () => 0) {
   }
 
   return function steady(reset, car, road, dt, view, settings) {
+    // Rejoin on the new road without sweeping through intervening scenery.
+    reset ||= !!car.netReset
     const d = car.d || 0
     // The road is filtered once more, for edges and holes. The filter is late by 2 / LAND
     // seconds, so it looks as far ahead as the rover goes in that time.

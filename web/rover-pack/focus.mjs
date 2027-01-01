@@ -48,6 +48,25 @@ export function focus(host, pack) {
     others[k]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 
+  // A gap between slanted rows is not a new choice. Keep the last real
+  // target selected until the next mouse, keyboard or gamepad selection.
+  function highlight(event) {
+    if (
+      event.type === 'pointerover' &&
+      (event.pointerType === 'touch' || !matchMedia('(hover: hover)').matches)
+    )
+      return
+    const current = event.target.closest?.('.nav-stack > .nav-choice:not(:disabled)')
+    if (!current) return
+    const group = current.parentElement
+    const previous = group.querySelector('.nav-choice.main')
+    if (current === previous) return
+    previous?.classList.remove('main')
+    current.classList.add('main')
+  }
+  ui.addEventListener('pointerover', highlight, { passive: true })
+  ui.addEventListener('focusin', highlight)
+
   // ---- controller ----
   const key = name =>
     (document.activeElement ?? document.body).dispatchEvent(

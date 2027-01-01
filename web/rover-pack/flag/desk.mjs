@@ -142,7 +142,7 @@ export function desk(host, pack, page) {
             }
             if (next) pack.garage.own.flag = next
             else delete pack.garage.own.flag
-          })
+          },false,paid?{type:'flag',id:pack.garage.current,key:line+':'+o.x.id}:null)
         )
           return
         if (paid) page.paid(o.x.price)

@@ -154,3 +154,46 @@ test('no kind of rover stays half dissolved, wherever it drives', () => {
       }
   }
 })
+
+test('a corrected rival dissolves across model detail levels without hiding the driver or neighbours', () => {
+  const pack = {}
+  veil({ T, race: () => ({ countdown: 0 }) }, pack)
+  const cars = [at(0, 0, 0), at(0, 0, -12), at(0.8, 0, -12)]
+  const camera = { position: EYES[0] }
+  const root = new T.Group()
+  const material = new Paint()
+  const body = new T.Mesh({}, material)
+  const wheel = new T.Mesh({}, material)
+  root.add(body, wheel)
+  const cover = pack.veil.over(root, material, COURIER)
+  pack.eye(camera, cars, 0, 1)
+  cars[0].netFade = 1
+  cars[1].netFade = 0.75
+  assert.equal(cover.step(0, 0.01), 1)
+  assert.equal(pack.veil.batch(0, cars[0], box, 0.01, false), 1)
+  assert.equal(pack.veil.batch(1, cars[1], box, 0.01, false), 0.25)
+  assert.equal(pack.veil.batch(2, cars[2], box, 0.01, false), 1)
+  assert.equal(pack.veil.left(1), 0.25)
+  assert.equal(cover.step(1, 0.01), 0.25)
+  assert.notEqual(body.material, material)
+  assert.equal(body.material, wheel.material)
+  assert.equal(cover.distant(1), body.material)
+  const shader = { uniforms: {}, fragmentShader: 'void main() {}' }
+  body.material.onBeforeCompile(shader, {})
+  assert.equal(shader.uniforms.veil.value.x, 0.25)
+  cars[1].netFade = 1
+  assert.equal(cover.step(1, 0.01), 0)
+  assert.equal(shader.uniforms.veil.value.x, 0)
+  assert.equal(pack.veil.left(2), 1)
+  // The focus of a spectator camera stays solid.
+  pack.eye(camera, cars, 1, 5)
+  assert.equal(cover.step(1, 0.01), 1)
+  assert.equal(cover.distant(1), material)
+  assert.equal(body.material, material)
+  pack.eye(camera, cars, 0, 0)
+  cars[1].netFade = 0
+  root.position.set(0, 0, -12)
+  assert.equal(cover.step(1, 0.01), 1)
+  assert.equal(pack.veil.left(1), 1)
+  cover.dispose()
+})

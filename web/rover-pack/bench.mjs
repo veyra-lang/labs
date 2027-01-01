@@ -231,7 +231,7 @@ export function bench(host, pack) {
       return button('bench-pick:' + it.first, `First: ${esc(o.first.name)}`, 'action is-first')
     return button(
       'bench-do',
-      `<span>${num(o.short)} more needed<small>Solo win ${money(placePay(1), 'gain')}</small></span>`,
+      `<span><span>${num(o.short)} more needed</span><small>Solo win ${money(placePay(1), 'gain')}</small></span>`,
       'action is-short',
     )
   }
@@ -557,7 +557,7 @@ export function bench(host, pack) {
         host.profile().credits -= price
         host.profile().wear = null
         own().damage = null
-      })
+      },false,price?{type:'repair',id:pack.garage.current,damage:own().damage}:null)
     )
       return
     host.clean()
@@ -597,7 +597,7 @@ export function bench(host, pack) {
       !change(() => {
         if (bought) host.profile().credits -= buy(own(), at, before, half)
         else equip(own(), at)
-      })
+      },false,bought?{type:'part',id:pack.garage.current,key:at}:null)
     )
       return
     if (bought) {

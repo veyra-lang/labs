@@ -21,6 +21,7 @@ import {
   unseal,
 } from './account-code.mjs'
 import { install, snapshot, unpack } from './account-save.mjs'
+import { transferJournal } from './progress/sync.mjs'
 import { saveGroup } from './saves.mjs'
 import {
   ACTIVE,
@@ -107,11 +108,13 @@ export function accounts(host, pack) {
     if (!dialog) return
     const n = $('[data-status]')
     if (n)
-      n.textContent = online()
-        ? 'Connected'
-        : net?.state.link === 'connecting'
-          ? 'Connecting…'
-          : 'Offline'
+      n.textContent = pack.sync?.linked
+        ? pack.sync.status
+        : online()
+          ? 'Connected'
+          : net?.state.link === 'connecting'
+            ? 'Connecting…'
+            : 'Offline'
     const send = $('[data-account=send]')
     if (send) send.disabled = !secure()
     const hint = $('[data-hint]')
@@ -119,7 +122,11 @@ export function accounts(host, pack) {
       hint.textContent = !secure()
         ? secretError
         : online()
-          ? 'Includes credits, garage, designs, photos, tracks and records. Progress is saved separately on each device.'
+          ? net.state.features.progress
+            ? pack.sync?.linked
+              ? 'Garage, credits, designs and records sync across linked devices.'
+              : 'Link once to sync progress, including designs and saved tracks.'
+            : 'Send a copy of your garage and records to another device.'
           : 'Connect to transfer. You can still switch drivers on this device.'
   }
   function list() {
@@ -153,6 +160,13 @@ export function accounts(host, pack) {
       </div>
       <p class="acct-note" data-hint></p>
       ${
+        pack.sync?.backup
+          ? `<details><summary>Saved before sync</summary>
+        <p class="acct-note">Open the local copy as a separate driver. Your linked save and online results stay intact.</p>
+        ${button('backup', 'Open local copy', 'muted')}</details>`
+          : ''
+      }
+      ${
         previous
           ? `<details><summary>Previous local save</summary>
         ${saveLine('Backup', readCopy(previous))}
@@ -170,7 +184,7 @@ export function accounts(host, pack) {
         net?.me?.tag
           ? `<details><summary>Online data</summary>
       <p class="acct-note">Deletes this online profile, rating and records on every device. Your garage stays on this device.</p>
-      <button type="button" data-act="erase" class="acct-button danger">Delete online data</button></details>`
+      ${button('review-erase', 'Delete online data', 'danger')}</details>`
           : ''
       }`,
     )
@@ -200,7 +214,7 @@ export function accounts(host, pack) {
     if (!busy) return
     const job = busy
     busy = null
-    job.abort.abort()
+    job.abort?.abort()
     job.cancel?.().catch(() => {})
   }
   async function connect(signal) {
@@ -321,7 +335,9 @@ export function accounts(host, pack) {
         localStorage.getItem(slotName(LEGACY)) !== JSON.stringify(host.profile())
       )
         throw Error(localError)
+      const marker = await pack.sync?.pair(signal)
       const save = await snapshot(me.tag)
+      if (marker) save.sync = marker
       if (!pack.garage.canWrite()) throw Error(saveError())
       const code = freshCode()
       const proof = await lookup(code)
@@ -432,7 +448,7 @@ export function accounts(host, pack) {
         'confirm',
         'Add driver',
         `${driver(who)}
-        <p class="acct-note">${legacy ? 'Older code · Online profile only. Restores your name, Elo and verified records. For your credits, upgrades and designs, send a new link from the original device.' : 'Only add your own account. Copies progress and links the online profile. Your current driver stays available.'}</p>
+        <p class="acct-note">${legacy ? 'Older code · Online profile only. Restores your name, Elo and verified records. For your credits, upgrades and designs, send a new link from the original device.' : net.state.features.progress ? 'Your current driver stays available. Changes sync on linked devices.' : 'Your current driver stays available.'}</p>
         ${button('import', 'Add and switch ' + icon('arrow'), 'primary')}`,
       )
       $('[data-account=import]').onclick = () => void restore(who, proof, code)
@@ -510,7 +526,7 @@ export function accounts(host, pack) {
           if (legacy) await net.legacyDevice(legacy, { device: device.device, tag: who.tag })
           else await call('commit')
         },
-        { replace },
+        { replace, journal: (!legacy && transferJournal(save)) || undefined },
       )
       if (result.prior) {
         stop()
@@ -542,7 +558,85 @@ export function accounts(host, pack) {
       notice('Copy the selected link. Do not post it publicly.')
     }
   }
+  function reviewErase() {
+    const tag = net?.me?.tag
+    if (!tag || net.state.link !== 'on' || net.state.server !== 2)
+      return notice('Connect before deleting your online data.')
+    content(
+      'erase',
+      'Delete online data',
+      `
+      ${driver(net.me, true)}
+      <p class="acct-note">Permanently delete your online driver, rating, records and synced save on all devices. This cannot be undone. Your garage on this device stays here.</p>
+      <label for="acct-delete">Type <strong>#${esc(tag)}</strong> to confirm</label>
+      <input id="acct-delete" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12">
+      <div class="acct-actions">${button('back', 'Keep my driver', 'primary')}${button('erase', 'Delete forever', 'danger')}</div>`,
+    )
+    const input = $('#acct-delete'),
+      accept = $('[data-account=erase]')
+    accept.disabled = true
+    const matches = () =>
+      net.me?.tag === tag && input.value.trim().toUpperCase().replace(/^#/, '') === tag
+    input.oninput = () => {
+      accept.disabled = !matches()
+    }
+    accept.onclick = async event => {
+      event.stopPropagation()
+      if (accept.disabled || !matches() || busy) return
+      if (!pack.garage.keep()) return notice(saveError())
+      if (net.state.link !== 'on' || net.state.server !== 2)
+        return notice('Reconnect and try again.')
+      const box = dialog
+      busy = { committing: true }
+      for (const n of box.querySelectorAll('button,input')) n.disabled = true
+      try {
+        const result = await net.erase(tag)
+        if (!result.ok) throw Error()
+        pack.sync?.erased()
+        box.close()
+        host.notice('Online data deleted. Garage kept on this device.')
+        if (host.screen() === 'player') pack.screens.player()
+      } catch (e) {
+        if (box.open) {
+          for (const n of box.querySelectorAll('button,input')) n.disabled = false
+          input.value = ''
+          accept.disabled = true
+          notice(
+            e?.why === 'who'
+              ? 'Use the original linked device for this driver.'
+              : 'Deletion not confirmed. Reconnect to check your profile.',
+          )
+        }
+      } finally {
+        busy = null
+      }
+    }
+    input.focus()
+  }
   const tasks = {
+    'review-erase': reviewErase,
+    async backup() {
+      if (!pack.garage.keep()) return notice(saveError())
+      const target = $('[data-account=backup]')
+      target.disabled = true
+      try {
+        const saved = await pack.sync.previous()
+        if (!saved) throw Error()
+        await install(
+          saved,
+          { tag: saved.tag, name: saved.saves[LEGACY].name },
+          null,
+          host.settings(),
+          async () => {},
+          { detached: true },
+        )
+        net.disconnect()
+        location.replace(location.pathname)
+      } catch {
+        target.disabled = false
+        notice(localError)
+      }
+    },
     send,
     receive,
     swap: () => {
@@ -593,11 +687,7 @@ export function accounts(host, pack) {
       const target = e.target.closest('button')
       if (!target || target.disabled) return
       if (target.dataset.slot) useSlot(target.dataset.slot)
-      else if (target.dataset.act === 'erase') {
-        const confirmed = target.dataset.sure
-        void pack.acts.erase()
-        if (confirmed) dialog.close()
-      } else tasks[target.dataset.account]?.()
+      else tasks[target.dataset.account]?.()
     }
     dialog.onclose = () => {
       clearInterval(clock)
@@ -647,6 +737,7 @@ export function accounts(host, pack) {
     if (dialog) receive()
   }
   pack.acts.keys = () => (landing === null ? open() : arrive())
+  pack.sync?.on(status)
   net?.on(e => {
     if (e.type === 'me') remember()
     if (e.type === 'link') status()

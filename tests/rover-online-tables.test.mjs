@@ -121,7 +121,7 @@ test('a file of the server before opens with everything in it', () => {
     db.close()
     const t = store(file, { rules: RULES, print: 'new' })
     assert.deepEqual(dump(t.db), before)
-    assert.equal(t.db.prepare('PRAGMA user_version').get().user_version, 4)
+    assert.equal(t.db.prepare('PRAGMA user_version').get().user_version, 5)
     assert.equal(t.db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
     assert.equal(t.drivers({ limit: 5 }).rows[0].name, 'Ana')
     t.close()

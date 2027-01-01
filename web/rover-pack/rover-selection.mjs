@@ -89,11 +89,11 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
           'My rovers <small>' + total() + '</small>',
           '',
           'role="tab" aria-selected="' + !shop + '"',
-        ) + button('rover-tab:showroom', 'Showroom', '', 'role="tab" aria-selected="' + shop + '"')
+        ) + button('rover-tab:showroom', 'Shop', '', 'role="tab" aria-selected="' + shop + '"')
     }
     const tray = $('.rover-rack')
     const members = shop ? catalog : garage.list
-    tray.setAttribute('aria-label', shop ? 'Showroom' : 'My rovers')
+    tray.setAttribute('aria-label', shop ? 'Shop' : 'My rovers')
     tray.innerHTML =
       members.map(tile).join('') +
       (!shop && members.length === 1 && !full()

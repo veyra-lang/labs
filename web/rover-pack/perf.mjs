@@ -73,7 +73,9 @@ export const roads = small => [
   'groves.webp',
 ]
 
+import { frameStats } from './frame-stats.mjs'
 export function perf(host, pack) {
+  const stats=frameStats()
   const pace = pacer()
   const limit = batteryLimit()
   const saving = () => pack.touch?.handheld && pack.profile.touch.saver
@@ -187,11 +189,13 @@ export function perf(host, pack) {
     crowd?.dispose()
     crowd = null
     rough.clear()
+    stats.reset()
     far.clear()
     unmount()
   }
 
   pack.perf = {
+    stats,
     view,
     get crowd() {
       return crowd
@@ -238,6 +242,7 @@ export function perf(host, pack) {
     reach: metres => (detail?.full ? Math.min(185, metres * 1.23) : metres),
     label: () => 'Auto · ' + ['Low', 'Medium', 'High'][recommended()],
     wait,
+    measure(){if(racing&&pack.profile.diagnostics>=2)stats.begin(host.stage()?.renderer)},
     worked,
     variant: variants(),
     prepare(renderer, scene, camera, quality, models, players, me, low) {
@@ -249,8 +254,10 @@ export function perf(host, pack) {
       pack.parts?.ready(scene, quality)
       rough.clear()
       const shadows = detail?.highField ? 1 : quality
-      if (crowd) rough.rovers([models[me]], [players[me]], 0, shadows, low)
-      else rough.rovers(models, players, me, shadows, low)
+      if (crowd) {
+        rough.gridPass = crowd.pass
+        rough.rovers([models[me]], [players[me]], 0, shadows, low)
+      } else rough.rovers(models, players, me, shadows, low)
       rough.others(scene)
       if (!crowd) fleet(host.T, scene, camera, models, me, quality, rough, pack.perf)
       canvas = renderer.domElement
@@ -298,6 +305,7 @@ export function perf(host, pack) {
     }
     if (on !== racing) {
       racing = on
+      stats.reset()
       pace.rest(now)
       pressure = 0
     }
@@ -315,7 +323,9 @@ export function perf(host, pack) {
     return !pace.tick(now, automatic, pack.touch?.handheld)
   }
   function worked(began) {
-    if (racing && !saving()) pace.worked(performance.now() - began)
+    const took=performance.now()-began
+    if(stats.active)stats.end(began,took)
+    if (racing && !saving()) pace.worked(took)
   }
 
   // ---- everything is ready before the race ----

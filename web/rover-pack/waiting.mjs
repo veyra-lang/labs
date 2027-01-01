@@ -270,15 +270,17 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     return `<div class="room-code"><h2 class="subhead">${room.set.listed ? 'Public' : 'Private'} · Code</h2><h1 class="title code">${room.code}</h1></div>
       <div class="room-keys">${pack.touch?.handheld ? (navigator.share ? button('invite', shareIcon + 'Invite') : button('copy-code', 'Copy code')) : button('copy-invite', icon('save') + 'Copy link') + button('copy-code', 'Copy code')}${button('room-qr', 'QR code')}</div>
       <p class="room-say ${said ? 'news' : ''}" role="status">${
-        starts !== null
-          ? 'Starts in <b id="starts"></b>'
-          : said
-            ? said
-            : boss
-              ? room.set.listed
-                ? 'Anyone can join'
-                : 'Invite by code or link'
-              : `${chief ? avatar(chief) : ''}${esc(chief?.name ?? 'The host')} starts the race`
+        room.waitingForGrid
+          ? 'Waiting for a free grid'
+          : starts !== null
+            ? 'Starts in <b id="starts"></b>'
+            : said
+              ? said
+              : boss
+                ? room.set.listed
+                  ? 'Anyone can join'
+                  : 'Invite by code or link'
+                : `${chief ? avatar(chief) : ''}${esc(chief?.name ?? 'The host')} starts the race`
       }</p>
       <div class="tabs room-tabs" role="tablist">${[
         ['crew', `Drivers <small>${room.players.length}/${room.set.seats}</small>`],

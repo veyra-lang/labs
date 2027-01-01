@@ -1,7 +1,17 @@
 // Web Storage has no transactions across the old driver's keys. Keep exact
 // copies of this tab's last good values. A newer tab owns its changes, even
 // when both have the same rover count. A failed write undoes this batch.
-import { BOOK, LEGACY, FLEET, CIRCUITS, SOUNDS, slotName, ACTIVE, indexOfSlots } from './slots.mjs'
+import {
+  BOOK,
+  LEGACY,
+  FLEET,
+  CIRCUITS,
+  SOUNDS,
+  SYNC,
+  slotName,
+  ACTIVE,
+  indexOfSlots,
+} from './slots.mjs'
 
 // A reload can put JSON properties back in schema order. Treat that as the
 // same save. This slower path only runs after another document wrote a key.
@@ -31,7 +41,8 @@ function reordered(a, b) {
 }
 
 export function saveGroup(storage, id) {
-  const keys = [FLEET, BOOK, LEGACY, CIRCUITS, SOUNDS].map(key => slotName(key, id))
+  let listener, journal
+  const keys = [FLEET, BOOK, LEGACY, CIRCUITS, SOUNDS, SYNC].map(key => slotName(key, id))
   const known = new Map(keys.map(key => [key, storage.getItem(key)]))
   let stale = false
   const current = () => {
@@ -60,7 +71,7 @@ export function saveGroup(storage, id) {
     })
     // Shrink entries before allocating larger ones. Reverse that order when
     // returning to the previous values if the device runs out of space.
-    const growth = ([k, text]) => text.length - (known.get(k)?.length ?? 0)
+    const growth = ([k, text]) => (text?.length ?? 0) - (known.get(k)?.length ?? 0)
     changed.sort((a, b) => growth(a) - growth(b))
     const installed = []
     try {
@@ -69,7 +80,8 @@ export function saveGroup(storage, id) {
           stale = true
           throw Error('Driver changed.')
         }
-        storage.setItem(key, text)
+        if (text === null) storage.removeItem(key)
+        else storage.setItem(key, text)
         installed.push([key, text])
       }
     } catch (error) {
@@ -85,10 +97,18 @@ export function saveGroup(storage, id) {
       throw error
     }
     for (const entry of changed) known.set(...entry)
+    if (changed.length) listener?.(changed.map(([k]) => k))
     return true
   }
   return {
     current,
+    observe(fn, pending) {
+      listener = fn
+      journal = pending
+    },
+    mark(text) {
+      return commit([[keys[5], text]])
+    },
     get stale() {
       return stale
     },
@@ -96,11 +116,14 @@ export function saveGroup(storage, id) {
     setItem(key, text) {
       if (!commit([[key, text]])) throw Error('Driver changed in another tab.')
     },
-    save(fleet, profile, driver) {
+    save(fleet, profile, driver, extras = []) {
+      const text = journal?.()
       return commit([
         [keys[0], JSON.stringify(fleet)],
         [keys[1], JSON.stringify(profile)],
         [keys[2], JSON.stringify(driver)],
+        ...(text === undefined ? [] : [[keys[5], text]]),
+        ...extras,
       ])
     },
   }

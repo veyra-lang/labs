@@ -148,34 +148,70 @@ try {
   await p.evaluate(() => {
     rally.pack.profile.seen.name = true
   })
-  await p.locator('.home-day .record-time').waitFor({state:'attached'})
+  await p.locator('.home-day .record-time').waitFor({ state: 'attached' })
   const shots = process.argv.find(s => s.startsWith('--shots='))?.slice(8)
-  if(shots) await mkdir(shots,{recursive:true})
-  for(const [width,height] of [[320,568],[390,844],[844,390],[768,1024],[1024,768],[1440,900],[1728,1007]]) {
-    await p.setViewportSize({width,height})
-    await p.evaluate(()=>document.fonts.ready)
-    for(const name of ['darl','LongRacerName999']) {
-      const ok=await p.locator('.home-day').evaluate((home,name)=>{
+  if (shots) await mkdir(shots, { recursive: true })
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [844, 390],
+    [768, 1024],
+    [1024, 768],
+    [1440, 900],
+    [1728, 1007],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.evaluate(() => document.fonts.ready)
+    for (const name of ['darl', 'LongRacerName999']) {
+      const ok = await p.locator('.home-day').evaluate((home, name) => {
         const field = home.querySelector('[data-day-leader]')
         const who = field.querySelector('.record-driver')
         const time = field.querySelector('.record-time')
-        who.textContent=name
-        time.textContent='1:11.648'
-        const a=who.getBoundingClientRect(), b=time.getBoundingClientRect(), c=field.getBoundingClientRect()
-        if(!c.width) return innerHeight<=400
-        return a.width>0 && a.bottom+1<=b.top && time.scrollWidth <= time.clientWidth +1 &&
-          b.right <= c.right+1 && b.bottom <= c.bottom+1 && a.left>=c.left
-      },name)
-      if(shots && await p.locator('.home-day').isVisible()) await p.locator('.home-day').screenshot({path:`${shots}/daily-${width}-${name}.jpg`,quality:96})
+        who.textContent = name
+        time.textContent = '1:11.648'
+        const a = who.getBoundingClientRect(),
+          b = time.getBoundingClientRect(),
+          c = field.getBoundingClientRect()
+        if (!c.width) return innerHeight <= 400
+        return (
+          a.width > 0 &&
+          a.bottom + 1 <= b.top &&
+          time.scrollWidth <= time.clientWidth + 1 &&
+          b.right <= c.right + 1 &&
+          b.bottom <= c.bottom + 1 &&
+          a.left >= c.left
+        )
+      }, name)
+      if (shots && (await p.locator('.home-day').isVisible()))
+        await p
+          .locator('.home-day')
+          .screenshot({ path: `${shots}/daily-${width}-${name}.jpg`, quality: 96 })
       assert.ok(ok, `Daily record clipped or overlapping at ${width} for ${name}`)
     }
   }
-  await p.setViewportSize({width:390,height:844})
+  await p.setViewportSize({ width: 390, height: 844 })
   await tap('tables')
   await p.waitForSelector('.rk-champion .avatar')
   assert.ok((await p.locator('.rk-self').innerText()).includes('#40'))
   await layouts()
-  await p.locator('.rk-champion').tap()
+  await p.setViewportSize({ width: 1440, height: 900 })
+  const cup = p.locator('.rk-podium .rk-hero-rank')
+  await cup.waitFor()
+  const champion = p.locator('.rk-champion')
+  const pos = await champion.boundingBox()
+  const beforeCup = await cup.boundingBox()
+  await p.mouse.move(pos.x + pos.width / 2, pos.y + pos.height / 2)
+  await p.mouse.down()
+  await p.waitForTimeout(160)
+  const pressedCup = await cup.boundingBox()
+  assert.ok(
+    Math.abs(beforeCup.y - pressedCup.y) < 0.5 && Math.abs(beforeCup.x - pressedCup.x) < 0.5,
+    'trophy moved while pressing',
+  )
+  assert.equal(await champion.evaluate(n => getComputedStyle(n).outlineWidth), '0px')
+  assert.equal(await p.locator('.rk-results .rk-gap').count(), 0)
+  await p.mouse.up()
+  await p.setViewportSize({ width: 390, height: 844 })
   await p.waitForSelector('.card-box .driver-file')
   await tap('pilot-tab:times')
   await tap('record-lap:0')
@@ -184,21 +220,35 @@ try {
       rally.screen === 'circuit' &&
       document.querySelector('.ghost-pick b')?.textContent.includes('Nova'),
   )
-  for(const [width,height] of [[320,568],[390,844],[568,320],[844,390],[768,1024],[1024,768],[1728,1007]]) {
-    await p.setViewportSize({width,height})
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+    [844, 390],
+    [768, 1024],
+    [1024, 768],
+    [1728, 1007],
+  ]) {
+    await p.setViewportSize({ width, height })
     await p.locator('.lap-top button b').waitFor()
-    const visible=await p.locator('.lap-top button').evaluate(node=>{
-      const time=node.querySelector('b')
-      time.textContent='15.657'
-      const box=node.getBoundingClientRect()
-      const value=time.getBoundingClientRect()
-      const style=getComputedStyle(time)
-      return value.right<=box.right+0.5 && value.left>=box.left && parseFloat(style.paddingRight)>=0.14*parseFloat(style.fontSize) && time.scrollWidth<=time.clientWidth+1
+    const visible = await p.locator('.lap-top button').evaluate(node => {
+      const time = node.querySelector('b')
+      time.textContent = '15.657'
+      const box = node.getBoundingClientRect()
+      const value = time.getBoundingClientRect()
+      const style = getComputedStyle(time)
+      return (
+        value.right <= box.right + 0.5 &&
+        value.left >= box.left &&
+        parseFloat(style.paddingRight) >= 0.14 * parseFloat(style.fontSize) &&
+        time.scrollWidth <= time.clientWidth + 1
+      )
     })
-    if(shots)await p.locator('.lap-top').screenshot({path:`${shots}/record-${width}.jpg`,quality:96})
-    assert.ok(visible,'Room for the last italic digit at '+width)
+    if (shots)
+      await p.locator('.lap-top').screenshot({ path: `${shots}/record-${width}.jpg`, quality: 96 })
+    assert.ok(visible, 'Room for the last italic digit at ' + width)
   }
-  await p.setViewportSize({width:390,height:844})
+  await p.setViewportSize({ width: 390, height: 844 })
   await tap('wallet')
   await p.locator('.wallet-sheet [data-earn]').tap()
   await p.waitForFunction(() => rally.screen === 'race' && rally.race.chase?.line?.length > 0)

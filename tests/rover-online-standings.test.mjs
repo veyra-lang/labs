@@ -63,7 +63,7 @@ test('ranked hero, all rows and a compact current driver use the actual server o
   assert.match(html, /World leader/)
   assert.match(html, /1,204/)
   assert.match(html, /5 wins · 12 races/)
-  assert.match(html, /−91/)
+  assert.doesNotMatch(html, /rk-gap|<span>Gap<|−91/)
   assert.match(html, /Placement · 3\/5/)
   assert.match(html, /You · #54/)
   assert.match(html, /data-act="table-near:near"/)
@@ -90,7 +90,8 @@ test('next, previous and near-me views retain absolute places and compare to fir
   assert.deepEqual(read(61, 16), { first: 61, last: 76, previous: 40, next: null, hasMe: false })
   const html = view.board({ rows: [row(21)], leader: alice, total: 22 })
   assert.match(html, /data-rank="21"/)
-  assert.match(html, /−91/)
+  assert.match(html, /1,113/)
+  assert.doesNotMatch(html, /rk-gap|<span>Gap<|−91/)
   assert.match(html, /data-act="table-page:0"/)
 })
 

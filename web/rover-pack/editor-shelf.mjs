@@ -80,6 +80,7 @@ export function shelf(store = globalThis.localStorage) {
     encode(record.mine && name ? { ...record.sketch, by: name } : record.sketch, author(record))
 
   return {
+    invalidate(){list=null},
     get list() {
       return read()
     },

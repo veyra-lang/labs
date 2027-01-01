@@ -7,6 +7,7 @@
 import { randomInt } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { look } from './names.mjs'
+import { progressStore, PROGRESS_SCHEMA } from './progress/store.mjs'
 
 const DAY = 864e5
 export const dayOf = now => Math.floor(now / DAY)
@@ -109,6 +110,7 @@ const STEPS = [
     made INTEGER NOT NULL, track INTEGER NOT NULL, place INTEGER NOT NULL, grid INTEGER NOT NULL,
     time REAL NOT NULL, rover TEXT, ranked INTEGER NOT NULL, before INTEGER, after INTEGER);
    CREATE INDEX IF NOT EXISTS driver_finishes ON finishes(player,ranked,id DESC);`,
+  PROGRESS_SCHEMA,
 ]
 
 export function store(file, { now = Date.now, rules, print = '' }) {
@@ -145,6 +147,8 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       deep--
     }
   }
+
+  const progress = progressStore({ one, all, run, together, now })
 
   // ---- players ----
   const byKey = hash =>
@@ -244,6 +248,8 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       const old = byKey(key)
       if (old && old.id !== p.id) return null
       if (!old && !addDevice(p.id, key)) return null
+      // A pre-2.6 recovery code proves online identity only.
+      if (!old) progress.restrict(key)
       run('UPDATE players SET recovery = NULL WHERE id = ?', p.id)
       return byId(p.id)
     })
@@ -506,7 +512,15 @@ export function store(file, { now = Date.now, rules, print = '' }) {
             +rated,
           )
         }
-        return { player: p.player, ranked: rated, before, after: value, rated: p.rated + +rated }
+        const saved = p.career && progress.online(p.player, p.career.ref, p.career.run)
+        return {
+          player: p.player,
+          ranked: rated,
+          before,
+          after: value,
+          rated: p.rated + +rated,
+          ...(saved?.ok ? { synced: saved.rev } : {}),
+        }
       })
     })
   }
@@ -780,6 +794,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
 
   /** Once a day: forget the tables of days and weeks that are over. */
   function tidy() {
+    progress.tidy()
     const day = dayOf(now())
     together(() => {
       for (const { span } of all("SELECT DISTINCT span FROM best WHERE span <> 'a'")) {
@@ -794,6 +809,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
 
   return {
     db,
+    progress,
     byKey,
     byId,
     byTag,

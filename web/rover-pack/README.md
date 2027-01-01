@@ -27,7 +27,7 @@ missing models free of charge and skips the purchase screen. The game
 reads the earlier garage once. Versions up to 2.5 still see their old save.
 Use **Settings → Device → Update copy** before playing offline again.
 
-**Garage → Rovers** switches between My rovers and Showroom. Each purchase
+**Garage → Rovers** switches between My rovers and Shop. Each purchase
 creates a stock vehicle, even another Courier. Each keeps its own name,
 upgrades, module slot, livery, flag, styling, wear and damage. A part
 already owned on another vehicle costs half its original price, rounded
@@ -71,22 +71,41 @@ your own devices. **Cancel transfer** revokes an unused code.
 You receive a snapshot of the garage, credits, XP, unlocks, records, local
 circuits, paint projects, photos, Sound Lab drafts, engine tones and saved
 ghosts. The destination keeps its own touch mode and graphics choice.
-Each copy progresses locally from that point. Online identity, Elo and
-verified results stay on the server. A name entered before connecting is
+Linked devices automatically reconcile new purchases, finished races, car
+appearance and selected private files. Controls and graphics stay local.
+**Saved offline** means that queued actions still need confirmation. A
+conflict with the server can be opened separately under **Accounts →
+Saved before sync**. Open the saved copy to inspect the local garage without
+overwriting the linked one. Online identity, Elo and verified results stay
+on the server. A name entered before connecting is
 confirmed on reconnect, including when sending a transfer. Linked devices
 follow the confirmed name. The server allows one rename per seven days.
 
 A repeat import opens the existing local driver by default. **Compare saves**
 redeems the code for a preview. Confirm **Use incoming** to update this
 driver and keep the previous local copy in **Accounts → Previous local save**.
-Each subsequent update replaces that backup. Saves are never merged.
+Each subsequent explicit replacement updates that backup. Automatic
+updates reconcile independent changes per vehicle and file.
 A 16-character code from an older version can recover the online profile
 and verified results. That older code contains no local garage or credits.
 Other open tabs stay on their original driver. If another tab saves newer
 progress, reload before making changes to that same driver.
 
+**Settings → Graphics → Race stats** offers Off, Ping, Compact and Graphs.
+Compact and Graphs show frames per second, main-thread frame time and GPU
+timing in milliseconds where supported. A dash means there is no usable
+measurement. Loss is the share of recent input messages that failed to
+make the authoritative timeline. WebSocket cannot report raw packet loss.
+Connection and recovery warnings remain available in Off.
+
+**Solo** shows individual marks for small fields. Above 32 rovers, a dark
+band follows the field along the circuit, with blue for groups, white for
+nearby places, amber for first and a lime arrow for the player.
+
 **Online → Ranked race** waits for 2–6 humans. Warm up while searching.
-Accept the match within 15 seconds. Everyone drives a Courier with matching
+All six slots are visible during search. Accept within 15 seconds.
+The pre-race counter shows ready players out of the human starters.
+Everyone drives a Courier with matching
 performance. Your personal setup stays in the garage. Elo changes only in
 ranked races. **World** shows the leaderboard, your place and nearby drivers.
 Choose a lap under **Records** on a driver's profile to load that circuit

@@ -13,7 +13,12 @@ import { NUMBERS } from './plates.mjs'
 export function atlasSize(count, small, maximum = 4096) {
   const columns = Math.ceil(Math.sqrt(count * 0.5))
   const rows = Math.ceil(count / columns)
-  const tile = Math.min(small ? 160 : 256, 2 * Math.floor(maximum / Math.max(2 * columns, rows)))
+  // Spend unused space in smaller grids on the numbers and painted panels.
+  const compact = Math.min(224, 2 * Math.floor(Math.sqrt(1.5e6 / (columns * rows))))
+  const tile = Math.min(
+    small ? compact : 256,
+    2 * Math.floor(maximum / Math.max(2 * columns, rows)),
+  )
   return { columns, rows, tile, w: columns * tile, h: (rows * tile) / 2 }
 }
 
@@ -219,6 +224,27 @@ function dirty(mesh) {
   }
 }
 
+// Keep full bodies in the camera pass. The shadow pass substitutes a single
+// instanced silhouette for each chassis. Hooks must be reversible even when
+// a pass is nested or an object was hidden by another subsystem.
+export function gridPass(groups, casters) {
+  const hidden = []
+  return mode => {
+    const shade = mode === 'shade'
+    if (shade) {
+      for (const root of casters)
+        if (root.visible) {
+          hidden.push(root)
+          root.visible = false
+        }
+    } else while (hidden.length) hidden.pop().visible = true
+    for (const g of groups.values()) {
+      g.shadow.visible = shade && g.shadow.count > 0
+      g.near.geometry = mode ? g.shadow.geometry : g.shell
+    }
+  }
+}
+
 export function traffic(host, pack, scene, players, me, small, make) {
   const T = host.T
   const sheet = paint(host, players, me, small, pack.perf.budget.maximum)
@@ -296,16 +322,32 @@ export function traffic(host, pack, scene, players, me, small, make) {
     group.quick = !!shell && shell.attributes.position.count <= 11500
     group.near = create(shell ?? miniature(T, group.kind), true)
     group.far = create(miniature(T, group.kind), false)
+    // The reflection is much smaller and blurred by the water. It needs
+    // the silhouette and original livery, not every tread and bolt. The
+    // instance attributes belong to the real near row, not to the far one.
+    group.shell = group.near.geometry
+    const shape = miniature(T, group.kind)
+    for (const key of ['driver', 'beacon']) shape.setAttribute(key, group.shell.attributes[key])
+    group.shadow = instanced(T, scene, shape, material, group.count, 'Grid shadow ' + group.kind)
+    group.shadow.castShadow = true
     const m = MOUNTS[group.kind]
     group.width = 2.7 * (m.wheel.x + m.wheel.w)
     group.length = 1.36 * (m.hull.z1 - m.hull.z0)
   }
   const target = new T.Group()
-  const meshes = [...instances, floor]
+  const casters = []
+  const meshes = [...instances, floor, ...Array.from(groups.values(), g => g.shadow)]
   const set = (v, c, power) => v.value.set(c.r * power, c.g * power, c.b * power)
   let nearCount = 0,
     farCount = 0
   return {
+    pass: gridPass(groups, casters),
+    caster(i, root) {
+      const proxy = cells[i].group.shadow
+      root.updateMatrix()
+      proxy.setMatrixAt(proxy.count++, root.matrix)
+      casters.push(root)
+    },
     quick: i => cells[i].group.quick,
     begin(car) {
       const yaw = car.yaw
@@ -313,6 +355,7 @@ export function traffic(host, pack, scene, players, me, small, make) {
       uniforms.direction.value.set(Math.sin(yaw), 0, -Math.cos(yaw))
       uniforms.dusk.value = pack.light?.day?.heads ?? 0
       nearCount = farCount = 0
+      casters.length = 0
       for (const mesh of meshes) mesh.count = 0
       if (sun) {
         uniforms.sun.value.subVectors(sun.position, sun.target.position).normalize()
@@ -348,7 +391,16 @@ export function traffic(host, pack, scene, players, me, small, make) {
       }
     },
     end() {
-      for (const mesh of meshes) dirty(mesh)
+      for (const mesh of instances) dirty(mesh)
+      dirty(floor)
+      for (const { shadow } of groups.values()) {
+        if (shadow.count) {
+          const poses = shadow.instanceMatrix
+          poses.clearUpdateRanges()
+          poses.addUpdateRange(0, shadow.count * 16)
+          poses.needsUpdate = true
+        }
+      }
     },
     report: () => ({
       batches: instances.length,
@@ -357,6 +409,7 @@ export function traffic(host, pack, scene, players, me, small, make) {
       atlas: [sheet.w, sheet.h],
     }),
     dispose() {
+      this.pass(null)
       for (const mesh of meshes) {
         mesh.removeFromParent()
         mesh.geometry.dispose()

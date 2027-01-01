@@ -291,6 +291,7 @@ export function parts(host, pack) {
     // Rivals dissolve when they stand between the camera and your rover.
     const cover = hero ? null : pack.veil.over(root, material, mounts)
     kit.prepare = cover?.prepare
+    kit.distantPaint = cover?.distant
     kit.rev = v => (rev = v || null)
     kit.burn = on => (test = on)
     Object.defineProperty(kit, 'live', {

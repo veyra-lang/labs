@@ -1,6 +1,43 @@
 // Puts the maps of the tracks on the graphics card, a small rectangle at a time.
 import { farMap, nearMap, treadLog } from './treads.mjs'
 
+export function printBands(data, dirty, rows, cols) {
+  // A long winter lap can have thousands of untouched rows. Repaint only
+  // the marked lateral range within each band. Adjacent uploads coalesce
+  // through the same bounded list as ordinary wheel strokes.
+  const bandSize = 32
+  const bands = Math.ceil(rows / bandSize)
+  const first = new Uint16Array(bands).fill(cols)
+  const last = new Uint16Array(bands)
+  function repaint(keep) {
+    for (let band = 0; band < bands; band++) {
+      const right = last[band]
+      if (!right) continue
+      const left = first[band]
+      const a = band * bandSize
+      const b = Math.min(rows, a + bandSize)
+      for (let row = a; row < b; row++) {
+        const from = (row * cols + left) * 2
+        const to = (row * cols + right) * 2
+        if (!keep) data.fill(0, from, to)
+        else for (let i = from; i < to; i++) data[i] *= keep
+      }
+      dirty.add(a, b, left, right)
+      if (!keep) {
+        first[band] = cols
+        last[band] = 0
+      }
+    }
+  }
+
+  function mark(row, left, right) {
+    const band = Math.floor(row / bandSize)
+    first[band] = Math.min(first[band], left)
+    last[band] = Math.max(last[band], right)
+  }
+  return { mark, repaint }
+}
+
 const RGBA = 1023
 const RG = 1030
 const LINEAR = 1006
@@ -34,6 +71,7 @@ export function fitStrip(texture, maximum) {
 
 /** Copy the rectangles that changed. Rows of a ring wrap at its end. */
 export function upload(renderer, texture, map, bytes) {
+  if (!map.dirty.list.length) return 0
   const store = renderer.properties?.get(texture)
   if (!store?.__webglTexture) return 0 // three.js sends the whole picture first
   const gl = renderer.getContext()
@@ -84,6 +122,7 @@ export function prints(T, stage, log, full = false, snow = false) {
   const limit = renderer.capabilities?.maxTextureSize ?? 8192
   fitStrip(maps.roadAtlas, limit)
   const far = farMap(book, {
+    bands: printBands,
     cols: full ? 256 : quality ? 192 : 144,
     density: Math.min(full ? 10 : quality ? 7 : 5, limit / book.length),
   })

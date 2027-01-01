@@ -63,7 +63,8 @@ export function transfers({ store, clock, no, need }) {
       if (!Number.isSafeInteger(size) || size < 30 || size > SEALED_BYTES)
         no('size', 'Save too large.')
       const id = need(c).id
-      if (id !== owner(c)) no('who', bad)
+      if (id !== owner(c) || !store.progress.allowed(id, c.key))
+        no('who', 'Use a link from the device with the original save.')
       const old = slots.get(id)
       if (proofs.has(proof)) no('code', bad)
       if ((!old && slots.size >= MAX_LINKS) || held + size - (old?.size ?? 0) > PROCESS_BYTES)
@@ -158,6 +159,7 @@ export function transfers({ store, clock, no, need }) {
       const ok = t.refresh
         ? store.byKey(t.device)?.id === t.owner
         : store.addDevice(t.owner, t.device)
+      if (ok && t.refresh) store.progress.grant(t.device)
       drop(t)
       if (!ok) no('device', 'Could not add this device. Your current account is safe.')
       return { ok: true }

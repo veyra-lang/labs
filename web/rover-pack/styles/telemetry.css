@@ -1,0 +1,181 @@
+.net-wait,
+.net-return {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  color: var(--paper);
+  background: #0c1015ec;
+  text-align: center;
+  font:
+    750 clamp(15px, 2.35vmin, 28px)/1.12 Barlow,
+    sans-serif;
+}
+.net-wait {
+  top: max(18%, 76px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.68em 1.25em 0.83em;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.55em 0.86em;
+  align-items: center;
+  white-space: nowrap;
+  clip-path: polygon(
+    10px 0,
+    100% 0,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    0 100%,
+    0 10px
+  );
+}
+.net-wait strong {
+  color: var(--acid);
+  font-size: 1.1em;
+  font-variant-numeric: tabular-nums;
+}
+.net-wait div {
+  height: 3px;
+  background: #ffffff30;
+  grid-column: 1/-1;
+}
+.net-wait i {
+  display: block;
+  height: 100%;
+  background: var(--acid);
+  transform-origin: left;
+}
+.net-return {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0a1015;
+  color: var(--acid);
+}
+.loading-count {
+  display: block;
+  color: var(--acid);
+  font:
+    800 clamp(14px, 2.4vmin, 28px)/1.6 Barlow,
+    sans-serif;
+  margin-top: 0.6em;
+}
+.ping-meter:not([data-mode='2'], [data-mode='3']) :is(.packet-loss, .frame-readings),
+.hud .ping-meter.interrupted .packet-loss {
+  display: none;
+}
+.hud .ping-meter:is([data-mode='2'], [data-mode='3']) {
+  flex-wrap: wrap;
+  gap: 0.15em 0.32em;
+  width: 12.5em;
+  padding: 0.44em 0.65em;
+  background: #0a0f16db;
+  font:
+    740 clamp(12px, 1.58vmin, 19px)/1.14 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+.ping-meter:is([data-mode='2'], [data-mode='3']) .ping-name {
+  display: none;
+}
+.ping-meter .packet-loss {
+  margin-left: auto;
+  font-size: 0.95em;
+}
+.ping-meter .frame-readings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3em 0;
+  width: 100%;
+  font-size: 0.9em;
+}
+.ping-meter .frame-readings > span,
+.ping-meter .packet-loss {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.21em;
+}
+.ping-meter .packet-loss[data-missed] b {
+  color: #ffbe76;
+}
+.ping-meter .frame-readings .read-cpu {
+  color: #91e1ff;
+}
+.ping-meter .frame-readings .read-gpu {
+  color: #ffc684;
+}
+.ping-meter :is(.packet-loss, .frame-readings) b {
+  color: #fff;
+  font-weight: 800;
+}
+.ping-meter .frame-readings svg {
+  display: none;
+  width: 100%;
+  height: 1.9em;
+  fill: none;
+  stroke-width: 1.35px;
+}
+.ping-meter .frame-readings path {
+  vector-effect: non-scaling-stroke;
+  opacity: 1 !important;
+}
+.ping-meter[data-mode='3'] .frame-readings svg {
+  display: block;
+}
+.trace-grid {
+  stroke: #ffffff33;
+  stroke-dasharray: 3 3;
+}
+.trace-cpu {
+  stroke: #87d9ff;
+}
+.trace-gpu {
+  stroke: #ffc177;
+}
+.trace-ping {
+  stroke: #b5f987;
+}
+.hud .nuts:has(.ping-meter:is([data-mode='2'], [data-mode='3'])) {
+  align-items: flex-start;
+}
+.hud.touch .nuts:has(.ping-meter:is([data-mode='2'], [data-mode='3'])) {
+  padding: 0;
+  gap: 4px;
+  background: none;
+}
+.hud.touch .nuts:has(.ping-meter:is([data-mode='2'], [data-mode='3'])) .purse {
+  background: #0a0f16db;
+  margin: 0;
+  padding: 3px 5px;
+  min-height: 1.62em;
+}
+.hud.touch:has(.ping-meter[data-mode='3']) .weather-sign:not(.early) {
+  top: calc(var(--readout) + 67px);
+}
+.hud.touch:has(.ping-meter[data-mode='2']) .weather-sign:not(.early) {
+  top: calc(var(--readout) + 42px);
+}
+@media (max-width: 580px), (max-height: 430px) {
+  .hud .ping-meter:is([data-mode='2'], [data-mode='3']) {
+    font-size: 12px;
+    width: 12.4em;
+    padding: 0.35em 0.52em;
+  }
+  .hud .nuts:has(.ping-meter:is([data-mode='2'], [data-mode='3'])) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(100vw - 30px);
+  }
+  .hud .nuts:has(.ping-meter:is([data-mode='2'], [data-mode='3'])) .purse {
+    font-size: 14px;
+  }
+}
+.net-wait[hidden],
+.net-return[hidden],
+.ping-meter[hidden],
+.ping-meter [hidden] {
+  display: none !important;
+}

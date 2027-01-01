@@ -2,6 +2,7 @@
 // against the clock by driving them again. Used directly in tests, and as a
 // worker by pool.mjs, so that a long check never holds up a race.
 import fs from 'node:fs'
+import { receive } from './ingress.mjs'
 import { daily, today } from '../rover-pack/calendar.mjs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { MOST, arena, loadout, trial } from '../rover-pack/arena.mjs'
@@ -10,6 +11,12 @@ import { putPath, takeDrive } from '../rover-pack/wire.mjs'
 import { game as current } from './game/sim.mjs'
 import { game as classic } from './classic/sim.mjs'
 import { frames, streams } from './races.mjs'
+import { checkCareer } from './progress/replay.mjs'
+import { layout, tuned } from '../rover-pack/race.mjs'
+import { chassis } from '../rover-pack/kinds.mjs'
+import { outfit } from '../rover-pack/upgrades.mjs'
+import { weatherOf } from '../rover-pack/forecast.mjs'
+import { live } from '../rover-pack/course/live.mjs'
 
 /** The same clock in every thread, in ms. */
 export const clock = () => Number(process.hrtime.bigint()) / 1e6
@@ -43,6 +50,18 @@ export function world() {
   })
   return (shared = {
     ...field,
+    reference(track, kit, { laps, rule, sky }) {
+      const options = { players: [{ ...kit, chassis: chassis(kit) }], laps, skill: 2, seed: 7 }
+      const bare = body.rover(now, track, options)
+      const road = track.shapes ? live(bare, track, options) : bare
+      return tuned(road, track, {
+        skill: 2,
+        items: layout(track, { nuts: false }),
+        rule,
+        specs: outfit(road, [kit.build], [kit.kind]),
+        weather: weatherOf(track, { seed: 0, laps: 1, mode: 'trial', sky }),
+      })
+    },
     sim,
     list: sim.hi,
     check: eye?.check,
@@ -82,14 +101,16 @@ export function warmer(game = world(), { races = true } = {}) {
 }
 
 /** `post(message)` tells the owner of the races what happened. */
-export function racer({ post, now = clock, world: game = world() }) {
+export function racer({ post, now = clock, world: game = world(), pause }) {
   const races = new Map()
   let spent = 0
+  let jobs = Promise.resolve()
 
   function open({ id, desc, seats, round, wire, rate }) {
     const make = wire === 2 ? streams : frames
     const race = make({
       sim: game.race(desc),
+      laps: desc.laps,
       seats,
       round,
       rate,
@@ -97,24 +118,27 @@ export function racer({ post, now = clock, world: game = world() }) {
     })
     races.set(id, race)
   }
+  function take(id, seat, data) {
+    const race = races.get(id)
+    if (!race || race.over) return
+    let fine = false
+    try {
+      fine = race.take(seat, data, now())
+    } catch {
+      // Malformed input affects only its sender.
+    }
+    if (!fine) post({ op: 'bad', id, seat })
+  }
   function hear(m) {
+    if (m.op === 'inputs') return receive(m.data, take)
     const race = races.get(m.id)
     switch (m.op) {
       case 'open':
         return open(m)
       case 'go':
         return race?.go(m.at)
-      case 'take': {
-        if (!race || race.over) return
-        let fine = false
-        try {
-          fine = race.take(m.seat, m.data, now())
-        } catch {
-          /* Not a message of the game: the sender has to go. */
-        }
-        if (!fine) post({ op: 'bad', id: m.id, seat: m.seat })
-        return
-      }
+      case 'take':
+        return take(m.id, m.seat, m.data)
       case 'welcome':
         if (!race) return
         // A page that comes back counts its inputs from what is known here.
@@ -124,6 +148,15 @@ export function racer({ post, now = clock, world: game = world() }) {
       case 'close':
         return void races.delete(m.id)
       case 'check': {
+        if (m.run.career) {
+          // Large-grid validation shares one low-priority queue. Never run
+          // multiple 201-rover simulations concurrently in the verifier.
+          jobs = jobs
+            .then(() => checkCareer(game, m.run.career, pause))
+            .catch(() => null)
+            .then(result => post({ op: 'checked', id: m.id, result }))
+          return
+        }
         let result = null
         try {
           const inputs = takeDrive(m.run.inputs)
@@ -163,8 +196,15 @@ export function racer({ post, now = clock, world: game = world() }) {
 
 if (!isMainThread && workerData?.races) {
   const post = message => parentPort.postMessage(message)
-  const host = racer({ post })
-  parentPort.on('message', message => host.hear(message))
+  let playing = false
+  // Allow the live race thread to retain most of the CPU budget, even
+  // while verifying a huge offline replay. No sleeps on the socket thread.
+  const pause = () => new Promise(done => (playing ? setTimeout(done, 66) : setImmediate(done)))
+  const host = racer({ post, pause })
+  parentPort.on('message', m => {
+    if (m.op === 'playing') playing = m.on
+    else host.hear(m)
+  })
   if (workerData.races === 'drive') {
     setInterval(() => host.step(), 7)
     const warm = warmer()

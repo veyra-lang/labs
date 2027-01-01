@@ -15,6 +15,7 @@ const original = {
 }
 export const CIRCUITS = 'rover-rally-circuits-1'
 export const COLLECTION = 'rover-rally-v1'
+export const SYNC = 'rover-rally-sync-1'
 export const SOUNDS = 'rover-rally:sound-lab:1'
 const valid = id => id === BASE || (typeof id === 'string' && /^[a-f\d]{32}$/.test(id))
 export const freshSlot = () =>

@@ -137,6 +137,7 @@ export function fleet(T, scene, camera, models, me, quality, rough, perf) {
       }
       root.visible = false
       unit.visible = true
+      if (kit.distantPaint) unit.material = kit.distantPaint(i)
       unit.position.set(car.x, car.y, car.z)
       unit.rotation.set(car.pitch || 0, -car.yaw, car.roll || 0, 'YXZ')
       model.signal(car)

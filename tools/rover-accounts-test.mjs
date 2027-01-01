@@ -140,6 +140,22 @@ try {
   const stale = await target.context().newPage()
   await stale.goto(server.url)
   await wait(stale)
+  step = 'online deletion requires the correct driver tag and remains cancellable'
+  await accounts(source)
+  await source.locator('summary').filter({ hasText: 'Online data' }).tap()
+  await choose(source, 'review-erase')
+  const accept = source.locator('[data-account=erase]')
+  assert.ok(await accept.isDisabled())
+  const entry = source.locator('#acct-delete')
+  await entry.fill('WRONG!')
+  assert.ok(await accept.isDisabled())
+  await entry.fill('#' + (await source.evaluate(() => rally.pack.net.me.tag)))
+  assert.ok(await accept.isEnabled())
+  await choose(source, 'back')
+  assert.equal(await accept.count(), 0)
+  await choose(source, 'close')
+  await source.locator('[data-act="home"]:visible').first().tap()
+  await wait(source)
   step = 'import by code'
   await accounts(source)
   const code = await codeFrom(source)
@@ -258,7 +274,7 @@ try {
     await target.goto(transferLink(server.url, initialCode.replaceAll('-', '')))
     await choose(target, 'import')
     await arrived(target, 'Nova')
-    step = 're-import a newer save without duplicating the driver or issuing another key'
+    step = 'a changed local balance or XP cannot replace a synced career'
     await source.evaluate(() => {
       rally.profile.credits += 77
       rally.pack.profile.xp += 99
@@ -269,6 +285,7 @@ try {
     step = 'issue updated link'
     const freshCode = await codeFrom(source)
     await target.goto(transferLink(server.url, freshCode.replaceAll('-', '')))
+    assert.deepEqual(await see(source), [...restored.slice(0, -1), 'Nova'])
     step = 'open comparison'
     await choose(target, 'compare')
     step = 'download the new copy for comparison'
@@ -277,10 +294,10 @@ try {
     step = 'confirm replacement'
     await choose(target, 'update')
     await target.waitForFunction(
-      () => !document.querySelector('.account-sheet') && window.rally?.profile?.credits === 1807,
+      () => !document.querySelector('.account-sheet') && window.rally?.profile?.credits === 1730,
     )
     await arrived(target, 'Nova')
-    assert.deepEqual(await see(target), ['Nova', 'pebble', 1807, 1839, 1, 1, 1, 'Echo'])
+    assert.deepEqual(await see(target), restored)
     assert.equal(deviceCount(), count)
     step = 'swap back to the local backup with the other account intact'
     await accounts(target)

@@ -428,9 +428,7 @@
 }
 .rankings .rk-row {
   display: grid;
-  grid-template-columns: var(--rank-width) minmax(0, 1fr) var(--stats-col) var(--gap-col) var(
-      --score
-    );
+  grid-template-columns: var(--rank-width) minmax(0, 1fr) var(--stats-col) var(--score);
   gap: var(--gutter);
   align-items: center;
   justify-content: stretch;
@@ -891,8 +889,8 @@
   .rk-row .rk-stat {
     display: none;
   }
-  .rankings .rk-row {
-    grid-template-columns: var(--rank-width) minmax(0, 1fr) var(--gap-col) var(--score);
+  .rankings .rk-results:not(.rk-timed) .rk-row {
+    grid-template-columns: var(--rank-width) minmax(0, 1fr) var(--score);
   }
 }
 @media (max-height: 529px) and (orientation: landscape) {
@@ -1216,4 +1214,19 @@
   #ui .rk-empty-title {
     font-size: clamp(29px, 7.2vw, 58px);
   }
+}
+
+/* The trophy is positioned against the podium. A transformed button would
+   change its containing block while pressed. Focus stays on the driver's name. */
+#ui .rankings .rk-champion:is(:active, :focus, :focus-visible, :hover) {
+  transform: none;
+  scale: none;
+  translate: none;
+  outline: 0;
+  box-shadow: none;
+}
+#ui .rankings .rk-champion:focus-visible .rk-line strong {
+  text-decoration: underline;
+  text-decoration-color: var(--acid);
+  text-underline-offset: 0.1em;
 }

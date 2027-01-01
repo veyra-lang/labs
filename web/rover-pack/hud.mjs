@@ -3,6 +3,8 @@
 import { bigCoinIcon, coinIcon } from './decals.mjs'
 import { TURBO, HZ } from './race.mjs'
 import { avatar } from './avatar.mjs'
+import { dense } from './field-map.mjs'
+export { fieldMap } from './field-map.mjs'
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
 
@@ -142,76 +144,19 @@ export function caller(node) {
   }
 }
 
-const dense = race => race.mode === 'bots' && race.players.length > 10
-
-/** Pack distant opponents into screen cells on the 256-unit course SVG.
- * The player's arrow always draws last, with the leader in amber. */
-let cellMarks
-export function fieldMap(host, svg, race) {
-  if (!dense(race)) return null
-  const point = host.spot(race.track)
-  const [ox, oy] = point({ x: 0, z: 0 })
-  const scale = point({ x: 1, z: 1 })[0] - ox
-  const cells = new Uint8Array(32 * 32)
-  const path = (cellMarks ??= Array.from(
-    { length: 32 * 32 },
-    (_, i) => 'M' + ((i % 32) * 8 + 4) + ' ' + ((i >> 5) * 8 + 4) + 'h.1',
-  ))
-  svg.insertAdjacentHTML(
-    'beforeend',
-    '<g class="field-dots" fill="none" stroke-linecap="round"><path stroke="#0a0e13" stroke-width="10"/><path stroke="#ecf7ff" stroke-width="5"/><path stroke="#fffdf2" stroke-width="8"/></g>' +
-      '<circle class="field-first" r="7" fill="#ffac3a" stroke="#14161b" stroke-width="3"/>' +
-      '<path class="field-me" d="M0 -23 14 13 0 8 -14 13Z" fill="#ebff00" stroke="#0a0e12" stroke-width="4" stroke-linejoin="round"/>',
-  )
-  const group = svg.querySelector('.field-dots')
-  const [edge, single, cluster] = group.children
-  const arrow = svg.querySelector('.field-me'),
-    front = svg.querySelector('.field-first')
-  const set = (node, key, value) => {
-    if (node.getAttribute(key) !== value) node.setAttribute(key, value)
-  }
-  let last = -1
-  return ({ cars, tick }, me) => {
-    const car = cars[me]
-    const px = ox + car.x * scale,
-      py = oy + car.z * scale
-    set(
-      arrow,
-      'transform',
-      `translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${Math.round(car.yaw * 57.2958)})`,
-    )
-    if (last >= 0 && tick >= last && tick - last < 10) return
-    last = tick
-    cells.fill(0)
-    let leader = ''
-    for (let i = 0; i < cars.length; i++) {
-      if (i === me) continue
-      const c = cars[i]
-      if (c.finished && tick / HZ - c.finished > 4) continue
-      const x = ox + c.x * scale,
-        y = oy + c.z * scale
-      if (x < 0 || y < 0 || x >= 256 || y >= 256 || (x - px) ** 2 + (y - py) ** 2 < 180) continue
-      if (c.place === 1) leader = `translate(${x.toFixed(1)} ${y.toFixed(1)})`
-      else cells[(y >> 3) * 32 + (x >> 3)]++
-    }
-    let one = '',
-      many = ''
-    for (let k = 0; k < cells.length; k++) {
-      if (cells[k] === 1) one += path[k]
-      else if (cells[k]) many += path[k]
-    }
-    set(edge, 'd', one + many)
-    set(single, 'd', one)
-    set(cluster, 'd', many)
-    set(front, 'visibility', leader ? 'visible' : 'hidden')
-    if (leader) set(front, 'transform', leader)
-  }
-}
-
 /** Recycle four real labels. Distant drivers need no DOM, sprite, or projection. */
 function fieldNames(host, pack, race, wrap) {
   const point = new host.T.V3()
-  const drivers = race.players.map((player, i) => ({ i, player, on: false, owner: null }))
+  // Rendering an avatar to a URL can wait for the GPU. Resolve the fixed
+  // bot portraits before the green light, not on the first overtake.
+  const labelOf = p => avatar(p) + `<b>${esc(p.name)}</b>`
+  const drivers = race.players.map((player, i) => ({
+    i,
+    player,
+    on: false,
+    owner: null,
+    label: player.bot ? labelOf(player) : null,
+  }))
   const visible = []
   const labels = Array.from({ length: 4 }, () => {
     const node = document.createElement('span')
@@ -288,7 +233,7 @@ function fieldNames(host, pack, race, wrap) {
           if (node.dataset.tag !== String(tag.i)) {
             node.dataset.tag = tag.i
             node.style.setProperty('--paint', host.paint[tag.player.loadout.skin])
-            node.innerHTML = avatar(tag.player) + `<b>${esc(tag.player.name)}</b>`
+            node.innerHTML = tag.label ?? labelOf(tag.player)
           }
           node.classList.add('on')
         }
@@ -397,7 +342,35 @@ export function hud(host, race, pack) {
       }
     else sized = ''
   }
-  let before = ''
+  // Keep each portrait mounted while the same driver holds the position.
+  // Replacing both rows on every timing update used to reparse the
+  // images, retrigger the avatar observer, and invalidate their layout.
+  function gapLine(sign) {
+    const row = document.createElement('div')
+    let driver = -1
+    let stamp = ''
+    return (cars, i, speed) => {
+      const seconds =
+        i < 0 ? Infinity : Math.abs(cars[i].progress - cars[me].progress) / Math.max(2.5, speed)
+      if (seconds >= 20) i = -1
+      if (driver !== i) {
+        driver = i
+        stamp = ''
+        if (i < 0) row.replaceChildren()
+        else {
+          const p = race.players[i]
+          row.innerHTML = `<i style="--paint:${host.paint[p.loadout.skin]}"></i><span>${avatar(p)}${esc(p.name)}</span><b></b>`
+        }
+      }
+      if (i >= 0) {
+        const time = seconds < 0.005 ? 'Even' : sign + seconds.toFixed(seconds < 0.1 ? 2 : 1) + 's'
+        if (time !== stamp) row.lastElementChild.textContent = stamp = time
+      }
+      return row
+    }
+  }
+  const aheadOf = gapLine('+')
+  const behindMe = gapLine('−')
   let gapAt = -1
   // Reading the size on every frame would force a layout. perf.mjs keeps it up to date.
   const page = { w: innerWidth, h: innerHeight }
@@ -419,18 +392,13 @@ export function hud(host, race, pack) {
         if (showGaps && race.players.length > 1 && now > 1.5 && !car.finished) {
           const cars = race.race.cars
           const [ahead, behind] = nearestRivals(cars, me)
-          const line = (i, sign) => {
-            if (i < 0) return '<div></div>'
-            const t = Math.abs(cars[i].progress - car.progress) / Math.max(2.5, car.speed)
-            if (t >= 20) return '<div></div>'
-            const p = race.players[i]
-            return `<div><i style="--paint:${host.paint[p.loadout.skin]}"></i><span>${avatar(p)}${esc(p.name)}</span><b>${t < 0.005 ? 'Even' : sign + t.toFixed(t < 0.1 ? 2 : 1) + 's'}</b></div>`
-          }
-          const html = line(ahead, '+') + line(behind, '−')
-          if (before !== html) gaps.innerHTML = before = html
-        } else if (before) gaps.innerHTML = before = ''
+          const first = aheadOf(cars, ahead, car.speed)
+          const second = behindMe(cars, behind, car.speed)
+          if (!first.parentNode) gaps.append(first, second)
+        } else if (gaps.firstChild) gaps.replaceChildren()
+        const picked = nuts.length && actual.found?.()
         for (const [k, node] of nuts.entries())
-          if (!node.classList.contains('found') && actual.found?.().includes(k)) {
+          if (!node.classList.contains('found') && picked?.includes(k)) {
             node.className = 'found'
             bounce(node, 0.9)
           } else if (!node.className && had(k)) node.className = 'had'

@@ -106,11 +106,11 @@ export function garage(host, pack) {
       return problem()
     }
   }
-  function persist() {
+  function persist(extras) {
     if (volatile || !canWrite()) return false
     capture()
     try {
-      if (store.save(all, pack.profile, me)) {
+      if (store.save(all, pack.profile, me, extras)) {
         warned = false
         return true
       }
@@ -119,17 +119,17 @@ export function garage(host, pack) {
     }
     return problem()
   }
-  function keep() {
+  function keep(extras) {
     capture()
     me.kit = outfitOf(selected())
-    return persist()
+    return persist(extras)
   }
   me.kit = outfitOf(selected())
   if (raw?.v !== 3 || unlocked.length) persist()
 
   // Only user actions need an in-memory rollback. Rewards earned in a race
   // remain available for another save attempt if storage is temporarily full.
-  function change(edit, allowTemporary = false) {
+  function change(edit, allowTemporary = false, operation = null) {
     if (!canWrite()) return false
     capture()
     const before = JSON.parse(JSON.stringify(all))
@@ -140,7 +140,10 @@ export function garage(host, pack) {
       flags: { ...pack.profile.flags },
     }
     edit()
+    const undo =
+      operation && pack.sync?.record(typeof operation === 'function' ? operation() : operation)
     if (keep()) return true
+    undo?.()
     if (allowTemporary && !store?.stale) {
       volatile = true
       host.notice('Storage unavailable. Your first rover lasts for this visit.', 6500)
@@ -189,11 +192,15 @@ export function garage(host, pack) {
         if (!KINDS.some(k => k.id === kind) || Object.keys(all.fleet).length >= GARAGE_SIZE)
           return { ok: false, reason: 'full' }
         let id
-        const ok = change(() => {
-          id = addVehicle(all, kind)
-          choose(id)
-          me.credits -= ROVER_PRICE
-        }, initial)
+        const ok = change(
+          () => {
+            id = addVehicle(all, kind)
+            choose(id)
+            me.credits -= ROVER_PRICE
+          },
+          initial,
+          initial ? null : () => ({ type: 'rover', id, kind }),
+        )
         if (!ok) return { ok: false, reason: 'storage' }
         host.paint3d?.wear(null)
         return { ok: true, id }
@@ -239,11 +246,11 @@ export function garage(host, pack) {
     const bots = players.filter(p => p.bot)
     if (!bots.length) return
     const sky = plan ? pack.weather?.of?.(plan, track) : null
-    const kits=soloRivals(bots.length, skill, seed, mine, track, sky)
+    const kits = soloRivals(bots.length, skill, seed, mine, track, sky)
     bots.forEach((bot, i) => {
       bot.name = botName(seed, i)
       if (bot.name === players[0].name) bot.name += ' II'
-      Object.assign(bot.loadout,kits[i])
+      Object.assign(bot.loadout, kits[i])
     })
   }
 
@@ -263,6 +270,9 @@ export function garage(host, pack) {
     persist,
     store,
     canWrite,
+    get switching() {
+      return switching
+    },
     price: ROVER_PRICE,
     capacity: GARAGE_SIZE,
     gifted: !pack.profile.seen.garageGift && !first() && Object.values(all.fleet).some(g => g.gift),

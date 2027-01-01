@@ -216,13 +216,13 @@ export function rankingsView(host, pack, page) {
         const note = timed
           ? ''
           : `<span class="rk-stat">${count(r.wins)} / ${count(r.races)}</span>`
-        const gap = leaderGap(r, top, timed)
+        const gap = timed?`<span class="rk-gap">${leaderGap(r,top,true)}</span>`:''
         return `<li class="${self ? 'is-me' : ''}" data-rank="${r.rank}">
       ${person(
         r,
         `<b class="rk-num">${count(r.rank)}</b>
         <span class="rk-driver">${avatar(r)}${line(r.name, place)}</span>${note}
-        <span class="rk-gap">${gap}</span><b class="rk-score">${timed ? time(r.time) : count(r.rating)}</b>`,
+        ${gap}<b class="rk-score">${timed ? time(r.time) : count(r.rating)}</b>`,
         'rk-row',
       )}
       ${timed ? action(r, self) : ''}</li>`
@@ -230,7 +230,7 @@ export function rankingsView(host, pack, page) {
       .join('')
     const firstHeader = timed ? 'Time' : 'Elo'
     const header = `<div class="rk-row rk-headings" aria-hidden="true"><span>#</span><span>Driver</span>
-      ${timed ? '' : '<span class="rk-stat">Wins / races</span>'}<span>Gap</span><span>${firstHeader}</span></div>`
+      ${timed ? '<span>Gap</span>' : '<span class="rk-stat">Wins / races</span>'}<span>${firstHeader}</span></div>`
     const pageLinks =
       previous !== null || next !== null
         ? `<nav class="rk-pagination" aria-label="Standings pages">

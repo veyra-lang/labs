@@ -22,6 +22,7 @@ import {
 } from './wire.mjs'
 import { CLASSIC, RULES, classic, loadout as tidy } from './arena.mjs'
 import { play } from './play.mjs'
+import { delivery } from './delivery.mjs'
 import { clock1, clock2 } from './clock.mjs'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -173,7 +174,7 @@ export function link({
         reject(new No('offline', 'The server did not answer.'))
       }, limit)
       answers.set(id, { resolve, reject, timer })
-      if (!say({ op: 'ask', id, what, ...body })) {
+      if (!say({ ...body, op: 'ask', id, what })) {
         answers.delete(id)
         timers.clearTimeout(timer)
         reject(new No('offline', 'No connection.'))
@@ -255,7 +256,7 @@ export function link({
       return
     }
     const r = (race = createRace(message))
-    lobby({ ...message, status: 'loading' })
+    lobby({ ...message, status: 'loading', loaded: 0, total: r.players.filter(p => !p.bot).length })
     Promise.resolve()
       .then(() =>
         onStart({
@@ -308,6 +309,7 @@ export function link({
       count,
       me: m.me,
       length: track.length,
+      track: protocol === 2 ? track : null,
       ...tune,
     })
     m.players.forEach((p, j) => {
@@ -331,8 +333,12 @@ export function link({
       ended: false,
       start: null,
       last: now(),
+      lastFrame: -Infinity,
+      refreshed: -Infinity,
+      path: { age: 0, rtt: 0, live: false },
       sentAt: -1e9,
       sentWord: -1,
+      packets: protocol === 2 && m.me >= 0 ? delivery() : null,
       sent: 0,
       talk: false, // the server knows how far the own inputs are
       frame: 0,
@@ -441,6 +447,7 @@ export function link({
     if (src.byte() !== (r.id & 255)) return
     const field = r.play
     const n = r.players.length
+    const gap = now() - r.last
     r.last = now()
     if (kind === 7 || kind === 9) {
       if (!r.ready) return
@@ -451,10 +458,28 @@ export function link({
         if (!has(j)) continue
         const s = field.known[j]
         field.learn(j, ...takeSpan(src, s.end, s.last))
+        if (j === r.me) r.packets?.confirm(s)
       }
       if (has(kind === 9 ? n : 6)) verify(r, src.int(), undefined, src.word())
+      // The server may have driven several hundred ticks since we last
+      // heard it. On a recovered link one snapshot costs less time than
+      // executing all those old frames on the UI thread. Keep replay inputs.
+      if (
+        gap > 4000 &&
+        rtt < 1800 &&
+        r.last - r.lastFrame < 500 &&
+        r.last - r.refreshed > 15000 &&
+        r.last - r.asked > 900 &&
+        field.ahead.tick > field.sure.tick + HZ
+      ) {
+        if (say({ op: 'sync', round: r.id, from: 0 })) r.refreshed = r.last
+      }
       // A hidden page draws nothing. Keep the race close to the truth anyway.
-      if (Math.min(...field.known.map(s => s.end)) - field.sure.tick > 2 * HZ) field.settle(600)
+      if (
+        r.last - r.lastFrame > 500 &&
+        Math.min(...field.known.map(s => s.end)) - field.sure.tick > 2 * HZ
+      )
+        field.settle(600)
     } else if (kind === 8) {
       if (src.int() !== n) throw Error('Another race.')
       for (let j = 0; j < n; j++) {
@@ -465,13 +490,18 @@ export function link({
         s.words[0] = REST
         for (const [tick, word] of changes) s.set(tick, word)
         s.end = span
+        if (j === r.me) r.talk ? r.packets?.confirm(s) : r.packets?.resumed(s)
         if (j === r.me && !r.talk) {
           // Rebase the wire on the last confirmed word. The page kept driving
-          // during reconnect: replay its unconfirmed ticks (at most REACH) or
-          // a released turn will last all the way to the next picture.
+          // during reconnect. Recover the unconfirmed input stream, which
+          // may now extend past a picture held at the prediction limit.
           r.sent = span
           const pending = []
-          for (let t = span; t < field.ahead.tick; t++) pending.push(field.mine.at(t))
+          const until = Math.max(field.ahead.tick, field.sampled)
+          for (let t = span; t < until; t++) {
+            const word = field.mine.at(t)
+            pending.push(word === BOT ? REST : word)
+          }
           field.mine.copy(s)
           for (let k = 0; k < pending.length; k++) field.mine.set(span + k, pending[k])
         }
@@ -507,6 +537,7 @@ export function link({
       .byte(r.id & 255)
     putSpan(r.out, field.mine, r.sent, to)
     if (send(r.out.done())) {
+      r.packets?.sent(to, field.mine.at(to - 1))
       r.sent = to
       r.sentAt = time
     }
@@ -531,7 +562,10 @@ export function link({
   function ping() {
     // V1 only accepts stamp. V2 uses the previous sample for the room list.
     const stamp = now()
-    if (say({op:'ping',stamp,...(server.protocol === 2 && rtt ? {rtt: Math.round(rtt)} : {})})) silent ??= stamp
+    if (
+      say({ op: 'ping', stamp, ...(server.protocol === 2 && rtt ? { rtt: Math.round(rtt) } : {}) })
+    )
+      silent ??= stamp
   }
   function hello(m) {
     if (m.protocol !== 1) throw Error('Incompatible game.')
@@ -636,8 +670,25 @@ export function link({
         begin(m)
         fetch()
         break
+      case 'loading':
+        if (
+          race?.id === m.round &&
+          !race.start &&
+          state.status === 'loading' &&
+          Number.isInteger(m.loaded) &&
+          Number.isInteger(m.total) &&
+          m.loaded >= 0 &&
+          m.loaded <= m.total &&
+          m.total <= race.players.length
+        ) {
+          state.loaded = m.loaded
+          state.total = m.total
+          onEvent({ type: 'loading', loaded: m.loaded, total: m.total })
+        }
+        break
       case 'schedule':
         if (race?.id !== m.round) break
+        state.loaded = state.total
         race.last = now()
         if (race.protocol === 2) race.clock.go(m.at)
         else race.clock.go(now() + m.delay - Math.min(250, rtt * 0.5))
@@ -760,9 +811,16 @@ export function link({
     // A ping is a round trip, not the age of the last race packet. Keep
     // these separate so a blocked simulation cannot look like good Wi-Fi.
     const gap = time - r.last
-    state.noUpdate = gap > 750 && at > HZ && r.protocol === 2 ? Math.floor(gap/100) : 0
+    state.noUpdate = gap > 750 && at > HZ && r.protocol === 2 ? Math.floor(gap / 100) : 0
     const sendNow = live && r.me >= 0 && r.protocol === 2 ? to => report(r, time, to) : null
-    const view = r.play.advance(at, step, word, sendNow)
+    r.lastFrame = time
+    r.path.age = gap
+    r.path.rtt = rtt
+    r.path.live = live && r.talk
+    const view = r.play.advance(at, step, word, sendNow, r.protocol === 2 ? r.path : null)
+    state.packetLoss = r.packets?.loss ?? null
+    state.resyncFade = view.resyncFade || 0
+    state.resyncKind = view.resyncKind || ''
     if (live && r.me >= 0 && r.protocol === 1) report(r, time)
     return view
   }
@@ -867,6 +925,7 @@ export function link({
         confirmed: race?.play.sure.tick ?? 0,
         checks: race?.agreed ?? 0,
         corrections: race?.resyncs ?? 0,
+        packetLoss: race?.packets?.loss ?? null,
         ...race?.play.stats,
       }
     },

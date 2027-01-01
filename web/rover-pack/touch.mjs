@@ -251,7 +251,26 @@ export function touch(host, pack) {
   const copy = offline(host, pack)
   const motion = tilt(host, pack)
   const progress = document.getElementById('progress')
+  function connected(room) {
+    if (!progress) return
+    let text = progress.querySelector('.loading-count')
+    if (!room?.total || room.status !== 'loading') {
+      text?.remove()
+      return
+    }
+    if (!text) {
+      text = document.createElement('span')
+      text.className = 'loading-count'
+      text.setAttribute('role', 'status')
+      progress.querySelector('small').after(text)
+    }
+    text.textContent = 'Drivers ready  ' + room.loaded + ' / ' + room.total
+  }
+  pack.net?.on(event => {
+    if (event.type === 'loading' && host.screen() === 'loading') connected(pack.net.room)
+  })
   function loading(track) {
+    connected(pack.net?.room)
     if (!handheld || !progress || !track?.nodes?.length) return
     const card = document.createElement('div')
     card.className = 'loading-grid'
@@ -390,6 +409,7 @@ export function touch(host, pack) {
     redraw = null
     if (keyboard && ui.style.translate) keyboard()
     motion.screen()
+    queueMicrotask(() => pack.sync?.resume())
     wake()
     if (handheld && name === 'home') frameHome()
     if (handheld && name === 'circuits') showRegion()

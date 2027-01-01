@@ -157,8 +157,15 @@ Without Docker: `npm ci --omit=dev` in `web/rover-server` and a service that run
 | `ROVER_PROXIES`     | 0         | own proxies in front; needed for limits per address behind one |
 | `ROVER_PROTOCOL`    | 2         | 1: answer like the server of version 1.0, to try a page        |
 | `ROVER_LINES`       | 4000      | connections in all                                             |
+| `ROVER_GRID_LIMIT`  | 0         | total simulated rovers, including loading and AI. 0 disables the limit |
 | `ROVER_PER_ADDRESS` | 40        | connections from one address                                   |
 | `ROVER_DRAIN`       | 240       | seconds that running races get when the server stops           |
+
+See [the local socket load test](../../tools/rover-load/README.md) and the
+opt-in dedicated-host profile there. When a finite grid budget is exhausted,
+waiting lobbies start in FIFO order as capacity returns. A private host can
+cancel. No new physics worker starts for a waiting lobby and the player's
+requested grid keeps its size.
 
 ## Update, restart, backup
 
@@ -341,6 +348,27 @@ needs a new code. The relay accepts up to 32 MiB per encrypted snapshot
 and reserves up to 96 MiB per process. Only negotiated upload chunks
 use a separate byte allowance. The normal message and connection limits
 still apply. The local read limit is 64 MiB after decompression.
+
+### Linked careers
+
+A full device link or an existing pair of fully authorised keys enables
+ongoing sync. The first import accepts a validated existing local career
+once. It cannot write Elo or verified times. Devices linked only by the old
+profile code must obtain a full transfer before reading private progress.
+Later purchases and drive rewards use unique receipts and commit atomically
+with the career. The verification worker replays solo inputs. The server
+settles eligible online results directly. Duplicate retries reuse the prior
+receipt. Keep the SQLite database, its write-ahead log and backups private.
+
+A revision check protects per-vehicle edits and the private file list.
+Private assets use authenticated encryption, bound to driver, file and
+digest. The service holds the per-account key. The snapshot link secret
+is separate and never used as the backend vault key. Each active file list
+is limited to 440 entries and 40 MiB, each stored file to 32 MiB and
+simultaneous incoming sync buffers to 40 MiB across the process. Cloud files
+are excluded from public APIs. **Delete online data** requires the driver's
+tag in the client and removes their linked server data. Local copies stay
+in the browser.
 
 ## Limits
 

@@ -214,6 +214,9 @@ export function massStart(host, pack, scene, camera, quality, players, hero, mak
       if (model.solid && k >= 0 && k < limit && opacity[i] === 1) {
         model.root.visible = true
         model.solid.update(car, time, dt)
+        // A detached lid and broken panels need their actual silhouette.
+        if (!car.lid && !(car.lidAngle > 0.012) && !model.solid.missing && !car.tipped)
+          material.caster(i, model.root)
       } else {
         const left = pack.veil?.batch(i, car, shields[i], dt, refresh) ?? 1
         const on = pack.smash?.pennantLost(i) ? 0 : light(clocks[i], time + phase(i), reduced)
@@ -227,6 +230,7 @@ export function massStart(host, pack, scene, camera, quality, players, hero, mak
     models,
     active,
     frame,
+    pass: material.pass,
     get time() {
       return last
     },

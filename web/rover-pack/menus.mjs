@@ -1603,17 +1603,6 @@ export function menus(host, pack) {
       if (box && item) box.innerHTML = page.decalInfo(item)
     },
     share: (_, __, race) => void share(race),
-    erase: async () => {
-      const b = $('[data-act=erase]')
-      if (!b.dataset.sure) {
-        b.dataset.sure = 1
-        b.textContent = 'Delete it now?'
-        return
-      }
-      const got = await net.ask('erase', { ok: false })
-      host.notice(got.ok ? 'Online data deleted.' : 'No connection.')
-      if (host.screen() === 'player') screens.player()
-    },
   })
   async function share(race) {
     const url = new URL(location.href)

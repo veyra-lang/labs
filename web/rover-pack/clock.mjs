@@ -2,20 +2,25 @@
 //
 // A clock that follows every late packet makes rovers speed up and slow down.
 // Both clocks here look for the quickest answers of the last seconds, which
-// tell the time best, and correct themselves by at most 3 % of the speed.
+// tell the time best. Ordinary drift changes the speed by at most 3 %.
+// Timestamped inputs also allow a short recovery at 12 % when Wi-Fi
+// returns. A parked tab still needs to resume at the current server time.
 import { HZ } from './wire.mjs'
 
 const RATE = HZ / 1000
 const SLEW = 0.03
 const FAR = 36 // ticks: an error this large is corrected at once
 
-const follow = () => {
+const follow = (smooth = false) => {
   let at = null
   return (ideal, step) => {
     const run = step * HZ
     const error = at === null ? Infinity : ideal - at - run
-    if (Math.abs(error) > FAR) at = ideal
-    else at += run + Math.max(-run * SLEW, Math.min(run * SLEW, error * 0.08))
+    if (Math.abs(error) > (smooth ? HZ * 1.5 : FAR)) at = ideal
+    else {
+      const slew = smooth && Math.abs(error) > FAR ? 0.12 : SLEW
+      at += run + Math.max(-run * slew, Math.min(run * slew, error * 0.08))
+    }
     return at
   }
 }
@@ -40,7 +45,7 @@ export function clock2({ share = 75 } = {}) {
     },
     race() {
       let start = Infinity
-      const tick = follow()
+      const tick = follow(true)
       // Everyone sees the same moment. Only a player who is very far away runs
       // a little ahead, so that the others see that rover early enough.
       const lead = rtt => Math.max(0, Math.min(rtt / 2 - share, 200))

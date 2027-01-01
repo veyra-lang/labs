@@ -88,7 +88,7 @@ test('200 opponents can share a turn without covering the road in names', () => 
   assert.equal(near(cars, 0, 8).rear.i, 200)
 })
 
-test('the map never creates one DOM node per opponent and resets on a backward tick', () => {
+const mapFixture = (count = 201) => {
   const node = () => ({
     getAttribute(k) {
       return this[k]
@@ -97,7 +97,8 @@ test('the map never creates one DOM node per opponent and resets on a backward t
       this[k] = v
     },
   })
-  const edges = node(),
+  const occupied = node(),
+    edges = node(),
     dots = node(),
     crowd = node(),
     player = node(),
@@ -105,23 +106,77 @@ test('the map never creates one DOM node per opponent and resets on a backward t
   const svg = {
     insertAdjacentHTML() {},
     querySelector(key) {
-      if (key === '.field-dots') return { children: [edges, dots, crowd] }
+      if (key === '.field-dots') return { children: [occupied, crowd, edges, dots] }
       if (key === '.field-first') return leader
       return player
     },
   }
-  const host = { spot: () => c => [c.x + 15, c.z + 12] }
+  const host = { spot: () => c => [c.x, c.z] }
+  const track = {
+    length: 200 * Math.PI,
+    sample(s) {
+      return { x: 128 + 100 * Math.sin(s / 100), z: 128 - 100 * Math.cos(s / 100) }
+    },
+  }
   assert.equal(fieldMap(host, svg, { mode: 'online', players: field }), null)
-  const update = fieldMap(host, svg, { mode: 'bots', players: field })
-  const cars = field.map(r => ({ x: 50, z: 50, yaw: 0, place: r.place }))
-  cars[200].x = 110
-  update({ cars, tick: 100 }, 200)
+  const update = fieldMap(host, svg, { mode: 'bots', players: field.slice(0, count), track })
+  const cars = field
+    .slice(0, count)
+    .map(r => ({ ...track.sample(0), s: 0, yaw: 0, place: r.place }))
+  const move = (i, s) => Object.assign(cars[i], track.sample(s), { s })
+  const draw = (tick, me = count - 1) => update({ cars, tick }, me)
+  return { cars, track, move, draw, leader, player, occupied, crowd, dots }
+}
+test('a pack around the timing line has one continuous band and a bounded set of dots', () => {
+  const { cars, track, move, draw, leader, player, crowd, dots } = mapFixture()
+  for (let i = 0; i < 200; i++) move(i, i % 2 ? track.length - 2 : 2)
+  move(200, Math.PI * 100)
+  draw(100)
   assert.equal(leader.visibility, 'visible')
   assert.equal(crowd.d.match(/M/g).length, 1)
-  assert.equal(dots.d, '')
-  assert.match(player.transform, /translate\(125\.0 62\.0\)/)
-  cars[200].x = 50
-  update({ cars, tick: 1 }, 200)
+  assert.equal(dots.d.match(/M/g).length, 2)
+  assert.match(player.transform, /translate\(128\.00 228\.00\)/)
+  const first = crowd.d
+  for (let i = 0; i < 200; i++) move(i, cars[i].s + 0.35)
+  draw(102)
+  assert.notEqual(crowd.d, first)
+  assert.equal(crowd.d.match(/M/g).length, 1)
+  // A rewind must not leave a residual band; retired drivers have no marker.
+  for (let i = 0; i < 200; i++) cars[i].out = 1
+  draw(1)
   assert.equal(leader.visibility, 'hidden')
   assert.equal(crowd.d, '')
+  assert.equal(dots.d, '')
+})
+test('small fields keep subpixel motion on consecutive ticks and move focus on the same tick', () => {
+  const { draw, move, leader, player, dots, cars } = mapFixture(21)
+  move(20, 100)
+  draw(0)
+  const before = dots.d
+  const from = player.transform
+  for (let i = 0; i < 20; i++) move(i, 0.35)
+  draw(1)
+  assert.notEqual(dots.d, before)
+  assert.match(dots.d, /^M128\.35 28\.00/)
+  assert.match(leader.transform, /128\.35 28\.00/)
+  draw(1, 0)
+  assert.equal(leader.visibility, 'hidden')
+  assert.notEqual(player.transform, from)
+  for (const car of cars) car.finished = 2
+  draw(900, 19)
+  assert.equal(dots.d, '')
+})
+test('a full lap can fill the entire band, clear on seek and split on close bends', () => {
+  const { cars, track, draw, move, occupied, crowd, dots } = mapFixture()
+  for (let i = 0; i < 200; i++) move(i, (track.length * i) / 200)
+  draw(1)
+  assert.ok(occupied.d.endsWith('Z'))
+  assert.ok(crowd.d.endsWith('Z'))
+  for (let i = 0; i < 200; i++) move(i, i % 2 ? 100 : 120)
+  draw(360)
+  assert.equal(crowd.d.match(/M/g).length, 2)
+  assert.doesNotMatch(crowd.d + dots.d, /NaN|Infinity/)
+  for (const car of cars) car.finished = 3
+  draw(925)
+  assert.equal(occupied.d, '')
 })

@@ -100,6 +100,8 @@ export function hall({
   asks = null, // questions about records and players, see asks.mjs
   date = Date.now, // UTC calendar is independent of the monotonic race clock
   now,
+  gridLimit = 0, // optional total active rover budget, including AI and loading rooms
+  deferLobby = null, // socket server groups simultaneous joins and ready changes
   paint = null, // checkPaint() of the pack
   random = Math.random,
   raceSeed = () => 1 + randomInt(2 ** 31 - 2),
@@ -116,6 +118,15 @@ export function hall({
   const most = Math.min(MOST, world.most ?? GRID) // rovers in a race of the new rules
   let marks = 0 // the number of a seat, as long as it exists
   const totals = { races: 0, matches: 0, refused: 0 }
+  if (!Number.isSafeInteger(gridLimit) || gridLimit < 0 || (gridLimit > 0 && gridLimit < most))
+    throw RangeError('Grid budget must fit at least one full room.')
+  const waitingForGrid = new Set()
+  let activeRovers = 0
+  function releaseGrid(room) {
+    activeRovers -= room.reservedGrid ?? 0
+    room.reservedGrid = 0
+    waitingForGrid.delete(room)
+  }
 
   const rivals = rematches(now)
   const daily = dailyRelay({
@@ -182,6 +193,7 @@ export function hall({
     c.open = false
     lines.delete(c.id)
     asks?.devices?.leave(c)
+    asks?.progress?.leave(c)
     know(c, null)
     const { room, seat } = c
     if (!room) return
@@ -226,6 +238,11 @@ export function hall({
       say(c, { op: 'event', event: { type: 'me', me: me(player) } })
     }
   }
+  function changed(id, rev) {
+    for (const c of people.get(id) ?? [])
+      if (c.same && c.version === 2 && store.progress.allowed(id, c.key))
+        say(c, { op: 'event', event: { type: 'progress', rev } })
+  }
   const made = new Map() // address -> new players in this hour. Only in memory.
   /** The player of this line. Made on the first need, not on the first visit. */
   function need(c) {
@@ -254,7 +271,10 @@ export function hall({
     // Only a negotiated file upload can use the second bucket. The message
     // is checked again after parsing so no other traffic gets that allowance.
     const chunk =
-      typeof data === 'string' && size > 2048 && size < 135000 && asks?.devices?.uploading(c)
+      typeof data === 'string' &&
+      size > 2048 &&
+      size < 135000 &&
+      (asks?.devices?.uploading(c) || asks?.progress?.uploading(c))
     if (!chunk && !c.bytes(time, size)) return cut(c, 1008, 'Too much data.')
     if (typeof data !== 'string') {
       if (!c.data(time)) return cut(c, 1008, 'Too many messages.')
@@ -276,7 +296,12 @@ export function hall({
       return cut(c, 1007, 'Not a message.')
     if (chunk) {
       const limit =
-        m.op === 'ask' && m.what === 'transfer' && m.task === 'push' ? c.upload : c.bytes
+        m.op === 'ask' &&
+        m.task === 'push' &&
+        ((m.what === 'transfer' && asks?.devices?.uploading(c)) ||
+          (m.what === 'progress' && asks?.progress?.uploading(c)))
+          ? c.upload
+          : c.bytes
       if (!limit(time, size)) return cut(c, 1008, 'Too much data.')
     }
     const { room, seat } = c
@@ -320,7 +345,7 @@ export function hall({
         )
           return
         seat.ready = !!m.value
-        return tell(room)
+        return changedRoster(room)
       case 'configure':
         return configure(c, m.settings)
       case 'start':
@@ -450,7 +475,12 @@ export function hall({
     hold(room)
   }
   /** Call the start of a private room off. */
-  const hold = room => room.private && (room.deadline = Infinity)
+  function hold(room) {
+    if (room.private) {
+      waitingForGrid.delete(room)
+      room.deadline = Infinity
+    }
+  }
 
   /** `wish`: people chose the circuit of this room, so nobody may change it. */
   function open(version, { private: closed, settings, wish = null, ranked = false }) {
@@ -484,6 +514,7 @@ export function hall({
     return room
   }
   function close(room, text) {
+    releaseGrid(room)
     rooms.delete(room.code)
     room.race?.close()
     room.race = null
@@ -547,6 +578,7 @@ export function hall({
       ...(status === 'over' && seat && room.ballot ? { vote: polls(room, seat) } : {}),
       ...(room.version === 2 && room.private ? extras(room, seat, status) : {}),
       ...(room.searching ? { searching: true } : {}),
+      ...(waitingForGrid.has(room) ? { waitingForGrid: true } : {}),
       ...(room.ranked
         ? {
             ranked: true,
@@ -585,10 +617,28 @@ export function hall({
     }
     return labels.get(id) ?? null
   }
-  function tell(room) {
-    if (!rooms.has(room.code)) return
+  // A burst of joins followed by Ready used to resend the entire field
+  // to every driver for each click. Confirm the newcomer before history
+  // and publish just the latest roster to the others within one frame.
+  function changedRoster(room, newcomer = null) {
+    if (!deferLobby || !room.private || room.version !== 2 || room.status !== 'lobby')
+      return tell(room)
+    if (newcomer) say(newcomer, show(room, newcomer, newcomer.seat))
+    if (room.pendingRoster) {
+      room.pendingRoster.newcomer = newcomer
+      return
+    }
+    const pending = (room.pendingRoster = { newcomer })
+    deferLobby(() => {
+      if (room.pendingRoster === pending && room.status === 'lobby') tell(room, pending.newcomer)
+    })
+  }
+  function tell(room, except = null) {
+    room.pendingRoster = null
+    if (rooms.get(room.code) !== room) return
     if (!room.private && room.status === 'lobby') matchClock(room)
-    for (const s of room.seats) if (s.line) say(s.line, show(room, s.line, s))
+    if (room.searching || room.confirming || room.deadline === Infinity) waitingForGrid.delete(room)
+    for (const s of room.seats) if (s.line && s.line !== except) say(s.line, show(room, s.line, s))
     for (const c of room.watchers) say(c, show(room, c, null))
   }
 
@@ -678,6 +728,7 @@ export function hall({
       r =>
         !r.private &&
         r.status === 'lobby' &&
+        !waitingForGrid.has(r) &&
         r.version === version &&
         (!r.ranked || r.searching || (r.confirming && r.deadline - now() > 8000)) &&
         r.seats.length < GRID &&
@@ -914,7 +965,7 @@ export function hall({
     if (twice(here(room), [seat])) return refuse(c, 'You are already in this room.')
     if (room.status === 'over') back(room)
     sit(room, seat)
-    tell(room)
+    changedRoster(room, c)
     history(c)
     if (racing) begin(room, c, seat)
   }
@@ -1013,6 +1064,7 @@ export function hall({
     if (go && room.seats.some(s => s.line && s.garage))
       return refuse(c, 'A driver is in the garage.')
     if (go === room.deadline < Infinity) return
+    if (!go) waitingForGrid.delete(room)
     room.deadline = go ? now() + HOLD : Infinity
     room.touched = now()
     tell(room)
@@ -1238,6 +1290,22 @@ export function hall({
     if (room.ranked && (room.seats.length < 2 || !room.seats.every(s => s.ready && s.player)))
       return tell(room)
     const people = room.seats
+    const size = settings.fill ? Math.max(people.length, v2 ? settings.grid : GRID) : people.length
+    if (
+      gridLimit &&
+      (activeRovers + size > gridLimit ||
+        (waitingForGrid.size && waitingForGrid.values().next().value !== room))
+    ) {
+      // Hold whole grids in start order. No simulation, lost Elo or AI
+      // substitution while waiting. Hosts may still cancel their start.
+      if (!waitingForGrid.has(room)) {
+        waitingForGrid.add(room)
+        room.deadline = now()
+        tell(room)
+      }
+      return
+    }
+    waitingForGrid.delete(room)
     if (!room.private && v2) {
       for (const s of people)
         if (s.player)
@@ -1287,7 +1355,10 @@ export function hall({
     room.field = field
     room.round = rounds = (rounds + 1) % 2 ** 31
     room.status = 'racing'
+    room.reservedGrid = field.length
+    activeRovers += field.length
     room.goAt = 0
+    room.loadedCount = -1
     hold(room)
     room.limit = now() + LOADING
     room.desc = v2
@@ -1309,11 +1380,25 @@ export function hall({
       : { rules: CLASSIC, mode: 'race', track, laps, seed, skill }
     const parts = s => s.drives ?? s.loadout
     const round = room.round
+    // A receipt belongs to one real start. Clients have no operation for
+    // reporting online results, even after disconnecting at the finish.
+    room.receipt = randomBytes(16).toString('hex')
+    for (const s of people) {
+      delete s.vehicle
+      if (!s.player || !v2 || track > 999 || !store.progress.allowed(s.player, s.identity)) continue
+      const parked = store.progress.current(s.player)?.state.garage
+      if (parked) s.vehicle = parked.current
+    }
+    const drivers = new Set(field)
     const on = {
       all(data) {
         if (room.round !== round) return
-        for (const s of field) if (s.line?.hearing) put(s.line, data)
-        for (const c of audience(room)) if (c.hearing) put(c, data)
+        // ws can write this one immutable view to every socket. No
+        // per-recipient typed-array wrapping or temporary spectator lists.
+        const packet = Buffer.from(data.buffer, data.byteOffset, data.byteLength)
+        for (const s of field) if (s.line?.hearing) put(s.line, packet)
+        for (const c of room.watchers) if (c.hearing) put(c, packet)
+        for (const s of room.seats) if (s.line?.hearing && !drivers.has(s)) put(s.line, packet)
       },
       one(to, data) {
         const c = lines.get(to)
@@ -1331,7 +1416,7 @@ export function hall({
     room.race = races.open(
       {
         desc: { ...room.desc, players: field.map(parts) },
-        seats: field.map(s => ({ bot: !!s.bot, name: s.name })),
+        seats: field.map(s => ({ bot: !!s.bot, name: s.name, career: !!s.vehicle })),
         round: room.round,
         wire: room.version,
       },
@@ -1372,17 +1457,30 @@ export function hall({
       say(c, show(room, c, seat))
     } else ripe(room)
   }
-  function ripe(room) {
-    const people = room.field.filter(s => s.line)
+  function ripe(room, report = false) {
+    const people = room.field.filter(s => !s.bot && !s.left)
     if (!people.length || room.goAt) return
-    if (!people.every(s => s.loaded) && now() < room.limit) return
-    if (room.ranked && (people.length !== room.field.length || !people.every(s => s.loaded))) {
+    const ready = people.reduce((n, s) => n + Number(!!s.line && !!s.loaded), 0)
+    if (ready < people.length && now() < room.limit) {
+      // Fan out one small counter on the room heartbeat, never a fresh
+      // roster per loaded seat. A spectator doesn't hold up the grid.
+      const stamp = ready * 64 + people.length
+      if (report && room.version === 2 && room.loadedCount !== stamp) {
+        room.loadedCount = stamp
+        const status = { op: 'loading', round: room.round, loaded: ready, total: people.length }
+        for (const s of people) if (s.line) say(s.line, status)
+        for (const c of audience(room)) say(c, status)
+      }
+      return
+    }
+    if (!people.some(s => s.line)) return
+    if (room.ranked && (people.length !== room.field.length || ready !== people.length)) {
       if (now() < room.limit) return
       return close(room, 'A driver could not load the race. No Elo changed.')
     }
     room.goAt = now() + COUNT
     room.race.go(room.goAt)
-    for (const c of [...people.map(s => s.line), ...audience(room)]) schedule(room, c)
+    for (const c of [...people.map(s => s.line), ...audience(room)]) if (c) schedule(room, c)
     tell(room) // now it counts down
   }
   const schedule = (room, c) =>
@@ -1394,6 +1492,7 @@ export function hall({
     })
 
   function finish(room, results) {
+    releaseGrid(room)
     const { field, settings } = room
     room.race = null
     room.status = 'over'
@@ -1444,6 +1543,40 @@ export function hall({
         }
         rivals.count(people, matrix)
       }
+      function career(r) {
+        const s = field[r.player]
+        const run = results.find(x => x.index === r.player)
+        if (
+          !run?.career ||
+          s.left ||
+          run.helped ||
+          !s.vehicle ||
+          !store.progress.allowed(s.player, s.identity)
+        )
+          return
+        const other = results.find(x => x.place === 2)
+        return {
+          ref: room.receipt,
+          run: {
+            ...run.career,
+            startDamage: s.drives?.damage ?? null,
+            mode: 'online',
+            track: settings.track,
+            kind: s.drives?.kind ?? 'courier',
+            vehicle: s.vehicle,
+            laps: settings.laps,
+            field: field.length,
+            players: field.filter(x => !x.bot).length - 1,
+            place: r.place,
+            finished: r.time,
+            bestLap: r.bestLap,
+            out: run.out,
+            margin: r.place === 1 && r.time && other?.finished ? other.finished - r.time : 0,
+            metres: run.progress,
+            nuts: [],
+          },
+        }
+      }
       const after = store.finished({
         track: settings.track,
         ranked: room.ranked,
@@ -1459,6 +1592,7 @@ export function hall({
           settings.laps === (world.list[settings.track]?.laps ?? 0),
         rows: known.map(r => ({
           player: field[r.player].player,
+          career: career(r),
           // Who left the race has lost it, whatever the bot did afterwards.
           place: field[r.player].left || (room.ranked && !r.time) ? 99 : r.place,
           time: helped.has(r.player) || field[r.player].left ? 0 : r.time,
@@ -1468,7 +1602,9 @@ export function hall({
       })
       // The internal id matrix stays on the server.
       for (const r of known) delete r.weights
+      for (const run of results) delete run.career
       for (const a of after) {
+        if (a.synced) changed(a.player, a.synced)
         const row = known.find(r => field[r.player].player === a.player)
         if (a.ranked)
           Object.assign(row, {
@@ -1566,9 +1702,10 @@ export function hall({
     activity(time)
     daily.step(time)
     asks?.devices?.sweep()
+    asks?.progress?.sweep()
     for (const room of [...rooms.values()]) {
       if (room.status === 'racing') {
-        if (!room.goAt) ripe(room)
+        if (!room.goAt) ripe(room, true)
         // Nobody is left to see the end of it.
         if (!room.field.some(s => s.line || (s.away && !s.left && time - s.away < GRACE)))
           close(room)
@@ -1602,6 +1739,7 @@ export function hall({
       } else if (time - room.touched > IDLE && !(room.ranked && room.status === 'lobby'))
         close(room, 'The room closed because nothing happened.')
       else if (!room.private && room.status === 'lobby' && time >= room.deadline) start(room)
+      else if (room.private && room.version === 1 && waitingForGrid.has(room)) start(room)
       else if (room.private && room.version === 2 && room.status === 'lobby') {
         if (time >= room.deadline) start(room)
         else if (time - room.pinged > PINGS && room.seats.length > 1) {
@@ -1620,6 +1758,7 @@ export function hall({
     step,
     need,
     renew,
+    changed,
     know: (c, id) => {
       know(c, store.byId(id))
       renew(id)
@@ -1656,6 +1795,12 @@ export function hall({
     },
     get online() {
       return lines.size
+    },
+    get activeRovers() {
+      return activeRovers
+    },
+    get waitingForGrid() {
+      return waitingForGrid.size
     },
     get running() {
       return [...rooms.values()].filter(r => r.status === 'racing').length

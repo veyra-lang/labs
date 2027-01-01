@@ -104,12 +104,18 @@
   gap: 0.12em;
   white-space: nowrap;
 }
+.race-heading .place > span {
+  display: inline-flex;
+  align-items: flex-start;
+  line-height: 1;
+  letter-spacing: 0;
+  gap: 0.085em;
+}
 .race-heading .place sup {
-  font-size: 0.58em;
-  vertical-align: top;
-  position: relative;
-  top: 0.16em;
-  letter-spacing: -0.02em;
+  font-size: 0.48em;
+  line-height: 1;
+  margin-top: 0.12em;
+  letter-spacing: 0;
 }
 .race-heading .place small {
   color: var(--paper);

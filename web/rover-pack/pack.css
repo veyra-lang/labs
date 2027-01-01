@@ -420,6 +420,6 @@ input[type='checkbox']:focus-visible {
 .hud.touch .ping-meter {background:none; clip-path:none; padding:0; font-size:13px}
 @media (max-width: 580px), (max-height: 430px) {
   .hud .ping-meter {font-size:12px}
-  .hud .ping-meter span {display:none}
+  .hud .ping-meter .ping-name {display:none}
   .hud .nuts:has(.ping-meter[data-signal='waiting']) .purse {display:none}
 }

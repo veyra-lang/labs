@@ -178,7 +178,7 @@ export function match(host, room, { track, photo, shape, slot, filtered }) {
   const accepted = live.filter(p => p.ready).length
   const words = wait
     ? room.ranked
-      ? 'Warm-up keeps your place in the queue.'
+      ? `${live.length} / 6 drivers · Starts with 2`
       : 'Starts when another driver joins.'
     : checking
       ? accepted +
@@ -201,18 +201,25 @@ export function match(host, room, { track, photo, shape, slot, filtered }) {
         : `${filtered ? '<button class="tab" data-act="find-any">Any circuit</button>' : ''}
     <button class="action" data-act="race-offline">Race bots ${host.icon('arrow')}</button>`
       : '<span class="race-ready">Get ready ' + host.icon('race') + '</span>'
-  const seats = Array.from({ length: wait ? 2 : room.ranked ? live.length : 6 }, (_, i) => {
-    const p = live[i]
-    if (!p)
-      return `<li class="slot free${wait ? '' : ' reserved'}"><b>${wait ? 'Searching…' : host.icon('pad') + ' Bot'}</b></li>`
-    return slot({ ...p, host: false, checking }, i, live.indexOf(me))
-  }).join('')
+  const seats = Array.from(
+    { length: room.ranked && !checking && !wait ? live.length : 6 },
+    (_, i) => {
+      const p = live[i]
+      if (!p)
+        return wait || checking
+          ? `<li class="slot free" aria-label="Open place ${i + 1}"><b>${String(i + 1).padStart(2, '0')}</b></li>`
+          : `<li class="slot free reserved"><b>${host.icon('pad')} Bot</b></li>`
+      return slot({ ...p, host: false, checking }, i, live.indexOf(me))
+    },
+  ).join('')
   const clock = `<span id="wait">${Math.ceil(room.wait || 0)}</span>`
-  const headline = wait
-    ? 'Finding a rival'
-    : checking
-      ? 'Match found · ' + clock
-      : 'Start in ' + clock
+  const headline = room.waitingForGrid
+    ? 'Waiting for a free grid'
+    : wait
+      ? 'Finding drivers'
+      : checking
+        ? 'Match found · ' + clock
+        : 'Start in ' + clock
   return `<main class="match-screen ${room.ranked ? 'ranked' : ''}">
     <section class="match-banner">
       <div class="match-title"><h2 class="subhead">${room.ranked ? 'Ranked race' : 'Quick match'}${wait ? ` · <time data-queue>${queueTime(room.queued ?? 0)}</time>` : ''}</h2>

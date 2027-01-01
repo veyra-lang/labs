@@ -30,6 +30,12 @@ export function sound(host, pack) {
   const rack = makeRack({ full: () => (saving() ? 1 : phone() ? 2 : 3) })
   const heard = audience()
   const book = library(pack.garage?.store)
+  pack.reloadSounds=()=>{
+    const next=library(pack.garage.store)
+    book.slots.splice(0,book.slots.length,...next.slots)
+    for (const key of Object.keys(book.tones))delete book.tones[key]
+    Object.assign(book.tones,next.tones)
+  }
   const riders = [] // per rover: its crank and what the ear needs
   let grid = null
   let pedal = 0

@@ -96,7 +96,7 @@ export function closet(host, pack) {
         let failure
         tx.onabort = () =>
           reject(failure ?? Error('Could not save your tray. Check browser storage.'))
-        tx.oncomplete = () => resolve(true)
+        tx.oncomplete = () => { pack?.sync?.file(name,'pics');resolve(true) }
         const read = store.get('pics')
         read.onsuccess = () => {
           try {
@@ -240,5 +240,5 @@ export function closet(host, pack) {
     await at.store('art-' + id, null)
     at.save()
   }
-  return { pic, images, add, drop, all, load, keep, forget }
+  return { pic, images, add, drop, all, load, keep, forget, invalidate(){cache.clear();known.clear()} }
 }

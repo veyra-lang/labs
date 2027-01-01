@@ -452,15 +452,29 @@ export function nearMap(
   let sweep = 0
   let cursor = 0
   let now = 0
-  for (let i = 0; i < data.length; i += 4) data[i] = LEVEL
+  // One native word per RGBA texel. Remember the span actually touched on
+  // each ring row so advancing on clean snow does not upload an empty strip.
+  const texels = new Uint32Array(data.buffer)
+  const blank = new Uint32Array(Uint8Array.of(LEVEL, 0, 0, 0).buffer)[0]
+  const first = new Uint16Array(rows).fill(cols)
+  const last = new Uint16Array(rows)
+  texels.fill(blank)
 
   function wipe(a, b) {
+    let left = cols
+    let right = 0
     for (let r = a; r < b; r++) {
-      const o = mod(r, rows) * cols * 4
-      bands?.clear(o / (cols * 4))
-      data.fill(0, o, o + cols * 4)
-      for (let i = o; i < o + cols * 4; i += 4) data[i] = LEVEL
+      const row = mod(r, rows)
+      if (!last[row]) continue
+      const base = row * cols
+      texels.fill(blank, base + first[row], base + last[row])
+      left = Math.min(left, first[row])
+      right = Math.max(right, last[row])
+      first[row] = cols
+      last[row] = 0
+      bands?.clear(row)
     }
+    if (right > left) dirty.add(a, b, left, right)
   }
 
   const EDGE = 0.012 // the wall of a track is a slope of about one centimetre
@@ -530,8 +544,12 @@ export function nearMap(
       if (c1 > cols) c1 = cols
       if (c0 < lowC) lowC = c0
       if (c1 > highC) highC = c1
-      const base = mod(r, rows) * cols
-      bands?.mark(base / cols, c0, c1)
+      if (c1 <= c0) continue
+      const row = mod(r, rows)
+      const base = row * cols
+      first[row] = Math.min(first[row], c0)
+      last[row] = Math.max(last[row], c1)
+      bands?.mark(row, c0, c1)
       let pd = (c0 + 0.5) * cd - d0
       let t = ps * us + pd * ud
       let x = pd * us - ps * ud
@@ -611,7 +629,6 @@ export function nearMap(
     wipe(a, b)
     const list = log.near(a * cs, b * cs, cursor)
     for (let k = 0; k < list.length; k++) stroke(list[k], a, b)
-    dirty.add(a, b, 0, cols)
   }
 
   /** Move the window so that it begins at s, and show the strokes up to a tick. */
@@ -699,7 +716,7 @@ function grain(a, b) {
 }
 
 /** The whole circuit, coarse: how strongly the road is worked, and how dirty or wet it is. */
-export function farMap(log, { cols = 192, density = 7, half = 4.45 } = {}) {
+export function farMap(log, { cols = 192, density = 7, half = 4.45, bands } = {}) {
   const rows = Math.max(8, Math.round(log.length * density))
   const data = new Uint8Array(cols * rows * 2)
   const cs = log.length / rows
@@ -708,6 +725,7 @@ export function farMap(log, { cols = 192, density = 7, half = 4.45 } = {}) {
   let cursor = 0
   let now = 0
 
+  const spans = bands?.(data, dirty, rows, cols)
   function stroke(i) {
     const surface = log.surface[i]
     const soft = surface >= SAND && surface <= SNOW
@@ -735,9 +753,12 @@ export function farMap(log, { cols = 192, density = 7, half = 4.45 } = {}) {
       const w = wide / cd + 0.5
       const a = Math.max(0, Math.ceil(x - w))
       const b = Math.min(cols - 1, Math.floor(x + w))
+      if (b < a) continue
+      const row = mod(r, rows)
+      spans?.mark(row, a, b + 1)
       for (let c = a; c <= b; c++) {
         const cover = clamp(w - Math.abs(c - x)) * share
-        const o = (mod(r, rows) * cols + c) * 2
+        const o = (row * cols + c) * 2
         data[o] += (255 - data[o]) * amount * cover
         data[o + 1] = Math.max(data[o + 1] * (1 - 0.05 * cover), 255 * hard * cover)
       }
@@ -755,17 +776,23 @@ export function farMap(log, { cols = 192, density = 7, half = 4.45 } = {}) {
     if (fallen > snow + HIDE / 5 && tick >= now - 2) {
       // Every few millimetres of fresh snow the whole map fades a little.
       const keep = 1 - (SOFT * (fallen - snow)) / HIDE
-      for (let i = 0; i < data.length; i++) data[i] *= keep
-      dirty.clear()
-      dirty.add(0, rows, 0, cols)
+      if (spans) spans.repaint(keep)
+      else {
+        for (let i = 0; i < data.length; i++) data[i] *= keep
+        dirty.clear()
+        dirty.add(0, rows, 0, cols)
+      }
       snow = fallen
     }
     if (tick < now - 2) {
       snow = fallen
-      data.fill(0)
+      if (spans) spans.repaint(0)
+      else {
+        data.fill(0)
+        dirty.clear()
+        dirty.add(0, rows, 0, cols)
+      }
       cursor = 0
-      dirty.clear()
-      dirty.add(0, rows, 0, cols)
     }
     now = tick
     for (const end = log.upTo(tick); cursor < end; cursor++) stroke(cursor)

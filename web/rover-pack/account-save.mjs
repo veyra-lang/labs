@@ -12,18 +12,19 @@ import {
   LEGACY,
   PILOT,
   SOUNDS,
+  SYNC,
   stageSlot,
   freshSlot,
   remembered,
   slotName,
 } from './slots.mjs'
+import { allowed } from './progress/index-files.mjs'
 import { SNAPSHOT_BYTES } from './account-code.mjs'
 
 import { soundLibrary } from './sound/presets.mjs'
 const names = [LEGACY, BOOK, FLEET, CIRCUITS, SOUNDS]
 const optional = new Set([CIRCUITS, SOUNDS])
-const allowed =
-  /^(?:pics|(?:pic|art)-[\w-]{1,80}|ghost-(?:daily|c?\d{1,14}(?:@\d{1,12})?)|(?:world-|run-c)\d{1,14})$/
+export { allowed } from './progress/index-files.mjs'
 const image = /^data:image\/(?:png|webp);base64,[\w+/=]+$/
 const id = /^[\w-]{1,80}$/
 const object = v => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -46,7 +47,7 @@ function checkTree(node, depth = 0) {
     }
   } else if (typeof node === 'number') check(Number.isFinite(node))
 }
-function file(key, data, outward) {
+export function file(key, data, outward) {
   check(typeof key === 'string' && allowed.test(key))
   if (key === 'pics') {
     check(Array.isArray(data) && data.every(k => typeof k === 'string' && id.test(k)))
@@ -81,7 +82,7 @@ function file(key, data, outward) {
   return data
 }
 
-function open(db, slot) {
+export function open(db, slot) {
   return new Promise((resolve, reject) => {
     const req = db.open(slotName(COLLECTION, slot), 1)
     req.onupgradeneeded = () => req.result.createObjectStore('collection')
@@ -90,31 +91,53 @@ function open(db, slot) {
     req.onblocked = () => reject(Error('Close other Rover Rally windows and try again.'))
   })
 }
-async function collect(db, slot) {
+export async function collect(db, slot, filter) {
+  const names = filter
+    ? [...filter].filter(key => typeof key === 'string' && allowed.test(key))
+    : null
+  if (names?.length === 0) return []
   const database = await open(db, slot)
   try {
     return await new Promise((resolve, reject) => {
       const tx = database.transaction('collection', 'readonly')
-      const req = tx.objectStore('collection').openCursor()
+      const store = tx.objectStore('collection')
       const files = []
       let bytes = 0
-      req.onsuccess = () => {
-        const cursor = req.result
-        if (!cursor) return
-        if (typeof cursor.key === 'string' && allowed.test(cursor.key) && cursor.value != null) {
-          try {
-            const body = file(cursor.key, cursor.value, true)
-            bytes += JSON.stringify(body).length
-            if (bytes > SNAPSHOT_BYTES)
-              throw Error('Save too large to transfer. Your progress is safe here.')
-            files.push([cursor.key, body])
-          } catch (e) {
-            tx.abort()
-            reject(e)
-            return
-          }
+      function accept(key, value) {
+        if (value == null) return true
+        try {
+          const body = file(key, value, true)
+          bytes += JSON.stringify(body).length
+          if (bytes > SNAPSHOT_BYTES)
+            throw Error('Save too large to transfer. Your progress is safe here.')
+          files.push([key, body])
+          return true
+        } catch (e) {
+          tx.abort()
+          reject(e)
+          return false
         }
-        cursor.continue()
+      }
+      if (names) {
+        // Purchases never read the gallery. For a changed livery, only
+        // clone that livery across the IndexedDB boundary.
+        for (const key of names) {
+          const req = store.get(key)
+          req.onsuccess = () => accept(key, req.result)
+        }
+      } else {
+        const req = store.openCursor()
+        req.onsuccess = () => {
+          const cursor = req.result
+          if (!cursor) return
+          if (
+            typeof cursor.key === 'string' &&
+            allowed.test(cursor.key) &&
+            !accept(cursor.key, cursor.value)
+          )
+            return
+          cursor.continue()
+        }
       }
       tx.oncomplete = () => resolve(files)
       tx.onabort = () => reject(tx.error)
@@ -124,7 +147,7 @@ async function collect(db, slot) {
   }
 }
 
-function checked(name, raw) {
+export function checked(name, raw) {
   check(names.includes(name) && object(raw))
   checkTree(raw)
   if (name === LEGACY) {
@@ -205,11 +228,12 @@ export async function install(
   device,
   settings,
   commit,
-  { storage = localStorage, db = indexedDB, replace = null } = {},
+  { storage = localStorage, db = indexedDB, replace = null, journal, detached = false } = {},
 ) {
   const { entries, files } = unpack(save, who, settings)
+  if (journal) entries.push([SYNC, journal])
   const add = async () => {
-    const prior = remembered(storage, who.tag)
+    const prior = !detached && remembered(storage, who.tag)
     if (prior && prior !== replace) return { prior }
     if (replace && prior !== replace) throw Error('Driver list changed. Make a new code.')
     const slot = freshSlot()
@@ -217,7 +241,8 @@ export async function install(
     let index
     try {
       await writeFiles(db, slot, files)
-      for (const [key, value] of [...entries, [DEVICE, device.key], [PILOT, who.tag]]) {
+      if (!detached) entries.push([DEVICE, device.key], [PILOT, who.tag])
+      for (const [key, value] of entries) {
         const name = slotName(key, slot)
         storage.setItem(name, value)
         staged.push(name)
@@ -235,7 +260,8 @@ export async function install(
     // Undo. Only expire the older backup after publishing its replacement.
     if (index.older && storage.getItem(slotName(PILOT, index.older)) === who.tag) {
       try {
-        for (const key of [...names, DEVICE, PILOT]) storage.removeItem(slotName(key, index.older))
+        for (const key of [...names, DEVICE, PILOT, SYNC])
+          storage.removeItem(slotName(key, index.older))
         db.deleteDatabase(slotName(COLLECTION, index.older))
       } catch {
         /* The active save is already complete. */

@@ -1,5 +1,12 @@
 // Places in the game for the way the rover drives, falls and gets up: [name, before, after].
+import { snapshot } from './snapshot.mjs'
+
 export const places = [
+  [
+    'the full visible grid copies each field directly',
+    'function Ch(n,e){',
+    'function Ch(n,e){' + snapshot,
+  ],
   // The server that runs today has grooves in its snow and mud. A race there must
   // have the same ground, bit by bit; everywhere else only rovers make ruts.
   [

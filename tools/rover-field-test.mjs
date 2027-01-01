@@ -229,6 +229,50 @@ try {
   const expected = await p.evaluate(() => rally.race.results.map(r => r.index))
   for (const size of sizes) {
     await fit(size)
+    // A condensed italic numeral extends beyond its layout box. Make room
+    // for that slant and verify both one- and three-digit placements.
+    const drift = await p.evaluate(() => {
+      const rank = document.querySelector('.race-heading .place > span')
+      const number = rank.firstChild,
+        sup = rank.querySelector('sup')
+      const original = [number.data, sup.textContent]
+      const range = document.createRange(),
+        issues = []
+      for (const [value, ordinal] of [
+        ['1', 'st'],
+        ['2', 'nd'],
+        ['3', 'rd'],
+        ['11', 'th'],
+        ['111', 'th'],
+        ['201', 'st'],
+      ]) {
+        number.data = value
+        sup.textContent = ordinal
+        range.selectNodeContents(number)
+        const b = range.getBoundingClientRect()
+        const s = sup.getBoundingClientRect()
+        const total = rank.nextElementSibling.getBoundingClientRect()
+        const time = rank.parentElement.nextElementSibling.getBoundingClientRect()
+        if (
+          s.left - b.right < 2 ||
+          s.right > total.left ||
+          s.bottom > b.top + 0.74 * b.height ||
+          s.top < b.top - 0.12 * b.height ||
+          total.right > time.left + 0.5
+        )
+          issues.push({
+            value,
+            b: b.toJSON(),
+            s: s.toJSON(),
+            total: total.toJSON(),
+            time: time.toJSON(),
+          })
+      }
+      number.data = original[0]
+      sup.textContent = original[1]
+      return issues
+    })
+    assert.deepEqual(drift, [], 'Finish ordinal at ' + size[0] + ' ' + JSON.stringify(drift[0]))
     await shot('summary', size[0])
     await inside('.race-open,.race-highlights .mine,.race-highlights li:first-child', '.long-field')
     await act('race-results')

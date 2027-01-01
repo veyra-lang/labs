@@ -42,6 +42,7 @@ import { world, SCOUT } from './world.mjs'
 import { WINTER, winter } from './winter.mjs'
 import { online } from './online.mjs'
 import { accounts } from './accounts.mjs'
+import { progress } from './progress/sync.mjs'
 import { LEGACY, slotName, readProgress } from './slots.mjs'
 export { LEGACY, slotName, readProgress }
 export { releasePath } from './version.mjs'
@@ -270,7 +271,7 @@ export function create(host) {
   pack.hud = (race, base) => {
     const connection = host.ui.querySelector('#connection')
     display2 = race.plan ? (race.plan.display ?? display)(host, race, pack) : null
-    const signal = connection && latency(host.ui, connection)
+    const signal = latency(host.ui, connection, pack)
     const hint = display2 && teach(race)
     hooter(host, pack)
     return (state, countdown, net, quiet) => {
@@ -450,7 +451,8 @@ export function create(host) {
     const result = race.results.find(r => r.index === race.me)
     const closed =
       !!result?.helped || !result || !(race.track.id >= 0 && race.track.id < pack.facts.circuits)
-    const valid = !closed && !!(result.finished || result.out)
+    const valid = !closed && !!(result.finished || (result.out && car.progress>0))
+    if(valid)pack.sync?.finish(race)
     const reward = mode === 'bots' || !valid ? blank : base()
     const paidByBase = reward.credits
     paidRaces.set(race.results, reward)
@@ -682,13 +684,19 @@ export function create(host) {
     tab === 'audio'
       ? host.h.gr('pack-music', 'Music', profile.music)
       : host.h.Gi('pack-glow', 'Glow and speed effects', profile.glow) +
-        host.h.Gi('pack-intro', 'Opening flight', profile.intro)
+        host.h.Gi('pack-intro', 'Opening flight', profile.intro) +
+        host.h.xr('pack-diagnostics','Race stats',profile.diagnostics,[[0,'Off'],[1,'Ping only'],[2,'Compact'],[3,'Graphs']])+
+        '<p class="note stats-explainer"'+(profile.diagnostics<2?' hidden':'')+'>CPU and GPU time per frame. Loss counts input packets missed in the race. A dash means no reading.</p>'
   pack.option = (input, key) => {
     if (!key?.startsWith('pack-')) return false
     if (key === 'pack-music') {
       profile.music = Number(input.value) / 100
       const out = document.getElementById('value-pack-music')
       if (out) out.textContent = input.value
+    } else if(key==='pack-diagnostics'){
+      profile.diagnostics=Number(input.value)
+      const hint=host.ui.querySelector('.stats-explainer')
+      if(hint)hint.hidden=profile.diagnostics<2
     } else profile[key.slice(5)] = input.checked
     save()
     return true
@@ -720,6 +728,7 @@ export function create(host) {
     wallet,
     avatars,
     pitlane,
+    progress,
     accounts,
   ])
     area(host, pack)

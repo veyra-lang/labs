@@ -37,7 +37,7 @@ export function trim(position, index, least) {
   }
   const size = v => {
     const r = root(v) * 6
-    return Math.max(...[0, 1, 2].map(c => -box[r + 3 + c] - box[r + c]))
+    return Math.max(-box[r + 3] - box[r], -box[r + 4] - box[r + 1], -box[r + 5] - box[r + 2])
   }
   const to = new Int32Array(up.length).fill(-1)
   const points = []
@@ -46,7 +46,8 @@ export function trim(position, index, least) {
     const [a, b, c] = [index[i], index[i + 1], index[i + 2]]
     // Parts that came off are triangles without a size.
     if (a === b || b === c || size(a) < least) continue
-    for (const v of [a, b, c]) {
+    for (let j = i; j < i + 3; j++) {
+      const v = index[j]
       if (to[v] < 0) {
         to[v] = points.length / 3
         points.push(position[v * 3], position[v * 3 + 1], position[v * 3 + 2])
@@ -187,6 +188,7 @@ export function coarse(T) {
     /** 'shade' or 'mirror' before the pass, null after it. */
     use(next) {
       if (next === pass) return
+      this.gridPass?.(next)
       while (swapped.length) {
         const own = swapped.pop()
         swapped.pop().geometry = own
@@ -227,6 +229,7 @@ export function coarse(T) {
     },
     clear() {
       this.use(null)
+      this.gridPass = null
       for (const g of made) g.dispose()
       made.clear()
       list = []

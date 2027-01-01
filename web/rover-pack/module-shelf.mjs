@@ -146,7 +146,7 @@ export function moduleShelf(host, pack) {
           }
           if (remove) delete current().module
           else current().module = m.id
-        })
+        },false,price?{type:'module',id,key:m.id}:null)
       ) {
         $('.chip-goal').textContent = 'Not saved. Check storage or reload.'
         return

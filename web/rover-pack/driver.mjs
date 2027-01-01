@@ -83,6 +83,7 @@ export function blank() {
     music: 0.55,
     glow: true,
     intro: true,
+    diagnostics:1,
     spots: true, // what the lidar shows: see scout.mjs
     corners: true,
     line: true,
@@ -145,6 +146,7 @@ export function revive(text) {
   walk(p, e)
   // Change the old factory preset once. Keep explicitly chosen fields on later visits.
   if (p.solo.count === 31 && !p.seen.botCount) p.solo.count = DEFAULT_SOLO
+  if(![0,1,2,3].includes(p.diagnostics))p.diagnostics=1
   p.jobs.index = Math.trunc(p.jobs.index)
   p.jobs.count = Math.trunc(p.jobs.count)
   // No repeat first-race award for an existing driver on upgrade.

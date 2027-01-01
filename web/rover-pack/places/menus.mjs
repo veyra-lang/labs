@@ -58,7 +58,7 @@ export const places = [
   [
     'draw the field and the focused rover at their own cadence',
     '(N-S>.032||N<S)&&(S=N,R.cars.forEach((B,q)=>{',
-    '(N-S>.032||N<S)&&(S=N,BATCH?BATCH(R,E):R.cars.forEach((B,q)=>{',
+    'BATCH?BATCH(R,E):(N-S>.032||N<S)&&(S=N,R.cars.forEach((B,q)=>{',
   ],
   [
     'position on the replay timeline',

@@ -2,6 +2,11 @@
 // slot as the rest of the pack. No changes to Storage or IndexedDB globals.
 export const places = [
   [
+    'accounts: committed change to a collection item',
+    'r.oncomplete=()=>i(e===void 0?a.result:!0),r.onabort=()=>s(r.error)',
+    'r.oncomplete=()=>{if(e!==void 0)RP?.sync?.file(n);i(e===void 0?a.result:!0)},r.onabort=()=>s(r.error)',
+  ],
+  [
     'accounts: load driver',
     'localStorage.getItem(Sg)',
     'RoverPack.readProgress(localStorage,RoverPack.LEGACY)',

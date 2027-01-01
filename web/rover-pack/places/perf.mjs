@@ -4,7 +4,7 @@ export const places = [
   [
     'speed: draw in a steady rhythm',
     'function L1(n){let e=Sr?',
-    'function L1(n){if(RP.perf.wait(n)){requestAnimationFrame(L1);return}let PT=performance.now(),e=Sr?',
+    'function L1(n){if(RP.perf.wait(n)){requestAnimationFrame(L1);return}RP.perf.measure();let PT=performance.now(),e=Sr?',
   ],
   [
     'speed: how long the script of a frame took',
@@ -49,7 +49,7 @@ export const places = [
   [
     'speed: clearer surfaces at grazing angles',
     'c.anisotropy=n.quality===0?1:4',
-    'c.anisotropy=n.quality===0?1:RP.perf.budget.filter',
+    'c.anisotropy=n.quality===0?2:RP.perf.budget.filter',
   ],
   ['speed: longer sightlines on ultra', '(r[c][i]+d)**2', '(RP.perf.reach(r[c][i])+d)**2'],
   [

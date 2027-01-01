@@ -14,6 +14,7 @@ import { fromText, putDrive, takePath, toText } from './wire.mjs'
 const FEATURES = [
   'boards',
   'profiles',
+  'progress',
   'friends',
   'turbo',
   'winter',
@@ -365,6 +366,10 @@ export function network({
         last: s.last ?? null, // the results of the race before
         seed: s.seed,
         wait: s.private ? null : s.wait,
+        ...(s.status === 'loading'
+          ? { loaded: s.loaded ?? 0, total: s.total ?? s.players.filter(p => !p.bot).length }
+          : {}),
+        ...(s.waitingForGrid ? { waitingForGrid: true } : {}),
         searching: !!s.searching,
         ranked: !!s.ranked,
         confirming: !!s.confirming,
@@ -452,13 +457,17 @@ export function network({
       if (!open) main.dress(driver(), false)
       return main.garage(open)
     },
+    progress: body =>
+      ask('progress', body, body.task === 'action' || body.task === 'push' ? 180000 : 15000),
     transfer: body => ask('transfer', body),
     legacyDevice: (code, more) => ask('legacyDevice', { code, ...more }),
     recovery: () => ask('recovery'),
     recover: code => ask('recover', { code }),
     /** Remove everything the server knows about this player, and the key here. */
-    async erase() {
-      if (kind !== 1) await ask('erase')
+    async erase(tag) {
+      if (tag !== undefined && (kind !== 2 || tag !== me?.tag))
+        throw new No('who', 'Driver changed.')
+      if (kind !== 1) await ask('erase', { tag })
       keys.renew()
       shelf.write({})
       me = null
