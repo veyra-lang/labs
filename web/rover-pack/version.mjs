@@ -1,6 +1,6 @@
 // The number that players see in the menu and in the settings. Raise it with
 // every published change, also a small one.
-export const VERSION = '2.6.0'
+export const VERSION = '2.6.1'
 
 // The CDN and the browser may still have the last deployment cached.
 // Version both halves of the audio processor and all replaced photographs

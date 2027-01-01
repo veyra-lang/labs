@@ -535,7 +535,6 @@ export function link({
   function hello(m) {
     if (m.protocol !== 1) throw Error('Incompatible game.')
     sheets.clear() // another server counts from 1 again
-    timers.clearTimeout(patience)
     const other = m.upto >= 2 && (m.print ?? '') !== print
     server = {
       protocol: 1,
@@ -545,7 +544,8 @@ export function link({
     }
     ping()
     if (m.upto >= 2 && !other && modern()) {
-      // The new server: say who we are, then go on when it has answered.
+      // The upgrade completed. Give the server a fresh deadline to accept the driver.
+      watchHandshake(serial, socket)
       wall = clock2(tune)
       const { name, loadout } = player
       const own = typeof key === 'function' ? key() : key
@@ -563,6 +563,7 @@ export function link({
     enter()
   }
   function enter() {
+    timers.clearTimeout(patience)
     live = true
     tries = 0
     onHello(server)
@@ -693,6 +694,18 @@ export function link({
     const pause = Math.min(token ? 2900 : 60000, 180 * 2 ** tries++)
     retry = timers.setTimeout(connect, pause * (token ? 1 : 0.7 + 0.6 * Math.random()))
   }
+  function watchHandshake(mine, s) {
+    timers.clearTimeout(patience)
+    let due = now() + 5000
+    const enough = () => {
+      if (mine !== serial || live) return
+      // A page that was busy itself (loading, drawing) first reads what has arrived.
+      if (now() - due < 400) return s.close()
+      due = now() + 1500
+      patience = timers.setTimeout(enough, 1500)
+    }
+    patience = timers.setTimeout(enough, 5000)
+  }
   function connect() {
     if (closed) return
     timers.clearTimeout(retry)
@@ -706,15 +719,7 @@ export function link({
       lost()
       return
     }
-    let due = now() + 5000
-    const enough = () => {
-      if (mine !== serial || live) return
-      // A page that was busy itself (loading, drawing) first reads what has arrived.
-      if (now() - due < 400) return s.close()
-      due = now() + 1500
-      patience = timers.setTimeout(enough, 1500)
-    }
-    patience = timers.setTimeout(enough, 5000)
+    watchHandshake(mine, s)
     s.onmessage = e => {
       if (mine !== serial || closed) return
       try {
@@ -780,7 +785,10 @@ export function link({
     show(idle('closed'))
   }
   function reconnect() {
-    if (closed || (live && socket?.readyState === 1)) return
+    // Welcome, auto-connect and a returning tab may all ask at once. The first
+    // open is queued until the caller has its client. Reuse it through hello
+    // and ready, with watchHandshake responsible for a stalled connection.
+    if (closed || serial === 0 || socket?.readyState === 0 || socket?.readyState === 1) return
     tries = 0
     serial++
     timers.clearTimeout(patience)

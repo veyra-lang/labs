@@ -439,6 +439,67 @@ test('players: friends, another device, a new name, and gone without a trace', a
   assert.deepEqual([counts.players, counts.runs], [1, 1])
 })
 
+test('welcome, auto-connect and resume share a single slow handshake and seat', async () => {
+  const e = evening()
+  const a = e.person({ delay: 640 })
+  // Before the queued open, during the upgrade, before hello and before ready.
+  a.net.connect()
+  for (const seconds of [0.1, 0.65, 0.45]) {
+    await e.run(seconds)
+    a.net.connect()
+    assert.equal(a.sockets.length, 1)
+  }
+  const room = await a.wait(a.net.host({ track: 2 }))
+  assert.equal(room.ok, true)
+  assert.equal(a.sockets.length, 1)
+  const tag = a.net.me.tag
+  a.sockets[0].close()
+  await e.run(0.01)
+  a.net.connect()
+  await e.run(0.3)
+  a.net.connect()
+  await e.run(3)
+  assert.deepEqual(
+    a.sockets.map(s => s.readyState),
+    [3, 1],
+  )
+  assert.equal(a.net.state.link, 'on')
+  assert.equal(a.net.me.tag, tag)
+  assert.equal(a.net.room.code, room.code)
+  assert.deepEqual(
+    a.net.room.players.map(p => p.tag),
+    [tag],
+  )
+  assert.deepEqual(a.log.errors, [])
+  a.net.disconnect()
+  await e.run(10)
+  assert.deepEqual(
+    a.sockets.map(s => s.readyState),
+    [3, 3],
+  )
+})
+
+test('a server that greets the page but never confirms the driver does not strand it', async () => {
+  const e = evening()
+  const a = e.person()
+  await e.run(0.01)
+  const first = a.sockets[0]
+  const receive = first.onmessage
+  first.onmessage = event => {
+    if (JSON.parse(event.data).op !== 'ready') receive(event)
+  }
+  await e.run(1)
+  assert.equal(a.net.state.link, 'connecting')
+  await e.run(6)
+  assert.deepEqual(
+    a.sockets.map(s => s.readyState),
+    [3, 1],
+  )
+  assert.equal(a.net.state.link, 'on')
+  assert.equal(a.net.state.server, 2)
+  assert.deepEqual(a.log.errors, [])
+})
+
 test('without a connection a lap waits and goes out later', async () => {
   const e = evening()
   const a = e.person({ name: 'Ana' })
