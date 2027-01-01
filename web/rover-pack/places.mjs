@@ -22,6 +22,7 @@ import * as types from './places/types.mjs'
 import * as survival from './places/survival.mjs'
 import * as flag from './places/flag.mjs'
 import * as touch from './places/touch.mjs'
+import * as graphics from './places/graphics.mjs'
 
 const areas = [
   core,
@@ -47,6 +48,7 @@ const areas = [
   survival,
   flag,
   touch,
+  graphics,
 ]
 export const places = areas.flatMap(a => a.places)
 export const skies = core.skies

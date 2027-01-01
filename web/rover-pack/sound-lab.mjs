@@ -71,7 +71,7 @@ function controls(p, tab) {
   if (tab === 'space')
     return `<div class="sl-two">${toggle('headphones', 'Headphones')}${toggle('doppler', 'Doppler')}</div>
     ${slide('angle', 'Direction')}${slide('distance', 'Distance')}${slide('height', 'Height')}${slide('speed', 'Speed')}
-    <p>Drag the dot to place the rover. Try Pass by with headphones to hear the pitch drop as it moves away.</p>`
+    <p>Drag to position · Pass by for Doppler</p>`
   return `${slide('body', p.engine === 'electric' ? 'Gear hum' : 'Growl')}${slide('edge', p.engine === 'electric' ? 'Coils' : 'Intake')}
     ${p.engine === 'electric' ? '' : slide('crackle', 'Crackle')}
     <div class="sl-two sl-apply"><button data-cmd="apply">Use ${ENGINES[p.engine]} tone</button><button data-cmd="restore">Stock tone</button></div>

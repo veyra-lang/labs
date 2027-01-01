@@ -379,3 +379,47 @@ input[type='checkbox']:focus-visible {
   background-color: transparent;
   filter: brightness(1.35);
 }
+
+/* The ping and credit meter use one row, even when the readout shifts for weather. */
+.nuts .ping-meter {
+  --signal: #78ebbc;
+  display: flex;
+  align-items: center;
+  gap: .34em;
+  padding: .34em .72em;
+  background: #0a1016de;
+  clip-path: polygon(.42em 0, 100% 0, calc(100% - .42em) 100%, 0 100%);
+  color: var(--paper);
+  font: 800 clamp(14px, 1.15vw, 23px)/1.12 Barlow,sans-serif;
+  text-shadow: none;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ping-meter #connection {
+  position: static;
+  transform:none;
+  font:inherit;
+}
+.ping-meter span {color:#d3dadd}
+.ping-meter svg {
+  width: 1.14em;
+  height: 1em;
+  fill:var(--signal);
+}
+.ping-meter[data-signal='fair'] {--signal: #d4f477}
+.ping-meter[data-signal='weak'] {--signal: #ffca61}
+.ping-meter[data-signal='bad'] {--signal: #ff8769}
+.ping-meter[data-signal='waiting'] {--signal: var(--acid)}
+.ping-meter[data-signal='fair'] path:nth-child(n+4),
+.ping-meter[data-signal='weak'] path:nth-child(n+3),
+.ping-meter[data-signal='bad'] path:nth-child(n+2) {opacity:.27}
+.ping-meter:is([data-signal='weak'],[data-signal='bad'],[data-signal='waiting']) {color:var(--signal)}
+.hud.touch .nuts:has(.ping-meter) {gap:.56em}
+.hud.touch .ping-meter {background:none; clip-path:none; padding:0; font-size:13px}
+@media (max-width: 580px), (max-height: 430px) {
+  .hud .ping-meter {font-size:12px}
+  .hud .ping-meter span {display:none}
+  .hud .nuts:has(.ping-meter[data-signal='waiting']) .purse {display:none}
+}

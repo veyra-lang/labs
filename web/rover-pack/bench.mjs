@@ -226,7 +226,7 @@ export function bench(host, pack) {
     const { act, it } = o
     if (act === 'worn') return button('bench-do', icon('check') + 'Equipped', 'action is-worn')
     if (act === 'equip') return button('bench-do', 'Equip', 'action')
-    if (act === 'buy') return button('bench-do', `Buy ${num(it.price)}`, 'action')
+    if (act === 'buy') return button('bench-do', `Buy &amp; Equip ${num(it.price)}`, 'action')
     if (act === 'first')
       return button('bench-pick:' + it.first, `First: ${esc(o.first.name)}`, 'action is-first')
     return button(
@@ -269,7 +269,7 @@ export function bench(host, pack) {
       o.act === 'first' && o.it.group !== o.first.group
         ? '<p class="hint">It works with a turbine only.</p>'
         : o.it.half
-          ? '<p class="hint">Half price: another rover of yours has it.</p>'
+          ? '<p class="hint">Owned on another rover · −50%</p>'
           : ''
     const it = spoken(o.it, tracked())
     return `<h1 class="title">${esc(it.name)}</h1><p class="note">${esc(it.text)}</p>${note}<div class="figures">${bars(o.it)}</div>${action(o)}`
@@ -435,10 +435,10 @@ export function bench(host, pack) {
     const open = unlocked(pack.profile, x)
     const note =
       kind === 'trail' && !own().build.turbine
-        ? 'It shows while the turbo burns. This rover has no turbine yet.'
+        ? 'Trails require a turbine.'
         : kind === 'horn'
           ? matchMedia('(pointer: coarse)').matches
-            ? 'In a race the horn is beside the camera button.'
+            ? 'Horn beside the camera control'
             : 'Press H in a race.'
           : ''
     $('.bench-info').innerHTML =
@@ -530,7 +530,7 @@ export function bench(host, pack) {
                     `<li>${button('wound:' + x.id, `<b>${x.name}</b><span>${x.text}</span>`, 'wound' + (x.slow ? ' slows' : ''), `aria-pressed="${x.id === at}"`)}</li>`,
                 )
                 .join('')}</ol>`
-            : `<p class="note">${wash ? 'Only dirt. Nothing is broken.' : 'Nothing is broken.'}</p>`
+            : `<p class="note">${wash ? 'Wash · Free' : 'No damage'}</p>`
         }${pack.garage.repairButton() || (wash ? button('fix', 'Wash', 'action') : '')}</div></section>`,
       'repair',
       'repair',

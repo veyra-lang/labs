@@ -4,7 +4,7 @@
 const CHANNELS = { position: 3, normal: 3, color: 3, finish: 4, uv: 2 }
 const SHELL = 'Chassis, optics and cargo tub'
 
-function together(T, root, kit) {
+export function together(T, root, kit, maximum = 14000) {
   const parts = []
   let vertices = 0,
     faces = 0
@@ -36,7 +36,7 @@ function together(T, root, kit) {
     }
   })
   // Bound the extra buffers for unusually elaborate custom kits.
-  if (!faces || vertices > 14000) return null
+  if (!faces || vertices > maximum) return null
   const result = new T.Geometry()
   const index = new Uint16Array(faces)
   const attributes = result.attributes

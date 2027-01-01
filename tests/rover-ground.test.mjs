@@ -329,3 +329,42 @@ test('fresh snow fills a track slowly, but the track stays visible', () => {
   assert.ok(now < later && later < gone, `${now} ${later} ${gone}`)
   assert.ok(gone > now * 0.75 && gone < now * 0.3, `${now} ${gone}`)
 })
+
+test('snow strips conservatively cover the full tyre imprint after a lap seam and a replay seek', () => {
+  const track = ring([5])
+  const book = treadLog(track)
+  const cars = [rover(track, { s: LENGTH - 4, d: -1.7 }), rover(track, { s: LENGTH - 5, d: 0.25 })]
+  drive(book, cars, 210)
+  const map = nearMap(book, { ...small, snow: true })
+  const { bands, rows, cols, cd, half } = map
+  const groups = bands.bounds.length / 2
+  function check(at, tick) {
+    map.show(at, tick)
+    bands.update()
+    let marks = 0,
+      empty = 0
+    for (let r = 0; r < rows; r++) {
+      const slot = Math.floor((r * groups) / rows)
+      for (let c = 0; c < cols; c++) {
+        const k = 4 * (r * cols + c)
+        if (map.data[k] === 128 && !map.data[k + 1] && !map.data[k + 2] && !map.data[k + 3])
+          continue
+        marks++
+        for (const i of [slot - 1, slot, slot + 1]) {
+          const index = ((groups + i) % groups) * 2
+          const x = (c + 0.5) * cd - half
+          assert.ok(bands.bounds[index] <= x - 0.5 * cd && bands.bounds[index + 1] >= x + 0.5 * cd)
+        }
+      }
+    }
+    for (let k = 0; k < groups; k++) if (bands.bounds[k * 2] > bands.bounds[k * 2 + 1]) empty++
+    return { marks, empty }
+  }
+  const full = check(LENGTH - 6, 210)
+  assert.ok(full.marks > 10)
+  const early = check(LENGTH - 6, 43)
+  assert.ok(early.marks < full.marks && early.empty > 0)
+  assert.deepEqual(check(65, 210), { marks: 0, empty: groups })
+  assert.deepEqual(check(LENGTH - 6, 210), full)
+  assert.equal(nearMap(book, small).bands, null)
+})

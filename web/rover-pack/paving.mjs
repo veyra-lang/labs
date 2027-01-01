@@ -3,6 +3,7 @@
 // ground come from tools/rover-soil.py.
 import { PIPE_LIGHT } from './pipe.mjs'
 import { POST, SNOW_COMMON } from './snow.mjs'
+import { BANDS } from './snow-bands.mjs'
 import { DEEP, HALF, snowy } from './snowfield.mjs'
 import { LEVEL, UNIT } from './treads.mjs'
 
@@ -65,8 +66,14 @@ const SNOW_PARS =
   vec2 snowRise;
   float snowDeep;
   float snowBand;   // packed from both sides
+  uniform vec2 printSpan[${BANDS}];
+  bool marked=true;
   float snowTop(vec2 m,vec2 at,vec2 metre,out vec4 t){
-    t=texture2D(prints,at+m*metre);
+    if(!marked){
+      t=vec4(${LEVEL.toFixed(1)}/255.,0.,0.,0.);
+      return max(0.,snowDeep+dot(snowRise,m));
+    }
+    t=textureLod(prints,at+m*metre,0.);
     float v=t.r*255.-${LEVEL.toFixed(1)};
     float f=max(0.,snowDeep+dot(snowRise,m));
     // A wheel presses the snow to a floor. What it moves aside stands on top.
@@ -163,8 +170,23 @@ const MAP = `
         float high=max(vLift.x,snowDeep)+.022;
         float stride=(high-.002)/float(STEPS);
         float above=0.;
+        // Include both slope probes, the full light ray and every eye
+        // sample. Beyond an adjacent strip we always take the exact path.
+        vec2 beam=vec2(dot(solar,acrossRoad),dot(solar,alongRoad))/max(.2,dot(solar,up));
+        vec2 span=printSpan[int(fract(at.y)*${BANDS}.)];
+        vec2 reach=abs(slant)*max(abs(vLift.x),high+stride-vLift.x)
+          +max(vec2(max(one.x/metre.x,pixel*.7)),abs(beam)*.034);
+        marked=reach.y*metre.y>=1./${BANDS}. ||
+          (vMeters.x+reach.x>=span.x && vMeters.x-reach.x<=span.y);
         h=high;
-        for(int i=0;i<STEPS;i++){
+        if(!marked){
+          // No marks. The local snow height is affine along this ray.
+          // Match the limits of the full march, including its top step.
+          float slope=dot(slant,snowRise);
+          float y=snowDeep-slope*vLift.x;
+          float gap=(1.-slope)*high-y;
+          h=gap<=0. ? high+stride*(-gap)/max(1e-5,-gap) : (slope<1. ? max(.002,y/(1.-slope)) : .002);
+        }else for(int i=0;i<STEPS;i++){
           m=slant*(h-vLift.x);
           float gap=h-snowTop(m,at,metre,track);
           if(gap<=0.){ h+=stride*(-gap)/max(1e-5,above-gap); break; }
@@ -188,7 +210,6 @@ const MAP = `
         float edge0=clamp((track.r*255.-${LEVEL.toFixed(1)})/34.,0.,1.)*fine;
 #if DETAIL > 0
         // The wall of a rut keeps the low sun out.
-        vec2 beam=vec2(dot(solar,acrossRoad),dot(solar,alongRoad))/max(.2,dot(solar,up));
         float wall=max(snowTop(m+beam*.014,at,metre,spare)-h-.014,snowTop(m+beam*.034,at,metre,spare)-h-.034);
         relief=smoothstep(-.004,.010,wall)*fine;
 #endif

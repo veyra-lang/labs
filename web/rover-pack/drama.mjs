@@ -20,17 +20,21 @@ export const CLOSE = {
 /** What happened on the last metres, or null: { kind, rival, gap, at, credits, title }. */
 export function moment({ results, replay, me }) {
   const mine = results?.find(r => r.index === me)
-  if (!mine?.finished || results.length < 2 || !replay?.seek) return null
+  if (!mine?.finished || results.length < 2 || !(replay?.seek || replay?.progressAt)) return null
   const end = mine.finished * HZ
   const from = Math.max(0, Math.ceil(end) - CLOSE.back * HZ)
   // Who was in front, a few seconds before the line, and when that changed.
   const ahead = new Map()
   const last = new Map()
   for (let t = from; ; t = Math.min(t + 6, Math.floor(end))) {
-    const { cars } = replay.seek(t)
+    const progress = replay.progressAt?.(t)
+    if (!progress && !replay.seek) return null
+    const cars = progress ? null : replay.seek(t).cars
     for (const r of results) {
       if (r.index === me) continue
-      const front = cars[r.index].progress > cars[me].progress
+      const front = progress
+        ? progress[r.index] > progress[me]
+        : cars[r.index].progress > cars[me].progress
       if (ahead.has(r.index) && ahead.get(r.index) !== front) last.set(r.index, t)
       ahead.set(r.index, front)
       if (t === from) last.delete(r.index)
@@ -126,24 +130,40 @@ export function drama(host, pack) {
     // click to the results below (including Leave or Next race). Discard
     // only this tap. A fresh press cancels the guard immediately.
     if (event.type === 'pointerdown') {
+      // WebKit can retarget the tap to a newly visible control and report
+      // zero click detail. Start the grace period at lift, even if the first
+      // results frame is slow. Fresh pointer and keyboard input always wins.
+      let timer
       const release = () => {
         removeEventListener('click', swallow, true)
         removeEventListener('pointerdown', release, true)
+        removeEventListener('pointerup', lift, true)
+        removeEventListener('pointercancel', release, true)
+        removeEventListener('keydown', release, true)
         clearTimeout(timer)
+      }
+      const lift = up => {
+        if (up.pointerId !== event.pointerId) return
+        clearTimeout(timer)
+        timer = setTimeout(release, 800)
       }
       const swallow = click => {
         if (
-          !click.detail ||
-          Math.hypot(click.clientX - event.clientX, click.clientY - event.clientY) > 12
+          event.pointerType !== 'touch' &&
+          (!click.detail ||
+            Math.hypot(click.clientX - event.clientX, click.clientY - event.clientY) > 12)
         )
           return
         click.preventDefault()
         click.stopImmediatePropagation()
         release()
       }
-      const timer = setTimeout(release, 800)
+      timer = setTimeout(release, 4000)
       addEventListener('click', swallow, true)
       addEventListener('pointerdown', release, true)
+      addEventListener('pointerup', lift, true)
+      addEventListener('pointercancel', release, true)
+      addEventListener('keydown', release, true)
     }
     leave()
   }

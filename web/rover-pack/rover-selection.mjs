@@ -117,11 +117,11 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
     if (first)
       return cash() >= amount
         ? money(cash() - amount) + ' left for upgrades'
-        : 'Choose a model you can afford.'
-    if (full()) return total() + ' of ' + garage.capacity + ' garage spaces in use.'
+        : money(amount - cash()) + ' short'
+    if (full()) return total() + ' / ' + garage.capacity + ' rovers'
     const copies = count(item.kind)
-    if (copies) return `${copies} owned · Stock setup. Matching parts are half price.`
-    return 'Stock setup · Parts you own are half price.'
+    if (copies) return `${copies} owned · Matching parts −50%`
+    return 'Matching parts −50%'
   }
   function detail() {
     const k = modelOf(item.kind)
@@ -146,11 +146,9 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
         )
     const badge =
       selected.length > 2
-        ? `<small class="rover-index">Swipe · ${number} / ${selected.length} ${swap}</small>`
+        ? `<small class="rover-index">${number} / ${selected.length} ${swap}</small>`
         : ''
-    const heading = compare
-      ? 'Against ' + esc(garage.name || modelOf(garage.kind).name)
-      : 'What it can do'
+    const heading = compare ? 'Against ' + esc(garage.name || modelOf(garage.kind).name) : 'Specs'
     const hint = shop ? `<p class="rover-offer">${guidance()}</p>` : ''
     const wear = button(
       'kind-wear',
@@ -281,10 +279,10 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
      <img src="${artFor(item)}" alt=""><h2 id="rover-prompt-title">${esc(title)}</h2></div>
      ${
        rename
-         ? `<label for="rover-name">Name on this device</label>
+         ? `<label for="rover-name">Rover name</label>
        <input maxlength="20" id="rover-name" autocomplete="off" spellcheck="false" placeholder="${esc(modelOf(item.kind).name)}" enterkeyhint="done">
        <p role="status">Clear to restore the default name.</p>`
-         : `<p>${count(item.kind) ? 'You’ll start with a stock rover. Parts bought for your other rovers are half price.' : 'You’ll drive this new stock rover. Matching parts on your other rovers are half price.'}</p>
+         : `<p>Stock build · Previously purchased parts −50%</p>
        <div class="rover-after">Balance after purchase ${money(cash() - amount)}</div>`
      }
        <footer><button type="button" data-close-rover>Cancel</button><button type="submit">${rename ? 'Save' : 'Buy ' + money(amount)}</button></footer></form>`

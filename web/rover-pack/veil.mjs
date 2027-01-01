@@ -3,7 +3,8 @@
 // wheels, pennant, plates, fire, name. It goes in a fifth of a second as a fine
 // grain, so nothing has to be sorted, the depth buffer stays right and the
 // shadow on the road still tells where the rival is.
-// Only in the chase camera of a race, never in replays, television or photos.
+// Chase views only. The same treatment is needed when seeking in a
+// large field, where several cars can sit directly inside the lens.
 
 /** Leave out points in the grain of film, first of all, before any light is counted. */
 const CUT = `uniform vec2 veil;
@@ -106,12 +107,18 @@ export function veil(host, pack) {
   let eye = null
   let car = null
   let mine = -1
+  let snap = false
   const old = pack.eye
   pack.eye = (camera, cars, me, cam, ...rest) => {
     const out = old?.(camera, cars, me, cam, ...rest)
     const race = host.race()
+    const replay = cars.length > 31 && host.screen?.() === 'replay'
     const on =
-      cam === 0 && cars[me] && race && !race.results && !race.watch && !(race.countdown > 3.02)
+      cam === 0 &&
+      cars[me] &&
+      race &&
+      (replay || (!race.results && !race.watch && !(race.countdown > 3.02)))
+    snap = !!replay && (rest[2] || mine !== me)
     eye = on ? camera.position : null
     car = cars[me]
     field = cars
@@ -133,6 +140,21 @@ export function veil(host, pack) {
   pack.veil = {
     /** How much is left of rover i, 0..1: its name, its fire and its lamps go with it. */
     left: i => left[i] ?? 1,
+    // The instance shader receives the same occlusion mask as an animated
+    // rival. It can be in front of us during a cut or a promotion.
+    batch(i, other, box, dt, cut) {
+      if (!eye || i === mine) return (left[i] = 1)
+      const far = gap(eye, other, box)
+      if (far > 4.5) return (left[i] = 1)
+      const prev = left[i] ?? 1
+      const phase = prev < 0.5 ? 1 : 0
+      const goes = far < METRES[phase] || hidden(eye, car, other, box) >= POINTS[phase]
+      return (left[i] = cut
+        ? goes
+          ? 0
+          : 1
+        : Math.max(0, Math.min(1, prev + ((goes ? -1 : 1) * dt) / SECONDS)))
+    },
     /**
      * A second material for the rover at `root`, the same but with holes. It is
      * used only while the rover is in the way, so that the usual one stays free
@@ -207,7 +229,11 @@ export function veil(host, pack) {
             const k = +goes
             // Far behind your rover it cannot hide anything.
             goes = far < METRES[k] || (far < 4.5 && hidden(eye, car, place, boxes[k]) >= POINTS[k])
-            rest = Math.max(0, Math.min(1, rest + ((goes ? -1 : 1) * dt) / SECONDS))
+            rest = snap
+              ? goes
+                ? 0
+                : 1
+              : Math.max(0, Math.min(1, rest + ((goes ? -1 : 1) * dt) / SECONDS))
           }
           const holed = rest < 1
           if (holed) {

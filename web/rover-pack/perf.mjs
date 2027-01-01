@@ -1,7 +1,8 @@
 // Speed: frame time, draw calls, memory, loading.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { coarse as shapes } from './coarse.mjs'
-import { fleet } from './fleet.mjs'
+import { fleet, together } from './fleet.mjs'
+import { BATCH_AT, massStart } from './mass-start.mjs'
 import { pacer, FLOOR } from './pace.mjs'
 import { prepare } from './prepare.mjs'
 import { thin } from './thin.mjs'
@@ -114,14 +115,15 @@ export function perf(host, pack) {
       texture: caps.maxTextureSize,
       samples: caps.maxSamples,
       autoDrivers: scene === 'track' && quality < 0 ? host.race()?.players?.length : 0,
+      theme: scene === 'track' ? host.race()?.track?.theme : undefined,
     })
     if (scene === 'track') {
       pressure = 0
       pace.restart()
-      if (detail.highField) {
+      if (detail.highField || detail.winter) {
         packed ??= supportsRGB11(host.stage()?.renderer)
         detail.packed = packed
-        pace.highField = true
+        pace.highField = detail.highField
       }
     }
     return pack.perf.sharp
@@ -168,17 +170,22 @@ export function perf(host, pack) {
   const pool = pack.pool
   pack.pool = quality => {
     const picture = pool(quality)
-    if (!detail?.highField) return picture
+    if (!detail?.highField && !detail?.winter) return picture
     const { target } = picture
-    picture.w = 736
-    picture.h = 414
+    if (detail.highField) {
+      picture.w = 736
+      picture.h = 414
+    }
     target.samples = 0
     if (detail.packed) Object.assign(target.texture, RGB11)
     target.setSize(picture.w, picture.h)
     return picture
   }
+  let crowd = null
   const unmount = pack.unmount
   pack.unmount = () => {
+    crowd?.dispose()
+    crowd = null
     rough.clear()
     far.clear()
     unmount()
@@ -186,6 +193,14 @@ export function perf(host, pack) {
 
   pack.perf = {
     view,
+    get crowd() {
+      return crowd
+    },
+    roster(scene, camera, quality, players, me, make) {
+      if (players.length < BATCH_AT) return null
+      crowd = massStart(host, pack, scene, camera, quality, players, me, make, together)
+      return crowd.models
+    },
     pacer: pace,
     /** What the machine can carry now: 1 = everything, 0.5 = half the particles. */
     get level() {
@@ -233,9 +248,11 @@ export function perf(host, pack) {
       scene.matrixAutoUpdate = false
       pack.parts?.ready(scene, quality)
       rough.clear()
-      rough.rovers(models, players, me, detail?.highField ? 1 : quality, low)
+      const shadows = detail?.highField ? 1 : quality
+      if (crowd) rough.rovers([models[me]], [players[me]], 0, shadows, low)
+      else rough.rovers(models, players, me, shadows, low)
       rough.others(scene)
-      fleet(host.T, scene, camera, models, me, quality, rough, pack.perf)
+      if (!crowd) fleet(host.T, scene, camera, models, me, quality, rough, pack.perf)
       canvas = renderer.domElement
       far.take(scene, detail?.full ? 3 : quality)
       shade(renderer.shadowMap)
@@ -247,6 +264,9 @@ export function perf(host, pack) {
     near: camera => canvas && far.step(camera, canvas.height),
     direct,
     warm,
+    audience() {
+      turn++
+    },
     ear,
   }
 
@@ -331,7 +351,6 @@ export function perf(host, pack) {
   const waited = []
   /** Seconds since the sound of rover i was last set, or 0 to leave it for now. */
   function ear(i, focus, distance, dt, playing) {
-    if (!i) turn++
     if (focus || !playing || distance < 3) {
       waited[i] = 0
       return dt

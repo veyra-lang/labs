@@ -109,7 +109,7 @@ const toggle = (key, selected, options) =>
 const line = (title, detail = '') =>
   `<span class="rk-line"><strong>${esc(title)}</strong>${detail ? `<small>${esc(detail)}</small>` : ''}</span>`
 const info = (title, detail, go = '') =>
-  `<div class="rk-info" role="status"><strong>${esc(title)}</strong><p>${esc(detail)}</p>${go}</div>`
+  `<div class="rk-info" role="status"><strong>${esc(title)}</strong>${detail ? '<p>' + esc(detail) + '</p>' : ''}${go}</div>`
 
 /** Presentation only. All rank numbers, records and participants come from
  * the server. A rider's own time is a small comparison, never a fake record. */
@@ -239,23 +239,10 @@ export function rankingsView(host, pack, page) {
       ${button('table-page:' + next, 'Next' + icon('arrow'), '', next === null ? 'disabled' : '')}</nav>`
         : ''
     const empty = top
-      ? info(
-          'No challengers yet',
-          me?.rank === 1
-            ? 'You hold the first spot.'
-            : timed
-              ? 'Finish a run to join the board.'
-              : 'Complete a ranked race to join the board.',
-        )
+      ? info('No challengers yet')
       : timed
-        ? info(
-            'Open for racing',
-            'Set a verified time on your own rover. Live drivers pass straight through you.',
-          )
-        : info(
-            'The grid is open',
-            'Finish a ranked race to appear here. Complete five to earn a division.',
-          )
+        ? info('Live drivers · No collisions')
+        : info('5 ranked races to earn a division')
     return `<div class="rk-stage rk-results ${timed ? 'rk-timed' : ''} ${hasMe ? 'has-me' : ''}">
       <div class="rk-scroll scroll">
         ${champion(top, day, live)}
@@ -346,7 +333,7 @@ export function rankingsView(host, pack, page) {
       <section class="rk-sheet">
         ${fans.length ? `<h3>Added you<small>${fans.length}</small></h3><ul class="rk-friends">${fans.map(p => tile(p, true)).join('')}</ul>` : ''}
         <h3>Following<small>${following.filter(p => p.online).length} online · ${following.length} total</small></h3>
-        ${following.length ? `<ul class="rk-friends">${following.map(p => tile(p)).join('')}</ul>` : info('Find your crew', 'Share your tag or enter a friend’s tag. You’ll see when they open a public room.')}
+        ${following.length ? `<ul class="rk-friends">${following.map(p => tile(p)).join('')}</ul>` : info('Friends’ public rooms appear here')}
       </section>
     </div></div>`
   }
@@ -391,12 +378,7 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
         ? button('daily', 'Race today', 'rk-race')
         : button('circuits', 'Time attack', 'rk-race')
     if (kind === 'error') return info('No answer yet', 'Check your connection and try again.', go)
-    if (offline)
-      return info(
-        'Offline',
-        'Reconnect to see live standings. Your local times are saved here.',
-        go + local,
-      )
+    if (offline) return info('Offline', 'Offline · Local times available', go + local)
     return info(
       'Rankings unavailable',
       'This server doesn’t support this table.',

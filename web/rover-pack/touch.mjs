@@ -432,7 +432,7 @@ export function touch(host, pack) {
         ? 'Hold to drive. Slide left or right to steer. Pull down to brake, push up for turbo.'
         : (prefs.buttons
             ? 'Hold either arrow for a full turn.'
-            : 'Try it here. Slide toward the middle for a gentler turn.') +
+            : 'Slide toward the middle for a gentler turn.') +
           (prefs.latch
             ? ' Tap gas again to coast. Braking overrides the lock.'
             : ' Hold gas and slide across to brake.')
@@ -513,15 +513,9 @@ export function touch(host, pack) {
       '<i class="lights" aria-hidden="true">' + '<i></i>'.repeat(5) + '</i>',
     )
     const lamps = number.querySelector('.lights').children
-    const connection = root.querySelector('#connection')
-    let status
     let lit = -1
     return (state, countdown, net, quiet) => {
       update(state, countdown, net, quiet)
-      if (connection && status !== net?.status) {
-        status = net?.status
-        connection.classList.toggle('alert', status === 'loading' || status === 'reconnecting')
-      }
       const car = state.race.cars[state.me]
       const step = countdown > 3.02 ? 4 : countdown <= 0 ? 0 : Math.min(3, Math.ceil(countdown))
       const on = lampsLit(countdown)

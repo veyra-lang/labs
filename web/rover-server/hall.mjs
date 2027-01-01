@@ -1268,9 +1268,19 @@ export function hall({
         if (s.drives.build?.module) s.drives = { ...s.drives, build: withoutModule(s.drives.build) }
     // The bots are about as well equipped as the people.
     const mine = people[Math.floor(people.length / 2)].drives
+    const grid = { count: (v2 ? settings.grid : GRID) - field.length }
     if (fill)
-      for (let k = field.length; k < (v2 ? settings.grid : GRID); k++) {
-        const bot = rival({ region, skill, k, seed, old: !v2, track: road, mine })
+      for (let i = 1; i <= grid.count; i++) {
+        const bot = rival({
+          region,
+          skill,
+          k: v2 ? i : field.length,
+          seed,
+          old: !v2,
+          track: road,
+          mine,
+          grid,
+        })
         field.push({ bot: true, ...bot, ...(v2 ? { loadout: fit(bot.loadout, settings) } : {}) })
       }
     if (room.ranked) room.weights = rivals.forGrid(field.map(s => s.player))

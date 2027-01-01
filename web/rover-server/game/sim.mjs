@@ -979,6 +979,8 @@ export function game(RP = {}) {
     n.cargo = e.cargo ? Object.assign(n.cargo ?? {}, e.cargo) : null
   }
   function Xf(n, e, t, i, s) {
+    if (t.mixFrame && i > 0 && i < 1 && e.qw !== void 0)
+      return t.mixFrame(n, e, i, s, RP.between, I3, qf)
     if ((Fs(n, i < 1 ? e : t), i === 0 || i === 1)) return
     for (let o of I3) n[o] = wo(e[o], t[o], i)
     n.yaw = qf(e.yaw, t.yaw, i)

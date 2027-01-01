@@ -114,19 +114,34 @@ export function walls(context, from, to) {
 export function audience() {
   let kept = new Uint8Array(32)
   let heard = new Uint8Array(32)
-  const scores = new Float64Array(32)
+  let scores = new Float64Array(32)
   let last = -1
+  let size = 0
   let next = 0
   return {
-    select(cars, me, ear, budget, dt) {
+    select(cars, me, ear, budget, dt, seconds = 0) {
       next -= dt
-      if (next > 0 && me === last && kept[me]) return
+      if (next > 0 && me === last && kept[me] && cars.length === size) return
+      // The mixer has only a handful of voices. Its candidates include
+      // everyone, even after the camera follows driver 201 in a replay.
+      size = cars.length
+      if (size > scores.length) {
+        const previous = kept
+        kept = new Uint8Array(size)
+        kept.set(previous)
+        heard = new Uint8Array(size)
+        scores = new Float64Array(size)
+      }
       next = 0.079
       last = me
-      const n = Math.min(scores.length, cars.length)
+      const n = cars.length
       heard.fill(0)
       for (let i = 0; i < n; i++) {
         const car = cars[i]
+        if (n > 31 && i > 0 && car.finished > 0 && seconds >= car.finished + 4) {
+          scores[i] = Infinity
+          continue
+        }
         const x = car.x - ear.x,
           y = car.y - ear.y,
           z = car.z - ear.z

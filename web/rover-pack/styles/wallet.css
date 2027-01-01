@@ -314,3 +314,18 @@ button.wallet:hover b {
   font-size: 0.95em;
   margin-top: 0.25em;
 }
+
+.active-job .job-meter {
+  margin-top: 5px;
+  gap: 12px;
+  font:
+    700 clamp(14px, 2.15vmin, 17px)/1.1 Barlow,
+    sans-serif;
+  color: #d6dcde;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.job-meter progress {
+  min-width: 0;
+  flex: 1;
+}

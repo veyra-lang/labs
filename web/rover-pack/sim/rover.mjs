@@ -8,9 +8,12 @@
 // New: players[i].chassis (the kind of a rover, see CHASSIS), race.contacts
 // (what was touched in the last tick), race.place, race.retire, race.edge, and
 // the input arrays data.solid, data.outer and data.ground.
+import { frames } from './frame.mjs'
+import { startingGrid } from './start.mjs'
+
 const ACROSS = 65
 const SPOKES = 8
-export const MAX_ROVERS = 31
+export const MAX_ROVERS = 201
 const HEAD = 12
 const MAGIC = 0x52563031
 // The bot decides on turbo using the previous tick's road grip before
@@ -249,59 +252,35 @@ function equip(data, players, seed) {
 
 // ---- the race ------------------------------------------------------------------
 
-function row(columns, i) {
-  const out = {}
-  for (const [name, list] of Object.entries(columns))
-    Object.defineProperty(out, name, { enumerable: true, get: () => list[i] })
-  return out
-}
-
-// A frame used to enumerate hundreds of accessors per car twice, once
-// before interpolation and once for the view. Read the underlying columns
-// directly when the source is a live simulation, including in an online race.
-function copier(columns) {
-  const keys = Object.keys(columns)
-  const values = Object.values(columns)
-  return (to, i) => {
-    for (let k = 0; k < keys.length; k++) to[keys[k]] = values[k][i]
+// All lanes of one table have the same accessor functions. The hidden
+// index is the only difference, and object spreads still copy every value.
+const INDEX = Symbol('row')
+function rows(columns) {
+  const fields = {}
+  for (const [key, column] of Object.entries(columns))
+    fields[key] = {
+      enumerable: true,
+      get() {
+        return column[this[INDEX]]
+      },
+    }
+  const row = (fields[INDEX] = { value: 0 })
+  return i => {
+    row.value = i
+    return Object.create(Object.prototype, fields)
   }
 }
 
-function frameReader(data) {
-  const body = copier(data.body)
-  const wheel = copier({ ...data.wheel, ...data.patch })
-  return (car, i, to) => {
-    body(to, i)
-    to.tires = car.tires
-    for (let k = 0; k < car.wheels.length; k++) {
-      const target = (to.wheels[k] ??= {})
-      wheel(target, i * SPOKES + k)
-      target.radius = car.wheels[k].radius
-      target.hub = car.wheels[k].hub
-    }
-    for (let k = 0; k < 5; k++) {
-      const joint = car.mast[k]
-      const copy = to.mast[k]
-      copy.x = joint.x
-      copy.y = joint.y
-      copy.z = joint.z
-    }
-    to.mastX = car.mastX
-    to.mastZ = car.mastZ
-    to.cargo = car.cargo ? Object.assign(to.cargo ?? {}, car.cargo) : null
-  }
-}
-
-function car(data, i, tires, count) {
-  const out = row(data.body, i)
+function car(data, read, i, tires, count) {
+  const out = read.body(i)
   out.tires = tires
   out.wheels = Array.from({ length: count }, (_, w) =>
-    Object.assign(row({ ...data.wheel, ...data.patch }, i * SPOKES + w), {
+    Object.assign(read.wheel(i * SPOKES + w), {
       hub: [data.hub.x[i * SPOKES + w], data.hub.z[i * SPOKES + w]],
       radius: data.hub.radius[i * SPOKES + w],
     }),
   )
-  const cargo = row(data.cargo, i)
+  const cargo = read.cargo(i)
   Object.defineProperty(out, 'cargo', {
     enumerable: true,
     get: () => (out.lid === 2 ? cargo : null),
@@ -347,6 +326,32 @@ function sum(words, from) {
 
 const WHAT = ['', 'road', 'wall', 'rover', 'thing']
 
+// Restore both suspension samples on the approach and through the landing.
+const ROUGH = new Set([
+  'rhythm',
+  'crest',
+  'ledge',
+  'washboard',
+  'moguls',
+  'logs',
+  'steps',
+  'narrow',
+  'ditch',
+])
+function protectJumps(track, active) {
+  const n = track.nodes.length
+  const protect = (s, length) => {
+    const last = Math.ceil((s + length + 6) / track.step)
+    for (let m = Math.floor((s - 4) / track.step); m <= last; m++) active[(m + n) % n] = 1
+  }
+  for (const l of track.shapes ?? [])
+    if (l.moving || l.flights?.length || l.air || ROUGH.has(l.type)) protect(l.s, l.length)
+  // Frost Fair's original generator describes its jump by its centre.
+  if (!track.shapes)
+    for (const f of track.features ?? [])
+      if (f.type === 'jump') protect(f.s - f.length / 2, f.length)
+}
+
 export function rover(
   binary,
   track,
@@ -359,6 +364,8 @@ export function rover(
   const team = players.map(p => ({ spec: numbers(p ?? {}), frame: chassis(p?.chassis) }))
   const ground = lay(data, track)
   equip(data, team, seed | 0)
+  if (players.length > 1) startingGrid(track, data, players.length)
+  if (players.length > 31) protectJumps(track, data.hazard.active)
   if (
     !api.grid(
       players.length,
@@ -384,15 +391,16 @@ export function rover(
       ]),
     ),
   )
-  const cars = team.map((t, i) => car(data, i, t.spec.tread, t.frame.wheels.length))
-  const copy = frameReader(data)
-  for (const [i, car] of cars.entries())
-    Object.defineProperty(car, 'readFrame', { value: to => copy(car, i, to) })
+  const patch = { ...data.wheel, ...data.patch }
+  const read = { body: rows(data.body), wheel: rows(patch), cargo: rows(data.cargo) }
+  const cars = team.map((t, i) => car(data, read, i, t.spec.tread, t.frame.wheels.length))
+  frames(data, patch, cars, SPOKES)
   const { control, race: clock, knock } = data
   masts(data, cars)
   // How many rows of data.solid count. The circuit writes it like the rows.
   data.solid.count = new Int32Array(1)
-  const inputs = players.map((_, i) => row(control, i))
+  const controls = rows(control)
+  const inputs = players.map((_, i) => controls(i))
   const none = []
   let edge = null
   let stamp = null
@@ -466,11 +474,22 @@ export function rover(
     get contacts() {
       if (touched) return touched
       touched = []
-      for (let k = 0; k < api.knocks.value; k++) {
-        const hit = { rover: knock.rover[k], other: knock.other[k], with: WHAT[knock.what[k]] }
-        for (const n of ['x', 'y', 'z', 'nx', 'ny', 'nz', 'speed', 'slide', 'power'])
-          hit[n] = knock[n][k]
-        touched.push(hit)
+      const count = api.knocks.value
+      for (let k = 0; k < count; k++) {
+        touched.push({
+          rover: knock.rover[k],
+          other: knock.other[k],
+          with: WHAT[knock.what[k]],
+          x: knock.x[k],
+          y: knock.y[k],
+          z: knock.z[k],
+          nx: knock.nx[k],
+          ny: knock.ny[k],
+          nz: knock.nz[k],
+          speed: knock.speed[k],
+          slide: knock.slide[k],
+          power: knock.power[k],
+        })
       }
       return touched
     },

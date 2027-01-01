@@ -386,7 +386,7 @@ async function finish(p) {
 }
 
 async function modes(a) {
-  assert.match(await a.locator('.race-now small').textContent(), /30 bots/)
+  assert.match(await a.locator('.race-now small').textContent(), /20 bots/)
   await act(a, 'wallet')
   await a.locator('.wallet-sheet .next-part:not(.active-job)').waitFor()
   assert.match(await a.locator('.wallet-sheet .active-job').textContent(), /first race/i)
@@ -412,9 +412,14 @@ async function modes(a) {
   await act(a, 'solo-pick')
   await act(a, 'pick-region:0')
   await act(a, 'pick:0')
-  assert.equal(await a.locator('[data-solo=count]').inputValue(), '31')
-  await a.locator('[data-solo=count]').selectOption('6')
-  await a.locator('[data-solo=count]').selectOption('31')
+  const count = a.locator('[data-solo=count]')
+  assert.equal(await count.inputValue(), '20')
+  await act(a, 'bot-max')
+  assert.equal(await count.inputValue(), '200')
+  assert.match(await a.locator('[data-race-size]').textContent(), /201 rovers/)
+  await count.fill('30')
+  await count.blur()
+  assert.equal(await count.inputValue(), '30')
   await a.locator('[data-solo=laps]').selectOption('1')
   await act(a, 'grip:stick')
   for (const [w, h] of [

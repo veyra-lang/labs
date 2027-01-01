@@ -72,11 +72,15 @@ export function upload(renderer, texture, map, bytes) {
  * The tracks of one stage. `log` is the log of a race that is simulated here;
  * without one the tracks follow the rovers that the stage shows.
  */
-export function prints(T, stage, log, full = false) {
+export function prints(T, stage, log, full = false, snow = false) {
   const { track, quality, camera, renderer, roadUniforms, maps } = stage
   const own = log ? null : treadLog(track)
   const book = log ?? own
-  const near = nearMap(book, SIZES[full ? 3 : quality] ?? SIZES[1])
+  const near = nearMap(book, {
+    ...(SIZES[full ? 3 : quality] ?? SIZES[1]),
+    snow: snow && quality > 0,
+  })
+  if (near.bands) roadUniforms.printSpan = { value: near.bands.bounds }
   const limit = renderer.capabilities?.maxTextureSize ?? 8192
   fitStrip(maps.roadAtlas, limit)
   const far = farMap(book, {
@@ -123,6 +127,7 @@ export function prints(T, stage, log, full = false) {
       const size = near.rows * near.cs
       const back = along > -0.25 ? 4.5 : along < -0.45 ? size - 4.5 : size / 2
       near.show(car.s - back, tick)
+      near.bands?.update()
       far.show(tick)
       const mod = (v, n) => v - n * Math.floor(v / n)
       window.x = mod(near.start, near.N)

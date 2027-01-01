@@ -791,7 +791,7 @@ export function maker(host, store, shop) {
 <button type="button" class="action" data-share="file">Save as file</button>
 ${link ? '<button type="button" class="tab" data-share="link">Copy link</button>' : ''}
 <button type="button" class="tab" data-share="close">Close</button>
-<small class="note">Whoever opens the link gets the sticker into the tray. The file goes in with Add a picture.</small></div>`
+<small class="note">Import saved files with Add a picture.</small></div>`
     on(ask, 'click', async e => {
       e.stopPropagation()
       const what = e.target.closest('[data-share]')?.dataset.share

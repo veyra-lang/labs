@@ -79,9 +79,16 @@ const LANDING = 0.5 // seconds a coin flies: see coins.mjs
 // Keep labels attached to the right rover. When several race in a line, show
 // the nearest one rather than stacking unrelated names on top of each other.
 // Prefer a label that is already on screen when the distances are close.
-export function separateTags(tags, w, h) {
+export function separateTags(
+  tags,
+  w,
+  h,
+  limit = w < 520 ? 3 : 4,
+  inset = Math.max(50, h * 0.12),
+  block,
+) {
   tags.sort((a, b) => a.order - b.order)
-  let visible = 0
+  const kept = []
   for (let i = 0; i < tags.length; i++) {
     const tag = tags[i]
     if (!tag.on) continue
@@ -92,15 +99,15 @@ export function separateTags(tags, w, h) {
     if (
       tag.left < 4 ||
       tag.right > w - 4 ||
-      tag.top < Math.max(50, h * 0.12) ||
+      tag.top < inset ||
       tag.y > h * 0.66 ||
-      visible >= (w < 520 ? 3 : 4)
+      block?.(tag) ||
+      kept.length >= limit
     ) {
       tag.on = false
       continue
     }
-    for (let j = 0; j < i; j++) {
-      const peer = tags[j]
+    for (const peer of kept) {
       if (
         peer.on &&
         peer.right + 4 > tag.left &&
@@ -112,7 +119,7 @@ export function separateTags(tags, w, h) {
         break
       }
     }
-    if (tag.on) visible++
+    if (tag.on) kept.push(tag)
   }
 }
 
@@ -135,18 +142,190 @@ export function caller(node) {
   }
 }
 
+const dense = race => race.mode === 'bots' && race.players.length > 10
+
+/** Pack distant opponents into screen cells on the 256-unit course SVG.
+ * The player's arrow always draws last, with the leader in amber. */
+let cellMarks
+export function fieldMap(host, svg, race) {
+  if (!dense(race)) return null
+  const point = host.spot(race.track)
+  const [ox, oy] = point({ x: 0, z: 0 })
+  const scale = point({ x: 1, z: 1 })[0] - ox
+  const cells = new Uint8Array(32 * 32)
+  const path = (cellMarks ??= Array.from(
+    { length: 32 * 32 },
+    (_, i) => 'M' + ((i % 32) * 8 + 4) + ' ' + ((i >> 5) * 8 + 4) + 'h.1',
+  ))
+  svg.insertAdjacentHTML(
+    'beforeend',
+    '<g class="field-dots" fill="none" stroke-linecap="round"><path stroke="#0a0e13" stroke-width="10"/><path stroke="#ecf7ff" stroke-width="5"/><path stroke="#fffdf2" stroke-width="8"/></g>' +
+      '<circle class="field-first" r="7" fill="#ffac3a" stroke="#14161b" stroke-width="3"/>' +
+      '<path class="field-me" d="M0 -23 14 13 0 8 -14 13Z" fill="#ebff00" stroke="#0a0e12" stroke-width="4" stroke-linejoin="round"/>',
+  )
+  const group = svg.querySelector('.field-dots')
+  const [edge, single, cluster] = group.children
+  const arrow = svg.querySelector('.field-me'),
+    front = svg.querySelector('.field-first')
+  const set = (node, key, value) => {
+    if (node.getAttribute(key) !== value) node.setAttribute(key, value)
+  }
+  let last = -1
+  return ({ cars, tick }, me) => {
+    const car = cars[me]
+    const px = ox + car.x * scale,
+      py = oy + car.z * scale
+    set(
+      arrow,
+      'transform',
+      `translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${Math.round(car.yaw * 57.2958)})`,
+    )
+    if (last >= 0 && tick >= last && tick - last < 10) return
+    last = tick
+    cells.fill(0)
+    let leader = ''
+    for (let i = 0; i < cars.length; i++) {
+      if (i === me) continue
+      const c = cars[i]
+      if (c.finished && tick / HZ - c.finished > 4) continue
+      const x = ox + c.x * scale,
+        y = oy + c.z * scale
+      if (x < 0 || y < 0 || x >= 256 || y >= 256 || (x - px) ** 2 + (y - py) ** 2 < 180) continue
+      if (c.place === 1) leader = `translate(${x.toFixed(1)} ${y.toFixed(1)})`
+      else cells[(y >> 3) * 32 + (x >> 3)]++
+    }
+    let one = '',
+      many = ''
+    for (let k = 0; k < cells.length; k++) {
+      if (cells[k] === 1) one += path[k]
+      else if (cells[k]) many += path[k]
+    }
+    set(edge, 'd', one + many)
+    set(single, 'd', one)
+    set(cluster, 'd', many)
+    set(front, 'visibility', leader ? 'visible' : 'hidden')
+    if (leader) set(front, 'transform', leader)
+  }
+}
+
+/** Recycle four real labels. Distant drivers need no DOM, sprite, or projection. */
+function fieldNames(host, pack, race, wrap) {
+  const point = new host.T.V3()
+  const drivers = race.players.map((player, i) => ({ i, player, on: false, owner: null }))
+  const visible = []
+  const labels = Array.from({ length: 4 }, () => {
+    const node = document.createElement('span')
+    wrap.append(node)
+    return { node, driver: null }
+  })
+  let width = 0,
+    height = 0,
+    tagWidth = 0,
+    tagHeight = 0
+  const occupied = tag =>
+    (tag.top < Math.max(136, height * 0.28) && tag.right > width - Math.min(380, width * 0.36)) ||
+    (tag.top < Math.max(88, height * 0.26) && tag.left < Math.min(220, width * 0.21))
+  return (camera, w, h, active) => {
+    if (active && (width !== w || height !== h)) {
+      width = w
+      height = h
+      tagWidth = labels[0].node.offsetWidth
+      tagHeight = labels[0].node.offsetHeight
+    }
+    for (const d of visible) d.on = false
+    visible.length = 0
+    if (active) {
+      const { cars, tick } = race.race
+      const pos = camera.position
+      for (let i = 0; i < cars.length; i++) {
+        if (i === race.me) continue
+        const c = cars[i]
+        const distance2 = (c.x - pos.x) ** 2 + (c.z - pos.z) ** 2
+        if (distance2 >= 225 || distance2 < 1.44 || (c.finished && tick / HZ - c.finished > 4))
+          continue
+        point.set(c.x, c.y + 1.24, c.z).project(camera)
+        if (
+          point.z >= 1 ||
+          point.z < -1 ||
+          Math.abs(point.x) > 0.94 ||
+          Math.abs(point.y) > 0.8 ||
+          pack.veil?.left(i) < 0.5
+        )
+          continue
+        const tag = drivers[i]
+        const distance = Math.sqrt(distance2)
+        tag.order = distance - (tag.owner ? 0.55 : 0)
+        tag.width = tagWidth
+        tag.height = tagHeight
+        tag.scale = Math.min(1, 5.4 / distance + 0.35)
+        tag.x = (point.x * 0.5 + 0.5) * w
+        tag.y = (0.5 - point.y * 0.5) * h
+        tag.on = true
+        visible.push(tag)
+      }
+      separateTags(
+        visible,
+        w,
+        h,
+        w < 520 || h <= 360 ? 2 : w < 890 ? 3 : 4,
+        Math.max(60, h * 0.16),
+        occupied,
+      )
+    }
+    for (const slot of labels)
+      if (slot.driver && !slot.driver.on) {
+        slot.driver.owner = null
+        slot.driver = null
+        slot.node.classList.remove('on')
+      }
+    for (const tag of visible)
+      if (tag.on) {
+        if (!tag.owner) {
+          const slot = labels.find(s => !s.driver)
+          const { node } = slot
+          tag.owner = slot
+          slot.driver = tag
+          if (node.dataset.tag !== String(tag.i)) {
+            node.dataset.tag = tag.i
+            node.style.setProperty('--paint', host.paint[tag.player.loadout.skin])
+            node.innerHTML = avatar(tag.player) + `<b>${esc(tag.player.name)}</b>`
+          }
+          node.classList.add('on')
+        }
+        tag.owner.node.style.transform = `translate(${tag.x.toFixed(1)}px,${tag.y.toFixed(1)}px) translate(-50%,-100%) scale(${tag.scale.toFixed(3)})`
+      }
+  }
+}
+
+/** The two nearest rivals by distance along the race. No sorting, even on a full grid. */
+export function nearestRivals(cars, me) {
+  let ahead = -1,
+    behind = -1
+  const car = cars[me]
+  for (let i = 0; i < cars.length; i++) {
+    const c = cars[i]
+    if (i === me || c.out || c.finished) continue
+    if (c.progress > car.progress || (c.progress === car.progress && c.place < car.place)) {
+      if (ahead < 0 || c.progress < cars[ahead].progress) ahead = i
+    } else if (behind < 0 || c.progress > cars[behind].progress) behind = i
+  }
+  return [ahead, behind]
+}
+
 export function hud(host, race, pack) {
   const { icon, ui } = host
   const plan = race.plan
   const root = ui.querySelector('.hud')
   if (!root || !plan) return null
   const actual = race.local.actual
+  const many = dense(race)
+  root.classList.toggle('big-field', many)
   const me = race.me
   const had = k => !!((pack.profile.nuts[race.track.id] || 0) & (1 << k))
   const wrap = document.createElement('div')
   wrap.className = 'pack-hud'
   wrap.innerHTML = `
-  <div class="tags" aria-hidden="true">${race.players.map((p, i) => (i === me ? '' : `<span data-tag="${i}" style="--paint:${host.paint[p.loadout.skin]}">${avatar(p)}${esc(p.name)}</span>`)).join('')}</div>
+  <div class="tags" aria-hidden="true">${many ? '' : race.players.map((p, i) => (i === me ? '' : `<span data-tag="${i}" style="--paint:${host.paint[p.loadout.skin]}">${avatar(p)}${esc(p.name)}</span>`)).join('')}</div>
   <div class="gaps"></div>
   ${plan.items?.nuts || plan.items?.cells ? `<div class="nuts"><span class="purse"><i>${coinIcon}</i><b>0</b></span>${(plan.items?.nuts ? [0, 1, 2] : []).map(k => `<i data-nut="${k}">${bigCoinIcon}</i>`).join('')}</div>` : ''}
   ${plan.note ? `<div class="race-note">${esc(plan.note)}</div>` : ''}
@@ -160,13 +339,14 @@ export function hud(host, race, pack) {
     node,
     i: +node.dataset.tag,
   }))
+  const pool = many ? fieldNames(host, pack, race, $('.tags')) : null
   const touch = host.settings().touch
   let width = 0,
     height = 0
   const nuts = [...wrap.querySelectorAll('[data-nut]')]
   const word = caller($('.call'))
   const purse = $('.purse')
-  if (race.players.length > 10) {
+  if (!many && race.players.length > 10) {
     // Keep the focus arrow, but use dots for a crowded pack.
     const markers = root.querySelectorAll('.chase-map svg > path')
     for (let k = 0; k < markers.length - 1; k++) {
@@ -232,24 +412,23 @@ export function hud(host, race, pack) {
       root.classList.toggle('flying', countdown > 3.02)
       turbo?.()
 
+      const { w, h } = host.view ?? pack.perf?.view ?? page
       if (now - gapAt > 0.22 || now < gapAt) {
         gapAt = now
-        if (race.players.length > 1 && now > 1.5 && !car.finished) {
-          const near = []
-          for (const [i, other] of race.race.cars.entries()) {
-            if (i === me) continue
-            const d = other.progress - car.progress
-            near.push({ i, d, t: Math.abs(d) / Math.max(2.5, car.speed) })
+        const showGaps = !touch || (w > 520 && h > 470)
+        if (showGaps && race.players.length > 1 && now > 1.5 && !car.finished) {
+          const cars = race.race.cars
+          const [ahead, behind] = nearestRivals(cars, me)
+          const line = (i, sign) => {
+            if (i < 0) return '<div></div>'
+            const t = Math.abs(cars[i].progress - car.progress) / Math.max(2.5, car.speed)
+            if (t >= 20) return '<div></div>'
+            const p = race.players[i]
+            return `<div><i style="--paint:${host.paint[p.loadout.skin]}"></i><span>${avatar(p)}${esc(p.name)}</span><b>${t < 0.005 ? 'Even' : sign + t.toFixed(t < 0.1 ? 2 : 1) + 's'}</b></div>`
           }
-          const ahead = near.filter(x => x.d > 0).sort((a, b) => a.d - b.d)[0]
-          const behind = near.filter(x => x.d <= 0).sort((a, b) => b.d - a.d)[0]
-          const line = (x, sign) =>
-            x && x.t < 20
-              ? `<div><i style="--paint:${host.paint[race.players[x.i].loadout.skin]}"></i><span>${avatar(race.players[x.i])}${esc(race.players[x.i].name)}</span><b>${sign}${x.t.toFixed(1)}</b></div>`
-              : '<div></div>'
           const html = line(ahead, '+') + line(behind, '−')
           if (before !== html) gaps.innerHTML = before = html
-        }
+        } else if (before) gaps.innerHTML = before = ''
         for (const [k, node] of nuts.entries())
           if (!node.classList.contains('found') && actual.found?.().includes(k)) {
             node.className = 'found'
@@ -259,10 +438,14 @@ export function hud(host, race, pack) {
 
       // Names stand over the rovers ahead.
       const camera = host.stage().camera
-      const { w, h } = host.view ?? pack.perf?.view ?? page
       if (purse && countdown < 3) {
         find({ w, h })
         pay(now)
+      }
+      if (pool) {
+        pool(camera, w, h, countdown < -0.5 && race.cam < 2 && !car.finished)
+        word.tick(now)
+        return
       }
       if (touch && countdown < 0 && (w !== width || h !== height)) {
         width = w

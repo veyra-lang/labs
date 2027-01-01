@@ -31,6 +31,7 @@ import { encore } from './encore.mjs'
 import { ride } from './ride.mjs'
 import { flags } from './flag/hang.mjs'
 import { lookBack } from './behind.mjs'
+import { latency } from './latency.mjs'
 import { hooter, hud as display } from './hud.mjs'
 import { teacher } from './teach.mjs'
 import { screens } from './screens.mjs'
@@ -267,11 +268,14 @@ export function create(host) {
   pack.call = (...word) => display2?.call(...word)
   const teach = teacher(host, pack)
   pack.hud = (race, base) => {
+    const connection = host.ui.querySelector('#connection')
     display2 = race.plan ? (race.plan.display ?? display)(host, race, pack) : null
+    const signal = connection && latency(host.ui, connection)
     const hint = display2 && teach(race)
     hooter(host, pack)
     return (state, countdown, net, quiet) => {
       base(state, countdown, net, quiet)
+      signal?.(net)
       display2?.update(countdown)
       hint?.()
     }
@@ -387,7 +391,10 @@ export function create(host) {
     const aside = info.cam >= 4 && host.screen() === 'award' && camera.aspect > 1
     const full = 1000 * camera.aspect
     if (aside) camera.setViewOffset(full, 1000, -0.17 * full, 0, full, 1000)
-    const away = info.cam === 4 && host.screen() === 'award' ? tidyUp(scene) : null
+    const away =
+      info.cam >= 4 && (host.screen() === 'award' || host.screen() === 'standings')
+        ? tidyUp(scene)
+        : null
     const draw = () => {
       renderer.render(scene, camera)
       ghost()

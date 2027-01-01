@@ -51,6 +51,26 @@ export const places = [
     'return{race:l,drive:M,finish:b,actual:c,inputs:u}',
   ],
   [
+    'large solo fields share a handful of map paths',
+    'let u=n.querySelector(".chase-map svg"),{point:f}=Og(s),d=i.cars.map((v,w)=>{',
+    'let u=n.querySelector(".chase-map svg"),{point:f}=Og(s),BATCH=RP.fieldMap(u,e),d=(BATCH?[]:i.cars).map((v,w)=>{',
+  ],
+  [
+    'draw the field and the focused rover at their own cadence',
+    '(N-S>.032||N<S)&&(S=N,R.cars.forEach((B,q)=>{',
+    '(N-S>.032||N<S)&&(S=N,BATCH?BATCH(R,E):R.cars.forEach((B,q)=>{',
+  ],
+  [
+    'position on the replay timeline',
+    '<div class="replay-title">${e?"Photo finish":"Replay"}',
+    '<div class="replay-title">${n.mode==="bots"&&n.players.length>10?`<span class="review-rank"><b id="review-place"></b> / ${n.players.length}</span>`:""}${e?"Photo finish":"Replay"}',
+  ],
+  [
+    'replay position follows seeking',
+    'let r=ei("stamp");r.textContent=li(t.at/120)',
+    'let r=ei("stamp"),POS=ei("review-place");if(POS&&POS.textContent!==String(i.cars[t.me].place))POS.textContent=i.cars[t.me].place;r.textContent=li(t.at/120)',
+  ],
+  [
     'one page of results',
     'function Sd(){ye?.results&&(',
     'function Sd(){if(ye?.results)return I1();ye&&(',

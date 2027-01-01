@@ -43,8 +43,10 @@ fn swing(c: int, pull: V3, pitchup: real, rollup: real) {
         let u = real(r) / 3.0
         let x0 = r == 0 ? 0.0 : mast[max(0, t - 1)].x
         let z0 = r == 0 ? 0.0 : mast[max(0, t - 1)].z
-        let x1 = r == 3 ? mast[t].x : mast[min(23, t + 1)].x
-        let z1 = r == 3 ? mast[t].z : mast[min(23, t + 1)].z
+        // Preserve the original six-rover joint bound for old recordings.
+        let next = fleet > 31 ? min(JOINTS - 1, t + 1) : min(23, t + 1)
+        let x1 = r == 3 ? mast[t].x : mast[next].x
+        let z1 = r == 3 ? mast[t].z : mast[next].z
         let stiff = (326.0 - 129.0 * u) * clamp(1.0 - k * .0035, .76, 1.17)
         let part = .65 + .28 * u
         let high = .42 + .48 * u

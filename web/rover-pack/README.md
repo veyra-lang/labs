@@ -37,9 +37,9 @@ one at a time. Modules affect solo races, test drives and hosted rooms
 with personal builds. Time attack, daily and ranked runs exclude modules.
 A garage holds 40 machines. See the [workshop renders](../../tools/rover-workshop/README.md).
 
-**Solo race** starts immediately on Sunshade Loop with the player and 30 bots.
+**Solo race** starts immediately on Sunshade Loop with the player and 20 bots.
 In **Setup**, swipe the circuit photo or pick a circuit from the map. Choose
-1–30 bots, laps, difficulty and rules. The next race remembers the settings.
+1–200 bots, laps, difficulty and rules. The next race remembers the settings.
 The setup shows the actual road and its surfaces. A random pick resolves
 to a specific circuit before starting. **Time attack** puts the verified
 leader and rivals first. A missing local replay does not hide a faster

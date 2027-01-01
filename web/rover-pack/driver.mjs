@@ -1,11 +1,11 @@
 // Everything the pack remembers about a player: level, laps, medals, days,
 // achievements and looks. Plain data in one storage key.
 import { today, week } from './calendar.mjs'
-import { MAX_ROVERS } from './sim/rover.mjs'
 import { award, nutsOf, xpOf } from './achievements.mjs'
 import { CLOSE } from './drama.mjs'
 import { FIRST_KIND, MEDALS, drivenBy, enter, insert, ms, worth } from './attack.mjs'
 
+export const DEFAULT_SOLO = 21 // player and twenty bots
 export { BOOK as KEY } from './slots.mjs'
 
 export const TRAILS = [
@@ -86,7 +86,7 @@ export function blank() {
     spots: true, // what the lidar shows: see scout.mjs
     corners: true,
     line: true,
-    solo: { track: 0, count: MAX_ROVERS, laps: 0, skill: 3, rule: 'classic' },
+    solo: { track: 0, count: DEFAULT_SOLO, laps: 0, skill: 3, rule: 'classic' },
     touch: {
       stick: false,
       buttons: false,
@@ -143,6 +143,8 @@ export function revive(text) {
     }
   }
   walk(p, e)
+  // Change the old factory preset once. Keep explicitly chosen fields on later visits.
+  if (p.solo.count === 31 && !p.seen.botCount) p.solo.count = DEFAULT_SOLO
   p.jobs.index = Math.trunc(p.jobs.index)
   p.jobs.count = Math.trunc(p.jobs.count)
   // No repeat first-race award for an existing driver on upgrade.

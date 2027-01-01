@@ -163,11 +163,14 @@ export function whip() {
 /** The pennants of all rovers in a race. */
 export function pennants() {
   let list = []
-  return (cars, dt, cut = false) => {
-    if (list.length !== cars.length) list = cars.map(whip)
-    for (let i = 0; i < cars.length; i++) {
-      list[i].step(cars[i], dt, cut)
-      list[i].wear(cars[i])
+  return (cars, dt, cut = false, active = null) => {
+    if (list.length !== cars.length) list = new Array(cars.length)
+    const update = i => {
+      const mast = (list[i] ??= whip())
+      mast.step(cars[i], dt, cut)
+      mast.wear(cars[i])
     }
+    if (active) for (const i of active) update(i)
+    else for (let i = 0; i < cars.length; i++) update(i)
   }
 }

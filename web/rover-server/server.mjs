@@ -7,6 +7,7 @@
 // records, other threads drive the races and check records.
 import fs from 'node:fs'
 import { createServer } from 'node:http'
+import { monitorEventLoopDelay } from 'node:perf_hooks'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { WebSocketServer } from 'ws'
@@ -81,6 +82,15 @@ export async function serve(options = {}) {
   })
   questions.attach(lobby)
 
+  // A healthy simulation thread can coexist with a blocked socket thread.
+  // Report the last complete window even when no one was polling /health.
+  const loop = monitorEventLoopDelay({resolution:20})
+  let delay = {}
+  loop.enable()
+  const sample = () => {
+    delay = {loopMaxMs: Math.round(loop.max / 1e6),loopP99Ms: Math.round(loop.percentile(99) / 1e6)}
+    loop.reset()
+  }
   const started = Date.now()
   const status = () => ({
     ok: !lobby.closing,
@@ -95,6 +105,7 @@ export async function serve(options = {}) {
     threads: races.threads,
     busy: Math.round(races.busy * 100) / 100, // of the busiest thread, 1 is all of it
     memory: Math.round(process.memoryUsage().rss / 1048576),
+    ...delay,
     ...lobby.totals,
   })
   const http = createServer((q, r) => {
@@ -175,6 +186,7 @@ export async function serve(options = {}) {
   const idle = setInterval(() => lobby.running || warm() || clearInterval(idle), 120)
   const timers = [
     idle,
+    setInterval(sample,10000),
     setInterval(() => lobby.step(), 250),
     // Lines whose other end is gone without a word.
     setInterval(() => {
@@ -207,6 +219,7 @@ export async function serve(options = {}) {
       const until = Date.now() + wait
       while (lobby.running && Date.now() < until) await new Promise(r => setTimeout(r, 200))
       timers.forEach(clearInterval)
+      loop.disable()
       lobby.cutAll()
       await new Promise(r => setTimeout(r, 100))
       for (const ws of sockets.clients) ws.terminate()

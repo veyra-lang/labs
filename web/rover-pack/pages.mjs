@@ -16,7 +16,8 @@ import {
 import { CLOSING, RACES, ruleOf } from './calendar.mjs'
 import { bigCoinIcon, coinIcon, decal, medalArt, money } from './decals.mjs'
 import { DAILY_PAY, MEDAL_PAY, levelOf } from './driver.mjs'
-import { esc } from './hud.mjs'
+import { esc, fieldMap } from './hud.mjs'
+import { longFinish, showResults } from './race-field.mjs'
 import { since } from './rooms.mjs'
 import { VERSION } from './version.mjs'
 import { statusLine, lounge, publicRooms, match } from './match.mjs'
@@ -30,6 +31,8 @@ export const nth = n =>
   n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th')
 
 export function pages(host, pack) {
+  pack.fieldMap = (svg, race) => fieldMap(host, svg, race)
+  pack.acts['race-results'] = (_value, _act, race) => showResults(host, race, pack)
   const { icon, time, list, islands } = host
   const p = pack.profile
   const button = (act, html, cls = 'tab', more = '') =>
@@ -475,11 +478,19 @@ export function pages(host, pack) {
       const rating = race.rating
       const course = race.plan?.course
       const won = settled?.entry?.medal
-      return `<div class="outcome field"><p class="kicker">${course ? 'Daily challenge · ' : ''}${esc(race.track.name)}</p>
-        <h1 class="place">${race.watch ? 'Finish' : mine?.finished || mine?.out ? nth(mine.place) : 'Time up'}</h1>
+      const large = race.mode === 'bots' && results.length > 31
+      const header = large
+        ? `<div class="race-heading"><h1 class="place"><span>${mine.place}<sup>${nth(mine.place).slice(-2)}</sup></span><small>/ ${results.length}</small></h1>
+          <span>${mine?.finished ? time(mine.finished) : 'DNF'}</span></div>`
+        : ''
+      return `<div class="outcome field${large ? ' long-field' : ''}"><p class="kicker">${course ? 'Daily challenge · ' : ''}${esc(race.track.name)}</p>
+        ${header || `<h1 class="place">${race.watch ? 'Finish' : mine?.finished || mine?.out ? nth(mine.place) : 'Time up'}</h1>`}
         ${won ? `<p class="stamp medal-won">${medal(won)}${MEDAL_NAMES[won]} medal</p>` : ''}
         ${receipt(reward)}
-        ${results.length > 6 ? `<button class="grid-results" data-act="grid-results" aria-expanded="false">All ${results.length} results ${icon('arrow')}</button>` : ''}
+        ${
+          large
+            ? longFinish(host, race)
+            : `${results.length > 6 ? `<button class="grid-results" data-act="grid-results" aria-expanded="false">All ${results.length} results ${icon('arrow')}</button>` : ''}
         <ol class="finish">${results
           .map(r => {
             const who = players[r.index]
@@ -487,7 +498,8 @@ export function pages(host, pack) {
               results.length > 6 && r.place > 3 && Math.abs(r.place - (mine?.place ?? 1)) > 1
             return `<li data-driver="${r.index}" class="${r.index === me && !race.watch ? 'mine' : outside ? 'outside' : ''}" ${paint(who.loadout.skin)}><b>${r.place}</b><i></i><strong>${avatar({ ...who, mine: r.index === me && !race.watch })}${esc(who.name)}</strong><small>${r.index === me && !race.watch ? 'You' : who.bot ? 'Bot' : ''}</small><em>${r.out ? 'Out, lap ' + r.out : !r.finished ? '—' : r === first ? time(r.finished) : '+' + (r.finished - first.finished).toFixed(3)}</em></li>`
           })
-          .join('')}</ol>
+          .join('')}</ol>`
+        }
         ${mine?.bestLap && race.laps > 1 ? `<p class="quiet">Best lap ${time(mine.bestLap)}</p>` : ''}
         ${race.close ? `<p class="rank-line close-one">${esc(race.close.title)}</p>` : ''}
         <p id="rating" class="rank-line">${rating ? page.rating(rating) : ''}</p>
@@ -495,7 +507,7 @@ export function pages(host, pack) {
         ${run ? page.loot(run) : ''}
         ${run ? `<div class="gains">${levelLine(settled)}</div>` : ''}
         ${fresh(settled?.stickers)}</div>${next ? page.next(next) : ''}${vote ? '<section class="ballot" id="ballot" aria-label="Next circuit"></section>' : ''}
-        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (first && results.filter(r => r.finished).length > 1 ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch && !room ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', room ? 'Back to the room' : race.plan?.ranked ? 'Queue again' : 'Next race'))}`
+        ${foot(button('leave', course ? 'Challenge' : 'Leave') + button('replay', 'Replay') + (mine?.finished && (race.replay?.pending || results.some(r => r.finished && r !== mine)) ? button('photo-finish', 'Photo finish') : '') + (race.watch ? '' : repair()) + (reactions ? page.reactions() : ''), race.watch && !room ? '' : course ? button('restart', icon('rematch') + 'Again', 'action', 'data-first') : main(race.net ? 'rematch' : 'next-race', room ? 'Back to the room' : race.plan?.ranked ? 'Queue again' : 'Next race'))}`
     },
     rating: ({ before, after, rated, division, noElo, reduced }) =>
       noElo

@@ -175,7 +175,7 @@ export function ground(host, pack) {
   pack.prints = stage => {
     const race = host.race()
     const log = race && !race.net && race.local?.actual === book?.race ? book.log : null
-    const made = prints(T, stage, log, pack.perf?.full)
+    const made = prints(T, stage, log, pack.perf?.full, !!snowOf(stage.track))
     maps = made
     site = stage
     soil(stage)
@@ -282,6 +282,7 @@ export function ground(host, pack) {
       sun: sunDir,
       ...glow,
       paints,
+      seconds: () => pack.perf?.crowd?.time,
       wet: puddle,
       deep: field && ((car, w) => (put(car, w), field.at(spot.s, spot.d))),
       // How far a wheel is in the snow bank beside the road, 0 to 1.

@@ -8,7 +8,7 @@ import { arena } from './arena.mjs'
 import { link } from './link.mjs'
 import { network } from './net.mjs'
 
-import { DEVICE as SECRET, slotName } from './slots.mjs'
+import { ACTIVE, DEVICE as SECRET, PILOT, indexOfSlots, slotName } from './slots.mjs'
 const WAITING = 'rover-rally-laps'
 const LOOK = 10 * 60e3
 // build.mjs puts the fingerprint of the simulation here: see web/rover-server/print.mjs.
@@ -73,6 +73,20 @@ export function online(host, pack) {
     arena: field,
     keys: { get: () => secret.get() ?? renew(), renew },
     shelf: {
+      // All tabs of one pinned driver serialize the read/compare/write. A
+      // different driver has a different queue and never waits on this one.
+      lock: edit =>
+        globalThis.navigator?.locks?.request
+          ? navigator.locks.request(slotName(WAITING), edit)
+          : edit(),
+      tag() {
+        try {
+          if (!indexOfSlots(localStorage).ids.includes(ACTIVE)) return null
+          return localStorage.getItem(slotName(PILOT)) || ''
+        } catch {
+          return '' // this tab's in-memory driver
+        }
+      },
       read() {
         try {
           return JSON.parse(laps.get() ?? '{}') ?? {}

@@ -2,7 +2,7 @@
 //
 // Every contact pushes two bodies apart along `n`, which points to rover `a`.
 // The other side is the ground (-1) or rover `b`.
-const TOUCHES = 640
+const TOUCHES = 2400
 const ROUNDS = 6
 
 // What a rover touched: 1 the ground, 2 a wall, 3 a rover, 4 a thing.
@@ -27,7 +27,7 @@ fn ease(c: int, r: V3, n: V3) -> real {
 }
 
 fn touch(a: int, b: int, what: int, r: V3, n: V3, depth: real, rub: real, bounce: real, v: V3) {
-    if touches >= TOUCHES {
+    if touches >= TOUCHES || (fleet <= 31 && touches >= 640) {
         return
     }
     let i = touches
@@ -171,17 +171,20 @@ fn shove(c: int) {
 
 // Remember the strongest knock of a rover with each thing.
 fn note(c: int, other: int, what: int, at: V3, n: V3, speed: real, slide: real, power: real) {
-    var i = 0
-    while i < knocks {
-        if knock[i].rover == c && knock[i].other == other && knock[i].what == what {
+    var i = order[c].hit
+    while i >= 0 {
+        if knock[i].other == other && knock[i].what == what {
             break
         }
-        i += 1
+        i = trail[i].link
     }
-    if i == knocks {
-        if knocks >= KNOCKS {
+    if i < 0 {
+        if knocks >= KNOCKS || (fleet <= 31 && knocks >= 248) {
             return
         }
+        i = knocks
+        trail[i].link = order[c].hit
+        order[c].hit = i
         knocks += 1
         knock[i].speed = -1.0
         knock[i].power = 0.0
@@ -443,7 +446,77 @@ fn ghost(c: int) -> bool = body[c].out != 0 || body[c].ghost > 0.0
 fn apart_(a: int, b: int) -> bool = (body[a].finished > 0.0) != (body[b].finished > 0.0)
 fn reach(c: int) -> real = shape[c].wide + shape[c].long * .85
 
+// The widest possible pair reaches 1.82 m. A grid of two metre squares
+// needs only the eight neighbours and the square itself. The hash wraps,
+// so distant squares can share a bucket but a neighbour never appears twice.
+fn bucket(x: int, z: int) -> int = (x * 31 + z) & 1023
+
+// On a flat road in the distance two upright hulls can meet in the
+// horizontal plane. Test the four normals of their rounded footprints
+// and apply a single impulse at the overlap. Both bodies still carry
+// their mass, speed, angular inertia, grip and individual damage.
+fn footprint(c: int, n: V3) -> real =
+    abs(inner(n, right(c))) * (shape[c].wide - RR) +
+    abs(inner(n, back(c))) * (shape[c].long - RR) + RR
+
+fn bumper(a: int, b: int, gap: V3) {
+    var normal_ = V3(x: 0.0, y: 0.0, z: 0.0)
+    var depth = 2.0
+    for i in 0..4 {
+        let c = i < 2 ? a : b
+        let dir = (i & 1) == 0 ? right(c) : back(c)
+        let n = unit(V3(x: dir.x, y: 0.0, z: dir.z))
+        let along = inner(n, gap)
+        let hit = footprint(a, n) + footprint(b, n) - abs(along)
+        if hit <= 0.0 {
+            return
+        }
+        if hit < depth {
+            normal_ = scale(n, sign(along))
+            depth = hit
+        }
+    }
+    touch(a, b, 3, scale(gap, -.5), normal_, depth, .22, .18, V3(x: 0.0, y: 0.0, z: 0.0))
+}
+
+fn traffic() {
+    for i in 0..1024 {
+        sector[i].first = -1
+    }
+    for a in 0..fleet {
+        if ghost(a) || body[a].finished > 0.0 {
+            continue
+        }
+        let x = int(floor(body[a].gx * .5))
+        let z = int(floor(body[a].gz * .5))
+        for r in 0..3 {
+            for k in 0..3 {
+                var b = sector[bucket(x + r - 1, z + k - 1)].first
+                while b >= 0 {
+                    let gap = sub(centre(a), centre(b))
+                    if inner(gap, gap) <= sqr(reach(a) + reach(b)) {
+                        if order[a].far > 0 && order[b].far > 0 && abs(gap.y) < .2 {
+                            bumper(a, b, gap)
+                        } else {
+                            balls(b, a)
+                            balls(a, b)
+                        }
+                    }
+                    b = order[b].link
+                }
+            }
+        }
+        let cell = bucket(x, z)
+        order[a].link = sector[cell].first
+        sector[cell].first = a
+    }
+}
+
 fn meet() {
+    if fleet > 31 {
+        traffic()
+        return
+    }
     for a in 0..fleet {
         if ghost(a) {
             continue

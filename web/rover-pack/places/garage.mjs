@@ -1,5 +1,10 @@
 // Places in the game for the garage: upgrades, looks, the pennant: [name, before, after].
 export const places = [
+  [
+    'garage: keep dirt on both four- and six-wheel rovers',
+    'e.wear.wheels.length===6',
+    '[4,6].includes(e.wear.wheels.length)',
+  ],
   ['garage: money at the start', 'n={credits:360,name:"Racer"', 'n={credits:60,name:"Racer"'],
   ['garage: the first page', 'Er(Yg(we,br),"garage")', 'RP.garage.hub(br)'],
   [

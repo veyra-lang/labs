@@ -9,7 +9,7 @@ import { TIRES } from './upgrades.mjs'
 import { shareIcon } from './editor-drive.mjs'
 import { roomLink, showInvite } from './invite.mjs'
 
-import { roomChat } from './chat.mjs'
+import { chatLabel, roomChat } from './chat.mjs'
 import { avatar } from './avatar.mjs'
 import { slotName } from './slots.mjs'
 const KEPT = slotName('rover-rally-room')
@@ -386,7 +386,7 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
         `<div class="room"><div class="room-head"></div><section class="room-setup scroll" aria-label="Race"></section><section class="room-crew scroll" aria-label="Drivers"></section></div>
         <div class="footer pit-footer"><div class="footer-group">${button('leave-net', 'Leave')}
         ${net.can('garage') && room.me >= 0 ? button('room-garage', icon('garage') + 'Garage', 'tab') : ''}
-        ${net.can('chat') && room.me >= 0 ? button('room-chat', 'Chat<small></small>', 'tab') : ''}
+        ${net.can('chat') && room.me >= 0 ? button('room-chat', chatLabel, 'tab chat-key', 'aria-haspopup="dialog"') : ''}
         ${net.can('reactions') ? page.reactions() : ''}</div><div class="footer-group" id="room-go"></div></div>`,
         'lobby',
         host.shot(track),

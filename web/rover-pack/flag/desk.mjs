@@ -68,7 +68,7 @@ export function desk(host, pack, page) {
     if (act === 'worn') return button('flag-do', icon('check') + 'Equipped', 'action is-worn')
     if (act === 'prize') return `<p class="locked">${icon('lock')}${x.from}</p>`
     if (act === 'short') return button('flag-do', `Need ${num(short)} more`, 'action is-short')
-    return button('flag-do', act === 'buy' ? `Buy ${num(x.price)}` : 'Equip', 'action')
+    return button('flag-do', act === 'buy' ? `Buy &amp; Equip ${num(x.price)}` : 'Equip', 'action')
   }
   const NOTES = {
     ink: x => (x.id === 'livery' ? 'It follows the paint of your rover.' : ''),

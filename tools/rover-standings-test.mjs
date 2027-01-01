@@ -1,6 +1,7 @@
 // node tools/rover-standings-test.mjs --from=site [--webkit]
 // Disposable lab profiles only. Seed via the local store, then read, navigate,
 // follow and race through the actual browser client and WebSocket connection.
+import { mkdir } from 'node:fs/promises'
 import { firstDrive } from './rover-start.mjs'
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright-core'
@@ -147,6 +148,29 @@ try {
   await p.evaluate(() => {
     rally.pack.profile.seen.name = true
   })
+  await p.locator('.home-day .record-time').waitFor({state:'attached'})
+  const shots = process.argv.find(s => s.startsWith('--shots='))?.slice(8)
+  if(shots) await mkdir(shots,{recursive:true})
+  for(const [width,height] of [[320,568],[390,844],[844,390],[768,1024],[1024,768],[1440,900],[1728,1007]]) {
+    await p.setViewportSize({width,height})
+    await p.evaluate(()=>document.fonts.ready)
+    for(const name of ['darl','LongRacerName999']) {
+      const ok=await p.locator('.home-day').evaluate((home,name)=>{
+        const field = home.querySelector('[data-day-leader]')
+        const who = field.querySelector('.record-driver')
+        const time = field.querySelector('.record-time')
+        who.textContent=name
+        time.textContent='1:11.648'
+        const a=who.getBoundingClientRect(), b=time.getBoundingClientRect(), c=field.getBoundingClientRect()
+        if(!c.width) return innerHeight<=400
+        return a.width>0 && a.bottom+1<=b.top && time.scrollWidth <= time.clientWidth +1 &&
+          b.right <= c.right+1 && b.bottom <= c.bottom+1 && a.left>=c.left
+      },name)
+      if(shots && await p.locator('.home-day').isVisible()) await p.locator('.home-day').screenshot({path:`${shots}/daily-${width}-${name}.jpg`,quality:96})
+      assert.ok(ok, `Daily record clipped or overlapping at ${width} for ${name}`)
+    }
+  }
+  await p.setViewportSize({width:390,height:844})
   await tap('tables')
   await p.waitForSelector('.rk-champion .avatar')
   assert.ok((await p.locator('.rk-self').innerText()).includes('#40'))
@@ -160,6 +184,21 @@ try {
       rally.screen === 'circuit' &&
       document.querySelector('.ghost-pick b')?.textContent.includes('Nova'),
   )
+  for(const [width,height] of [[320,568],[390,844],[568,320],[844,390],[768,1024],[1024,768],[1728,1007]]) {
+    await p.setViewportSize({width,height})
+    await p.locator('.lap-top button b').waitFor()
+    const visible=await p.locator('.lap-top button').evaluate(node=>{
+      const time=node.querySelector('b')
+      time.textContent='15.657'
+      const box=node.getBoundingClientRect()
+      const value=time.getBoundingClientRect()
+      const style=getComputedStyle(time)
+      return value.right<=box.right+0.5 && value.left>=box.left && parseFloat(style.paddingRight)>=0.14*parseFloat(style.fontSize) && time.scrollWidth<=time.clientWidth+1
+    })
+    if(shots)await p.locator('.lap-top').screenshot({path:`${shots}/record-${width}.jpg`,quality:96})
+    assert.ok(visible,'Room for the last italic digit at '+width)
+  }
+  await p.setViewportSize({width:390,height:844})
   await tap('wallet')
   await p.locator('.wallet-sheet [data-earn]').tap()
   await p.waitForFunction(() => rally.screen === 'race' && rally.race.chase?.line?.length > 0)

@@ -14,9 +14,8 @@ import {
   vehicles,
 } from './collection.mjs'
 import { adopt, empty, nearest } from './shop.mjs'
-import { rival as pennant } from './flag.mjs'
-import { rivals } from './rivals.mjs'
-import { KINDS, DEFAULT, kindOf, livery, rivalKinds } from './kinds.mjs'
+import { soloRivals } from './bot-field.mjs'
+import { KINDS, DEFAULT, kindOf, livery } from './kinds.mjs'
 import { outfit } from './upgrades.mjs'
 import { pit } from './pit.mjs'
 import { workshop } from './workshop.mjs'
@@ -240,14 +239,11 @@ export function garage(host, pack) {
     const bots = players.filter(p => p.bot)
     if (!bots.length) return
     const sky = plan ? pack.weather?.of?.(plan, track) : null
-    const hold = sky && !sky.idle && pack.weather.worth ? t => pack.weather.worth(sky, t) : null
-    const wear = rivals(bots.length, skill, seed, mine.build, track, hold)
-    const body = rivalKinds(bots.length, seed, mine)
+    const kits=soloRivals(bots.length, skill, seed, mine, track, sky)
     bots.forEach((bot, i) => {
-      bot.name = botName(track.id, i)
-      Object.assign(bot.loadout, nearest(wear[i]), body[i], { build: wear[i] })
-      if (players.length > 6) bot.loadout.plate = String(70 + i)
-      bot.loadout.flag = pennant(i + 1, seed)
+      bot.name = botName(seed, i)
+      if (bot.name === players[0].name) bot.name += ' II'
+      Object.assign(bot.loadout,kits[i])
     })
   }
 

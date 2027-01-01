@@ -88,7 +88,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
       `<main class="screen shelf">${top('home', 'Home')}
         <h1 class="title">My circuits</h1>${tabs}
         <div class="scroll shelf-list">${tab === 'mine' ? mine(list) : '<p class="quiet">Loading…</p>'}</div>
-        ${tab === 'mine' && !others ? `<p class="quiet shelf-note">${net.link === 'off' ? 'No connection. Links work without one.' : 'A link carries a whole circuit. Send it to anybody.'}</p>` : ''}
+        ${tab === 'mine' && net.link === 'off' ? '<p class="quiet shelf-note">Offline · Sharing by link only</p>' : ''}
       </main>`,
       'workshop',
       host.shot(host.profile().track),
@@ -265,7 +265,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
     const best = shelf.best(record, track.id)
     if (!reference)
       return record.mine
-        ? '<p class="quiet">Finish a lap. Your time makes the medals.</p>'
+        ? '<p class="quiet">Your lap sets the medal times.</p>'
         : '<p class="quiet">…</p>'
     const at = medals(reference)
     return `<ol class="medal-row tall">${[...MEDALS]
@@ -393,7 +393,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
       : prepare(record.sketch)
     if (!ready) return
     if (!shelf.author(record, ready.track.id)) {
-      host.notice('Finish one lap from the start line. Then you can share it.', 3600)
+      host.notice('Complete a full lap to share.', 3600)
       return void drive?.()
     }
     const from = host.screen() === 'editor' ? 'desk' : 'page'
@@ -409,7 +409,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
           <div class="share-keys">${main('share-link', files && host.settings().touch ? 'Send' : 'Copy link')}
           ${button('share-picture', icon('save') + 'Picture')}
           ${there ? button('share-undo', 'Take it back', 'tab', 'id="publish"') : world ? button('share-publish', icon('online') + 'Publish', 'tab', 'id="publish"') : ''}</div>
-          ${world || there ? `<p class="quiet" id="publish-note">${there ? 'Published. Everybody can drive it.' : 'Published circuits have a table of times.'}</p>` : ''}
+          ${world || there ? `<p class="quiet" id="publish-note">${there ? 'Published' : 'Publish to open a leaderboard'}</p>` : ''}
         </section></main>`,
       'share',
       null,
@@ -478,7 +478,7 @@ export function pages(host, pack, { shelf, drives, desk }) {
       shelf.published(record, Number(got.id))
       node.dataset.act = 'share-undo'
       node.textContent = 'Take it back'
-      say('Published. Everybody can drive it.')
+      say('Published')
     } else say(got.problems?.[0]?.text ?? got.text ?? 'It did not work.')
   }
 

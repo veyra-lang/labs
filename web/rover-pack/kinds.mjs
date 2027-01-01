@@ -515,23 +515,32 @@ const SUITS = {
 /** The livery that a new rover of a kind comes in. */
 export const livery = kind => SUITS[kind]?.[0] ?? 0
 
-/**
- * The kinds of the rivals: all different, none like the player as long as there
- * are enough, the same for the same seed. -> [{ kind, skin }], one per rival
- */
+/** Count only bots. The same field is used for a live race and its replay. */
 export function rivalKinds(count, seed, mine = {}) {
   const roll = dice(Math.imul(seed | 0, 2654435761) ^ 0x51ed27)
-  const own = kindOf(mine)
-  const deck = KINDS.map(k => k.id).filter(id => id !== own)
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(roll() * (i + 1))
-    ;[deck[i], deck[j]] = [deck[j], deck[i]]
+  function shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(roll() * (i + 1))
+      ;[list[i], list[j]] = [list[j], list[i]]
+    }
+    return list
   }
-  const used = new Set([mine.skin | 0])
-  return Array.from({ length: count }, (_, i) => {
-    const kind = deck[i % deck.length]
-    const free = [...SUITS[kind], 0, 1, 2, 3, 4, 5, 6, 7]
-    const skin = free.find(s => !used.has(s)) ?? SUITS[kind][0]
+  const own = kindOf(mine)
+  const deck = shuffle(KINDS.map(k => k.id).filter(id => id !== DEFAULT && id !== own))
+  // Offer all eight other models before repeating one. Avoid the player's
+  // own non-Courier for as long as there are alternatives.
+  if (own !== DEFAULT) deck.push(own)
+  const couriers = Math.round((count * 2) / 3)
+  const field = shuffle(
+    Array.from({ length: count }, (_, i) =>
+      i < couriers ? DEFAULT : deck[(i - couriers) % deck.length],
+    ),
+  )
+  let used = new Set([mine.skin | 0])
+  return field.map(kind => {
+    if (used.size === 8) used = new Set()
+    const free = shuffle([0, 1, 2, 3, 4, 5, 6, 7])
+    const skin = (count <= 7 ? [...SUITS[kind], ...free] : free).find(s => !used.has(s))
     used.add(skin)
     return { kind, skin }
   })

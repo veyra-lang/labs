@@ -28,6 +28,54 @@ export const places = [
     'function Fs(n,e){if(e.readFrame)return e.readFrame(n);for(let t in e)',
   ],
   [
+    'interpolate a live pose directly from its columns',
+    'function Xf(n,e,t,i,s){if(Fs(n,i<1?e:t),',
+    'function Xf(n,e,t,i,s){if(t.mixFrame&&i>0&&i<1&&e.qw!==void 0)return t.mixFrame(n,e,i,s,RP.between,I3,qf);if(Fs(n,i<1?e:t),',
+  ],
+  [
+    'a large solo race keeps the last few seconds at hand for a close finish',
+    '_=Ga({brake:1});function M(S,v){',
+    '_=Ga({brake:1}),FIELD=t.length>31&&o==="bots"?RP.physics.fieldReview({' +
+      'actual:c,shown:l,before:h,players:t,words:u,stop:_,limit:$f,length:e.length,start:f.get(0),' +
+      'make:()=>RP.wrap(RP.sim(n,e,a),e,PL,!1,r,a.players,s,i),' +
+      'unpack:Wa,classify:N3,copy:Ch,blend:Yf,snapshot:ps,' +
+      'active:()=>ye?.local?.actual===c,paused:()=>document.hidden,' +
+      'extend:(old,to)=>{if(ye?.local?.actual!==c||Mt!=="replay"||ye.photo||ye.to!==old)return;' +
+      'ye.to=to;let bar=ei("seek");if(bar)bar.max=to}' +
+      '}):null;if(FIELD)f.clear();function M(S,v){',
+  ],
+  [
+    'store progress and compact snapshots of a large grid',
+    'c.step(d),g--,c.tick%Rh===0&&f.set(c.tick,c.save())',
+    'c.step(d),g--,FIELD?FIELD.sample():c.tick%Rh===0&&f.set(c.tick,c.save())',
+  ],
+  [
+    'cap catch-up only when drawing a local race',
+    't.local.drive(Math.min(e,-t.countdown),r)',
+    't.local.drive(Math.min(e,-t.countdown),r,true)',
+  ],
+  [
+    'budget simulation ticks on sustained overload',
+    'function M(S,v){if(m)return!0;for(g+=Math.min(.115,S)*Zf;g>=1;){',
+    'function M(S,v,draw){if(m)return!0;let BUDGET=draw&&FIELD?.budget;g+=Math.min(.115,S)*Zf;' +
+      'if(BUDGET)g=BUDGET.begin(g,c.tick);for(;g>=1;){',
+  ],
+  [
+    'skip the intermediate pose on overloaded local frames',
+    'g<2&&Ch(h,c);',
+    'g<2&&!BUDGET?.latest&&Ch(h,c);',
+  ],
+  [
+    'show the latest full pose when catching up',
+    'return m?Ch(l,c):Yf(l,h,c,g,e.length),m}',
+    'return BUDGET&&BUDGET.end(c.tick),m||BUDGET?.latest?Ch(l,c):Yf(l,h,c,g,e.length),m}',
+  ],
+  [
+    'classify a large field without blocking the finish screen',
+    'function b(){let EN=c.tick,S=',
+    'function b(){if(FIELD)return FIELD.finish(y,x);let EN=c.tick,S=',
+  ],
+  [
     'rovers with any number of wheels: copy',
     'for(let t=0;t<6;t++)Object.assign(n.wheels[t],e.wheels[t]);',
     'for(let t=0;t<e.wheels.length;t++)Object.assign(n.wheels[t]??={},e.wheels[t]);',

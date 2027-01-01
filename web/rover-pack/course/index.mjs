@@ -6,12 +6,12 @@ import { known, note, plan } from './plans.mjs'
 
 const kept = new Map()
 export function circuit(id) {
-  // A built road includes its height map and bot lines. Browsing every
-  // island on a phone must not keep all of these alive. The server warms
-  // the entire catalog and retains it on purpose.
+  // A road also retains the ground grid, AI lines and weather. Worker isolates
+  // have separate heaps. Retaining every track in each of them stalls the
+  // socket thread under memory pressure, even in a single multiplayer room.
   const road = kept.get(id) ?? build(plan(id))
   kept.delete(id)
-  if (typeof document !== 'undefined' && kept.size >= 12) kept.delete(kept.keys().next().value)
+  if (kept.size >= 12) kept.delete(kept.keys().next().value)
   kept.set(id, road)
   return road
 }

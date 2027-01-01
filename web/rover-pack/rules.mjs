@@ -42,7 +42,7 @@ LAYERS.push((race, track, { players, mode, modules, ranked }) => ({
     race,
     players.map(
       p =>
-        (mode === 'race' && modules === true && !ranked ? p?.build : withoutModule(p?.build)) ??
+        (mode==='bots'||(mode === 'race' && modules === true && !ranked) ? p?.build : withoutModule(p?.build)) ??
         null,
     ),
     players.map(kindOf),
@@ -50,10 +50,12 @@ LAYERS.push((race, track, { players, mode, modules, ranked }) => ({
 }))
 const good = once(author)
 SAME.build = good
-RIVALS.push((loadout, { skill, k, seed, track, mine }) => {
+RIVALS.push((loadout, { skill, k, seed, track, mine, grid }) => {
   if (!track) return loadout
-  const build = rivals(k, skill, seed, mine?.build ?? good(track), track)[k - 1]
-  return { ...loadout, ...nearest(build), ...rivalKinds(k, seed, mine)[k - 1], build }
+  grid.kits ??= rivals(grid.count, skill, seed, mine?.build ?? good(track), track)
+  grid.bodies ??= rivalKinds(grid.count, seed, mine)
+  const build = grid.kits[k - 1]
+  return { ...loadout, ...nearest(build), ...grid.bodies[k - 1], build }
 })
 
 // ---- kinds of rovers ----
@@ -88,17 +90,17 @@ export function harm(track, players, sound, rule) {
     bare: players.map(p => fitOf(mounts(p)).flatMap((at, k) => (at ? [] : [FLIERS[k].name]))),
   }
 }
-LAYERS.push((race, track, { players, mode, rule }) => harm(track, players, mode !== 'race', rule))
+LAYERS.push((race, track, { players, mode, rule }) => harm(track, players, mode !== 'race'&&mode!=='bots', rule))
 
 // ---- rain, snow and wind ----
 const skies = once(() => new Map())
 /** The weather of a race. The same object for the same race, for it is much work. */
-export function weather(track, { seed, laps, mode, sky, plan }) {
+export function weather(track, { seed, laps, mode, sky, plan, weatherSeed }) {
   // A circuit of a player has the weather that its author chose, or none.
   if (plan && !plan.weather) return null
   const as = plan
     ? { seed: 1, laps, kind: plan.weather, mode: 'build' }
-    : { seed: mode === 'race' ? seed : 0, laps, sky, mode: mode === 'race' ? 'race' : 'trial' }
+    : { seed: mode==='bots'?weatherSeed:mode === 'race' ? seed : 0, laps, sky, mode: mode === 'race'||mode==='bots' ? 'race' : 'trial' }
   const key = JSON.stringify(as)
   const all = skies(track)
   if (!all.has(key)) {

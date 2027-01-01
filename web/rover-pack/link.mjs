@@ -485,7 +485,7 @@ export function link({
   }
 
   // The own inputs up to the picture on the screen.
-  function report(r, time) {
+  function report(r, time, to = r.play.ahead.tick) {
     const field = r.play
     if (r.protocol === 1) {
       const word = field.mine.last
@@ -499,7 +499,6 @@ export function link({
       return
     }
     if (!r.talk) return
-    const to = field.ahead.tick
     const news = field.mine.ticks[field.mine.ticks.length - 1] >= r.sent
     if (to <= r.sent || time - r.sentAt < (news ? 15 : quiet)) return
     r.out
@@ -530,7 +529,9 @@ export function link({
 
   // ---- messages ----
   function ping() {
-    if (say({ op: 'ping', stamp: now() })) silent ??= now()
+    // V1 only accepts stamp. V2 uses the previous sample for the room list.
+    const stamp = now()
+    if (say({op:'ping',stamp,...(server.protocol === 2 && rtt ? {rtt: Math.round(rtt)} : {})})) silent ??= stamp
   }
   function hello(m) {
     if (m.protocol !== 1) throw Error('Incompatible game.')
@@ -611,9 +612,11 @@ export function link({
         break
       case 'pong': {
         const time = now()
-        const trip = clamp(time - m.stamp, 0, 5000)
-        rtt = rtt ? rtt * 0.78 + trip * 0.22 : trip
-        state.rtt = Math.round(rtt)
+        const trip = clamp(time - m.stamp, 0, 60000)
+        // A backlog can deliver several old pongs at once. Don't carry a
+        // multi-second lead into steering once the line has recovered.
+        rtt = rtt && rtt < 900 ? rtt * 0.78 + Math.min(trip, 2000) * 0.22 : trip
+        state.rtt = Math.max(1, Math.round(trip))
         if (Number.isFinite(m.now)) wall.sample(time, trip, m.now)
         race?.clock.trip?.(trip)
         if (Number.isInteger(m.online) && m.online !== server.online) {
@@ -710,6 +713,7 @@ export function link({
     if (closed) return
     timers.clearTimeout(retry)
     const mine = ++serial
+    rtt = 0
     live = false
     let s
     try {
@@ -753,8 +757,13 @@ export function link({
       report(r, time)
     }
     if (at < 0 || !r.ready) return r.play.view
-    const view = r.play.advance(at, step, word)
-    if (live && r.me >= 0) report(r, time)
+    // A ping is a round trip, not the age of the last race packet. Keep
+    // these separate so a blocked simulation cannot look like good Wi-Fi.
+    const gap = time - r.last
+    state.noUpdate = gap > 750 && at > HZ && r.protocol === 2 ? Math.floor(gap/100) : 0
+    const sendNow = live && r.me >= 0 && r.protocol === 2 ? to => report(r, time, to) : null
+    const view = r.play.advance(at, step, word, sendNow)
+    if (live && r.me >= 0 && r.protocol === 1) report(r, time)
     return view
   }
 

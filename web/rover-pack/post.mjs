@@ -61,10 +61,15 @@ void main(){
       for(int i=0;i<4;i++) s+=texture2D(map,at-out2*pull*((float(i)+n)*.25)).rgb;
       s*=.25;
     }else{
+      // Neighbouring taps already carry all three channels. Interpolate
+      // the +/- .12 fringes from those taps, including both end points.
+      vec3 before=texture2D(map,at-out2*pull*((n-1.)/7.)).rgb;
+      vec3 current=texture2D(map,at-out2*pull*(n/7.)).rgb;
       for(int i=0;i<7;i++){
-        float k=(float(i)+n)/7.;
-        vec2 p=at-out2*pull*k;
-        s+=vec3(texture2D(map,p-out2*pull*.12).r,texture2D(map,p).g,texture2D(map,p+out2*pull*.12).b);
+        vec3 next=texture2D(map,at-out2*pull*((float(i+1)+n)/7.)).rgb;
+        s+=vec3(mix(current.r,next.r,.84),current.g,mix(current.b,before.b,.84));
+        before=current;
+        current=next;
       }
       s/=7.;
     }
@@ -179,6 +184,7 @@ export function post(T, renderer, Depth, perf) {
     release()
     size = key
     const field = !!perf?.budget?.highField
+    const quarter = field || perf?.budget?.winter
     const hdr = perf?.budget?.packed ? RGB11 : undefined
     main = target(w, h, { ...hdr, depthBuffer: true, samples: perf?.budget?.samples ?? 4 })
     if (Depth) {
@@ -188,9 +194,9 @@ export function post(T, renderer, Depth, perf) {
       for (let k = 0; k < 2; k++) half.push(target(a, b, { type: 1009 }))
     }
     chain = []
-    // Bloom and soft corner shading can start at quarter size. The base
-    // colour and depth textures keep every pixel.
-    for (let k = field ? 2 : 1; k <= (field ? 5 : 6); k++) {
+    // A broad glow starts at quarter size on a snowy road. Keep the
+    // sharper contact shade around the tracks, and every colour pixel.
+    for (let k = quarter ? 2 : 1; k <= (quarter ? 5 : 6); k++) {
       const a = Math.max(2, Math.round(w / 2 ** k))
       const b = Math.max(2, Math.round(h / 2 ** k))
       chain.push(target(a, b, hdr))
@@ -241,8 +247,9 @@ export function post(T, renderer, Depth, perf) {
       u.corner.value = half[1]?.texture ?? null
       u.map.value = main.texture
       u.glow.value = chain[0].texture
-      u.highField.value = !!perf?.budget?.highField
-      u.wide.value = chain[Math.min(u.highField.value ? 1 : 2, chain.length - 1)].texture
+      u.highField.value = !!(perf?.budget?.highField || (perf?.budget?.winter && !perf?.ultra))
+      const wideIndex = u.highField.value || perf?.budget?.winter ? 1 : 2
+      u.wide.value = chain[Math.min(wideIndex, chain.length - 1)].texture
       u.tint.value.set(...look.tint)
       u.look.value.set(look.exposure, look.contrast, look.saturation, look.vignette)
       u.bloom.value = look.bloom * 0.34

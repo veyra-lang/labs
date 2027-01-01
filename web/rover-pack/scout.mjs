@@ -70,13 +70,16 @@ export function corner(track, s, far) {
 export function near(cars, me, sight) {
   const out = { left: false, right: false, rear: null }
   const car = cars[me]
-  const [sin, cos] = [Math.sin(car.yaw), Math.cos(car.yaw)]
+  const sin = Math.sin(car.yaw),
+    cos = Math.cos(car.yaw),
+    limit = sight * sight
   let soon = 2.4
   for (let i = 0; i < cars.length; i++) {
     const other = cars[i]
-    if (i === me || other.finished) continue
-    const [x, z] = [other.x - car.x, other.z - car.z]
-    if (x * x + z * z > sight * sight || Math.abs(other.y - car.y) > 1.2) continue
+    if (i === me || other.finished || other.out) continue
+    const x = other.x - car.x,
+      z = other.z - car.z
+    if (x * x + z * z > limit || Math.abs(other.y - car.y) > 1.2) continue
     const side = x * cos + z * sin
     const ahead = x * sin - z * cos
     // Beside and a little behind: there no camera shows it well.

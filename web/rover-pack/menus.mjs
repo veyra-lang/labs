@@ -13,7 +13,7 @@ import {
   worth,
 } from './attack.mjs'
 import { LOANERS, RACES, SKIES, loan, ruleOf, daily, left, today, dayKit } from './calendar.mjs'
-import { dayLeaders } from './day-page.mjs'
+import { dayLeaders, paintDayRecord, personalRecord } from './day-page.mjs'
 import { dailySession } from './day-session.mjs'
 import { chooser } from './choose.mjs'
 import { solo } from './solo.mjs'
@@ -306,9 +306,7 @@ export function menus(host, pack) {
     run.day = c.day
     if (c.field) {
       run.medal = [null, 'gold', 'silver', 'bronze'][run.place] ?? null
-      const before = bestOf(c)
-      if (run.place === 1 && run.finished && (!before || ms(run.finished) < before))
-        later(() => submit(race, c))
+      if (run.place === 1 && run.finished) void submit(race, c, run)
       return
     }
     run.medal = medal(run.finished, race.plan.reference)
@@ -330,60 +328,103 @@ export function menus(host, pack) {
         skin: race.players[0].loadout.skin,
         path: race.local.actual.trace,
       })
+    // A retry reuses the race object and replaces its inputs. Capture the
+    // completed attempt before waiting for a ghost or the results animation.
+    void submit(race, c, run)
     later(async () => {
-      race.next = await chaseOf(c)
-      if (better) await submit(race, c)
+      const next = await chaseOf(c)
+      if (race.run === run && race.results) race.next = next
     })
   }
   const hasTable = c => net.can(c.day ? 'daily' : 'boards')
-  async function submit(race, c) {
-    // Without a table the lap is still handed over: pack.net keeps it and sends it later.
+  const recordKey = c => (c.day ? { daily: c.day } : { track: c.id })
+  const official = c => (c.verified?.tag === net.me?.tag ? c.verified : null)
+  function rememberRank(c, board) {
+    if (board) c.verified = board.me?.mine && board.me.time > 0 ? board.me : null
+  }
+  function paintRecord(c) {
+    if (c.day) {
+      paintDayRecord(host, pack, c.day, c.top ? { ...c.top, me: official(c) } : null)
+      return
+    }
+    const node = $('.lap-personal')
+    if (!node) return
+    const pb = personalRecord(bestOf(c), official(c), pack.net?.pendingRun?.(recordKey(c)))
+    if (!pb.time) return
+    const value = node.querySelector('.big-time')
+    if (value) {
+      value.classList.remove('none')
+      value.textContent = host.time(pb.time)
+    }
+    const label = node.querySelector('.subhead')
+    if (label) label.textContent = pb.status === 'Pending' ? 'Pending' : pb.status + ' best'
+  }
+
+  async function submit(race, c, run) {
     if (!pack.net?.submit) return
-    const { actual, inputs } = race.local
-    const { run } = race
+    const label = c.day ? 'Today' : 'World'
+    const checked = official(c)
+    // PB belongs to this device. A slower lap can still be the driver's
+    // first verified time, or a better time than the existing server entry.
+    if (checked && checked.time <= run.finished) {
+      race.rank = standingLine(label, { rank: checked.rank })
+      return
+    }
+    const local = race.local
+    const { actual, inputs } = local
+    if (!inputs?.length || !actual?.tick) {
+      race.rank = '<small>Local only · Race again to post a time</small>'
+      return
+    }
+    const current = () => race.local === local && race.run === run && !!race.results
+    const say = html => {
+      race.rank = html
+      const node = $('#rank')
+      if (node && host.race() === race) node.innerHTML = html
+    }
+    race.rank = '<small>Pending · Checking run</small>'
     const answer = await net.ask(
       'submit',
       { ok: false },
       {
         track: c.id,
         laps: c.laps,
-        loadout: race.players[0].loadout,
+        loadout: race.plan.dailyRide ?? race.players[0].loadout,
         inputs: inputs.slice(0, actual.tick),
         time: run.finished,
         bestLap: run.bestLap,
-        ...(c.day ? { daily: c.day } : {}),
+        ...recordKey(c),
       },
     )
-    if (race.run !== run || !hasTable(c)) return
-    const label = c.day ? 'Today' : 'World'
-    const say = html => {
-      race.rank = html
-      const node = $('#rank')
-      if (node && host.race() === race) node.innerHTML = html
+    if (!current()) return
+    if (!answer.ok) {
+      const queued = pack.net.pendingRun?.(recordKey(c))
+      const note = queued
+        ? pack.net.state?.other
+          ? 'Pending · Waiting for game update'
+          : 'Pending · Will retry automatically'
+        : answer.text || 'Race again to verify your time'
+      say(`<small>${queued ? '' : 'Local only · '}${esc(note)}</small>`)
+      return
     }
+    say(standingLine(label, { rank: answer.rank }))
+    if (!hasTable(c)) return
+    const where = { ...recordKey(c), around: true, limit: 5 }
+    const [world, crew] = await Promise.all([
+      net.ask('board', null, where),
+      net.can('friends') ? net.ask('board', null, { ...where, friends: true }) : null,
+    ])
+    if (!current()) return
+    rememberRank(c, world)
+    const gap = s => s.toFixed(3)
     say(
-      answer.ok
-        ? standingLine(label, { rank: answer.rank })
-        : answer.text
-          ? `<small>${esc(answer.text)}</small>`
-          : '',
+      standingLine(label, standing(world) ?? { rank: answer.rank }, gap) +
+        (crew?.total > 1 ? standingLine('Friends', standing(crew), gap) : ''),
     )
-    if (answer.ok) {
-      // Who is next, in the world and among friends.
-      const where = { ...(c.day ? { daily: c.day } : { track: c.id }), around: true, limit: 5 }
-      const [world, crew] = await Promise.all([
-        net.ask('board', null, where),
-        net.can('friends') ? net.ask('board', null, { ...where, friends: true }) : null,
-      ])
-      if (race.run !== run) return
-      const gap = s => s.toFixed(3)
-      say(
-        standingLine(label, standing(world) ?? { rank: answer.rank }, gap) +
-          (crew?.total > 1 ? standingLine('Friends', standing(crew), gap) : ''),
-      )
-    }
     await table(c, c.day ? 'all' : 'around')
-    race.next = await chaseOf(c)
+    if (!current()) return
+    const next = await chaseOf(c)
+    if (current()) race.next = next
   }
 
   // ---- tables ----
@@ -399,6 +440,7 @@ export function menus(host, pack) {
     const { span, ...only } = query
     const where = c.day ? { daily: c.day } : { track: c.id, kind: 'lap', span }
     const got = await net.ask('board', null, { ...where, ...only, limit: 10, offset: 0 })
+    if (tab === 'all' || tab === 'around') rememberRank(c,got)
     if (c.day && tab === 'all') {
       c.top = got
       leaders.update(c.day, got)
@@ -424,6 +466,7 @@ export function menus(host, pack) {
     }
     const label = $('[data-pace-leader]')
     if (label) label.replaceChildren()
+    paintRecord(c)
     if (!hasTable(c)) {
       const none = net.link === 'off' ? 'no connection.' : 'not open yet.'
       node.innerHTML = c.day
@@ -436,22 +479,7 @@ export function menus(host, pack) {
     if (at !== c || c.tab !== tab || !node.isConnected) return
     shown = got ?? { rows: [], why: 'No connection.' }
     $('#board').innerHTML = page.board(shown, now())
-    // A linked device may have an older local ghost. Show the driver's fastest
-    // known time without awarding a medal or inventing a replay for it.
-    const online = shown.me?.time
-    if (online > 0 && Number.isFinite(online)) {
-      c.recorded = Math.min(online, c.recorded || Infinity)
-    }
-    const personal = Math.min(c.recorded || Infinity, bestOf(c) || Infinity)
-    if (Number.isFinite(personal)) {
-      const time = $('.lap-personal .big-time')
-      if (time) {
-        time.classList.remove('none')
-        time.textContent = host.time(personal)
-      }
-      const daily = $('.day-personal > span:first-child')
-      if (daily) daily.innerHTML = 'Your best <b>' + host.time(personal) + '</b>'
-    }
+    paintRecord(c)
     const leader = $('[data-pace-leader]')
     if (leader) {
       const first = shown.rows?.find(r => r.rank === 1)
@@ -579,6 +607,31 @@ export function menus(host, pack) {
   }
   screens.daily = () => show(challenge())
   pack.net?.on?.(e => {
+    if (e.type === 'record' && at && at.id === e.track && (at.day || undefined) === e.daily) {
+      const c = at
+      if (host.screen() === 'circuit') {
+        paintRecord(c)
+        if (e.phase === 'accepted' && hasTable(c) && c.tab !== 'own') void fill(c, c.tab)
+      }
+      if (e.retry && e.phase !== 'pending' && host.screen() === 'award') {
+        const race = host.race()
+        const run = race?.run
+        if (race?.plan?.course === c && run?.finished === e.time) {
+          const display = text => {
+            if (host.race() !== race || race.run !== run || host.screen() !== 'award') return
+            race.rank = text
+            const node = $('#rank')
+            if (node) node.innerHTML = text
+          }
+          if (e.phase === 'accepted')
+            void table(c, c.day ? 'all' : 'around').then(board => {
+              if (board?.me)
+                display(standingLine(c.day ? 'Today' : 'World', { rank: board.me.rank }))
+            })
+          else display('<small>Local only · Race again to verify your time</small>')
+        }
+      }
+    }
     if (
       e.type === 'link' &&
       at &&
@@ -934,7 +987,6 @@ export function menus(host, pack) {
   }
   /** The circuit of the player, if the server knows it. */
   const wish = () => (host.profile().track < net.circuits ? host.profile().track : 0)
-  acts.world = () => pack.screens.tables('drivers')
   acts.find = () => {
     if (net.can('ranked')) return void named(() => seek('queue', { ranked: true }))
     const track = meets() && mine()?.last ? mine().id : undefined
@@ -970,7 +1022,7 @@ export function menus(host, pack) {
     return local.against(id)
   }
   acts['try-online'] = () => {
-    if (navigator.onLine === false) return host.notice('Connect to the internet to play online.')
+    if (navigator.onLine === false) return host.notice('No connection.')
     pack.connect?.()
     pack.lounge('refresh')
   }

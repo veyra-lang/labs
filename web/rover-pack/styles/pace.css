@@ -20,8 +20,18 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-#ui .course-page:not(.of-day) .lap-top button b {
+/* The condensed italic face overhangs the layout box at the right edge of 7 and 1. */
+#ui .course-page:not(.of-day) .lap-top button b,
+#ui .course-page:not(.of-day) .lap-personal .big-time {
+  flex: none;
+  line-height:1.14;
+  padding: .07em .19em .07em .05em;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#ui .course-page:not(.of-day) .lap-top button strong {
+  padding: .04em .16em .04em .04em;
+  line-height:1.12;
 }
 #ui .course-page .table .board:not(.own) li:first-child .row-line em {
   color: var(--acid);

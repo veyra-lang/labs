@@ -10,15 +10,15 @@ const G = 9.81
 const PI = 3.1415927
 const TAU = 6.2831855
 
-// 30 opponents plus the local driver. Online grids use at most 30 slots.
-const CARS = 31
+// 200 opponents plus the local driver. Online grids use at most 30 slots.
+const CARS = 201
 const SPOKES = 8 // the most wheels a rover has
 const WHEELS = CARS * SPOKES
 const JOINTS = CARS * 4
 const SURFACES = CARS * 9
 const NODES = 2048
 const ACROSS = 65
-const SOLIDS = 48
+const SOLIDS = 192
 
 // Travel of a wheel, for a rover with a travel of 1.
 const DROOP = -.082
@@ -29,6 +29,13 @@ const RIM = 1.45 // what a wheel and its motor weigh at the rim
 struct V3 { x: real, y: real, z: real }
 
 field race[1] { tick: int }
+// For large grids the host first checks the footprint of every starting
+// position against the actual circuit. None of this is needed in a replay.
+field slot[CARS] { position: int, progress: real, lane: real }
+field order[CARS] { car: int, asleep: int, hit: int, link: int, far: int }
+field reserve[NODES] { left: real, right: real }
+field hazard[NODES] { active: int }
+field sector[1024] { first: int }
 
 // The columns that the game reads. A rover stands on `x, y, z`.
 field body[CARS] {
@@ -150,6 +157,7 @@ field patch[WHEELS] {
 
 // Knocks of this tick, for damage and sound: the strongest per rover and thing.
 const KNOCKS = CARS * 8
+field trail[KNOCKS] { link: int }
 field knock[KNOCKS] {
     rover: int, other: int, what: int, x: real, y: real, z: real,
     nx: real, ny: real, nz: real, speed: real, slide: real, power: real

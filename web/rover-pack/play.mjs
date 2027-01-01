@@ -15,6 +15,7 @@ import { BOT, REST, HZ, coarse, stream, unpack } from './wire.mjs'
 const RING = 2048 // ticks for which the used inputs are remembered
 const REACH = 2 * HZ // ticks past the last confirmation of our own controls
 const REPLAY = 3 * HZ // at most one extra second of work when a peer falls behind
+const CHECK = 240 // ticks between authoritative checkpoints
 const JUMP = 4 // metres: beyond this a rover is moved at once
 const POSE = ['x', 'y', 'z', 'yaw', 'pitch', 'roll']
 const RATE = ['vx', 'vy', 'vz', 'yawRate', 'pitchRate', 'rollRate']
@@ -62,7 +63,20 @@ export function play({
   const drawn = Array.from({ length: count }, () => new Float64Array(3))
   const places = Array.from({ length: count }, (_, i) => ({ place: i + 1, next: i + 1, since: 0 }))
   const checks = new Map()
-  const stats = { ticks: 0, again: 0, longest: 0, fixes: 0 }
+  const stats = { ticks: 0, again: 0, longest: 0, fixes: 0, reused: 0 }
+  // At most twelve candidate snapshots per page. Never expose them to
+  // checks or replays unless all inputs leading up to them match exactly.
+  const crowded = count >= 8
+  const frames = []
+  let anchor = Infinity
+  // Until this tick there is no guess about another driver: only our own
+  // commands still need their echo. A checkpoint there is especially useful
+  // when the local screen is the slowest sender.
+  let remote = Infinity
+  function mark() {
+    if (frames.length === 12) frames.shift()
+    frames.push({ tick: ahead.tick, save: ahead.save() })
+  }
   let wrong = Infinity // the first tick that `ahead` drove with a wrong input
   let weight = 0 // how wrong
   let late = 0 // seconds since then
@@ -86,6 +100,7 @@ export function play({
     }
     race.step(inputs)
     if (race.harm) gather(race)
+    if (own && crowded && wrong === Infinity && race.tick === anchor) mark()
     stats.ticks++
   }
   // What was hit, for the picture and the sound: each hit once, although `ahead`
@@ -131,13 +146,27 @@ export function play({
     compare(j, from, s.end)
   }
 
-  function settle(limit = 240) {
-    let to = Infinity
-    for (const s of known) to = Math.min(to, s.end)
-    for (let n = 0; sure.tick < to && n < limit; n++) {
-      step(sure, sure.tick, false)
-      if (sure.tick % 240 === 0) {
-        const save = sure.save()
+  function confirmedThrough(limit) {
+    remote = Infinity
+    for (let j = 0; j < count; j++) if (j !== me) remote = Math.min(remote, known[j].end)
+    return Math.min(remote, me < 0 ? Infinity : known[me].end, sure.tick + limit)
+  }
+  function settle(limit = CHECK) {
+    catchUp(confirmedThrough(limit))
+  }
+  function catchUp(to) {
+    while (sure.tick < to) {
+      const top = Math.min(to, wrong, sure.tick + CHECK - (sure.tick % CHECK))
+      let saved = null
+      while (frames.length && frames[0].tick <= top) saved = frames.shift()
+      // compare() has tested every newly confirmed input against the word
+      // actually used to reach this state. Never cross a mismatch or a check.
+      if (saved && saved.tick > sure.tick) {
+        stats.reused += saved.tick - sure.tick
+        sure.load(saved.save)
+      } else step(sure, sure.tick, false)
+      if (sure.tick % CHECK === 0) {
+        const save = saved?.tick === sure.tick ? saved.save : sure.save()
         checks.set(sure.tick, save)
         onCheck?.(sure.tick, save)
       }
@@ -146,6 +175,8 @@ export function play({
 
   /** Start from a snapshot of the server. */
   function load(save) {
+    frames.length = 0
+    late = 0
     sure.load(save)
     checks.set(sure.tick, save)
     if (ahead.tick < sure.tick || !shown) ahead.load(save)
@@ -167,15 +198,21 @@ export function play({
   }
 
   // Drive `ahead` again from `sure` and remember how far every rover moved.
-  function again() {
+  function again(whole) {
+    frames.length = 0
+    late = 0 // a new mismatch in the next packet gets its own grace period
     const to = ahead.tick
+    // A later frame will overwrite the interpolation pair. Only keep the
+    // previous pose here when the display stays at this same tick.
+    const stationary = whole <= to
+    wrong = Infinity
     poses(old)
     ahead.load(sure.save())
     for (let t = sure.tick; t < to; t++) {
-      if (t === to - 1) keep()
+      if (stationary && t === to - 1) keep()
       step(ahead, t, true)
     }
-    if (sure.tick >= to) keep()
+    if (stationary && sure.tick >= to) keep()
     poses(fresh)
     for (let j = 0; j < count; j++) {
       const e = gap[j]
@@ -190,7 +227,6 @@ export function play({
     }
     stats.again++
     stats.longest = Math.max(stats.longest, to - sure.tick)
-    wrong = Infinity
     weight = 0
   }
   const keep = () => {
@@ -198,23 +234,47 @@ export function play({
     before.tick = ahead.tick
   }
 
-  /** The picture at tick `at` (a real number), `dt` seconds after the last one. */
-  function advance(at, dt, word) {
-    settle()
-    if (sure.tick > ahead.tick) {
-      ahead.load(sure.save())
-      wrong = Infinity
-      keep()
+  // Align with recent packets. A frame boundary just before or just after
+  // a regular stream of confirmations would waste most of each snapshot.
+  function candidate(whole) {
+    const span = whole - ahead.tick
+    const tick = whole - ((whole - sure.tick) % span)
+    for (let j = 0; j < count; j++) {
+      if (j === me) continue
+      const s = known[j]
+      // Don't buy a full snapshot during a frequent series of steering
+      // changes. Only speculate as far as the current input has held.
+      if (s.end < tick && s.end - s.ticks.at(-1) < tick - s.end) return remote
     }
+    return tick
+  }
+
+  /** The picture at tick `at` (a real number), `dt` seconds after the last one. */
+  function advance(at, dt, word, report) {
+    const to = confirmedThrough(CHECK)
+    const from = Math.max(ahead.tick, to)
     // A missing driver can hold back `sure` for 1.5 s plus the way back.
     // As long as our own inputs are getting through, keep the controls live.
-    const confirmed = me < 0 ? sure.tick : known[me].end
-    const goal = Math.min(Math.max(at, ahead.tick - 1, 0), confirmed + REACH, sure.tick + REPLAY)
+    const confirmed = me < 0 ? to : known[me].end
+    const goal = Math.min(Math.max(at, from - 1, 0), confirmed + REACH, to + REPLAY)
     const whole = Math.ceil(goal)
     if (me >= 0) {
       // On reconnect our confirmed line can be ahead of the snapshot, which
       // waits for every driver. The first new input must reach the next packet.
-      mine.set(Math.max(ahead.tick, known[me].end, mine.ticks[mine.ticks.length - 1]), coarse(word))
+      mine.set(Math.max(from, known[me].end, mine.ticks[mine.ticks.length - 1]), coarse(word))
+    }
+    // These inputs are final. Put them on the wire before spending a frame
+    // on physics so the server can confirm them while we draw this tick.
+    report?.(Math.max(from, whole))
+    catchUp(to)
+    anchor = remote
+    if (sure.tick > ahead.tick) {
+      frames.length = 0
+      late = 0
+      weight = 0
+      ahead.load(sure.save())
+      wrong = Infinity
+      keep()
     }
     rest -= dt
     // Small errors may wait a little. That saves most of the work on a phone.
@@ -222,9 +282,10 @@ export function play({
     const due = weight > patience || late > 0.1
     if (wrong < Infinity && due && rest <= 0) {
       const start = timer()
-      again()
+      again(whole)
       rest = (timer() - start) / 1000 / budget
     }
+    if (crowded && whole > ahead.tick && wrong === Infinity) anchor = candidate(whole)
     while (ahead.tick < whole) {
       if (ahead.tick === whole - 1) keep()
       step(ahead, ahead.tick, true)

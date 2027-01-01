@@ -573,3 +573,24 @@ test('far away: the road keeps its ends and every bump', () => {
   assert.deepEqual(strip(list, across, all), index)
   assert.equal(strip(list, across, kept).length, (kept.length - 1) * across * 6)
 })
+
+test('winter road keeps the manual picture, reach, detail and shadow budget', () => {
+  const device = { memory: 8, cores: 12, samples: 4, texture: 16384 }
+  for (const q of [0, 1, 2, 3]) {
+    const standard = budget({ ...device, quality: q })
+    for (const theme of ['ice', 'slush', 'lights']) {
+      const winter = budget({ ...device, quality: q, theme })
+      assert.equal(winter.winter, q > 0)
+      assert.equal(winter.highField, false)
+      assert.equal(winter.samples, q > 0 ? 2 : standard.samples)
+      for (const k of ['base', 'ultra', 'full', 'shadow', 'pixels', 'filter'])
+        assert.equal(winter[k], standard[k])
+      assert.equal(
+        ratio(winter, 'track', winter.base, 1728, 1007, 2),
+        ratio(standard, 'track', standard.base, 1728, 1007, 2),
+      )
+    }
+  }
+  assert.equal(budget({ ...device, quality: 2, theme: 'surf' }).samples, 4)
+  assert.equal(budget({ ...device, quality: 3, theme: 'slush', samples: 1 }).samples, 1)
+})

@@ -87,7 +87,7 @@ export function driverFrame(host, pack, state) {
  ${row?.ghost ? tabTitle('Chase lap', 'chase-rival', icon('race')) : ''}
  ${row?.seat ? (row.away ? '' : tabTitle('Make host', 'crown:' + row.seat, icon('star'))) + tabTitle('Remove', 'kick:' + row.seat) : ''}
  ${!me && tag && pack.net?.state.features.friends ? '<button data-act="follow" class="pilot-btn" disabled>Follow</button>' : ''}
- ${self ? tabTitle('World rank', 'world', icon('cup')) : ''}
+ ${self ? tabTitle('World rank', 'tables', icon('cup')) : ''}
  </footer></section>`
 }
 function progress(text, ratio) {

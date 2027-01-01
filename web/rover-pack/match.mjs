@@ -68,7 +68,7 @@ export function lounge(host, pack, state) {
     art = 'arrow',
     primary = false,
   ) => `<button data-act="${act}" class="race-key" ${primary ? 'data-first' : ''}>
-    <b>${title}</b><small>${sub}</small>${art ? icon(art) : ''}</button>`
+    <b>${title}</b>${sub ? '<small>' + sub + '</small>' : ''}${art ? icon(art) : ''}</button>`
   const hostKey = (
     listed,
     title,
@@ -106,7 +106,7 @@ export function lounge(host, pack, state) {
       <div class="hub-picture">
         <img src="${host.asset('pack/online.jpg')}" alt="" fetchpriority="high">
         <div class="race-caption">
-        ${ranked ? `<button data-act="world" class="rating-link" aria-label="World rankings, ${me?.rating ?? 1000} Elo">${icon('cup')}<span data-elo>${esc(ranking)}${(me?.rating ?? 1000).toLocaleString('en-US')} Elo</span> · World ${icon('arrow')}</button>` : ''}
+        ${ranked ? `<button data-act="tables" class="rating-link" aria-label="World rankings, ${me?.rating ?? 1000} Elo">${icon('cup')}<span data-elo>${esc(ranking)}${(me?.rating ?? 1000).toLocaleString('en-US')} Elo</span> · World ${icon('arrow')}</button>` : ''}
         <h1>${title}</h1><p>${terms}</p>
         </div>
       </div>
@@ -115,7 +115,7 @@ export function lounge(host, pack, state) {
         on
           ? launch('find', view.action, view.hint, 'arrow', view.hot && !invite)
           : off
-            ? launch('try-online', 'Retry', 'Reconnect', 'rematch')
+            ? launch('try-online', 'Reconnect', '', 'rematch')
             : ''
       }
       ${bot}
@@ -137,7 +137,6 @@ export function lounge(host, pack, state) {
       ${on ? `<div class="host-choices">${hostKey(false, 'Private', 'Invite friends')}${rooms ? hostKey(true, 'Public', 'Open to all') : ''}</div>` : ''}
       ${invite ? '' : code}
       ${pictures && on ? `<label class="share"><input type="checkbox" data-option="share" ${pack.sharing?.() ? 'checked' : ''}>Share my uploaded images in rooms</label>` : ''}
-      ${!on ? '<p class="connect-hint">You can enter a code now and join when connected.</p>' : ''}
       ${on && rooms ? '<div id="open-rooms"></div>' : ''}
       <div class="hub-friends"></div>
     </section>
@@ -146,7 +145,7 @@ export function lounge(host, pack, state) {
 
 const rules = { endless: 'Endless turbo', nobrake: 'No brakes', survival: 'Survival' }
 export function publicRooms(host, rows, about) {
-  if (!rows) return '<p class="connect-hint">Can’t load rooms. Tap refresh to retry.</p>'
+  if (!rows) return '<p class="connect-hint">Rooms unavailable</p>'
   return [...rows]
     .sort((a, b) => Number(a.racing) - Number(b.racing) || b.people - a.people)
     .map(r => {
@@ -179,7 +178,7 @@ export function match(host, room, { track, photo, shape, slot, filtered }) {
   const accepted = live.filter(p => p.ready).length
   const words = wait
     ? room.ranked
-      ? 'Practice while you wait. Accept the race when it appears.'
+      ? 'Warm-up keeps your place in the queue.'
       : 'Starts when another driver joins.'
     : checking
       ? accepted +

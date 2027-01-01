@@ -330,7 +330,9 @@ export function parts(host, pack) {
         // Which rover of its scene this is: the same number as in the race.
         home = sky
         const scene = top(root)
-        kit.seat = kits.filter(k => top(k.root) === scene).indexOf(kit)
+        // On a mass start detailed models can move in and out of the
+        // scene. Their race index stays fixed for the sound and lamp rigs.
+        kit.seat = kit.driver ?? kits.filter(k => top(k.root) === scene).indexOf(kit)
       }
       kit.seen = ++frame
       const wind = pack.weather?.now?.wind
@@ -420,6 +422,7 @@ export function parts(host, pack) {
     turbine(i) {
       let kit = null
       for (const k of kits) if (k.seat === i && k.seen > (kit?.seen ?? 0)) kit = k
+      if (!kit && pack.perf?.crowd) return null
       const s = kit?.state
       return { spin: s?.spin ?? 0, heat: s?.heat ?? 0, burn: s?.burn ?? 0 }
     },

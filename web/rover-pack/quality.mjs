@@ -24,6 +24,7 @@ export function budget({
   texture = 8192,
   samples = 4,
   autoDrivers = 0,
+  theme,
 }) {
   const ultra = quality === 3
   const weak = memory <= 2 || cores <= 2 || texture <= 4096 || samples < 2
@@ -32,8 +33,13 @@ export function budget({
   // Only an automatically selected High race can use this budget. Keep
   // the main picture at full resolution while trimming auxiliary passes.
   const highField = quality === 2 && !compact && autoDrivers >= LARGE_FIELD
+  // A snowy road shades the walls of every rut and writes its own depth.
+  // Keep its full resolution, lighting, reach and tread detail. Spare the
+  // bandwidth of the extra samples and broad glow on these tracks.
+  const winter = quality > 0 && (theme === 'slush' || theme === 'lights' || theme === 'ice')
   return {
     highField,
+    winter,
     ultra,
     full,
     base: ultra ? (weak ? 1 : 2) : quality,
@@ -42,7 +48,7 @@ export function budget({
     // targets independently of CSS or screen density, also after rotation.
     pixels: weak || saver ? 1.55e6 : compact ? 2.75e6 : 5.15e6,
     shadow: full ? 3072 : weak ? 1024 : (compact && !ultra) || highField ? 1536 : 2048,
-    samples: Math.min(samples, compact || highField ? 2 : 4),
+    samples: Math.min(samples, compact || highField || winter ? 2 : 4),
     filter: full ? 12 : ultra ? 8 : 4,
   }
 }

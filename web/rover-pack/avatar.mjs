@@ -15,7 +15,7 @@ let packRef
 function fallback(p) {
   const list = [42, 43, 45, 46, 47, 49, 52, 54, 57, 58, 62, 69, 72, 85, 87, 91, 92, 96, 97, 99]
   let h = 0
-  for (const ch of p.tag || p.name || '') h = (31 * h + ch.charCodeAt(0)) >>> 0
+  for (const ch of p.name || p.tag || '') h = (31 * h + ch.charCodeAt(0)) >>> 0
   return list[h % list.length]
 }
 function image(id) {
@@ -32,10 +32,11 @@ function image(id) {
 export const avatar = (p = {}) => {
   const tag = tags.test(p.tag) ? p.tag : ''
   const mine = p.mine || (tag && tag === packRef?.net?.me?.tag)
+  const preset = fallback(p)
   const id =
-    (mine ? packRef?.profile?.avatar : null) ?? p.avatar ?? cache.get(tag)?.value ?? fallback(p)
+    (mine ? packRef?.profile?.avatar : null) ?? p.avatar ?? cache.get(tag)?.value ?? preset
   const color = (Number.isInteger(id) ? id : 0) % 8
-  return `<i aria-hidden="true" class="avatar av-${color}" ${tag ? `data-pilot="${tag}"` : ''}>${image(id)}</i>`
+  return `<i aria-hidden="true" class="avatar av-${color}" ${tag ? `data-pilot="${tag}" data-preset="${preset}"` : ''}>${image(id)}</i>`
 }
 
 export function avatars(host, pack) {
@@ -45,12 +46,15 @@ export function avatars(host, pack) {
   let scheduled = false
   function put(tag, value) {
     if (!tags.test(tag)) return
-    if (value === null || value === undefined) value = fallback({ tag })
+    // A missing public picture is a valid answer. Keep the same name-based
+    // preset as the local driver button. Don't cache a tag-based substitute.
+    if(tag===pack.net?.me?.tag)value=pack.net.me.avatar??pack.profile.avatar??value
     if (cache.size >= 240) cache.delete(cache.keys().next().value)
     cache.set(tag, { value, at: Date.now() })
     for (const node of ui.querySelectorAll(`.avatar[data-pilot="${tag}"]`)) {
-      node.className = 'avatar av-' + (Number.isInteger(value) ? value % 8 : 0)
-      node.innerHTML = image(value)
+      const id=value??Number(node.dataset.preset)
+      node.className = 'avatar av-' + (Number.isInteger(id) ? id % 8 : 0)
+      node.innerHTML = image(id)
     }
   }
   async function flush() {
@@ -115,7 +119,7 @@ function chooseAvatar(host, pack, put) {
   dlg.setAttribute('aria-label', 'Driver avatar')
   dlg.innerHTML = `<header><h2>Driver avatar</h2><button type="button" class="tab" data-cancel>Cancel</button></header>
  <div class="av-head"><div class="av-current"></div><div><b>Choose your look</b>
- <p>Your avatar is public beside your name.</p>
+ <p>Visible to all drivers.</p>
  <label class="tab clickable">${icon('save')} Your photo<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/avif" aria-label="Upload avatar"></label></div></div>
  <div class="av-crop" hidden><canvas width="256" height="256" aria-label="Move to frame your photo"></canvas>
  <div><p>Drag to frame</p><input type="range" min="1" max="3" value="1" step=".02" aria-label="Zoom photo"><button type="button" class="tab" data-options>Use an icon</button></div></div>

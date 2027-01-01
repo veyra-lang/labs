@@ -339,19 +339,27 @@ export function pilots(track, race, options = {}) {
   const left = m => open[Math.floor(around(m, track.length) / track.step) % track.nodes.length]
   const n = race.cars.length
   const ways = prepare(track)
+  const slots = n > 31 ? race.data.slot : null
   // The speed of each driver at each place follows from the grip of their tires. Tires and
   // parts are fitted after the drivers are made, and weather changes the grip as they drive,
   // so a plan is made when it is needed, and again when the grip has changed by a step. It
   // depends on the grip of this moment only: a race that was loaded goes on in the same way.
   const grounds = [...new Set(ways.flatMap(w => Array.from(w.ground)))]
-  const plans = Array.from({ length: n }, () => {
+  // Equal quantized grips imply exactly the same speed at every point.
+  // Cache only within this race, in a bounded set of reusable buffers.
+  const same = ways[0] === ways[1]
+  const vectors = () => {
     const safe = new Float64Array(ways[0].count)
-    return {
-      steps: new Int16Array(9).fill(-1),
-      grip: new Float64Array(9).fill(0.8),
-      ways: [safe, ways[0] === ways[1] ? safe : new Float64Array(ways[1].count)],
-    }
-  })
+    return [safe, same ? safe : new Float64Array(ways[1].count)]
+  }
+  const bank = n > 31 ? new Map() : null
+  const idle = bank && new Map()
+  const plans = Array.from({ length: n }, () => ({
+    steps: new Int16Array(9).fill(-1),
+    grip: new Float64Array(9).fill(0.8),
+    ways: bank ? null : vectors(),
+    entry: null,
+  }))
   function planned(i) {
     const mine = plans[i]
     let old = false
@@ -362,10 +370,33 @@ export function pilots(track, race, options = {}) {
       mine.grip[g] = (k * STEP) ** 2
       old = true
     }
-    if (old) {
+    if (!old) return mine
+    if (!bank) {
       speeds(track, ways[0], mine, FEEL, mine.ways[0])
-      if (ways[1] !== ways[0]) speeds(track, ways[1], mine, FEEL, mine.ways[1])
+      if (!same) speeds(track, ways[1], mine, FEEL, mine.ways[1])
+      return mine
     }
+    // A driver keeps its exact line until its grip changes. Only a line
+    // nobody is using can be recycled for the next combination.
+    const id = mine.steps.join(',')
+    const prior = mine.entry
+    if (prior && --prior.users === 0) idle.set(prior.id, prior)
+    let line = bank.get(id)
+    if (!line) {
+      if (idle.size > 32) {
+        const key = idle.keys().next().value
+        line = idle.get(key)
+        idle.delete(key)
+        bank.delete(key)
+      } else line = { ways: vectors(), users: 0, id }
+      line.id = id
+      speeds(track, ways[0], mine, FEEL, line.ways[0])
+      if (!same) speeds(track, ways[1], mine, FEEL, line.ways[1])
+      bank.set(id, line)
+    } else if (!line.users) idle.delete(id)
+    line.users++
+    mine.entry = line
+    mine.ways = line.ways
     return mine
   }
   // Between the three levels there are any others.
@@ -399,7 +430,13 @@ export function pilots(track, race, options = {}) {
     return hash(i * 31 + seed, best[1], lap) < nerve ? 1 : 0
   }
 
-  drive.plan = i => planned(i).ways
+  drive.plan = i => {
+    const lines = planned(i).ways
+    if (!bank) return lines
+    // Diagnostics must not expose a shared mutable buffer.
+    const safe = lines[0].slice()
+    return [safe, same ? safe : lines[1].slice()]
+  }
   /** The speed of its plan some metres ahead of a rover, for the turbo. */
   drive.pace = (i, metres) => {
     const [w] = ways
@@ -409,7 +446,7 @@ export function pilots(track, race, options = {}) {
   }
   return drive
 
-  function drive(i) {
+  function drive(i, ticks = 1) {
     const s = body.s[i]
     const speed = body.speed[i]
     const time = race.tick * DT
@@ -510,6 +547,12 @@ export function pilots(track, race, options = {}) {
     const wobble =
       (hash(i, seed, 3) - 0.5) * calm + sway * sin(time * (0.5 + 0.3 * hash(i, 5, seed)) + i * 2)
     d += hi - lo < 1.5 ? wobble * 0.25 : wobble
+    // Hold the grid lane briefly while a full pack accelerates. Without
+    // this each row tries to merge onto the same racing line at once.
+    if (slots && time < 4 && !barriers && hi - lo > 2.2 && !w.busy[r]) {
+      const lane = clamp(slots.lane[i], lo + 0.1, hi - 0.1)
+      d = mix(d, lane, clamp((4 - time) * 0.6))
+    }
     const own = talent * (1 - 0.03 * hash(i, 9, seed))
     const now = row(speed * 0.06)
     const g = w.ground[now]
@@ -732,7 +775,7 @@ export function pilots(track, race, options = {}) {
     }
     // Who wants to go on and crawls for 2.5 seconds, knocked round or caught, gets help too.
     const crawls = speed < 2 && limit > 2 && !body.tipped[i]
-    memo(i, 4, clamp(memo(i, 4) + (crawls ? 1 : -3), 0, 300))
+    memo(i, 4, clamp(memo(i, 4) + (crawls ? ticks : -3 * ticks), 0, 300))
     if (memo(i, 4) >= 300) {
       memo(i, 0, 0)
       memo(i, 1, 0)
@@ -742,7 +785,7 @@ export function pilots(track, race, options = {}) {
     if (memo(i, 0)) {
       // Far enough, and the way looks free: go.
       const clear = Math.abs(tilt) < 0.7 && Math.abs(wrap(s - memo(i, 2))) > (post ? 1.3 : 0.7)
-      memo(i, 0, clear ? 0 : memo(i, 0) - 1)
+      memo(i, 0, clear ? 0 : Math.max(0, memo(i, 0) - ticks))
       const back = Math.abs(tilt) > 1.05 ? Math.sign(tilt) : -steer
       return {
         steer: soft && speed > -0.4 ? back * 0.4 : back,
@@ -753,7 +796,7 @@ export function pilots(track, race, options = {}) {
     }
     // Turned round: on the spot. With the nose at a wall, back off first; after that try it
     // forwards again, because something may stand behind as well.
-    memo(i, 3, Math.max(0, memo(i, 3) - 1))
+    memo(i, 3, Math.max(0, memo(i, 3) - ticks))
     if (Math.abs(tilt) > 1.05 && speed < 2) {
       const nose = (mine + 0.9 * sin(tilt)) * Math.sign(sin(tilt))
       if (nose > w.rows[row(0)].w - 0.15 && !memo(i, 3)) {

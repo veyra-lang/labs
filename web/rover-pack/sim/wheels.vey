@@ -18,6 +18,7 @@ const ROLL = 1.15 // half the track over the height of the centre of mass
 
 // Forces of all wheels of a rover on this part of a tick.
 fn roll(c: int) {
+    let dt = order[c].far > 0 ? TICK : H
     let m = 1.0 / axes[c].im
     let a = right(c)
     let u = over(c)
@@ -79,13 +80,17 @@ fn roll(c: int) {
         let e = .55 * radius
         let es = e * (fh.x * rightZ - fh.z * rightX) * k1
         let ed = e * (fh.x * rightX + fh.z * rightZ)
-        land(s + es, d + ed)
-        let h1 = height
-        land(s - es, d - ed)
-        let h2 = height
-        let slope = clamp((h1 - h2) / (2.0 * e), -4.0, 4.0)
+        var h = h0
+        var slope = clamp(gx * fh.x + gz * fh.z, -4.0, 4.0)
+        if order[c].far == 0 {
+            land(s + es, d + ed)
+            let h1 = height
+            land(s - es, d - ed)
+            let h2 = height
+            slope = clamp((h1 - h2) / (2.0 * e), -4.0, 4.0)
+            h = h0 + max(0.0, (h1 + h2) * .5 - h0 - .008)
+        }
         let lean = clamp(gx * rh.x + gz * rh.z, -4.0, 4.0)
-        let h = h0 + max(0.0, (h1 + h2) * .5 - h0 - .008)
         let n = unit(V3(x: -slope * fh.x - lean * rh.x, y: 1.0, z: -slope * fh.z - lean * rh.z))
         patch[k].contactY = h
         patch[k].grade = slope
@@ -114,8 +119,8 @@ fn roll(c: int) {
             let bend = .42 + SQUASH * sat(travel / .05)
             let quick = force >= extend * bend ? 3.0 :
                 min(3.0, force / (extend - force / bend + .001))
-            let next = clamp(max(need, travel - quick * H), droop, full)
-            let rate = (next - travel) / H
+            let next = clamp(max(need, travel - quick * dt), droop, full)
+            let rate = (next - travel) / dt
             if need > droop && next <= need + .0005 {
                 let v = clamp(rate, -3.0, 6.0)
                 var push = base + spring * next +
@@ -138,7 +143,7 @@ fn roll(c: int) {
                 touch(c, -1, 1, more(r0, n, -reach), n, -gap, .35, 0.0,
                     V3(x: 0.0, y: 0.0, z: 0.0))
             }
-            travel = toward(travel, droop, .9 * H)
+            travel = toward(travel, droop, .9 * dt)
             wheel[k].rate = 0.0
         }
         wheel[k].travel = travel
@@ -172,9 +177,9 @@ fn roll(c: int) {
             lock *= 1.0 - .8 * sat((lost - .10) * 7.0)
             let firm = min(load, still * 2.5) * STIFF[on]
             let way = max(abs(vf), abs(rim))
-            let fade = 1.0 / (1.0 + way * H / .075)
-            var x = (wheel[k].along + slip * H) * fade
-            var y = (wheel[k].across + vs * H) * fade
+            let fade = 1.0 / (1.0 + way * dt / .075)
+            var x = (wheel[k].along + slip * dt) * fade
+            var y = (wheel[k].across + vs * dt) * fade
             var fx = -firm * (145.0 * x + 2.7 * slip)
             var fy = -firm * (145.0 * y + 2.7 * vs)
             let speed = sqrt(slip * slip + vs * vs)
@@ -213,13 +218,13 @@ fn roll(c: int) {
             lock += .4
         }
         let was = rim
-        rim += (drive - pull) * H / RIM
-        rim = toward(rim, 0.0, lock * H / RIM)
+        rim += (drive - pull) * dt / RIM
+        rim = toward(rim, 0.0, lock * dt / RIM)
         rim = clamp(rim, -30.0, 30.0)
         wheel[k].omega = rim / radius
-        wheel[k].spin = turn(wheel[k].spin + rim / radius * H)
+        wheel[k].spin = turn(wheel[k].spin + rim / radius * dt)
         // A motor that turns a wheel turns the body the other way.
-        let back_ = (rim - was) / H * RIM * radius * .55
+        let back_ = (rim - was) / dt * RIM * radius * .55
         axes[c].mx += a.x * back_
         axes[c].my += a.y * back_
         axes[c].mz += a.z * back_

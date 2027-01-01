@@ -5,7 +5,7 @@ import { FIRST_GP, maxLaps } from './course/catalog.mjs'
 import { esc } from './hud.mjs'
 import { money } from './decals.mjs'
 import { balance } from './wallet.mjs'
-import { placePay, FINISH_PAY } from './driver.mjs'
+import { placePay, FINISH_PAY, DEFAULT_SOLO } from './driver.mjs'
 import { gripSwitch } from './touch.mjs'
 import { MAX_ROVERS } from './sim/rover.mjs'
 
@@ -25,7 +25,7 @@ export function soloOptions(raw, list) {
   const rule = Object.hasOwn(MODES, raw?.rule) ? raw.rule : 'classic'
   return {
     track,
-    count: valid(raw?.count, 2, MAX_ROVERS, MAX_ROVERS),
+    count: valid(raw?.count, 2, MAX_ROVERS, DEFAULT_SOLO),
     laps: Math.min(maxLaps(track), valid(raw?.laps, 0, 9, 0)),
     skill: valid(raw?.skill, 0, 3, 3),
     rule: rule === 'survival' && !CLOSING[track] ? 'classic' : rule,
@@ -154,13 +154,12 @@ export function solo(host, pack, choose) {
         </section>
         <section class="solo-grid scroll">
           <div class="solo-forecast">${pack.weather.icon(weather.main)}<span>${esc(weather.text)}</span></div>
-          ${field(
-            'count',
-            'Rivals',
-            range(MAX_ROVERS - 1, 2).map(n => [n, size(n - 1, 'bot')]),
-            count,
-            fixed,
-          )}
+          <div class="solo-field bot-count">
+            <label for="solo-bot-total">Bots</label>
+            <input type="range" data-bot-range min="1" max="${MAX_ROVERS - 1}" value="${count - 1}" aria-label="Bots" ${fixed ? 'disabled' : ''}>
+            <input id="solo-bot-total" data-solo="count" type="number" inputmode="numeric" enterkeyhint="done" min="1" max="${MAX_ROVERS - 1}" value="${count - 1}" ${fixed ? 'disabled' : ''}>
+            ${fixed ? '' : `<button data-act="bot-max" aria-label="Maximum, ${MAX_ROVERS - 1} bots">Max</button>`}
+          </div>
           ${field('laps', 'Laps', fixed ? [[laps, laps]] : [[0, 'Auto · ' + plan.laps], ...range(maxLaps(t.id)).map(n => [n, n])], fixed ? laps : setup.laps, fixed)}
           ${field(
             'skill',
@@ -178,7 +177,7 @@ export function solo(host, pack, choose) {
           <div class="solo-prize">${icon('cup')} <span>Finish ${money(FINISH_PAY, 'gain')} · Win ${money(placePay(1), 'gain')}</span></div>
         </section>
       </main>
-      <footer class="solo-footer"><span><b class="setup-model">${esc(pack.garage.name)}</b><small>${size(count, 'rover')} · ${size(laps, 'lap')}</small></span><button class="action" data-act="solo-go" data-first>Start race${icon('arrow')}</button></footer>`
+      <footer class="solo-footer"><span><b class="setup-model">${esc(pack.garage.name)}</b><small data-race-size>${size(count, 'rover')} · ${size(laps, 'lap')}</small></span><button class="action" data-act="solo-go" data-first>Start race${icon('arrow')}</button></footer>`
     const old = ui.querySelector('.solo-grid')
     const scroll = old?.scrollTop ?? 0
     const focus = document.activeElement?.dataset
@@ -191,9 +190,47 @@ export function solo(host, pack, choose) {
       const selector = key ? `[data-solo="${key}"]` : `[data-act="${act}"]`
       ui.querySelector(selector)?.focus({ preventScroll: true })
     }
+    const input = panel.querySelector('#solo-bot-total')
+    const slider = panel.querySelector('[data-bot-range]')
+    const update = (v, commit, fromInput = false) => {
+      if (fixed || !setup || !panel.isConnected) return
+      const n = Math.min(MAX_ROVERS - 1, Math.max(1, Math.round(Number(v) || setup.count - 1)))
+      if (commit || !fromInput) input.value = n
+      slider.value = n
+      slider.style.setProperty('--amount', ((n - 1) / (MAX_ROVERS - 2)) * 100 + '%')
+      const button = panel.querySelector('[data-act="bot-max"]')
+      if (button) button.setAttribute('aria-pressed', n === MAX_ROVERS - 1)
+      if (!fromInput || v !== '') {
+        setup.plan.count = setup.count = n + 1
+        ui.querySelector('[data-race-size]').textContent =
+          size(n + 1, 'rover') + ' · ' + size(laps, 'lap')
+      }
+      if (commit) {
+        options.count = setup.count
+        profile.seen.botCount = true
+        current = setup.plan
+        next = null
+        save()
+      }
+    }
+    if (!fixed) {
+      update(count - 1, false)
+      slider.oninput = () => update(slider.value, false)
+      slider.onchange = () => update(slider.value, true)
+      input.oninput = () => update(input.value, false, true)
+      input.onchange = () => update(input.value, true, true)
+      input.onfocus = () => input.select()
+      input.onkeydown = e => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          input.blur()
+        }
+      }
+      acts['bot-max'] = () => update(MAX_ROVERS - 1, true)
+    }
     panel.addEventListener('change', e => {
       const { solo: key } = e.target.dataset
-      if (!['count', 'laps', 'rule', 'skill'].includes(key)) return
+      if (!['laps', 'rule', 'skill'].includes(key)) return
       setup[key] = key === 'rule' ? e.target.value : +e.target.value
       change(t.id)
     })

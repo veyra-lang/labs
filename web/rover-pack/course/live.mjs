@@ -72,7 +72,13 @@ export function live(race, track, options = {}) {
   const { body, control, ground, solid, outer } = race.data
   const n = race.cars.length
   const map = atlas(track)
-  const state = new Float32Array(n * FIELDS)
+  // On large grids steering decisions are staggered. Wheels, collisions,
+  // weather and progress still run at 120 Hz. Held commands are race state:
+  // a seek between two decisions must resume the same steering input.
+  const large = n > 31
+  const held = n * FIELDS
+  const state = new Float32Array(held + (large ? 5 * n : 0))
+  const commands = large ? Array.from({ length: n }, () => ({ ...REST })) : null
   const inputs = Array(n).fill(null)
   const put = new Int32Array(n)
   const drive =
@@ -89,6 +95,9 @@ export function live(race, track, options = {}) {
           },
         })
   const rows = track.shapes.filter(l => l.moving)
+  const boxes = track.solids.length || track.shapes.some(l => l.clock)
+  const occupied = new Set()
+  const limit = large && solid ? solid.x.length : SOLIDS
   const shown = rows.map(() => '')
   const { heights, across } = track.grid
   const wrap = d => d - Math.round(d / track.length) * track.length
@@ -127,6 +136,7 @@ export function live(race, track, options = {}) {
   /** Boxes near the rover i, moving ones where they are at t seconds. */
   function near(i, t) {
     const cell = around(Math.floor(body.s[i]), map.cells)
+    if (!map.shapes[cell].length) return map.solids[cell]
     const list = map.solids[cell].slice()
     for (const l of map.shapes[cell]) {
       const now = l.clock(t, l.frame.width)
@@ -300,12 +310,37 @@ export function live(race, track, options = {}) {
     return true
   }
 
+  function steer(i, tick) {
+    if (!large) return drive(i)
+    const at = held + i * 5
+    const last = state[at]
+    const age = tick + 1 - last
+    // A nearby rival responds in 25 ms, other drivers in at most 50 ms.
+    const close = Math.abs(wrap(body.s[i] - body.s[0])) < 7
+    const spacing = close || body.speed[i] > 11 ? 3 : 6
+    if (!last || age >= spacing || (tick + i) % spacing === 0) {
+      const next = drive(i, last ? age : 1)
+      state[at] = tick + 1
+      state[at + 1] = next.steer
+      state[at + 2] = next.throttle
+      state[at + 3] = next.brake
+      state[at + 4] = next.recover ? 1 : 0
+    }
+    const c = commands[i]
+    c.steer = state[at + 1]
+    c.throttle = state[at + 2]
+    c.brake = state[at + 3]
+    c.recover = state[at + 4] !== 0
+    return c
+  }
+
   function step(list = race.inputs) {
     const t = race.tick * DT
     lift(t + DT)
     for (let i = 0; i < n; i++) {
       const at = i * FIELDS
       let input = list?.[i] ?? null
+      if (large && (input || state[at])) state[held + i * 5] = 0
       if (state[at] < 0) {
         input = { ...REST, recover: true }
         state[at] = 0
@@ -341,18 +376,18 @@ export function live(race, track, options = {}) {
           input = { ...REST, recover: true }
           state[at] = 0
         }
-      } else if (!input && drive && !body.finished[i]) input = drive(i)
+      } else if (!input && drive && !body.finished[i]) input = steer(i, race.tick)
       inputs[i] = input
       if (!body.finished[i]) floor(i, t)
     }
-    if (solid) {
+    if (solid && boxes) {
       let count = 0
-      const seen = new Set()
+      if (occupied.size) occupied.clear()
       for (let i = 0; i < n; i++)
         for (const b of near(i, t + DT)) {
           const key = b.vx === undefined ? b : b.item
-          if (seen.has(key) || count >= SOLIDS) continue
-          seen.add(key)
+          if (occupied.has(key) || count >= limit) continue
+          occupied.add(key)
           for (const name of ['x', 'z', 'yaw', 'hx', 'hz', 'y0', 'y1']) solid[name][count] = b[name]
           solid.vx[count] = b.vx ?? 0
           solid.vz[count++] = b.vz ?? 0

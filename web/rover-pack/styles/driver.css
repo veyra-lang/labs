@@ -503,7 +503,7 @@
   min-width: 0;
   flex: auto;
 }
-.pilot-actions :is([data-act='follow'], [data-act='chase-rival'], [data-act='world']) {
+.pilot-actions :is([data-act='follow'], [data-act='chase-rival'], [data-act='tables']) {
   background: var(--acid);
   color: var(--ink);
 }

@@ -7,14 +7,66 @@ import { avatar } from './avatar.mjs'
 
 export function dailyLeader(leader, time, status) {
   if (!leader) return `<span>${esc(status)}</span>`
-  return `${avatar(leader)}<span>${esc(leader.name)}</span><strong>${time(leader.time)}</strong>`
+  return `${avatar(leader)}<span class="record-driver" dir="auto">${esc(leader.name)}</span> <strong class="record-time">${time(leader.time)}</strong>`
+}
+
+// A local ghost is useful as a target. Only the server's own row can
+// supply the verified time, and pending status requires real saved inputs.
+export function personalRecord(local, official, queued) {
+  const valid = value => (Number.isFinite(value) && value > 0 ? Math.round(value * 1000) : Infinity)
+  const a = valid(local),
+    b = valid(official?.time),
+    q = valid(queued?.time)
+  const best = Math.min(a, b, q)
+  if (!Number.isFinite(best)) return { status: '', time: 0 }
+  return { status: b === best ? 'Verified' : q === best ? 'Pending' : 'Local', time: best / 1000 }
+}
+
+function personal(host, pack, day, board) {
+  const local = pack.profile.dailyBest[day]
+  const pending = pack.net?.pendingRun?.({ daily: day })
+  const me = board?.me
+  const record = personalRecord(local, me, pending)
+  if (!record.time) return 'Your first run'
+  const leader = board?.rows?.[0]
+  const state = record.status
+  const checked = state === 'Verified'
+  const mine = checked && me.rank === 1
+  let goal = ''
+  if (state === 'Pending' || (!checked && pending)) {
+    const why = pack.net?.state?.other
+      ? 'Waiting for game update'
+      : pack.net?.state?.link === 'on'
+        ? 'Verifying run'
+        : 'Syncs when online'
+    goal = state === 'Pending' ? why : `Pending ${host.time(pending.time)} · ${why}`
+  } else if (!checked) {
+    if (me?.time) goal = `Verified ${host.time(me.time)} · #${me.rank}`
+    else if (leader && leader.time > record.time)
+      goal = `${(leader.time - record.time).toFixed(3)} s ahead · Race again to post`
+    else goal = board ? 'Finish again to post a verified time' : 'Race online to post a time'
+  } else if (mine)
+    goal = board?.rows?.[1]?.time
+      ? `Lead over #2 · ${(board.rows[1].time - me.time).toFixed(3)} s`
+      : 'Set a new personal best'
+  else if (leader)
+    goal =
+      me.time - leader.time < 0.0005
+        ? 'Tied on time · Beat it for first'
+        : `${(me.time - leader.time).toFixed(3)} s to first place`
+  return `<span>Your best <b>${host.time(record.time)}</b> <em class="proof-${state.toLowerCase()}">${state}${checked ? ' #' + me.rank : ''}</em></span>${goal ? `<small>${goal}</small>` : ''}`
+}
+
+export function paintDayRecord(host, pack, day, board) {
+  const node = host.ui.querySelector(`[data-personal-day="${day}"]`)
+  if (node) node.innerHTML = personal(host, pack, day, board)
 }
 
 function target(got, time) {
   const leader = got?.rows[0]
-  if (!got) return '<p class="day-notice">Offline · Beat your own time</p>'
-  if (!leader) return '<p class="day-notice">No times yet. Set the first record!</p>'
-  const name = leader.mine ? 'You lead today' : 'Time to beat'
+  if (!got) return '<p class="day-notice">Offline · Personal times</p>'
+  if (!leader) return '<p class="day-notice">Set the first verified time</p>'
+  const name = leader.mine ? 'You lead today' : 'Verified leader'
   return `<div class="day-fastest"><span><small>${name}</small><b>${time(leader.time)}</b></span>
     <span class="day-who">${avatar(leader)}<strong>${esc(leader.name)}</strong></span></div>`
 }
@@ -44,10 +96,20 @@ export function dayLeaders(host, pack, net) {
           : net.link === 'off'
             ? 'Offline'
             : 'Be the first'
-      } else node.innerHTML = content
+      } else {
+        node.innerHTML = content
+        const home = node.closest('.home-day')
+        if (home) {
+          const name = home.querySelector(':scope > strong')?.textContent
+          home.setAttribute('aria-label', ['Daily challenge',name,top?.name,top && time(top.time)].filter(Boolean).join(', '))
+        }
+      }
     }
     const card = ui.querySelector('[data-day-best]')
-    if (card) card.innerHTML = target(board, time)
+    if (card) {
+      card.innerHTML = target(board, time)
+      paintDayRecord(host, pack, dayNow(), board)
+    }
     const count = ui.querySelector('[data-day-count]')
     if (count)
       count.textContent = board?.live
@@ -80,6 +142,15 @@ export function dayLeaders(host, pack, net) {
     })
   }
   pack.net?.on?.(e => {
+    if (e.type === 'record' && e.daily === dayNow()) {
+      if (e.phase !== 'accepted')
+        paintDayRecord(host, pack, e.daily, kept?.day === e.daily ? kept.board : null)
+      if (e.phase === 'accepted') {
+        checked = -Infinity
+        if (!ui.querySelector('[data-day-best]')) refresh()
+      }
+      return
+    }
     if (e.type !== 'link') return
     if (!net.can('daily')) {
       pending = null
@@ -137,7 +208,7 @@ export function dailyPage(
     </section>
     <section class="day-times table">
       <div class="day-best" data-day-best>${rank ? target(rank, time) : '<p class="day-notice">Checking today’s times…</p>'}</div>
-      <div class="day-personal"><span>${best ? 'Your best <b>' + time(best) + '</b>' : 'Your first run'}</span>
+      <div class="day-personal"><span data-personal-day="${day}">${personal(host,pack,day,rank)}</span>
        <span>${streak > 1 ? streak + ' days in a row' : course.laps + (course.laps === 1 ? ' lap' : ' laps')}</span></div>
       <div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button role="tab" aria-selected="${id === tab}" class="tab ${id === tab ? 'on' : ''}" data-act="board:${id}">${labels[id] ?? name}</button>`).join('')}</div>
       <div id="board" class="scroll"></div>

@@ -7,6 +7,7 @@
 // and connects again when somebody wants to race.
 import { RULES, loadout as tidy } from './arena.mjs'
 import { No, link } from './link.mjs'
+import { recordQueue } from './record-queue.mjs'
 import './rules.mjs'
 import { fromText, putDrive, takePath, toText } from './wire.mjs'
 
@@ -310,47 +311,20 @@ export function network({
   }
 
   // ---- questions ----
-  async function ask(what, body) {
+  async function ask(what, body, limit) {
     if (kind === 1) throw new No('old', OLD)
     if (!main?.live) throw new No('offline', OFFLINE)
-    return await main.question(what, body)
+    return await main.question(what, body, limit)
   }
-  const keyOf = run =>
-    (run.daily === undefined ? 'c' + run.track : 'd' + run.daily) + '@' + (run.p ?? '')
-  /** Laps driven without a connection wait here. One for each table and version of the game. */
-  function keep(run) {
-    const kept = shelf.read()
-    const key = keyOf(run)
-    if (kept[key]?.v === run.v && kept[key].time <= run.time) return
-    delete kept[key]
-    kept[key] = run
-    for (const old of Object.keys(kept).slice(0, -KEPT)) delete kept[old]
-    shelf.write(kept)
-  }
-  let sending = false
-  async function deliver() {
-    if (sending) return
-    sending = true
-    try {
-      while (main?.live && main.server.features?.boards) {
-        const kept = shelf.read()
-        const [key] = Object.keys(kept)
-        if (!key) return
-        const run = kept[key]
-        const got = await main.question('submit', { run })
-        if (got.why === 'slow') return
-        const now = shelf.read()
-        // A better lap may have come in while this one was on its way.
-        if (now[key]?.time === run.time) delete now[key]
-        shelf.write(now)
-        await new Promise(done => timers.setTimeout(done, 3000))
-      }
-    } catch {
-      /* The next connection goes on from here. */
-    } finally {
-      sending = false
-    }
-  }
+  const { submit, deliver, pendingRun } = recordQueue({
+    shelf,
+    capacity: KEPT,
+    timers,
+    tell,
+    player: () => me?.tag ?? '',
+    ready: () => main?.live && main.server.features?.boards,
+    send: run => ask('submit', { run }),
+  })
 
   const net = {
     get state() {
@@ -454,17 +428,8 @@ export function network({
     rename: name => ask('rename', { name }),
     board: (query = {}) => ask('board', query),
     /** Hand in a lap. Without a connection it waits and goes out later. */
-    async submit(run) {
-      const wire = wireRun(run, print)
-      try {
-        const got = await ask('submit', { run: wire })
-        if (got.why === 'slow') keep(wire)
-        return got
-      } catch (error) {
-        if (error.why === 'offline' || error.why === 'old') keep(wire)
-        throw error
-      }
-    },
+    submit: run => submit(wireRun(run, print)),
+    pendingRun,
     async ghost(id) {
       const { path, ...more } = await ask('ghost', { ghost: id })
       return { ...more, path: takePath(fromText(path)) }

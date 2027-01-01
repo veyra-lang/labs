@@ -16,9 +16,8 @@ import { fromLink } from './paint/maker.mjs'
 import { forRoom, fromRoom } from './paint/room.mjs'
 import { SIX, shellOf, wrap } from './paint/shell.mjs'
 import { WIDTH, base, makeSheet } from './paint/sheet.mjs'
+import { NUMBERS } from './plates.mjs'
 import { tail } from './tail.mjs'
-
-const NUMBERS = ['07', '22', '31', '68', '12', '54', '16', '93']
 
 /** A part of a sheet as a canvas `width` pixels wide. */
 function cut(sheet, x, y, w, scale, width) {

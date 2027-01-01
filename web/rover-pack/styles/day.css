@@ -282,10 +282,58 @@
 .day-personal b {
   color: var(--paper);
 }
+.day-personal [data-personal-day] {
+  display: grid;
+  gap: 4px;
+}
+.day-personal [data-personal-day] > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.34em;
+}
+.day-personal [data-personal-day] em {
+  font-style: normal;
+  color: #e0e5e9;
+  font-size: max(11px, 0.84em);
+  padding: 0.16em 0.46em;
+  background: #ffffff19;
+  clip-path: polygon(
+    0.32em 0,
+    100% 0,
+    100% calc(100% - 0.32em),
+    calc(100% - 0.32em) 100%,
+    0 100%,
+    0 0.32em
+  );
+}
+.day-personal [data-personal-day] .proof-verified {
+  color: var(--acid);
+}
+.day-personal [data-personal-day] .proof-pending {
+  color: #ffd476;
+}
+.day-personal [data-personal-day] small {
+  font-size: max(12px, 0.9em);
+  line-height: 1.2;
+  color: #c8d0d7;
+}
+.day-personal > span:last-child {
+  white-space: nowrap;
+}
+@media (max-width: 370px), (max-height: 430px) {
+  .day-personal {
+    gap: 4px;
+  }
+  .day-personal > span:last-child {
+    font-size: 12px;
+  }
+}
 .day-times .tabs {
   display: flex;
   gap: 5px;
   flex: none;
+  padding-inline: max(5px, 0.4em);
 }
 .day-times .tabs .tab {
   flex: 1;
@@ -546,6 +594,40 @@
   }
 }
 
+@media (max-height: 690px) and (orientation: portrait) {
+  .day-page {
+    --g: 6px;
+    top: calc(var(--y) + 48px);
+    bottom: calc(var(--foot) + 111px);
+  }
+  .day-poster {
+    height: clamp(88px, 17dvh, 124px);
+    padding: 7px 10px;
+  }
+  .day-poster h1 {
+    font-size: clamp(25px, 7.5vw, 36px);
+  }
+  .day-poster p {
+    font-size: 15px;
+  }
+  .day-poster small {
+    margin-top: 2px;
+  }
+  .day-best {
+    min-height: 54px;
+    padding: 5px 8px;
+  }
+  .day-fastest b {
+    font-size: 26px;
+  }
+  .day-traffic {
+    min-height: 44px;
+    padding-block: 5px;
+  }
+  .day-go .action {
+    min-height: 50px;
+  }
+}
 .day-labels {
   position: absolute;
   inset: 0;
@@ -596,3 +678,7 @@
   border-radius: 50%;
   background: currentColor;
 }
+
+.day-banner .record-driver { min-width:0; }
+.day-banner .record-time,
+.day-fastest > span > b { flex:none; white-space:nowrap; padding-inline-end:.16em; line-height:1.12; }

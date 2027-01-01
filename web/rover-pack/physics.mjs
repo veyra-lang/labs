@@ -6,6 +6,7 @@
 // when options.old is set or when the file did not arrive. Races on the server
 // that runs today are built by the game itself and never come here.
 import { rover } from './sim/rover.mjs'
+import { fieldReview } from './sim/review.mjs'
 import { chassis } from './kinds.mjs'
 import { VERSION } from './version.mjs'
 
@@ -108,6 +109,7 @@ export function physics(host, pack) {
   pack.between = between
   pack.rescue = rescue
   pack.physics = {
+    fieldReview,
     get ready() {
       return !!binary
     },

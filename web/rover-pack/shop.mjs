@@ -113,7 +113,7 @@ export const complete = g =>
 const share = v => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0)
 /** The dirt of a rover as the game keeps it, or null when it is clean or broken. */
 function dirt(raw) {
-  if (!Array.isArray(raw?.wheels) || raw.wheels.length !== 6) return null
+  if (!Array.isArray(raw?.wheels) || ![4, 6].includes(raw.wheels.length)) return null
   const wheels = raw.wheels.map(w =>
     Object.fromEntries(['mud', 'snow', 'wet', 'archMud', 'archSnow'].map(k => [k, share(w?.[k])])),
   )

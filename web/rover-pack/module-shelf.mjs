@@ -70,12 +70,12 @@ export function moduleShelf(host, pack) {
           <footer></footer>
         </div>
       </section>
-      <aside>One slot per rover · Solo, Test run &amp; Own garage rooms</aside>`
+      <aside>1 slot · Solo, Test run &amp; Own garage rooms</aside>`
     const $ = q => modal.querySelector(q)
     const card = m => {
       const { need, count } = progressOf(m, p, host.list.length)
       const fitted = m === equipped()
-      return `<button data-module="${m.id}" type="button" aria-pressed="${m === focus}" style="--accent:${m.color}">
+      return `<button data-module="${m.id}" data-state="${fitted?'on':owns(m)?'owned':m.price?'shop':'locked'}" type="button" aria-pressed="${m === focus}" style="--accent:${m.color}">
         ${chip(m)}<span>${m.name}</span>
         <small>${fitted ? host.icon('check') + ' Equipped' : owns(m) ? 'Owned' : m.price ? money(quote(m)) : host.icon('lock') + count + ' / ' + need}</small>
       </button>`
@@ -107,12 +107,14 @@ export function moduleShelf(host, pack) {
           <small>${rarity} · ${esc(pack.garage.name)}</small>
           <h3>${m.name}</h3>
           <p>${m.plus}</p><p>${m.trade}</p>
-          <div class="chip-goal">${missing ? `${m.goal}<div class="chip-progress"><progress value="${count}" max="${need}"></progress><b>${count} / ${need}</b></div>` : turbine ? 'Fit a turbine to power this module.' : fitted ? 'Equipped on this rover' : half(m) ? 'Half price · Already bought for another rover' : equipped() ? `Replaces ${equipped().name} on this rover` : m.price ? 'Fits this rover. Swap for free.' : 'Fits every rover. Swap for free.'}</div>
+          <div class="chip-goal">${missing ? `${m.goal}<div class="chip-progress"><progress value="${count}" max="${need}" aria-label="${m.goal}"></progress><b>${count} / ${need}</b></div>` : turbine ? 'Requires a turbine' : fitted ? 'Equipped' : half(m) ? 'Matching module · −50%' : equipped() ? `Replaces ${equipped().name}` : m.price ? '' : 'Unlocked for all rovers'}</div>
         </div>`
+      piece.scrollTop = 0
       $('footer').innerHTML =
         `<button type="button" class="${missing ? 'tab' : 'action'}" data-fit ${missing ? 'disabled' : ''}>
-        ${missing ? host.icon('lock') + ' Earn on track' : fitted ? 'Remove module' : turbine ? 'Choose turbine' : own ? 'Equip' : use ? `Earn ${money(short)} more` : `Buy &amp; fit ${money(quote(m))}`}
+        ${missing ? host.icon('lock') + ' Locked' : fitted ? 'Unequip' : turbine ? 'Choose turbine' : own ? 'Equip' : use ? `Earn ${money(short)} more` : `Buy &amp; Equip ${money(quote(m))}`}
       </button>`
+      if(modal.open)keepSelected()
     }
     modal.onclick = e => {
       e.stopPropagation()
@@ -154,10 +156,24 @@ export function moduleShelf(host, pack) {
       $('[data-fit]').focus({ preventScroll: true })
     }
     modal.onkeydown = e => e.stopPropagation()
-    modal.onclose = () => modal.remove()
+    const keepSelected = () => {
+      const rack = $('.chip-rack')
+      const button = rack.querySelector('[aria-pressed=true]')
+      if(!modal.open || !button) return
+      const card = button.getBoundingClientRect()
+      const box = rack.getBoundingClientRect()
+      if (card.top < box.top) rack.scrollTop += card.top - box.top - 2
+      else if (card.bottom > box.bottom) rack.scrollTop += card.bottom - box.bottom + 2
+    }
+    const resize = new ResizeObserver(keepSelected)
+    resize.observe($('.chip-rack'))
+    modal.onclose = () => {
+      resize.disconnect()
+      modal.remove()
+    }
     host.ui.append(modal)
     draw(true)
     modal.showModal()
-    $('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
+    keepSelected()
   }
 }

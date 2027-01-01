@@ -6,6 +6,8 @@
 // throws it back, a wheel that slides ploughs it to the side.
 import { WHEELS, burnt, hubAhead, hubRight } from './treads.mjs'
 
+import { nearest } from './nearby.mjs'
+
 const [SAND, MUD, SNOW, ICE, WET] = [3, 4, 5, 6, 7]
 const DROP = 0
 const CLOD = 1
@@ -217,7 +219,7 @@ export function spray(
   scene,
   quality,
   camera,
-  { cloud, sun, sky, light, paints, wet, deep, bank, splash },
+  { cloud, sun, sky, light, paints, wet, deep, bank, splash, seconds },
 ) {
   const size = POOL[quality]
   const share = SHARE[quality]
@@ -260,9 +262,10 @@ export function spray(
   let next = 0
   let fresh = 0
   let seed = 17032
-  const debt = new Float32Array(6 * WHEELS * 4)
-  const air = new Float32Array(6 * WHEELS)
-  const under = new Float32Array(6 * WHEELS)
+  const close = nearest(6, 26)
+  let debt = new Float32Array(6 * WHEELS * 4)
+  let air = new Float32Array(6 * WHEELS)
+  let under = new Float32Array(6 * WHEELS)
   const random = () => {
     seed = (Math.imul(1664525, seed) + 1013904223) | 0
     return (seed >>> 0) / 4294967296
@@ -424,7 +427,16 @@ export function spray(
       dt = Math.min(0.06, dt)
       now.value += dt
       const eye = camera.position
-      for (let i = 0; i < cars.length && i < 6; i++) {
+      const slots = cars.length > 6 ? close(cars, me, eye, seconds?.()) : null
+      // A jumping wheel keeps its own debt when two drivers swap places.
+      if (cars.length * WHEELS > air.length) {
+        const n = cars.length * WHEELS
+        debt = new Float32Array(n * 4)
+        air = new Float32Array(n)
+        under = new Float32Array(n)
+      }
+      for (let lane = 0; lane < (slots?.length ?? cars.length); lane++) {
+        const i = slots ? slots[lane] : lane
         const car = cars[i]
         const away = Math.hypot(car.x - eye.x, car.z - eye.z)
         if (away > 26) continue

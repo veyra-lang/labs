@@ -79,7 +79,9 @@ export function sound(host, pack) {
     const actual = race.results ? null : race.local?.actual
     desk?.walls?.update(pack.weather?.now?.inside ? 1 : 0)
     for (let i = 0; i < cars.length; i++) {
-      if (i !== race.me && rack.ready && !heard.has(i)) continue
+      // Even before the worklet is ready, a mass start only needs the
+      // engines around the listener, plus the driver being followed.
+      if (i !== race.me && (rack.ready || cars.length > 31) && !heard.has(i)) continue
       const car = cars[i]
       const r = riderOf(i)
       const motor = actual?.motor?.(i)
@@ -278,7 +280,11 @@ export function sound(host, pack) {
       motor,
       spatial,
       button,
-      audience: (cars, me, ear, dt) => heard.select(cars, me, ear, seats(), dt),
+      audience(cars, me, ear, dt) {
+        // Advance once per frame, even when car zero is out of earshot.
+        pack.perf?.audience?.()
+        heard.select(cars, me, ear, seats(), dt, pack.perf?.crowd?.time)
+      },
       hear: heard.has,
       rolling: i => rack.ready && (riders[i]?.slot ?? -1) >= 0,
       send: () => rack.send(),

@@ -2,6 +2,7 @@
 // against the clock by driving them again. Used directly in tests, and as a
 // worker by pool.mjs, so that a long check never holds up a race.
 import fs from 'node:fs'
+import { daily, today } from '../rover-pack/calendar.mjs'
 import { isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { MOST, arena, loadout, trial } from '../rover-pack/arena.mjs'
 import '../rover-pack/rules.mjs'
@@ -62,13 +63,10 @@ export function room(game = world()) {
   }
 }
 
-/**
- * The first race on a circuit takes a fifth of a second to set up: its road, the
- * lines of the bots, its weather. The next ones find all that. Each call sets up
- * one more circuit, so that a race that runs does not have to wait for it later.
- */
+// Preload the two most likely starts. Live races hold their own roads. All
+// further roads are built on demand and share the bounded circuit cache.
 export function warmer(game = world(), { races = true } = {}) {
-  const left = Array.from(game.list, (_, id) => id)
+  const left = [...new Set([0, daily(today(), game.list.length).track])]
   return () => {
     const id = left.shift()
     if (id === undefined) return false
