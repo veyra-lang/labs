@@ -186,7 +186,7 @@ export function smash(host, pack) {
   const wrap = pack.wrap
   pack.wrap = (race, track, p, alive, skill, players, ...rest) => {
     grid = players ?? null
-    const field = yard(track, things(track, p?.rule), { parts: FLIERS })
+    const field = yard(track, things(track, p?.rule), { parts: FLIERS, rovers: race.cars.length })
     const fits = grid?.map(l => fitOf(bodyOf(l)))
     const all = withYard(wrap(race, track, p, alive, skill, players, ...rest), field, fits)
     if (alive) {
@@ -212,7 +212,10 @@ export function smash(host, pack) {
     const own = host.race()?.local?.actual?.yard
     if (!own || live?.field !== own)
       live = {
-        field: yard(track, things(track, host.race()?.plan?.rule), { parts: FLIERS }),
+        field: yard(track, things(track, host.race()?.plan?.rule), {
+          parts: FLIERS,
+          rovers: stage.players?.length,
+        }),
         track,
         alone: true,
       }

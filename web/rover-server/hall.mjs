@@ -3,8 +3,9 @@
 //
 // A quick match looks for the waiting room with the closest rating and delay.
 // The longer somebody waits, the further it looks, and rooms that fit are put
-// together. After SOLO seconds bots take the free places: nobody waits longer
-// than LONG. Players of the first page (protocol 1) meet only each other, their
+// together. Pages asking for a human opponent start a short countdown once
+// they have company. Older pages keep their SOLO and LONG deadlines.
+// Players of the first page (protocol 1) meet only each other, their
 // race has the old rules.
 //
 // Who asks for a circuit (a wish) meets those with the same wish first. Without
@@ -35,6 +36,7 @@ import { division, letters } from './store.mjs'
 export const GRID = 6
 export const SOLO = 8000
 export const LONG = 10000
+const MATCH = 4000 // time to see the other drivers and fill the remaining seats
 export const VOTE = 7000 // from the first vote for the next circuit to the last
 const VOTED = 1200 // everybody has voted: time to see it
 const NEXT = 3000 // then the next race is near. All in all not longer than LONG.
@@ -471,7 +473,8 @@ export function hall({
       ...(settings.track > 999 ? { circuit: label(settings.track) } : {}),
       ...(status === 'over' && seat && room.ballot ? { vote: polls(room, seat) } : {}),
       ...(room.version === 2 && room.private ? extras(room, seat, status) : {}),
-      wait: room.private ? 0 : Math.max(0, (room.deadline - now()) / 1000),
+      ...(room.searching ? { searching: true } : {}),
+      wait: room.private || room.searching ? 0 : Math.max(0, (room.deadline - now()) / 1000),
       ...extra,
     }
   }
@@ -495,6 +498,7 @@ export function hall({
   }
   function tell(room) {
     if (!rooms.has(room.code)) return
+    if (!room.private && room.status === 'lobby') matchClock(room)
     for (const s of room.seats) if (s.line) say(s.line, show(room, s.line, s))
     for (const c of room.watchers) say(c, show(room, c, null))
   }
@@ -582,7 +586,12 @@ export function hall({
   const twice = (a, b) => a.some(s => s.player && b.some(t => t.player === s.player))
   const waiting = version =>
     [...rooms.values()].filter(
-      r => !r.private && r.status === 'lobby' && r.version === version && r.seats.length < GRID,
+      r =>
+        !r.private &&
+        r.status === 'lobby' &&
+        r.version === version &&
+        r.seats.length < GRID &&
+        r.seats.some(s => s.line),
     )
 
   function quick(c, m) {
@@ -592,6 +601,7 @@ export function hall({
     leave(c)
     const seat = who(c, m.player)
     seat.wish = wish
+    seat.rival = c.version === 2 && m.rival === true
     seat.decal = null // strangers never see each other's pictures
     if (seat.paint) seat.paint = { ...seat.paint, pics: [] }
     let best = null
@@ -599,7 +609,9 @@ export function hall({
       if (wish !== null && room.settings.track !== wish) continue
       const fit = cost(room.seats, [seat])
       if (fit > patience(room) * (wish === null ? 1 : SAME) || twice(room.seats, [seat])) continue
-      if (!best || fit < best.fit) best = { room, fit }
+      // Prefer an older, populated grid when the connection and rating are close.
+      const score = fit - Math.min(1, (now() - room.born) / 8000) - 0.1 * room.seats.length
+      if (!best || score < best.score) best = { room, score }
     }
     const room = best?.room ?? open(c.version, { private: false, settings: fresh(c, m, wish) })
     room.wish ??= wish
@@ -611,10 +623,25 @@ export function hall({
     const from = c.version === 1 ? m.settings : { track: wish ?? pick([c.player?.id]) }
     return { ...settingsOf(from, c.version), fill: true, equal: false }
   }
+  // An explicit request for a human opponent survives a long wait, a room
+  // merge and a rival dropping out during the countdown. Away seats don't count.
+  function matchClock(room) {
+    const here = room.seats.filter(s => s.line)
+    if (here.length === 1 && here[0].rival) {
+      room.searching = true
+      room.deadline = Infinity
+    } else if (room.searching) {
+      room.searching = false
+      room.deadline = now() + (here.length > 1 ? MATCH : SOLO)
+    } else if (here.length > 1 && here.some(s => s.rival)) {
+      room.deadline = Math.min(room.deadline, now() + (here.length >= GRID ? 1500 : MATCH))
+    }
+  }
   // The clock of a waiting room: a full grid starts at once, and somebody who
   // came in the last moment still sees who is there.
   function soon(room) {
     const time = now()
+    if (room.seats.some(s => s.rival)) return
     if (room.seats.length >= GRID) room.deadline = Math.min(room.deadline, time + 1500)
     else
       room.deadline = Math.min(room.born + LONG, Math.max(room.deadline, time + 2500), time + SOLO)
@@ -643,17 +670,24 @@ export function hall({
   function gather(version) {
     const list = waiting(version).sort((a, b) => a.born - b.born)
     const fits = (a, b) => a.wish === null || b.wish === null || a.wish === b.wish
-    const pairs = list.flatMap(a => list.filter(b => b !== a && fits(a, b)).map(b => [a, b]))
-    const alike = ([a, b]) => version === 2 && a.wish !== null && a.wish === b.wish
-    // Those with the same wish first.
+    // Same wish first. Don't allocate every pair (or visit both orders) on
+    // each heartbeat when a lot of drivers are waiting for specific circuits.
     for (const same of [true, false])
-      for (const [a, b] of pairs) {
-        if (alike([a, b]) !== same || !a.seats.length || !b.seats.length) continue
-        if (!rooms.has(a.code) || !rooms.has(b.code)) continue
-        if (a.seats.length + b.seats.length > GRID || twice(a.seats, b.seats)) continue
-        // In the last second better anybody than bots.
-        const late = Math.min(a.deadline, b.deadline) - now() < 1000
-        if (cost(a.seats, b.seats) <= (late ? 12 : patience(a) * (same ? SAME : 1))) merge(a, b)
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i]
+        if (!a.seats.length || a.seats.length >= GRID) continue
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j]
+          if (!b.seats.length || !fits(a, b)) continue
+          if ((version === 2 && a.wish !== null && a.wish === b.wish) !== same) continue
+          if (a.seats.length + b.seats.length > GRID || twice(a.seats, b.seats)) continue
+          // In the last second better anybody than bots.
+          const late = Math.min(a.deadline, b.deadline) - now() < 1000
+          if (cost(a.seats, b.seats) <= (late ? 12 : patience(a) * (same ? SAME : 1))) {
+            merge(a, b)
+            if (!a.seats.length || a.seats.length >= GRID) break
+          }
+        }
       }
   }
 
@@ -783,10 +817,14 @@ export function hall({
     hold(room)
     tell(room)
   }
-  /** The private room of a player that has a place for one more. */
+  /** The public room of a player that has a place for one more. */
   const roomFor = set => {
     const r = [...set].find(c => c.seat && c.room?.private && c.room.version === 2)?.room
-    if (!r || here(r).length >= seatsOf(r) || (r.status === 'racing' && !r.settings.late))
+    if (
+      !r?.settings.listed ||
+      here(r).length >= seatsOf(r) ||
+      (r.status === 'racing' && !r.settings.late)
+    )
       return null
     return { code: r.code, track: r.settings.track, listed: !!r.settings.listed }
   }
@@ -797,7 +835,7 @@ export function hall({
       .filter(r => here(r).length < seatsOf(r) && (r.status !== 'racing' || r.settings.late))
       .slice(-40)
       .map(r => {
-        const { track, laps, rule, seats } = r.settings
+        const { track, laps, rule, seats, grid, fill, parts } = r.settings
         return {
           code: r.code,
           host: { name: r.host.name, skin: r.host.loadout.skin },
@@ -806,6 +844,8 @@ export function hall({
           laps,
           rule,
           seats,
+          grid: fill ? grid : 0,
+          parts,
           people: here(r).length,
           racing: r.status === 'racing',
         }
@@ -1128,11 +1168,50 @@ export function hall({
 
   // ---- time ----
   /** Call a few times a second. */
+  // Send counts only to compatible pages in the menus. Never disclose a
+  // driver's identity, unlisted room, code, or a bot as a prospective match.
+  let activityAt = -Infinity
+  function activity(time) {
+    if (!features.matchmaking || time - activityAt < 1000) return
+    activityAt = time
+    let looking = 0,
+      racing = 0,
+      online = 0,
+      open = 0
+    for (const c of lines.values()) {
+      if (!c.same) continue
+      online++
+      const r = c.room
+      if (!r || !c.seat) continue
+      if (!r.private && r.status === 'lobby' && r.seats.length < GRID) looking++
+      if (r.status === 'racing' && r.field.includes(c.seat)) racing++
+    }
+    for (const r of rooms.values())
+      if (
+        r.private &&
+        r.settings.listed &&
+        r.host &&
+        here(r).length < seatsOf(r) &&
+        (r.status !== 'racing' || r.settings.late)
+      )
+        open++
+    const data = JSON.stringify({
+      op: 'event',
+      event: { type: 'activity', online, looking, racing, open },
+    })
+    for (const c of lines.values()) {
+      if (!c.same || c.room || c.activity === data) continue
+      c.activity = data
+      put(c, data)
+    }
+  }
+
   function step() {
     const time = now()
     if (time - setHour.at > 36e5) setHour()
     gather(1)
     gather(2)
+    activity(time)
     for (const room of [...rooms.values()]) {
       if (room.status === 'racing') {
         if (!room.goAt) ripe(room)

@@ -10,9 +10,12 @@ const G = 9.81
 const PI = 3.1415927
 const TAU = 6.2831855
 
-const CARS = 6
+// 30 opponents plus the local driver. Online grids use at most 30 slots.
+const CARS = 31
 const SPOKES = 8 // the most wheels a rover has
-const WHEELS = 48
+const WHEELS = CARS * SPOKES
+const JOINTS = CARS * 4
+const SURFACES = CARS * 9
 const NODES = 2048
 const ACROSS = 65
 const SOLIDS = 48
@@ -102,7 +105,7 @@ field wish[CARS] {
 }
 
 // Four joints of the mast, measured from the joint below, in the frame of the rover.
-field mast[24] { x: real, y: real, z: real, vx: real, vy: real, vz: real }
+field mast[JOINTS] { x: real, y: real, z: real, vx: real, vy: real, vz: real }
 
 field cargo[CARS] {
     x: real, y: real, z: real, vx: real, vy: real, vz: real,
@@ -123,7 +126,7 @@ field kit[CARS] {
     mass: real, torque: real, free: real, range: real, springs: real, bias: real,
     drag: real, wing: real, plate: real, tread: int, style: real, lane: real
 }
-field rubber[54] { grip: real, drag: real }
+field rubber[SURFACES] { grip: real, drag: real }
 field pad[8] { s: real, d: real, extent: real, width: real }
 field control[CARS] {
     steer: real, throttle: real, brake: real, bot: int, recover: int
@@ -133,7 +136,7 @@ field outer[CARS] { ax: real, az: real, drag: real, bx: real, bz: real }
 // The weather, see film.mjs: how well each wheel holds and how hard it rolls, what
 // the built-in driver expects of each kind of road, and the push of the wind.
 field film[WHEELS] { hold: real, wade: real, more: real }
-field mood[54] { grip: real }
+field mood[SURFACES] { grip: real }
 field gust[CARS] { x: real, z: real }
 // Upright boxes on the road. They may move, and nothing moves them.
 field solid[SOLIDS] {
@@ -146,7 +149,7 @@ field patch[WHEELS] {
 }
 
 // Knocks of this tick, for damage and sound: the strongest per rover and thing.
-const KNOCKS = 48
+const KNOCKS = CARS * 8
 field knock[KNOCKS] {
     rover: int, other: int, what: int, x: real, y: real, z: real,
     nx: real, ny: real, nz: real, speed: real, slide: real, power: real

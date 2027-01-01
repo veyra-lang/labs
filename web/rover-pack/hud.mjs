@@ -2,6 +2,7 @@
 // Writes to the page only when something changed.
 import { bigCoinIcon, coinIcon } from './decals.mjs'
 import { TURBO, HZ } from './race.mjs'
+import { coinPay, COINS_PER_CREDIT, COIN_LIMIT } from './driver.mjs'
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
 
@@ -165,6 +166,20 @@ export function hud(host, race, pack) {
   const nuts = [...wrap.querySelectorAll('[data-nut]')]
   const word = caller($('.call'))
   const purse = $('.purse')
+  const cash = purse && race.mode === 'bots' && document.createElement('span')
+  if (cash) {
+    cash.className = 'coin-cash'
+    cash.hidden = true
+    purse.after(cash)
+  }
+  if (race.players.length > 10) {
+    // Keep the focus arrow, but use dots for a crowded pack.
+    const markers = root.querySelectorAll('.chase-map svg > path')
+    for (let k = 0; k < markers.length - 1; k++) {
+      markers[k].setAttribute('d', 'M-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0')
+      markers[k].setAttribute('stroke-width', '2.3')
+    }
+  }
   const bounce = (node, much) =>
     host.settings().reduced ||
     node?.animate?.(
@@ -191,6 +206,15 @@ export function hud(host, race, pack) {
     }
     if (landed === before) return
     purse.lastChild.textContent = landed
+    if (cash) {
+      const gain = coinPay(landed)
+      cash.hidden = false
+      cash.textContent = gain ? '+' + gain + ' CR' : '/ ' + COINS_PER_CREDIT
+      cash.style.setProperty(
+        '--paid',
+        gain === COIN_LIMIT ? 1 : (landed % COINS_PER_CREDIT) / COINS_PER_CREDIT,
+      )
+    }
     bounce(purse.firstChild, 0.4)
   }
   /** Where the counter stands, from -1 to 1: read once and after a change of the window. */

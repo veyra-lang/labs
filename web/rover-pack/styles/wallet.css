@@ -1,0 +1,300 @@
+/* Money earned this run stays ahead of the standings on any size of grid. */
+.earnings {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 0.9em;
+  min-height: 46px;
+  padding: 0.42em 0.68em;
+  margin-top: 1.15vh;
+  font:
+    700 clamp(14px, 2.1vmin, 22px)/1.2 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #e7e9e9;
+  background: linear-gradient(100deg, #181c1ff7, #0a0d10cf);
+  border-left: 3px solid var(--acid);
+}
+.earnings strong,
+.wallet-intro > strong,
+.wallet-intro > .money {
+  color: var(--acid);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.08em;
+  font: var(--font);
+  font-size: clamp(23px, 3.8vmin, 48px);
+  white-space: nowrap;
+}
+.earnings span b {
+  color: #fffdf2;
+  white-space: nowrap;
+}
+.earnings i {
+  font-size: 1.55em;
+  margin-left: auto;
+  color: var(--acid);
+  font-style: normal;
+}
+.earnings:hover,
+.earnings:focus-visible {
+  background: #232a30;
+}
+button.wallet:hover b {
+  border-color: var(--acid);
+}
+.outcome .grid-results {
+  min-height: 44px;
+  padding: 0 0.35em;
+  font-size: clamp(17px, 2.55vmin, 28px);
+  color: var(--paper);
+  text-shadow: 0 2px 6px black;
+}
+.grid-results .icon {
+  color: var(--acid);
+  transform: rotate(90deg);
+}
+.grid-results[aria-expanded='true'] .icon {
+  transform: rotate(-90deg);
+}
+.grid-results + .finish {
+  margin-top: 0;
+}
+.grid-results[aria-expanded='false'] + .finish .outside {
+  display: none;
+}
+.finish .outside + :not(.outside) {
+  border-top: 1px solid #fff4;
+}
+.outcome .finish .mine small {
+  color: var(--ink);
+}
+.outcome .finish li {
+  grid-template-columns: 1.45em 0.5em minmax(0, 1fr) auto auto;
+}
+.outcome .gains {
+  margin-top: 0.7em;
+}
+.wallet-sheet {
+  --p: clamp(13px, 3vmin, 28px);
+  width: min(calc(100vw - var(--x) * 2), 600px);
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  position: fixed;
+  inset: var(--y) var(--x) var(--foot);
+  isolation: isolate;
+  max-height: calc(100dvh - var(--y) - var(--foot));
+  color: var(--paper);
+  background: linear-gradient(125deg, #22282e, #0f1317 70%);
+  border: 0;
+  border-top: 4px solid var(--acid);
+  box-shadow: 0 24px 96px #000b;
+  pointer-events: auto;
+  overflow: hidden;
+}
+.wallet-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.wallet-sheet::backdrop {
+  background: #05070ad6;
+}
+.wallet-scroll {
+  padding: var(--p) var(--p) 0;
+  min-height: 0;
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.wallet-intro,
+.next-part > div,
+.wallet-sheet footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.7em;
+}
+.wallet-intro h2,
+.wallet-sheet h3 {
+  font: var(--font);
+  text-transform: uppercase;
+  line-height: 1;
+  font-size: clamp(25px, 6.6vmin, 42px);
+}
+.wallet-sheet h3 {
+  margin: 0.8em 0 0.1em;
+  color: var(--acid);
+  font-size: 24px;
+}
+.next-part {
+  margin-top: 14px;
+  padding: 12px;
+  background: #ffffff0b;
+}
+.next-part b,
+.pay-list div b {
+  font: var(--font);
+  font-size: clamp(18px, 3.4vmin, 24px);
+  text-transform: uppercase;
+}
+.next-part progress {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: none;
+  background: #ffffff26;
+  color: var(--acid);
+}
+.next-part progress::-webkit-progress-bar {
+  background: #ffffff26;
+}
+.next-part progress::-webkit-progress-value {
+  background: var(--acid);
+}
+.next-part progress::-moz-progress-bar {
+  background: var(--acid);
+}
+.pay-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.6em 0 0;
+  font-size: clamp(15px, 2.65vmin, 20px);
+}
+.pay-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  min-height: 44px;
+  border-bottom: 1px solid #ffffff20;
+  padding: 0.6em 0;
+}
+.pay-list li > .icon {
+  flex: none;
+  font-size: 1.35em;
+  color: var(--acid);
+}
+.pay-list strong,
+.breakdown b,
+.next-part .money {
+  white-space: nowrap;
+  font: var(--font);
+  font-size: clamp(18px, 3.7vmin, 25px);
+  margin-left: auto;
+  color: var(--acid);
+}
+.pay-list p,
+.next-part p {
+  font:
+    700 clamp(14px, 2.15vmin, 17px)/1.23 Barlow,
+    sans-serif;
+  color: #cfd4d8;
+  margin-top: 0.15em;
+}
+.breakdown li {
+  justify-content: space-between;
+}
+.balance-now {
+  font-size: 1.15em;
+  color: var(--acid);
+}
+.wallet-sheet footer {
+  flex-shrink: 0;
+  padding: calc(var(--p) * 0.72) calc(var(--p) + 6px) var(--p);
+  background: #0f1317;
+}
+.wallet-sheet :is(.action, .tab) {
+  font-size: clamp(18px, 4vmin, 28px);
+  margin: 0;
+  min-height: 44px;
+}
+.wallet-sheet .action:only-child {
+  width: 100%;
+  justify-content: center;
+}
+@media (max-width: 365px) {
+  .pay-list li {
+    gap: 0.56em;
+  }
+  .pay-list li > .icon {
+    display: none;
+  }
+  .earnings {
+    font-size: 13px;
+    gap: 0.45em;
+  }
+  .wallet-sheet :is(.action, .tab) {
+    padding-inline: 0.85em;
+  }
+}
+@media (max-height: 465px) {
+  .earnings {
+    font-size: 13px;
+    gap: 0.55em;
+    margin-top: 3px;
+  }
+  .earnings strong {
+    font-size: 20px;
+  }
+  .wallet-sheet footer {
+    padding-block: 7px;
+  }
+}
+@media (max-aspect-ratio: 91/100) {
+  .handheld[data-screen='award'] .up-next {
+    max-width: none;
+    left: var(--x);
+    text-align: left;
+    justify-items: start;
+  }
+  .handheld[data-screen='award'] .up-next [data-act='next-pick'] {
+    justify-self: end;
+  }
+}
+@media (min-aspect-ratio: 91/100) and (max-height: 520px) {
+  .outcome.field .fresh {
+    display: none;
+  }
+}
+.coin-cash {
+  font:
+    700 clamp(12px, 1.8vmin, 18px)/1.2 Barlow,
+    sans-serif;
+  color: #ffdd7b;
+  position: relative;
+  margin-right: 0.25em;
+  white-space: nowrap;
+}
+.coin-cash::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(to right, #ffe066 calc(100% * var(--paid)), #fff4 0);
+}
+@media (max-width: 360px), (max-height: 430px) {
+  .outcome.field .grid-results {
+    margin: 0;
+    padding: 0 6px;
+  }
+  .outcome.field .finish li {
+    min-height: 24px;
+  }
+  .outcome.field
+    .grid-results[aria-expanded='false']
+    + .finish:has(.mine)
+    li:not(.mine, :first-child) {
+    display: none;
+  }
+  .outcome.field .finish {
+    gap: 2px;
+  }
+  .handheld[data-screen='award'] .outcome.field .gains {
+    margin-top: 5px;
+  }
+}

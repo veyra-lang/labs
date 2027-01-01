@@ -18,15 +18,23 @@ speaks, so nothing has to be released again when the server changes.
 | speaks protocol 1 (the one of version 1.0) | Online races work, together with players of version 1.0. Both sides drive the old simulation on the old roads with the old parts: no upgrades, kinds, turbo, weather or damage in these races, and the page calls them "classic rules". Tables, friends, circuits of players and quick messages are hidden. Best laps stay in the browser, and up to 60 of them wait for the new server. |
 | speaks protocol 2, same fingerprint        | Everything. The waiting laps are handed in; the server drives each of them again. A page that is open finds the new server at its next search, or by itself within ten minutes.                                                                                                                                                                                                          |
 | speaks protocol 2, another fingerprint     | One of the two is older. Races have the "classic rules" of the first line, which are the same in all versions, so no race is ever driven by two different simulations. The online screen shows one button, "Reload for the new version". Laps wait in the browser.                                                                                                                       |
-| does not answer                            | Races against bots at once.                                                                                                                                                                                                                                                                                                                                                              |
+| does not answer                            | Offers a retry and a separate local race with bots. |
 
 The fingerprint stands for everything that moves a rover or a bot: circuits,
 pilots, upgrades, damage, weather, the challenge of the day and `rover.wasm`. The
 build of the page prints its own, `/health` of the server says `print`. Comments,
 menus and pictures do not change it, so most releases of the page need no new server.
 
-A search ends after 25 seconds, or ten seconds after the time that the server
-names, when no race has started. Then the page starts a race against bots.
+When the server advertises `matchmaking`, a quick search with `rival: true`
+waits for a second human driver. The four-second countdown stops if that
+rival leaves. Bots fill the remaining places on the six-rover grid. The
+player may cancel or choose a local race at any time while searching.
+Earlier clients keep their timed search and automatic bot fill.
+
+Hosts choose a public listing or a private invitation when creating a room.
+Both support up to 30 participants, including any bots. Survival is limited
+to six. A new room starts with each driver's garage setup. A host can still
+require equal parts or specific tires.
 
 To check compatibility, open the published game and start a private race
 with bots. The server sends a greeting followed by the race schedule and
@@ -214,7 +222,7 @@ changed, `node web/rover-server/extract.mjs --print` writes the fingerprint alon
 What players see between step 3 and step 5: online races go on, with the classic
 rules for everybody whose page is new. Tables and friends are hidden for them. No
 time is lost: laps wait in the browser and are handed in when the server fits. In
-the minutes of `docker stop` races are against bots. After step 5 pages that were
+the minutes of `docker stop` players can still choose a solo race. After step 5 pages that were
 open all the time show "Reload for the new version", and one reload brings
 everything back. Do not turn the order round: with the server first, that button
 would bring the old page once more.
@@ -241,32 +249,32 @@ the file.
 - A lap for the tables arrives as inputs. A separate thread drives them again:
   the time comes from there and never from the page. A challenge of the day is
   taken until 15 minutes after midnight UTC.
-- Quick match: closest rating and delay first, wider with every second, and after
-  8 seconds, 10 at most, bots take the free places.
+- Quick match prefers a similar rating and delay, broadening the search each
+  second. Legacy searches allow bots to fill the grid after 8–10 seconds.
 - A quick match may carry a wish, `quick {wish: circuit}`. Players with the same wish
   meet first, and the room opens on that circuit. Two different wishes never share a
   room. Nobody waits longer because of a wish.
-- After a public race the seats vote: `vote {track}`, or `-1` for "anywhere". The
+- After a quick match the seats vote: `vote {track}`, or `-1` for "anywhere". The
   clock has 7 seconds from the first vote and 1.2 once everybody has voted. The
   server decides a tie by chance, and those who voted go on together.
-- A private room starts only when its host sends `start`: three seconds that
+- A hosted room starts only when its host sends `start`: three seconds that
   everybody sees, called off by `start {value: false}`, by a change of a setting
   or when the host leaves. `kick {seat}` closes the room for that player, `crown
 {seat}` hands it over. When the host leaves, whoever came first is the next one.
-- Settings of a private room, all with `configure`:
+- Settings of a hosted room, all with `configure`:
   `track laps rule turbo coins sky random` for the race, `parts tire` for the
   rovers, `fill grid skill` for the bots, `seats late listed` for the room. The
   server checks each one and sends the result to everybody. Who comes during a race
   watches and drives in the next one (`late`).
-- `rooms` answers with the private rooms whose hosts have put them on the list.
+- `rooms` lists public rooms with available seats, including races that allow late joins.
 - `drivers` lists everybody who has raced against people, by rating; those with
   fewer than five such races stand behind the others. `records` answers with the
   best lap of each circuit and the own places, `fans` with those who follow a
   player and are not followed back.
-- `friends` tells the code of a private room only when the room is on the list or
-  both players follow each other: anybody can follow anybody.
-- `most` in the greeting is the largest field this simulation takes. The server
-  tries 30 rovers once at its start and says 30 or 6. Public races have six.
+- `friends` includes room codes only for joinable public rooms. Private
+  codes stay out of public listings and friend lookups, even for mutual friends.
+- `most` in the greeting and `maxRovers` in `/health` report the online grid
+  limit. The server tries 30 rovers at startup and falls back to six if needed.
 - More than six rovers come in packets of type 9: 30 seats, and only the inputs
   that changed.
 - `hall.mjs` rooms, `asks.mjs` questions, `store.mjs` the file, `races.mjs` one

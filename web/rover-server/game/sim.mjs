@@ -969,6 +969,7 @@ export function game(RP = {}) {
     return { cars: n.cars.map(D3), tick: n.tick }
   }
   function Fs(n, e) {
+    if (e.readFrame) return e.readFrame(n)
     for (let t in e) t !== 'wheels' && t !== 'mast' && t !== 'cargo' && (n[t] = e[t])
     for (let t = 0; t < e.wheels.length; t++) Object.assign((n.wheels[t] ??= {}), e.wheels[t])
     for (let t = 0; t < 5; t++) Object.assign(n.mast[t], e.mast[t])

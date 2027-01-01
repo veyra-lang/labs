@@ -57,6 +57,7 @@ export async function serve(options = {}) {
     survival: !!game.survival,
     choice: true, // a quick race on the circuit of one's choice
     rooms: true, // private rooms with all settings, and a list of open ones
+    matchmaking: true, // wait for another driver, live counts without names or codes
     tables: true, // drivers by rating, the record of every circuit, who follows me
   }
   const questions = asks({ store: records, races, world: game, print: PRINT })
@@ -83,6 +84,7 @@ export async function serve(options = {}) {
     seconds: Math.round((Date.now() - started) / 1000),
     online: lobby.online,
     rooms: lobby.rooms.size,
+    maxRovers: lobby.most,
     racing: lobby.running,
     threads: races.threads,
     busy: Math.round(races.busy * 100) / 100, // of the busiest thread, 1 is all of it

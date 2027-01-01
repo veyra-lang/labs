@@ -91,6 +91,10 @@ export function drama(host, pack) {
     race.close = close
     if (close?.credits) {
       result.credits += close.credits
+      result.payout?.push({
+        name: close.kind === 'pass' ? 'Late pass' : 'Photo finish',
+        credits: close.credits,
+      })
       host.credit(close.credits)
     }
     return result
@@ -114,7 +118,31 @@ export function drama(host, pack) {
     event.preventDefault()
     event.stopPropagation()
     // The hand that braked at the line must not close the picture.
-    if (reel && performance.now() - reel.since > 500) leave()
+    if (!reel || performance.now() - reel.since <= 500) return
+    // On touch, replacing the film at pointerdown can send its synthetic
+    // click to the results below (including Leave or Next race). Discard
+    // only this tap. A fresh press cancels the guard immediately.
+    if (event.type === 'pointerdown') {
+      const release = () => {
+        removeEventListener('click', swallow, true)
+        removeEventListener('pointerdown', release, true)
+        clearTimeout(timer)
+      }
+      const swallow = click => {
+        if (
+          !click.detail ||
+          Math.hypot(click.clientX - event.clientX, click.clientY - event.clientY) > 12
+        )
+          return
+        click.preventDefault()
+        click.stopImmediatePropagation()
+        release()
+      }
+      const timer = setTimeout(release, 800)
+      addEventListener('click', swallow, true)
+      addEventListener('pointerdown', release, true)
+    }
+    leave()
   }
 
   /** The race is over: show the last metres again, then go on to the results. */

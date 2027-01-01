@@ -7,6 +7,7 @@ import { DEFAULT, KINDS, kindOf, livery, rivalKinds } from './kinds.mjs'
 import { outfit } from './upgrades.mjs'
 import { pit } from './pit.mjs'
 import { bench } from './bench.mjs'
+import { botName } from './arena.mjs'
 
 export const KEY = 'rover-rally-garage-1'
 
@@ -103,7 +104,9 @@ export function garage(host, pack) {
     const wear = rivals(bots.length, skill, seed, mine.build, track, hold)
     const body = rivalKinds(bots.length, seed, mine)
     bots.forEach((bot, i) => {
+      bot.name = botName(track.id, i)
       Object.assign(bot.loadout, nearest(wear[i]), body[i], { build: wear[i] })
+      if (players.length > 6) bot.loadout.plate = String(70 + i)
       bot.loadout.flag = pennant(i + 1, seed)
     })
   }

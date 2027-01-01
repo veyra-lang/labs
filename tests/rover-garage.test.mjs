@@ -318,14 +318,10 @@ test('a repair always costs less than the last place brings', () => {
   )
 })
 
-test('the button "Not enough" names what a race really pays', { skip: !here }, () => {
-  assert.equal(shop.payday({}), 'The next podium pays 105')
-  assert.equal(shop.payday({ 0: 3, 1: 1 }), 'The next podium pays 105')
-  assert.match(shop.payday(Object.fromEntries(Array.from({ length: 50 }, (_, k) => [k, 1]))), /65/)
-  // The rule stands in the game itself. A podium: s = 2 stars, a = 0 before.
+test('the credits guide matches time attack and multiplayer rewards', { skip: !here }, () => {
   const page = fs.readFileSync(path.join(site, 'rover/index.html'), 'utf8')
-  assert.ok(page.includes('25+10*s+Math.max(0,s-a)*30'))
   assert.match(page, /\.place===1\?65:30/)
+  assert.match(page, /r=o\?55:15/)
 })
 
 // ---- the pennant ----

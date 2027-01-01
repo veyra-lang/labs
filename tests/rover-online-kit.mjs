@@ -27,6 +27,7 @@ const FEATURES = {
   daily: true,
   choice: true,
   rooms: true,
+  matchmaking: true,
   tables: true,
 }
 

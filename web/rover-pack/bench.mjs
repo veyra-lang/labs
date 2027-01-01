@@ -1,13 +1,13 @@
 // The screens of the garage: the first page, Upgrades, Style, Rover and Repair.
 // The rover stands in the middle of every page and wears what is selected.
-import { GLOWS, HORNS, TRAILS, levelOf, unlocked } from './driver.mjs'
+import { GLOWS, HORNS, TRAILS, levelOf, unlocked, placePay } from './driver.mjs'
 import { money } from './decals.mjs'
 import { FIGURES, bar, figures } from './figures.mjs'
 import { desk } from './flag/desk.mjs'
 import { GAINS } from './gains.mjs'
 import { KINDS, livery, mounts } from './kinds.mjs'
 import { mend, wounds } from './repair.mjs'
-import { buy, count, equip, item, next, offer, payday, shelf, spoken } from './shop.mjs'
+import { buy, count, equip, item, next, offer, shelf, spoken } from './shop.mjs'
 import { rimArt, tread } from './tire-art.mjs'
 import { ENGINES, GROUPS, LINES, ROADS, line, plain, tire } from './upgrades.mjs'
 
@@ -78,7 +78,7 @@ export function bench(host, pack) {
   const button = (act, html, cls = 'tab', more = '') =>
     `<button class="${cls}" data-act="${act}" ${more}>${html}</button>`
   const top = (act = 'garage', label = 'Garage') =>
-    `<header class="top">${button(act, icon('back') + label, 'return')}<div class="funds" id="funds">${money(credits())}</div></header>`
+    `<header class="top">${button(act, icon('back') + label, 'return')}<button class="funds wallet" data-act="wallet"><span id="funds">${money(credits())}</span><b>?</b></button></header>`
   const tabs = (act, list, on) =>
     `<nav class="bench-tabs" role="tablist">${list
       .map(([id, name]) =>
@@ -214,7 +214,7 @@ export function bench(host, pack) {
       return button('bench-pick:' + it.first, `First: ${esc(o.first.name)}`, 'action is-first')
     return button(
       'bench-do',
-      `<span>Not enough: ${num(o.short)} more<small>${payday(host.profile().awards)}</small></span>`,
+      `<span>${num(o.short)} more needed<small>Earn credits · ${placePay(1)} for a solo win</small></span>`,
       'action is-short',
     )
   }
@@ -636,7 +636,7 @@ export function bench(host, pack) {
     const o = offer(own(), at, credits(), half)
     if (o.act === 'worn') return
     if (o.act === 'first') return pick(o.it.first)
-    if (o.act === 'short') return deny()
+    if (o.act === 'short') return pack.wallet(o.it)
     const bought = o.act === 'buy'
     if (bought) {
       const before = credits()

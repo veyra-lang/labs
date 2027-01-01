@@ -78,7 +78,39 @@ export const equal = (from, track) =>
   })
 
 // Rivals of the game, as in its own races. An area may dress them further.
-const NAMES = ['Juno', 'Kit', 'Ollie', 'Sol', 'Max', 'Lia', 'Bex']
+const NAMES = [
+  'Juno',
+  'Kit',
+  'Ollie',
+  'Sol',
+  'Max',
+  'Lia',
+  'Bex',
+  'Pep',
+  'Jo',
+  'Remy',
+  'Kai',
+  'Noa',
+  'Gus',
+  'Tess',
+  'Teo',
+  'Luca',
+  'Ash',
+  'Ivy',
+  'Kim',
+  'Uma',
+  'Sky',
+  'Nico',
+  'Ezra',
+  'Finn',
+  'Mika',
+  'Cleo',
+  'Rae',
+  'Ari',
+  'Pip',
+  'Bao',
+]
+export const botName = (seed, k) => NAMES[(seed + k) % NAMES.length]
 // Functions (loadout, about) -> loadout. `about` is what rival() got:
 //   k      1 for the first bot, 2 for the next ...
 //   track  the circuit
@@ -96,7 +128,7 @@ export function rival({ region, skill, k, seed = 0, old = false, track, mine }) 
   })
   if (!old)
     for (const dress of RIVALS) parts = dress(parts, { region, skill, k, seed, track, mine })
-  return { name: NAMES[(seed + k) % NAMES.length], loadout: parts }
+  return { name: botName(seed, k), loadout: parts }
 }
 
 /** The rovers of a race against bots that the server can drive again: the own one first. */

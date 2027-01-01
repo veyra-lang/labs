@@ -1,4 +1,4 @@
-// node tools/rover-touch-test.mjs --from=site [--webkit] [--offline] [--shots=directory]
+// node tools/rover-touch-test.mjs --from=site [--webkit] [--offline|--modes] [--shots=directory]
 // Two fresh browser contexts, the real pack and a private race server on loopback.
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
 import { build } from 'esbuild'
 import { preview, route } from './rover-preview.mjs'
-import { unpack } from '../web/rover-pack/wire.mjs'
+import { REST, unpack } from '../web/rover-pack/wire.mjs'
 
 const arg = name => process.argv.find(s => s.startsWith('--' + name + '='))?.slice(name.length + 3)
 const site = arg('from') || process.env.VEYRA_SITE
@@ -331,6 +331,23 @@ async function finish(p) {
     await p.touchscreen.tap(130, 170)
   }
   await wait(p, 'award')
+  if (await p.locator('[data-act=grid-results]').count()) {
+    await reachable(p, '.earnings')
+    assert.ok(await p.locator('.finish .mine').isVisible())
+    await p.locator('.grid-results[aria-expanded=false]').waitFor()
+    await act(p, 'grid-results')
+    await p.locator('.grid-results[aria-expanded=true]').waitFor()
+    assert.equal(
+      await p.locator('.finish li:visible').count(),
+      await p.evaluate(() => rally.race.players.length),
+    )
+    await act(p, 'grid-results')
+    await p.locator('.grid-results[aria-expanded=false]').waitFor()
+    await act(p, 'wallet')
+    await p.locator('.wallet-sheet[open] .balance-now').waitFor()
+    await shot(p, 'earnings')
+    await p.locator('.wallet-sheet .action').tap()
+  }
   await shot(p, 'finish')
   await act(p, 'replay')
   await wait(p, 'replay')
@@ -365,6 +382,196 @@ async function finish(p) {
   await act(p, 'standings')
   await act(p, 'leave')
   await wait(p, 'home')
+}
+
+async function modes(a) {
+  assert.match(await a.locator('.race-now small').textContent(), /30 bots/)
+  await act(a, 'wallet')
+  await a.locator('.wallet-sheet .next-part').waitFor()
+  await shot(a, 'credits')
+  await a.locator('.wallet-sheet .tab').tap()
+  await act(a, 'race-setup')
+  await wait(a, 'solo')
+  await act(a, 'solo-step:-1')
+  assert.equal(
+    await a
+      .locator('.poster-caption h1')
+      .innerText()
+      .then(s => s.toLowerCase()),
+    'frost fair',
+  )
+  await act(a, 'solo-pick')
+  await act(a, 'pick-region:0')
+  await act(a, 'pick:0')
+  assert.equal(await a.locator('[data-solo=count]').inputValue(), '31')
+  await a.locator('[data-solo=count]').selectOption('6')
+  await a.locator('[data-solo=count]').selectOption('31')
+  await a.locator('[data-solo=laps]').selectOption('1')
+  await act(a, 'grip:stick')
+  for (const [w, h] of [
+    [320, 568],
+    [568, 320],
+    [844, 390],
+    [768, 1024],
+    [390, 844],
+  ]) {
+    await size(a, w, h)
+    await reachable(a, '[data-act="solo-go"]')
+    await reachable(a, '[data-act="solo-pick"]')
+    await reachable(a, '[data-solo=count]')
+    await reachable(a, '[data-act="grip:stick"]')
+    await shot(a, 'solo-' + w)
+  }
+  const before = await a.evaluate(() => {
+    rally.profile.settings.assist = 2
+    rally.profile.settings.quality = 0
+    rally.profile.kit.build.turbine = 1
+    rally.hold = true
+    return rally.profile.credits
+  })
+  await act(a, 'solo-go')
+  await wait(a, 'race')
+  assert.deepEqual(
+    await a.evaluate(() => {
+      rally.race.countdown = 0
+      rally.frame(0.02)
+      return [
+        rally.race.players.length,
+        rally.race.laps,
+        new Set(rally.race.players.filter(p => p.bot).map(p => p.name)).size,
+      ]
+    }),
+    [31, 1, 30],
+  )
+  await reachable(a, '.thumb-drive')
+  assert.equal(await a.locator('.pedals .gas:visible').count(), 0)
+  if (!apple) {
+    const touch = await contacts(a)
+    const start = await centre(a, '.thumb-drive', 1)
+    await touch('Start', start)
+    assert.equal((await advance(a)).throttle, 1)
+    await touch('Move', { ...start, x: start.x - 62, y: start.y - 52 })
+    await a.locator('[data-power="turbo"]').waitFor()
+    const fast = await advance(a)
+    assert.ok(fast.turbo && fast.throttle === 1 && fast.steer < -0.4)
+    await shot(a, 'one-thumb')
+    await touch('Move', { ...start, x: start.x + 57, y: start.y + 42 })
+    await a.locator('[data-power="brake"]').waitFor()
+    await advance(a)
+    const slow = await advance(a)
+    assert.ok(slow.brake === 1 && slow.throttle === 0 && slow.steer > 0)
+    await touch('Cancel')
+    await advance(a)
+    assert.deepEqual(await advance(a), unpack(REST))
+  } else {
+    await a.locator('.thumb-drive').tap()
+    assert.equal((await advance(a)).throttle, 1)
+    assert.equal((await advance(a)).throttle, 0)
+  }
+  await finish(a)
+  const after = await a.evaluate(() => rally.profile.credits)
+  assert.ok(after > before)
+  await a.reload()
+  await wait(a, 'home')
+  assert.deepEqual(
+    await a.evaluate(() => [
+      rally.profile.credits,
+      rally.pack.profile.solo.count,
+      rally.pack.profile.touch.stick,
+    ]),
+    [after, 31, true],
+  )
+  console.log(
+    'Solo, 30 bots plus the player, one thumb, earnings, standings, replay and saved profile passed',
+  )
+
+  const b = await open(768, 1024)
+  for (const p of [a, b]) {
+    await p.evaluate(() => {
+      rally.pack.profile.seen.name = true
+      rally.profile.settings.quality = 0
+    })
+    await p.waitForFunction(() => rally.pack.net.state.link === 'on')
+  }
+  const selected = await a.evaluate(async () => {
+    const { garage } = rally.pack
+    await garage.drive('pebble')
+    Object.assign(garage.own.build, { engine: 'diesel', tire: 'mud', turbine: 1 })
+    rally.profile.kit.skin = 4
+    garage.keep()
+    localStorage.setItem(
+      'rover-rally-room',
+      JSON.stringify({ parts: 'equal', tire: 'road', listed: true }),
+    )
+    const { kind, skin, build } = rally.profile.kit
+    return [kind, skin, build.engine, build.tire, build.turbine]
+  })
+  assert.deepEqual(selected, ['pebble', 4, 'diesel', 'mud', 1])
+  await act(a, 'online')
+  await act(b, 'online')
+  await act(a, 'create')
+  await a.locator('.room-code .code').waitFor()
+  assert.deepEqual(
+    await a.evaluate(() => {
+      const { set, players } = rally.pack.net.room
+      return [set.parts, set.tire, set.listed, players[0].loadout.kind]
+    }),
+    ['own', null, false, 'pebble'],
+  )
+  assert.equal(await b.evaluate(async () => (await rally.pack.net.rooms()).length), 0)
+  await act(a, 'leave-net')
+  await wait(a, 'online')
+  await act(a, 'create:public')
+  await a.locator('.room-code .code').waitFor()
+  await act(a, 'room-tab:setup')
+  await act(a, 'room-size:30')
+  await a.waitForFunction(
+    () => rally.pack.net.room.set.seats === 30 && rally.pack.net.room.set.grid === 30,
+  )
+  await shot(a, 'public-setup')
+  await b.locator('.listed-room').waitFor()
+  await b.waitForFunction(() => document.querySelector('.listed-room')?.innerText.includes('29'))
+  await shot(b, 'browse')
+  await b.locator('.listed-room').tap()
+  await act(b, 'ready')
+  await a.waitForFunction(() => rally.pack.net.room.players[1]?.ready)
+  await act(a, 'launch')
+  await Promise.all([a, b].map(p => wait(p, 'race')))
+  for (const p of [a, b]) {
+    const grid = await p.evaluate(() => {
+      const { kind, skin, build } = rally.race.players[0].loadout
+      return [rally.race.players.length, kind, skin, build.engine, build.tire, build.turbine]
+    })
+    assert.deepEqual(grid, [30, ...selected])
+  }
+  await a.waitForFunction(() => rally.race.race.tick > 40)
+  await shot(a, 'public-grid')
+  await shot(b, 'tablet-grid')
+  for (const p of [b, a]) {
+    await act(p, 'pause')
+    await act(p, 'leave')
+    await wait(p, 'online')
+  }
+  console.log('Invite only, listing, public join, own garage and 30 rovers on both clients passed')
+  await act(a, 'find')
+  await a.waitForFunction(() => rally.pack.net.room?.searching)
+  await shot(a, 'waiting')
+  await b.waitForFunction(() => rally.pack.net.state.activity?.looking === 1)
+  await act(b, 'find')
+  await a.waitForFunction(() => rally.pack.net.room?.players.length === 2)
+  await shot(a, 'matched')
+  await act(b, 'leave-net')
+  await a.waitForFunction(() => rally.pack.net.room?.searching)
+  await act(a, 'race-offline')
+  await wait(a, 'race')
+  assert.equal(await a.evaluate(() => rally.race.mode), 'bots')
+  assert.equal(await a.evaluate(() => rally.pack.net.room), null)
+  await act(a, 'pause')
+  await act(a, 'leave')
+  await wait(a, 'home')
+  await act(b, 'home')
+  await wait(b, 'home')
+  console.log('Waiting, matching, losing a rival and explicitly starting solo passed')
 }
 
 async function multiplayer(a, b) {
@@ -589,7 +796,10 @@ try {
   const p = await open(390, 844)
   await wait(p, 'home')
   await shot(p, 'home')
-  if (process.argv.includes('--offline')) {
+  if (process.argv.includes('--modes')) {
+    await modes(p)
+    assert.deepEqual(errors, [])
+  } else if (process.argv.includes('--offline')) {
     await offlineGame(p)
     assert.deepEqual(errors, [])
   } else {
@@ -679,7 +889,7 @@ try {
     const desktop = await open(1280, 720, false)
     if (await desktop.locator('[data-act=name-skip]').count())
       await desktop.locator('[data-act=name-skip]').click()
-    assert.equal(await desktop.locator('.grid-start').count(), 0)
+    assert.equal(await desktop.locator('[data-act=race-now]').count(), 1)
     await desktop.evaluate(async () => {
       rally.hold = true
       rally.profile.settings.quality = 0

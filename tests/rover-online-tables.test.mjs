@@ -188,12 +188,12 @@ test('friends: a division, who added me, and a room only for those who may know 
   b.room.configure({ listed: false })
   await e.run(0.5)
   assert.equal((await seen()).room, undefined)
-  // Friends of each other may join.
+  // An invitation-only room doesn't expose its code, even to mutual friends.
   await b.wait(b.net.follow(a.net.me.tag))
-  assert.deepEqual((await seen()).room, { code, track: 5 })
+  assert.equal((await seen()).room, undefined)
   assert.deepEqual(await b.wait(b.net.fans()), [])
   // No place left.
-  b.room.configure({ seats: 2 })
+  b.room.configure({ seats: 2, listed: true })
   await c.wait(c.net.join({ kind: 'code', code }))
   await e.run(0.5)
   assert.equal((await seen()).room, undefined)

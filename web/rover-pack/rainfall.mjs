@@ -324,7 +324,7 @@ void main(){
 }`
 
 const BOLT_V = `attribute float fade; varying float f; void main(){ f=fade; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`
-const BOLT_F = `varying float f; uniform float power; void main(){ gl_FragColor=vec4(vec3(.75,.85,1.)*power*f*3.,power*f); 
+const BOLT_F = `varying float f; uniform float power; void main(){ gl_FragColor=vec4(vec3(.75,.85,1.)*power*f*3.,power*f);
   #include <colorspace_fragment>
 }`
 

@@ -12,20 +12,10 @@ import {
   splitsOf,
   worth,
 } from './attack.mjs'
-import {
-  CLOSING,
-  LOANERS,
-  RACES,
-  SKIES,
-  loan,
-  ruleOf,
-  daily,
-  left,
-  pick,
-  skyFor,
-  today,
-} from './calendar.mjs'
+import { LOANERS, RACES, SKIES, loan, ruleOf, daily, left, today } from './calendar.mjs'
 import { chooser } from './choose.mjs'
+import { solo } from './solo.mjs'
+import { statusLine, liveNumbers } from './match.mjs'
 import { waiting } from './waiting.mjs'
 import { shine } from './decals.mjs'
 import { streakNow, turnTo } from './driver.mjs'
@@ -57,6 +47,7 @@ export function menus(host, pack) {
   pack.sharing = () => sharing
   pack.menus = { page, net }
   const choose = chooser(host, pack, { page, net })
+  const local = solo(host, pack, choose)
 
   // ---- Time attack: a course is a circuit, or the challenge of the day ----
   // What is known about the course on the screen: ghosts, table, reference.
@@ -246,7 +237,7 @@ export function menus(host, pack) {
   addEventListener(
     'keydown',
     e => {
-      if (e.target.closest?.('.invite-sheet')) return
+      if (e.target.closest?.('dialog')) return
       if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input,select,textarea')) return
       if (e.key === 'Escape') {
         if (closeCard()) e.stopImmediatePropagation()
@@ -427,7 +418,8 @@ export function menus(host, pack) {
         people: net.people,
         open: profile.days.last !== dayNow(),
         editor: !!pack.editor?.open,
-        solo: pack.touch?.handheld ? soloTrack() : null,
+        solo: local.home(),
+        activity: net.activity,
       }),
       'home',
     )
@@ -486,7 +478,7 @@ export function menus(host, pack) {
       reference(c)
       if (!c.day) settleOld(c.id, c.reference)
       const node = $('#ladder')
-      if (node && !c.field) node.innerHTML = page.ladder(c.reference, bestOf(c), c.day)
+      if (node && !c.field) node.innerHTML = page.ladder(c.reference, bestOf(c), c.day, c.id)
       ghostBox(c)
     }, 60)
   }
@@ -654,13 +646,10 @@ export function menus(host, pack) {
     const c = Number.isInteger(id) ? choose.about(id) : null
     return c && { id, name: c.name, last: !!seen.chose }
   }
-  /** Can people meet on this circuit? Else it is a race against bots there. */
-  const meets = () => net.link !== 'off' && (net.link !== 'on' || net.can('choice'))
+  const meets = () => net.link === 'on' && net.can('choice')
   pack.lounge = mode => {
-    fromHome = false
-    // The search ended without a room: race bots instead and say so.
     choose.close()
-    if (seeking?.kind === 'queue' && !seeking.met) return bots(seeking.wish)
+    if (net.link === 'unknown') pack.connect?.()
     // An invite can arrive before the first handshake. Redraw the disabled
     // Join button when the link comes up, keeping even a partly typed code.
     const entered = mode === 'refresh' ? $('#ticket') : null
@@ -678,6 +667,10 @@ export function menus(host, pack) {
         pictures: pictures(),
         mine: mine(),
         choice: net.can('choice'),
+        rooms: net.can('rooms'),
+        activity: net.activity,
+        people: net.people,
+        human: net.can('matchmaking'),
       }),
       'online',
       shotOf(40),
@@ -702,73 +695,23 @@ export function menus(host, pack) {
     if (net.can('friends'))
       net.ask('friends', []).then(friends => {
         if (friends.length && !$('#crew'))
-          $('.lounge')?.insertAdjacentHTML('beforeend', page.crew(friends))
+          $('.public-games')?.insertAdjacentHTML(
+            'beforeend',
+            '<h2 class="subhead">Friends</h2>' + page.crew(friends),
+          )
       })
   }
   screens.online = () => pack.lounge('hub')
-  let last = []
-  let upcoming = null
-  /** The next race against bots. It is known before it starts: weather decides about tires. */
-  function deal(wish) {
-    if (list[wish]) return against(list[wish], false)
-    // One race of four has the survival rule, on a circuit that suits it.
-    const hard = Math.random() < 0.25 && list.some(c => CLOSING[c.id])
-    const free = list.filter(c => !last.includes(c.id) && (!hard || CLOSING[c.id]))
-    const next = pick(free.length ? free : list.filter(c => !hard || CLOSING[c.id]), Math.random)
-    last = [...last, next.id].slice(-Math.min(12, list.length - 1))
-    return against(next, hard)
-  }
-  function against(next, hard) {
-    return {
-      mode: 'bots',
-      track: next.id,
-      count: 6,
-      laps: hard ? CLOSING[next.id] : Math.max(2, next.laps),
-      rule: hard ? 'survival' : null,
-      skill: Math.round(profile.rivals),
-      seed: 1 + Math.floor(Math.random() * 1e9),
-      turbo: true,
-      items: ITEMS,
-      sky: skyFor(next.region, Math.random),
-      note:
-        (hard ? RACES.survival.name + ' · ' : '') +
-        (net.link === 'off' ? 'Bots, no connection' : 'Bots'),
-    }
-  }
-  // A local race from the home screen never waits for a connection. Start
-  // newcomers on the short training circuit, then follow the next-race card.
-  let fromHome = false
-  function soloTrack() {
-    upcoming ??= profile.stats.races ? deal() : deal(0)
-    return list[upcoming.track]
-  }
-  acts['race-now'] = () => {
-    if (host.screen() !== 'home') return
-    fromHome = true
-    bots()
-  }
-  function bots(wish) {
-    seeking = null
-    // A circuit of a player comes from the server, and there is none.
-    if (wish > 999) {
-      host.notice('No connection. Choose one of the circuits of the game.', 4500)
-      return screens.online()
-    }
-    const plan = Number.isInteger(wish) ? deal(wish) : (upcoming ?? deal())
-    upcoming = null
-    if (fromHome) plan.note = plan.rule ? RACES[plan.rule].name : ''
-    pack.plans.bots = () => plan
-    later(() => host.start('bots'), 0)
-  }
-  /** What the page after a race against bots says about the next one. */
   function ahead() {
-    upcoming ??= deal()
+    const upcoming = local.following()
     const track = host.circuit(upcoming.track)
     const own = pack.garage?.own
     return {
       track,
       laps: upcoming.laps,
       rule: upcoming.rule,
+      note: upcoming.note,
+      count: upcoming.count,
       sky: pack.weather?.of?.(upcoming, track)?.text,
       tires: TIRES.filter(t => own?.tires?.includes(t.id)),
       tire: own?.build?.tire,
@@ -787,9 +730,9 @@ export function menus(host, pack) {
     }
   }
   async function seek(kind, options = {}) {
-    if (net.link === 'off') {
-      if (kind === 'queue') return bots(options.wish)
-      return host.notice('No connection.')
+    if (net.link !== 'on') {
+      screens.online()
+      return host.notice('No connection. Solo races are available offline.')
     }
     const me = (seeking = { kind, met: false, wish: options.wish })
     if (pack.net?.join) {
@@ -801,10 +744,9 @@ export function menus(host, pack) {
               : { kind: 'code', code: options.code },
           ))
       if (got && got.ok === false && seeking === me) {
-        if (kind === 'queue') return bots(options.wish)
         seeking = null
-        host.notice(got.text ?? 'This room is not open.')
         screens.online()
+        if (got.why !== 'left') host.notice(got.text || 'Could not join this race.')
       }
       return
     }
@@ -817,15 +759,18 @@ export function menus(host, pack) {
   /** The circuit of the player, if the server knows it. */
   const wish = () => (host.profile().track < net.circuits ? host.profile().track : 0)
   acts.find = () => {
+    const track = meets() && mine()?.last ? mine().id : undefined
+    named(() => seek('queue', { track: wish(), skill: 1, wish: track }))
+  }
+  acts['find-any'] = () => {
     seen.chose = false
     save()
-    named(() => seek('queue', { track: wish(), skill: 1 }))
-  }
-  acts['find-mine'] = (id = seen.circuit) => {
-    Object.assign(seen, { circuit: +id, chose: true })
-    save()
-    if (meets()) named(() => seek('queue', { track: wish(), skill: 1, wish: +id }))
-    else bots(+id)
+    if (host.screen() === 'lobby') {
+      seeking = null
+      host.quit()
+      return seek('queue', { track: wish(), skill: 1 })
+    }
+    screens.online()
   }
   acts['find-pick'] = () =>
     choose.show({
@@ -833,20 +778,23 @@ export function menus(host, pack) {
       label: 'Online',
       now: seen.circuit,
       others: meets(),
-      pick: acts['find-mine'],
+      pick(id) {
+        Object.assign(seen, { circuit: id, chose: true })
+        save()
+        screens.online()
+      },
       back: screens.online,
     })
-  /** After a race against bots: the next one somewhere else. */
-  acts['next-pick'] = () => {
-    const now = host.race()?.track.id
-    host.leaveRace()
-    choose.show({
-      title: 'Next circuit',
-      label: 'Online',
-      now,
-      pick: id => bots(id),
-      back: screens.online,
-    })
+  acts['race-offline'] = () => {
+    const id = seeking?.wish ?? net.room()?.track
+    seeking = null
+    if (host.net()) host.quit()
+    return local.against(id)
+  }
+  acts['try-online'] = () => {
+    if (navigator.onLine === false) return host.notice('Connect to the internet to play online.')
+    pack.connect?.()
+    pack.lounge('refresh')
   }
   // The host of a room chooses while the others wait in it.
   acts['room-pick'] = () => {
@@ -869,10 +817,10 @@ export function menus(host, pack) {
     const room = net.room(host.net()?.state)
     if (room) host.net().configure({ laps: Math.max(1, Math.min(9, room.laps + +by)) })
   }
-  acts.create = () => void named(create)
-  function create() {
+  acts.create = visibility => void named(() => create(visibility === 'public'))
+  function create(listed) {
     if (net.can('rooms')) {
-      const { track, laps, skill, fill, ...room } = waits.opening(wish())
+      const { track, laps, skill, fill, ...room } = waits.opening(wish(), listed)
       return seek('host', { track, laps, skill, fill, equal: room.parts === 'equal', room })
     }
     seek('host', {
@@ -880,24 +828,30 @@ export function menus(host, pack) {
       laps: list[wish()].laps,
       skill: 1,
       fill: true,
-      equal: true,
+      equal: false,
     })
   }
   acts['join-room'] = code => void named(() => seek('code', { code }))
-  /** Rooms that their hosts have put on the list. */
+  // A delayed reply belongs only to the list that requested it.
+  let roomCount = -1
+  let fetching = null
   async function openRooms() {
-    if (!net.can('rooms')) return
-    const rows = await net.ask('rooms', [])
-    const node = $('.lounge')
-    if (!node || host.screen() !== 'online') return
-    for (const r of rows) if (r.circuit) choose.learn(r.circuit)
-    const html = rows.length ? page.openRooms(rows, choose.about) : ''
-    const old = $('#open-rooms')
-    if (old?.contains(document.activeElement)) return
-    old?.remove()
-    if (html) $('.friends-row').insertAdjacentHTML('afterend', html)
+    const list = $('#open-rooms')
+    if (!list || fetching === list || !net.can('rooms')) return
+    fetching = list
+    const rows = await net.ask('rooms', null)
+    if (fetching === list) fetching = null
+    if (!list.isConnected) return
+    if (rows) for (const r of rows) if (r.circuit) choose.learn(r.circuit)
+    roomCount = rows?.length ?? -1
+    const html = page.openRooms(rows, choose.about)
+    if (list.saved === html) return
+    const held = list.contains(document.activeElement) && document.activeElement.dataset.act
+    list.innerHTML = list.saved = html
+    if (held) list.querySelector(`[data-act="${held}"]`)?.focus({ preventScroll: true })
   }
-  setInterval(() => host.screen() === 'online' && !document.hidden && openRooms(), 8000)
+  acts['refresh-rooms'] = () => openRooms()
+  setInterval(() => host.screen() === 'online' && !document.hidden && openRooms(), 5000)
   // A phone can paste the invitation itself into the five-character field.
   ui.addEventListener('paste', event => {
     if (event.target.id !== 'ticket') return
@@ -918,8 +872,6 @@ export function menus(host, pack) {
     pack.net.leave()
     return false
   }
-  acts['next-race'] = () => bots()
-  pack.exits.bots = () => (fromHome ? pack.home() : screens.online())
   pack.exits.trial = () => screens.track(host.profile().track)
   pack.exits.daily = () => screens.daily()
   pack.lobby = state => {
@@ -941,6 +893,7 @@ export function menus(host, pack) {
       document.activeElement.dataset.act
     host.menu(
       page.lobby(room, {
+        filtered: Number.isInteger(seeking?.wish),
         reactions: net.can('reactions') && !!room,
         about: choose.about,
         survival: net.can('survival'),
@@ -966,13 +919,14 @@ export function menus(host, pack) {
   // ---- pictures of rovers ----
   const looks = new Map()
   /** A cut-out picture of a rover, made by the garage view of the game. */
-  function portrait(look) {
-    const key = JSON.stringify(look)
+  function portrait(look, mine) {
+    const art = mine ? host.paint3d?.worn?.() : null
+    const key = (mine ? 'me:' + host.profile().selected + ':' : '') + JSON.stringify(look)
     if (looks.has(key)) return looks.get(key)
     let url = ''
     try {
       const stage = host.stage()
-      stage.pit({ ...host.kit(), ...look }, null, 'home')
+      stage.pit({ ...host.kit(), ...look }, art, 'home', mine ? host.profile().wear : null)
       const from = host.canvas
       const w = 640
       const h = Math.round((w * from.height) / from.width)
@@ -1015,6 +969,7 @@ export function menus(host, pack) {
     } catch {
       /* The paint of the rover stands there instead. */
     }
+    if (looks.size >= 48) looks.delete(looks.keys().next().value)
     looks.set(key, url)
     return url
   }
@@ -1023,7 +978,7 @@ export function menus(host, pack) {
     const node = $('.stand:not([data-done])')
     if (!node) return
     node.dataset.done = ''
-    const url = portrait(JSON.parse(node.dataset.look))
+    const url = portrait(JSON.parse(node.dataset.look), !!node.closest('.mine'))
     if (url) node.innerHTML = `<img alt="" src="${url}">`
     host.stage().suspend()
     requestAnimationFrame(stand)
@@ -1136,11 +1091,10 @@ export function menus(host, pack) {
   // ---- reactions, results of a room ----
   acts.react = k => void pack.net?.react?.(+k)
   pack.menus.hear = event => {
-    // Nobody came and the server did not start: race bots instead of waiting on.
     if (event?.type === 'late') {
-      if (seeking?.kind === 'queue') return bots()
-      host.notice('This race did not start.')
-      return screens.online()
+      if (host.screen() !== 'lobby') return
+      screens.online()
+      return host.notice('Could not start this race. Try again or race bots.')
     }
     if (event?.type === 'room' && host.screen() === 'award') choose.ballot()
     if (event?.type === 'pings') waits.pings(event.pings)
@@ -1155,7 +1109,8 @@ export function menus(host, pack) {
       if (!who || !text) return
       const node =
         ui.querySelector(`[data-seat="${event.seat}"]`) ??
-        ui.querySelectorAll('.slot, .finish li')[event.player]
+        $(`.finish [data-driver="${event.player}"]`) ??
+        ui.querySelectorAll('.slot')[event.player]
       const say = document.createElement('q')
       say.textContent = text
       node?.querySelector('q')?.remove()
@@ -1170,17 +1125,16 @@ export function menus(host, pack) {
       const node = $('#rating')
       if (node) node.innerHTML = page.rating(race.rating)
       climbed(race)
-    } else if (event?.type === 'link' && host.screen() === 'online') {
-      if (!seeking && drawn !== loungeKey()) pack.lounge('refresh')
-    } else if (event?.type === 'link' && host.screen() === 'home') {
+    } else if (event?.type === 'link' || event?.type === 'activity') {
+      if (host.screen() === 'online') {
+        if (!seeking && drawn !== loungeKey()) return pack.lounge('refresh')
+        const line = $('[data-activity]')
+        if (line) line.textContent = liveNumbers(net.activity, net.people)
+        if (event.type === 'activity' && event.open !== roomCount) openRooms()
+      }
+      if (host.screen() !== 'home') return
       const node = $('.door[data-act="online"] small')
-      if (node)
-        node.textContent =
-          net.link === 'off'
-            ? 'Bots, no connection'
-            : net.people > 1
-              ? `${net.people} players online`
-              : 'Race up to 5 rivals'
+      if (node) node.textContent = statusLine(net.link, net.people, net.activity)
     }
   }
   pack.net?.on?.(pack.menus.hear)
@@ -1200,6 +1154,17 @@ export function menus(host, pack) {
     later(edge)
     if (race.net) later(choose.ballot, 0)
     return outcome(race)
+  }
+  acts['grid-results'] = () => {
+    const button = $('.grid-results')
+    if (!button) return
+    const full = button.getAttribute('aria-expanded') !== 'true'
+    button.setAttribute('aria-expanded', String(full))
+    button.firstChild.nodeValue = full
+      ? 'Show highlights '
+      : 'All ' + host.race().results.length + ' results '
+    button.scrollIntoView({ block: 'nearest' })
+    edge()
   }
   const outcome = race =>
     race.mode === 'test'
@@ -1352,11 +1317,6 @@ export function menus(host, pack) {
       } catch (error) {
         host.notice(error.message, 4500)
       }
-    if (host.screen() !== 'home') return
-    const own = host.profile()
-    const fresh =
-      own.name === 'Racer' && !profile.seen.name && !profile.xp && !Object.keys(own.records).length
-    // On touch, let the player drive first. named() still runs before joining a room.
-    if (fresh && !pack.touch?.handheld) screens.name()
+    // Naming is only needed before other players can see a driver.
   }
 }

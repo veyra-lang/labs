@@ -18,6 +18,16 @@ export function pedalAt({ split, boost, mirror }, x, y, last) {
   return (x - split) * (mirror ? -1 : 1) < (last === 'brake' ? 5 : -5) ? 'brake' : 'gas'
 }
 
+// On the combined control the first contact is straight ahead. A short
+// downward stroke lifts off the gas before it touches the brake. Give the
+// two thresholds separate return paths so a thumb can balance in between.
+export function stickPedal(down, turbo, last) {
+  if (down >= (last === 'brake' ? 0.63 : 0.82)) return 'brake'
+  if (down >= (last === 'coast' || last === 'brake' ? 0.31 : 0.47)) return 'coast'
+  if (turbo && down <= (last === 'turbo' ? -0.61 : -0.8)) return 'turbo'
+  return 'gas'
+}
+
 export function thumbs(options) {
   const fingers = new Map()
   const state = { turn: null, brake: false, gas: false, turbo: false, locked: false }
@@ -31,14 +41,22 @@ export function thumbs(options) {
     state.brake = state.turbo = false
     state.gas = state.locked
     for (const finger of fingers.values()) {
-      if (finger.key === 'wheel') state.turn = finger.turn
-      else state[finger.key] = true
+      if (finger.turn !== undefined) state.turn = finger.turn
+      if (finger.key !== 'wheel' && finger.key !== 'coast') state[finger.key] = true
     }
     state.gas = !state.brake && (state.gas || state.turbo)
     if (state.brake) state.turbo = false
   }
 
-  function down(id, key, box, x) {
+  function down(id, key, box, x, y) {
+    if (key === 'stick') {
+      // Only the original contact drives. A resting second finger cannot
+      // take over when the first is released.
+      if (fingers.size) return false
+      fingers.set(id, { key: 'gas', box, x, y, turn: 0, stick: true })
+      update()
+      return true
+    }
     const wheel = key === 'left' || key === 'right'
     const finger = {
       key: wheel ? 'wheel' : key,
@@ -49,18 +67,25 @@ export function thumbs(options) {
     finger.braked = key === 'brake'
     fingers.set(id, finger)
     update()
+    return true
   }
 
   function move(id, x, y) {
     const f = fingers.get(id)
     if (!f) return false
-    if (f.key === 'wheel') {
-      const turn = turnAt((x - f.box.left) / f.box.width, options.buttons)
-      if (f.turn === turn) return false
-      f.turn = turn
-    } else {
-      const next = pedalAt(f.box, x, y, f.key)
-      if (next === f.key) return false
+    const turn = f.stick
+      ? turnAt(0.5 + (x - f.x) / (4 * f.box.travel), false)
+      : f.key === 'wheel'
+        ? turnAt((x - f.box.left) / f.box.width, options.buttons)
+        : undefined
+    const next = f.stick
+      ? stickPedal((y - f.y) / f.box.stroke, f.box.turbo, f.key)
+      : f.key === 'wheel'
+        ? 'wheel'
+        : pedalAt(f.box, x, y, f.key)
+    if (f.turn === turn && next === f.key) return false
+    f.turn = turn
+    if (next !== f.key) {
       f.key = next
       f.tap = false
       f.sampled = false
@@ -81,9 +106,9 @@ export function thumbs(options) {
       // Remember a quick tap between frames exactly once. A cancelled gesture
       // never gets here, and tapping to unlock must allow immediate coasting.
       if (f.braked) nip = true
-      if (f.key === 'wheel' && !f.sampled) pulse = f.turn
+      if (f.turn !== undefined && !f.sampled) pulse = f.turn
       if (!f.sampled && f.key === 'turbo') power = 'turbo'
-      if (!f.sampled && f.key === 'gas' && !options.latch) power ??= 'gas'
+      if (!f.sampled && f.key === 'gas' && (f.stick || !options.latch)) power ??= 'gas'
     }
     update()
     return true

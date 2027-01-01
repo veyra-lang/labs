@@ -1,6 +1,7 @@
 // Everything the pack remembers about a player: level, laps, medals, days,
 // achievements and looks. Plain data in one storage key.
 import { today, week } from './calendar.mjs'
+import { MAX_ROVERS } from './sim/rover.mjs'
 import { award, nutsOf, xpOf } from './achievements.mjs'
 import { CLOSE } from './drama.mjs'
 import { FIRST_KIND, MEDALS, drivenBy, enter, insert, ms, worth } from './attack.mjs'
@@ -82,7 +83,9 @@ export function blank() {
     spots: true, // what the lidar shows: see scout.mjs
     corners: true,
     line: true,
+    solo: { track: 0, count: MAX_ROVERS, laps: 0, skill: 3, rule: 'classic' },
     touch: {
+      stick: false,
       buttons: false,
       swap: false,
       latch: false,
@@ -221,8 +224,12 @@ function enterDay(p, day, lap, now, kind) {
 // A race against bots pays for the place and for the coins on the way: together as much
 // as the place alone did before there were coins.
 export const PRIZE = [60, 45, 35, 26, 22, 21]
+export const placePay = place => PRIZE[place - 1] ?? 15
+export const LEVEL_PAY = 120
+export const COINS_PER_CREDIT = 6
+export const COIN_LIMIT = 20
 /** What the coins of a race are worth, in credits. */
-export const coinPay = (n = 0) => Math.min(20, Math.floor(n / 6))
+export const coinPay = (n = 0) => Math.min(COIN_LIMIT, Math.floor(n / COINS_PER_CREDIT))
 
 /**
  * Count one finished run. `run` has: mode ('trial', 'daily', 'bots' or 'online'), track,
@@ -243,7 +250,8 @@ export function settle(p, run, world, day = today()) {
   const alone = run.mode === 'trial' || (run.mode === 'daily' && run.field === 1)
   // A rover that is out has no time, but it drove the race to its end.
   const through = run.finished || run.out
-  let credits = 0
+  const payout = []
+  const earn = (name, credits) => credits > 0 && payout.push({ name, credits })
 
   for (const key of ['drift', 'air', 'draft', 'pass', 'cell', 'launch'])
     s[key] = Math.round((s[key] + (run.count[key] || 0)) * 100) / 100
@@ -261,11 +269,12 @@ export function settle(p, run, world, day = today()) {
     entry = rest
     if (rest.first) {
       pay('Daily challenge', 75)
-      credits += entry.pay = streakPay(p.days.streak)
+      entry.pay = streakPay(p.days.streak)
+      earn('Daily streak', entry.pay)
     }
     if (now > had) {
       pay(run.medal[0].toUpperCase() + run.medal.slice(1) + ' medal', MEDAL_XP[now] - MEDAL_XP[had])
-      credits += DAILY_PAY[now] - DAILY_PAY[had]
+      earn('Daily medal', DAILY_PAY[now] - DAILY_PAY[had])
       entry.medal = run.medal
     }
   } else if (alone && run.finished) {
@@ -279,7 +288,7 @@ export function settle(p, run, world, day = today()) {
     if (now > had) {
       p.tops[run.track] = now
       pay(run.medal[0].toUpperCase() + run.medal.slice(1) + ' medal', MEDAL_XP[now] - MEDAL_XP[had])
-      credits += MEDAL_PAY[now] - MEDAL_PAY[had]
+      earn('Medal upgrade', MEDAL_PAY[now] - MEDAL_PAY[had])
       entry.medal = run.medal
       entry.had = MEDALS[MEDALS.length - had] ?? null
     }
@@ -329,7 +338,9 @@ export function settle(p, run, world, day = today()) {
               x.name + (TRAILS.includes(x) ? ' trail' : GLOWS.includes(x) ? ' underglow' : ' horn'),
           )
       : []
+  earn('Level up', (after.level - before.level) * LEVEL_PAY)
   return {
+    payout,
     lines,
     gained,
     before,
@@ -337,7 +348,7 @@ export function settle(p, run, world, day = today()) {
     entry,
     stickers,
     gifts,
-    credits: credits + (after.level - before.level) * 120,
+    credits: payout.reduce((n, item) => n + item.credits, 0),
   }
 }
 

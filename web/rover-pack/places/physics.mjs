@@ -23,6 +23,11 @@ export const places = [
     'T1(sn.name),await Promise.all([Af(),RP.fuel()]);',
   ],
   [
+    'copy the visible pose directly from the simulation columns',
+    'function Fs(n,e){for(let t in e)',
+    'function Fs(n,e){if(e.readFrame)return e.readFrame(n);for(let t in e)',
+  ],
+  [
     'rovers with any number of wheels: copy',
     'for(let t=0;t<6;t++)Object.assign(n.wheels[t],e.wheels[t]);',
     'for(let t=0;t<e.wheels.length;t++)Object.assign(n.wheels[t]??={},e.wheels[t]);',

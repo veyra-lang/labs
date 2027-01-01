@@ -1,8 +1,10 @@
 # Rally pack
 
 New rules, menus, light and sound for [Rover Rally](https://veyra-lang.github.io/veyra/games/rover-rally/).
-The sources of the game are not in this repository, so the pack patches the
-published page. It does not change the Wasm simulation.
+The pack patches the original published page and supplies a Veyra simulation
+shared with the race server. The build includes the compiled `files/rover.wasm`.
+After changing the Veyra units, run `node web/rover-pack/sim/build.mjs` before
+building the page and update the [server fingerprint](../rover-server/README.md).
 
 ```sh
 git clone --filter=blob:none --no-checkout --branch gh-pages https://github.com/veyra-lang/veyra site
@@ -18,12 +20,25 @@ and `offline.json`. Keep these files together when publishing under a subdirecto
 
 ## Phones and tablets
 
-**Race now** starts a local six-rover race. The first course is Sunshade Loop.
-Pick **Online** to race with friends. In a room, tap **QR code**. A scan on the
-other device opens the game with the room code filled in, ready to join. The
-page makes the QR locally. The Code field also accepts the whole invitation.
-A player can name their rover before joining.
+**Solo race** starts immediately on Sunshade Loop with the player and 30 bots.
+In **Setup**, swipe the circuit photo or pick a circuit from the map. Choose
+1–30 bots, laps, difficulty and rules. The next race remembers the settings.
+**Time attack** is a separate mode for chasing a ghost.
 
+**Online → Quick match** waits for another driver and fills the remaining
+places with bots. **Race bots** starts a solo race if you prefer not to wait.
+Choose **Public** to host a listed room or **Private** to invite people by
+code, link or locally generated QR code. The code field accepts a whole link.
+Both room types default to the rover and parts in your garage. Pick a grid
+size up to 30 and switch **Fill with bots** on or off.
+
+Tap **?** beside the credit balance to see how much each event pays and
+how far you are from an upgrade. In solo races every six track coins pay
+one extra credit, up to 20 per race. Tap the finish payout for a breakdown
+of credits and XP.
+
+- Choose **One thumb** in **Setup** or **Settings → Controls**. Hold to drive,
+  slide sideways to steer, pull down to brake or reverse and push up for turbo.
 - Steer with either arrow. Slide toward the middle for a finer turn. Move the
   other thumb between gas and brake, or slide up for turbo if fitted.
   Hold the brake to reverse. Tap the camera to change the view and hold it to look back.
@@ -74,8 +89,8 @@ launch on physical devices.
 
 ## What it adds
 
-- **Online.** Find a race or race with friends by a code. Without a connection the
-  same button starts a race with bots and says so.
+- **Online.** Find a rival, join a public room or invite friends. When the
+  server is unavailable, choose between retrying and racing bots locally.
 - **Time attack.** Every circuit is open. A medal follows the lap of a clean bot
   (the author time). A ghost to chase, split times against it, one key to restart
   without loading. A lap fits in a link of about 700 characters.
@@ -86,9 +101,9 @@ launch on physical devices.
   and other elements on it, paint its surface, lift it in a side view, and drive it at
   once from any place. The whole circuit fits in a link of 150 to 300 letters. The lap
   of its author makes the medals.
-- **Survival.** A rule for races against rovers, on some Saturdays of the daily
-  challenge, in one of four races with bots and in private rooms. The road closes in
-  with every lap of the leader and the last rover of each lap is out, until one is left.
+- **Survival.** Choose this six-rover rule on supported circuits in solo setup
+  or a hosted room. It also appears in some Saturday challenges. The road
+  narrows and the last rover drops out each lap until one remains.
 - **Tables.** Fastest laps per circuit and per day, when the server has them. Else the
   pages show the own laps and say so.
 - **Turbo.** Slipstream, slides, jumps, overtakes and coins fill a tank.
@@ -304,12 +319,20 @@ Playwright profiles. Install Chromium and WebKit for the locked Playwright
 version. Add `--shots=directory` to keep screenshots.
 
 ```sh
-node --test tests/rover-touch.test.mjs tests/rover-perf.test.mjs
+node --test tests/rover-touch.test.mjs tests/rover-perf.test.mjs tests/rover-mobile.test.mjs
+node tools/rover-grid-test.mjs
+node tools/rover-touch-test.mjs --from=site --modes
+node tools/rover-touch-test.mjs --from=site --webkit --modes
 node tools/rover-touch-test.mjs --from=site
 node tools/rover-touch-test.mjs --from=site --webkit
 node tools/rover-touch-test.mjs --from=site --offline
 node tools/rover-touch-test.mjs --from=site --webkit --offline
 ```
+
+The grid test runs 30 WebSocket clients on loopback, checks that the 31st
+cannot take a seat and compares the results seen by all 30 clients. The
+`--modes` checks cover solo setup, one-thumb driving, earnings, matchmaking
+and both kinds of room.
 
 Chromium also exercises simultaneous contacts, steering from a simulated
 orientation sensor and safe insets. Both browsers check the garage, editor,

@@ -156,6 +156,9 @@ export function tuned(race, track, options = {}) {
   const taken = n * FIELD // for each thing on the road one bit for each rover that took it
   const found = taken + items.length // one bit for each big coin that the player took
   const state = new Float32Array(found + 1)
+  // A Float32 loses the early drivers' bits when the 25th car takes the
+  // same coin. Keep the bitsets in the snapshot, through an integer view.
+  const collected = new Uint32Array(state.buffer, taken * 4, items.length)
   for (let i = 0; i < n; i++) state[i * FIELD + 2] = i + 1
   // Every turbine starts with half a tank.
   for (let i = 0; i < n; i++) if (specs[i]) state[i * FIELD] = engine[i].on ? engine[i].cap / 2 : 0
@@ -224,13 +227,13 @@ export function tuned(race, track, options = {}) {
     for (let k = 0; k < items.length; k++) {
       const item = items[k]
       const far = Math.abs(wrap(s, item.s, total))
-      if (state[taken + k] & bit) {
-        if (far > away) state[taken + k] &= ~bit
+      if (collected[k] & bit) {
+        if (far > away) collected[k] &= ~bit
         continue
       }
       if (far > ALONG || Math.abs(d - item.d) > REACH[item.kind]) continue
       if (item.up > 0.3 && Math.abs(body.y[i] - level[k]) > HIGH) continue
-      state[taken + k] |= bit
+      collected[k] |= bit
       if (item.kind === 'nut') {
         give(i, TURBO.nut)
         if (i === me) state[found] |= 1 << item.index
@@ -437,9 +440,9 @@ export function tuned(race, track, options = {}) {
     /** Put turbo into a tank: test drives, tutorials, benches. */
     fill: give,
     /** Is thing k still there for the player? */
-    ready: k => !(state[taken + k] & (1 << me)),
+    ready: k => !(collected[k] & (1 << me)),
     /** Who took thing k: one bit for each rover. */
-    takers: k => state[taken + k],
+    takers: k => collected[k],
     /** Which big coins the player took. */
     found: () =>
       items.flatMap(i => (i.kind === 'nut' && state[found] & (1 << i.index) ? [i.index] : [])),

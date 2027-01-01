@@ -10,11 +10,13 @@
 // the input arrays data.solid, data.outer and data.ground.
 const ACROSS = 65
 const SPOKES = 8
+export const MAX_ROVERS = 31
 const HEAD = 12
 const MAGIC = 0x52563031
 // The bot decides on turbo using the previous tick's road grip before
 // underwheel lays the weather for the next tick.
-const SAVED = new Set(['race', 'body', 'wheel', 'mast', 'cargo', 'mood'])
+// Rows per active driver. A time trial only stores the one rover on the road.
+const SAVED = { body: 1, wheel: SPOKES, mast: 4, cargo: 1, mood: 9 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const unit = (v, other = 0) => (Number.isFinite(v) ? clamp(v, 0, 1) : other)
 const pick = (v, most) => (Number.isInteger(v) && v >= 0 && v <= most ? v : 0)
@@ -129,7 +131,7 @@ function compiled(binary) {
   return made
 }
 
-function open({ module, arrays }) {
+function open({ module, arrays }, count) {
   const api = new WebAssembly.Instance(module, {}).exports
   const memory = api.memory.buffer
   const data = {}
@@ -143,9 +145,11 @@ function open({ module, arrays }) {
     const [group, name] = a.name.split('.')
     const Kind = a.ty === 'real' ? Float32Array : Int32Array
     ;(data[group] ??= {})[name] = new Kind(memory, a.offset, a.size)
-    if (!SAVED.has(group)) continue
-    parts.push({ bytes: new Uint8Array(memory, a.offset, a.size * 4), at: HEAD + size })
-    size += a.size * 4
+    const rows = group === 'race' ? 1 : SAVED[group] * count
+    if (!rows) continue
+    if (rows > a.size) throw RangeError('This simulation cannot fit the starting grid.')
+    parts.push({ bytes: new Uint8Array(memory, a.offset, rows * 4), at: HEAD + size })
+    size += rows * 4
   }
   return { api, data, parts, size }
 }
@@ -252,6 +256,42 @@ function row(columns, i) {
   return out
 }
 
+// A frame used to enumerate hundreds of accessors per car twice, once
+// before interpolation and once for the view. Read the underlying columns
+// directly when the source is a live simulation, including in an online race.
+function copier(columns) {
+  const keys = Object.keys(columns)
+  const values = Object.values(columns)
+  return (to, i) => {
+    for (let k = 0; k < keys.length; k++) to[keys[k]] = values[k][i]
+  }
+}
+
+function frameReader(data) {
+  const body = copier(data.body)
+  const wheel = copier({ ...data.wheel, ...data.patch })
+  return (car, i, to) => {
+    body(to, i)
+    to.tires = car.tires
+    for (let k = 0; k < car.wheels.length; k++) {
+      const target = (to.wheels[k] ??= {})
+      wheel(target, i * SPOKES + k)
+      target.radius = car.wheels[k].radius
+      target.hub = car.wheels[k].hub
+    }
+    for (let k = 0; k < 5; k++) {
+      const joint = car.mast[k]
+      const copy = to.mast[k]
+      copy.x = joint.x
+      copy.y = joint.y
+      copy.z = joint.z
+    }
+    to.mastX = car.mastX
+    to.mastZ = car.mastZ
+    to.cargo = car.cargo ? Object.assign(to.cargo ?? {}, car.cargo) : null
+  }
+}
+
 function car(data, i, tires, count) {
   const out = row(data.body, i)
   out.tires = tires
@@ -312,10 +352,10 @@ export function rover(
   track,
   { players = [{}], skill = 1, laps = track.laps, seed = 1 } = {},
 ) {
-  if (!Array.isArray(players) || players.length < 1 || players.length > 6)
-    throw RangeError('A race needs one to six rovers.')
+  if (!Array.isArray(players) || players.length < 1 || players.length > MAX_ROVERS)
+    throw RangeError('A race needs 1 to ' + MAX_ROVERS + ' rovers.')
   if (!Number.isInteger(laps) || laps < 1 || laps > 999) throw RangeError('Invalid lap count.')
-  const { api, data, parts, size } = open(compiled(binary))
+  const { api, data, parts, size } = open(compiled(binary), players.length)
   const team = players.map(p => ({ spec: numbers(p ?? {}), frame: chassis(p?.chassis) }))
   const ground = lay(data, track)
   equip(data, team, seed | 0)
@@ -345,6 +385,9 @@ export function rover(
     ),
   )
   const cars = team.map((t, i) => car(data, i, t.spec.tread, t.frame.wheels.length))
+  const copy = frameReader(data)
+  for (const [i, car] of cars.entries())
+    Object.defineProperty(car, 'readFrame', { value: to => copy(car, i, to) })
   const { control, race: clock, knock } = data
   masts(data, cars)
   // How many rows of data.solid count. The circuit writes it like the rows.

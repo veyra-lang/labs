@@ -37,6 +37,7 @@ export function chosen(bends, length, times = TIMES) {
 /** What to press. `way` is 1 for a bend to the right. */
 export function words(by, way) {
   const right = way > 0
+  if (by === 'stick') return `Turn <b>${right ? '→' : '←'}</b> and flick down to drift`
   if (by === 'touch') return `Slide: hold <b>${right ? '→' : '←'}</b>, tap the brake`
   if (by === 'pad') return 'Slide: steer, tap <kbd>LT</kbd>'
   const [steer, brake] = by === 'arrows' ? [right ? '→' : '←', '↓'] : [right ? 'D' : 'A', 'S']
@@ -78,7 +79,9 @@ export function teacher(host, pack) {
       node.hidden = !now
       if (!now) return
       const by = host.settings().touch
-        ? 'touch'
+        ? pack.profile.touch?.stick
+          ? 'stick'
+          : 'touch'
         : document.documentElement.classList.contains('pad')
           ? 'pad'
           : arrows

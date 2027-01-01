@@ -3,7 +3,27 @@
 // ground under every rover.
 import { WIDE, LONG, LIFTS, REACH, COURIER, bake, baker } from './bake.mjs'
 
+// A constant shader cost even on a grid of 30. Keep the camera target and
+// the closest drivers in the light pass, regardless of starting order.
 export const MOST = 6
+export function lightSlots(cars, me, eye, slots) {
+  if (cars.length <= MOST) return null
+  const d = i => (cars[i].x - eye.x) ** 2 + (cars[i].z - eye.z) ** 2
+  slots.length = 1
+  slots[0] = me
+  for (let i = 0; i < cars.length; i++) {
+    if (i === me) continue
+    const distance = d(i)
+    if (slots.length === MOST && distance >= d(slots[MOST - 1])) continue
+    let k = Math.min(slots.length, MOST - 1)
+    while (k > 1 && distance < d(slots[k - 1])) {
+      slots[k] = slots[k - 1]
+      k--
+    }
+    slots[k] = i
+  }
+  return slots
+}
 // How deep a loaded tire goes into a surface, in metres. A tire on hard ground
 // does not go in: it gets flat below, which looks the same from outside.
 //             brick  .   stone sand  mud   snow   ice   wet
@@ -102,10 +122,11 @@ export function stand(T, Data) {
    * Before the rovers are placed: `rest` for each wheel is how far the drawn tire
    * moves from the point where the simulation keeps it, `flat` its flat part.
    */
-  function place(cars, only, track, height) {
-    for (let i = 0; i < MOST; i++) {
-      const at = uniforms.standAt.value[i]
-      const turn = uniforms.standTurn.value[i]
+  function place(cars, only, track, height, slots) {
+    for (let slot = 0; slot < MOST; slot++) {
+      const i = slots?.[slot] ?? slot
+      const at = uniforms.standAt.value[slot]
+      const turn = uniforms.standTurn.value[slot]
       const car = cars[i]
       if (!car || (only >= 0 && only !== i) || !car.wheels) {
         at.y = -99

@@ -19,7 +19,7 @@ import { extras, places, skies } from './places.mjs'
 import { module } from '../rover-server/extract.mjs'
 import { fingerprint } from '../rover-server/print.mjs'
 import { app, head } from './app/build.mjs'
-import { scriptPolicy } from './app/integrity.mjs'
+import { integrity, scriptPolicy } from './app/integrity.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../..')
@@ -62,7 +62,12 @@ async function main() {
     target: 'es2022',
     write: false,
     charset: 'utf8',
-    define: { ROVER_PRINT: JSON.stringify(MARK) },
+    define: {
+      ROVER_PRINT: JSON.stringify(MARK),
+      ROVER_WASM_INTEGRITY: JSON.stringify(
+        integrity(fs.readFileSync(path.join(here, 'files/rover.wasm'))),
+      ),
+    },
   })
   // Every area hands parts of the game to the pack in one object. The same name
   // twice would quietly replace the part of another area.

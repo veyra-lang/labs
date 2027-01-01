@@ -16,6 +16,7 @@ import {
 } from '../web/rover-pack/wire.mjs'
 import { HOLD, LIGHT, LONG, SOLO, VOTE, light } from '../web/rover-server/hall.mjs'
 import { streams } from '../web/rover-server/races.mjs'
+import { room as capacity } from '../web/rover-server/racer.mjs'
 import { evening, game, humans, lap } from './rover-online-kit.mjs'
 
 const quick = (p, wish) => p.net.join({ kind: 'quick', ...(wish === undefined ? {} : { wish }) })
@@ -24,6 +25,31 @@ const people = async (e, ...names) => {
   await e.run(1)
   return list
 }
+test('looking for people never starts solo, even if the only rival leaves at the lights', async () => {
+  const e = evening()
+  const [a, b, spectator] = await people(e, 'Ana', 'Bex', 'Max')
+  const enter = p => p.wait(p.net.join({ rival: true, wish: 0 }))
+  const first = await enter(a)
+  await e.run(32)
+  assert.ok(a.net.room.searching)
+  assert.equal(spectator.net.state.activity.looking, 1)
+  assert.equal(a.log.starts.length, 0)
+  assert.equal((await enter(b)).code, first.code)
+  await e.run(2)
+  assert.ok(a.net.room.wait > 0 && a.net.room.wait < 4)
+  b.net.leave()
+  await e.run(8)
+  assert.ok(a.net.room.searching)
+  assert.equal(a.log.starts.length, 0)
+  await enter(b)
+  await e.until(() => a.log.starts.length && b.log.starts.length, 6)
+  assert.equal(humans(a.net.room.players), 2)
+  assert.equal(a.net.room.players.length, 6)
+  await e.run(1.2)
+  assert.equal(spectator.net.state.activity.looking, 0)
+  assert.equal(spectator.net.state.activity.racing, 2)
+  assert.deepEqual(e.failures, [])
+})
 /** Rooms are looked at here, not driving: the server's race ends two seconds after the start. */
 function short(e) {
   e.races.open = ({ seats }, on) => {
@@ -457,6 +483,8 @@ test('open rooms are in a list, others are not', async () => {
     laps: 2,
     rule: null,
     seats: 2,
+    grid: 6,
+    parts: 'own',
     people: 1,
     racing: false,
   })
@@ -484,6 +512,42 @@ test('a random circuit: known before the race, and another one after it', async 
   await e.run(0.3)
   assert.equal(a.net.room.track, 7)
   assert.equal(a.net.room.set.random, false)
+})
+
+test('the real simulation drives a public room of 30 and both clients agree after reconnecting', async () => {
+  const most = capacity(game)
+  assert.equal(most, 30)
+  const e = evening({ look: { most } })
+  const a = e.person({
+    name: 'Lou',
+    loadout: { kind: 'pebble', skin: 4, build: full('mud', 'v8') },
+  })
+  const b = e.person({ name: 'Sam', delay: 86 })
+  await e.run(1)
+  const { code } = await a.wait(
+    a.net.host({ track: 0, seats: 30, grid: 30, listed: true, laps: 1 }),
+  )
+  assert.equal(a.net.room.most, 30)
+  assert.equal((await b.wait(b.net.rooms()))[0].seats, 30)
+  await b.wait(b.net.join({ code, kind: 'code' }))
+  a.room.start()
+  await e.until(() => b.log.starts.length && a.log.starts.length, 8)
+  const [race] = b.log.starts
+  assert.equal(race.race.cars.length, 30)
+  assert.equal(race.players[0].loadout.kind, 'pebble')
+  assert.equal(race.players[0].loadout.build.tire, 'mud')
+  assert.equal(race.players[0].loadout.build.engine, 'v8')
+  await e.run(6)
+  b.sockets.at(-1).close()
+  await e.until(() => b.net.state.link === 'on' && b.room.race?.tick > 600, 12)
+  await e.until(() => a.log.ends.length && b.log.ends.length, 100)
+  assert.equal(a.log.ends[0].results.length, 30)
+  assert.deepEqual(b.log.ends[0].results, a.log.ends[0].results)
+  for (const p of [a, b]) {
+    assert.equal(p.room.metrics.corrections, 0)
+    assert.deepEqual(p.log.errors, [])
+  }
+  assert.deepEqual(e.failures, [])
 })
 
 test('packets for a large field carry everybody', () => {

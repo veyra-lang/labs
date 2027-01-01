@@ -1,0 +1,269 @@
+// A tap on Solo race always takes the player straight to a local grid.
+// Setup edits the same race. It never waits on the server or changes a trial.
+import { CLOSING, pick, skyFor } from './calendar.mjs'
+import { esc } from './hud.mjs'
+import { money } from './decals.mjs'
+import { balance } from './wallet.mjs'
+import { placePay } from './driver.mjs'
+import { gripSwitch } from './touch.mjs'
+import { MAX_ROVERS } from './sim/rover.mjs'
+
+const MODES = {
+  classic: 'Classic',
+  endless: 'Endless turbo',
+  nobrake: 'No brakes',
+  survival: 'Survival',
+}
+const valid = (n, low, high, usual) => (Number.isInteger(n) && n >= low && n <= high ? n : usual)
+const range = (n, first = 1) => Array.from({ length: n }, (_, i) => i + first)
+const number = n => String(n).padStart(2, '0')
+const size = (n, unit) => n + ' ' + unit + (n === 1 ? '' : 's')
+
+export function soloOptions(raw, list) {
+  const track = valid(raw?.track, 0, list.length - 1, 0)
+  const rule = Object.hasOwn(MODES, raw?.rule) ? raw.rule : 'classic'
+  return {
+    track,
+    count: valid(raw?.count, 2, MAX_ROVERS, MAX_ROVERS),
+    laps: valid(raw?.laps, 0, 9, 0),
+    skill: valid(raw?.skill, 0, 3, 3),
+    rule: rule === 'survival' && !CLOSING[track] ? 'classic' : rule,
+  }
+}
+
+export function soloPlan(options, track, rivals, random = Math.random) {
+  const last = options.rule === 'survival' && !!CLOSING[track.id]
+  const rule = last
+    ? 'survival'
+    : ['endless', 'nobrake'].includes(options.rule)
+      ? options.rule
+      : null
+  return {
+    mode: 'bots',
+    track: track.id,
+    count: last ? 6 : options.count,
+    laps: last ? CLOSING[track.id] : options.laps || Math.max(2, track.laps),
+    rule,
+    skill: options.skill === 3 ? Math.max(0, Math.min(2, Math.round(rivals))) : options.skill,
+    seed: 1 + Math.floor(random() * 1e9),
+    turbo: true,
+    items: { cells: true, nuts: true },
+    sky: skyFor(track.region, random),
+    note: rule ? MODES[rule] : '',
+  }
+}
+
+export function solo(host, pack, choose) {
+  const { profile, acts, save } = pack
+  const { list, ui, icon } = host
+  const options = (profile.solo = soloOptions(profile.solo, list))
+  const recent = []
+  let current = null
+  let next = null
+  let setup = null
+  const make = id => soloPlan(options, list[id], profile.rivals)
+  const planned = () => (current ??= make(options.track))
+  const remember = plan => {
+    options.track = plan.track
+    if (options.rule === 'survival' && !CLOSING[plan.track]) options.rule = 'classic'
+    save()
+  }
+  async function race(plan) {
+    if (host.screen() === 'loading') return
+    if (plan.count > 6 && !pack.physics.ready) {
+      const where = host.screen()
+      await pack.fuel()
+      if (host.screen() !== where) return
+      if (!pack.physics.ready) {
+        host.notice('Large races need the full game. Reconnect or choose up to 6 rovers.', 4500)
+        return
+      }
+    }
+    remember(plan)
+    recent.unshift(plan.track)
+    recent.splice(12)
+    current = next = setup = null
+    pack.plans.bots = () => plan
+    await host.start('bots')
+  }
+  function following() {
+    if (!next) {
+      const tracks = options.rule === 'survival' ? list.filter(t => CLOSING[t.id]) : list
+      const fresh = tracks.filter(t => !recent.includes(t.id))
+      const other = tracks.filter(t => t.id !== options.track)
+      next = make(pick(fresh.length ? fresh : other.length ? other : tracks, Math.random).id)
+    }
+    return next
+  }
+
+  function field(key, label, values, active, fixed = false) {
+    return `<label class="solo-field"><span>${label}</span>
+      <select aria-label="${label}" data-solo="${key}" ${fixed ? 'disabled' : ''}>
+      ${values
+        .map(
+          ([id, name]) =>
+            `<option value="${id}" ${id === active ? 'selected' : ''}>${name}</option>`,
+        )
+        .join('')}
+      </select></label>`
+  }
+
+  function draw() {
+    const plan = setup.plan
+    const { count, laps, rule } = plan
+    const t = host.circuit(plan.track)
+    const weather = pack.weather.of(plan, t)
+    const fixed = rule === 'survival'
+    const rules = Object.entries(MODES).filter(([id]) => id !== 'survival' || CLOSING[t.id])
+    const keys = pack.touch.handheld && host.settings().touch
+    const html = `<header class="top">
+        <button class="return" data-act="home">${icon('back')}Home</button>
+        ${balance(host.profile().credits)}
+      </header>
+      <main class="race-plan">
+        <section class="course-poster clickable" aria-label="Circuit preview">
+          <img src="${host.asset(host.shot(t.id))}" draggable="false" alt="">
+          <div class="course-strip">
+            <b>${number(t.id + 1)} <small>/ ${list.length}</small></b>
+            <button type="button" class="tab" data-act="solo-pick">All circuits</button>
+          </div>
+          <div class="road-picker">
+            <button data-act="solo-step:-1" aria-label="Previous circuit">${icon('back')}</button>
+            ${host.map(t, true)}
+            <button data-act="solo-step:1" aria-label="Next circuit">${icon('arrow')}</button>
+          </div>
+          <div class="poster-caption" aria-live="polite">
+            <span>${esc(host.islands[t.region])} · ${Math.round(t.length)} m</span>
+            <h1>${esc(t.name)}</h1>
+          </div>
+        </section>
+        <section class="solo-grid scroll">
+          <div class="solo-forecast">${pack.weather.icon(weather.main)}<span>${esc(weather.text)}</span></div>
+          ${field(
+            'count',
+            'Rivals',
+            range(MAX_ROVERS - 1, 2).map(n => [n, size(n - 1, 'bot')]),
+            count,
+            fixed,
+          )}
+          ${field('laps', 'Laps', fixed ? [[laps, laps]] : [[0, 'Auto · ' + plan.laps], ...range(9).map(n => [n, n])], fixed ? laps : setup.laps, fixed)}
+          ${field(
+            'skill',
+            'Difficulty',
+            [
+              [3, 'Auto'],
+              [0, 'Easy'],
+              [1, 'Normal'],
+              [2, 'Hard'],
+            ],
+            setup.skill,
+          )}
+          ${field('rule', 'Race type', rules, rule || 'classic')}
+          ${keys ? gripSwitch(profile.touch.stick) : ''}
+          <div class="solo-prize">${icon('cup')} <span>Win ${money(placePay(1))} · Finish ${money(placePay(count))}+</span></div>
+        </section>
+      </main>
+      <footer class="solo-footer"><span>${esc(pack.kindName(pack.garage.kind))}<small>${size(count, 'rover')} · ${size(laps, 'lap')}</small></span><button class="action" data-act="solo-go" data-first>Start race${icon('arrow')}</button></footer>`
+    const old = ui.querySelector('.solo-grid')
+    const scroll = old?.scrollTop ?? 0
+    const focus = document.activeElement?.dataset
+    const key = focus?.solo,
+      act = focus?.act
+    host.menu(html, 'solo', host.shot(t.id))
+    const panel = ui.querySelector('.solo-grid')
+    panel.scrollTop = scroll
+    if (old && (key || act)) {
+      const selector = key ? `[data-solo="${key}"]` : `[data-act="${act}"]`
+      ui.querySelector(selector)?.focus({ preventScroll: true })
+    }
+    panel.addEventListener('change', e => {
+      const { solo: key } = e.target.dataset
+      if (!['count', 'laps', 'rule', 'skill'].includes(key)) return
+      setup[key] = key === 'rule' ? e.target.value : +e.target.value
+      change(t.id)
+    })
+    const poster = ui.querySelector('.course-poster')
+    let gesture
+    poster.onpointerdown = e => {
+      if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return
+      poster.setPointerCapture(e.pointerId)
+      gesture = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    }
+    poster.onpointerup = e => {
+      if (gesture?.id !== e.pointerId) return
+      const dx = gesture.x - e.clientX
+      const dy = gesture.y - e.clientY
+      if (Math.abs(dx) > Math.max(36, Math.abs(dy) * 1.4)) step(Math.sign(dx))
+    }
+    poster.onlostpointercapture = () => {
+      gesture = null
+    }
+  }
+  function change(track) {
+    const previous = setup.plan
+    const settings = soloOptions({ ...setup, track }, list)
+    const plan = soloPlan(settings, list[track], profile.rivals)
+    if (previous.track === track) {
+      plan.sky = previous.sky
+      plan.seed = previous.seed
+      if (previous.laps === plan.laps) plan.weather = previous.weather
+    }
+    setup = { ...settings, plan }
+    // Home and the button in the wallet must start the circuit just chosen.
+    Object.assign(options, settings)
+    current = plan
+    next = null
+    save()
+    draw()
+  }
+  function step(by) {
+    const at = (setup.track + by + list.length) % list.length
+    change(at)
+    if (!host.settings().reduced)
+      ui.querySelector('.road-picker .course').animate?.(
+        [
+          { transform: 'translateX(' + by * 24 + 'px)', opacity: 0.25 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 180, easing: 'ease-out' },
+      )
+  }
+  const open = (plan = planned()) => {
+    setup = { ...options, track: plan.track, plan }
+    draw()
+  }
+  acts['race-setup'] = () => open()
+  acts['solo-step'] = by => step(+by)
+  acts['solo-pick'] = () =>
+    choose.show({
+      title: 'Choose circuit',
+      label: 'Solo race',
+      now: setup.track,
+      pick: change,
+      back: draw,
+    })
+  acts['solo-go'] = () => {
+    if (!setup || host.screen() !== 'solo') return
+    const { plan, ...settings } = setup
+    Object.assign(options, settings)
+    return race(plan)
+  }
+  acts['race-now'] = () => race(planned())
+  acts['next-race'] = () => race(following())
+  acts['next-pick'] = () => {
+    host.leaveRace()
+    open(following())
+  }
+  pack.exits.bots = () => pack.home()
+  return {
+    home() {
+      const plan = planned()
+      return { ...list[plan.track], count: plan.count, rule: plan.rule, note: plan.note }
+    },
+    open,
+    following,
+    against(id) {
+      return race(list[id] ? make(id) : planned())
+    },
+  }
+}

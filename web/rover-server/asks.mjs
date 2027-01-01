@@ -211,9 +211,8 @@ export function asks({
       if (!c.player) return []
       return store.friends(c.player.id).map(p => {
         const at = hall.where(p.id)
-        // The code of a private room only when it is on the list, or when both follow each other:
-        // anybody can follow anybody.
-        const room = at?.room && (at.room.listed || p.mutual) ? at.room : null
+        // Mutual follows never grant access to an invitation-only room.
+        const room = at?.room?.listed ? at.room : null
         return {
           ...listed(p),
           online: !!at,

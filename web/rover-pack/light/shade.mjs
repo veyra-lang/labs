@@ -64,21 +64,25 @@ const TOUCH = `
 function lit(s, world, o = {}) {
   const { gloss = '0.', share = '0.', lamp = '', beam = 'diffuseColor.rgb*1.05', fill = '.6' } = o
   const seen = o.seen ?? BESIDE[world.quality] ?? 1
+  // Frost Fair already supplies its own light map. The regular lamp map
+  // would bind an empty 17th sampler and fail to link on 16-unit GPUs.
+  const fair = !!s.uniforms.fairMap
+  const bulbs = fair ? '' : '+diffuseColor.rgb*ltLampLight(vLtAt,face)' + lamp
   Object.assign(s.uniforms, world.uniforms)
   s.vertexShader = 'varying vec3 vLtAt;\n' + put(s.vertexShader, '#include <project_vertex>', WORLD)
   const f = put(
     s.fragmentShader,
     'void main() {',
-    `varying vec3 vLtAt;\nuniform vec3 beamGlow;\nuniform vec3 moonFill;\nuniform float headGlow;\n${SWITCH}${GLOW}${beams(world.count, seen)}\nvoid main() {`,
+    `varying vec3 vLtAt;\nuniform vec3 beamGlow;\nuniform vec3 moonFill;\nuniform float headGlow;\n${SWITCH}${fair ? '' : GLOW}${beams(world.count, seen)}\nvoid main() {`,
   )
   s.fragmentShader = put(
     f,
     '#include <opaque_fragment>',
-    `if(headGlow+ltLampHigh.z>.004){
+    `if(headGlow${fair ? '' : '+ltLampHigh.z'}>.004){
       vec3 shine;
       vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
       vec3 beam=headlights(vLtAt,face,normalize(cameraPosition-vLtAt),${gloss},shine);
-      outgoingLight+=${beam}*beam+diffuseColor.rgb*ltLampLight(vLtAt,face)${lamp}+shine*(${share});
+      outgoingLight+=${beam}*beam${bulbs}+shine*(${share});
     }
     outgoingLight+=diffuseColor.rgb*moonFill*${fill};
     #include <opaque_fragment>`,

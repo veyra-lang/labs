@@ -1038,7 +1038,7 @@ export function yard(track, props, { parts = [], rovers = 6 } = {}) {
 
   let clock = 0
   let swaying = 0
-  const hot = new Uint8Array(Math.ceil(length / 2) + 2)
+  const hot = new Uint32Array(Math.ceil(length / 2) + 2)
   /**
    * One step. `cars` are the rovers as the game draws them, `now` is the tick
    * of the race. `hits` lists what the rules of the race count as hit, as

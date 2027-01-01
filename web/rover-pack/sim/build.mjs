@@ -7,18 +7,20 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const flag = name => process.argv.find(a => a.startsWith('--' + name + '='))?.slice(name.length + 3)
-const veyra = flag('veyra') ?? process.env.VEYRA ?? 'veyra'
+// The Labs CLI includes metadata by default. A standalone veyrac needs the flag.
+const veyra = flag('veyra') ?? process.env.VEYRA
 export const UNITS = ['base', 'road', 'touch', 'wheels', 'drive', 'loose', 'pilot', 'step']
 const files = UNITS.map(n => path.join(here, n + '.vey'))
 const last = files.pop()
 const out = path.resolve(flag('out') ?? path.join(here, '../files/rover.wasm'))
 execFileSync(
-  veyra,
+  veyra ?? process.execPath,
   [
+    ...(veyra ? [] : [path.join(here, '../../../src/cli.mjs')]),
     'build',
     last,
     ...files.flatMap(f => ['--with', f]),
-    '--metadata',
+    ...(veyra ? ['--metadata'] : []),
     ...process.argv.filter(a => a === '--scalar'),
     '-o',
     out,

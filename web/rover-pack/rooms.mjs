@@ -38,7 +38,10 @@ export function rooms(host, pack) {
       return can('winter') ? host.list.length : 50
     },
     get people() {
-      return net()?.state?.online ?? 0
+      return this.activity?.online ?? net()?.state?.online ?? 0
+    },
+    get activity() {
+      return net()?.state?.activity ?? null
     },
     /** One shape for a room of either client. */
     room(state) {

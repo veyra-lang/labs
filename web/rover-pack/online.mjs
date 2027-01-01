@@ -111,14 +111,16 @@ export function online(host, pack) {
 
   if (host.offline()) return // opened as a file
   // First the game, then the network.
-  setTimeout(async () => {
+  const connect = async () => {
     await pack.fuel?.()
     net.connect()
-  }, 1200)
+  }
+  pack.connect = connect
+  setTimeout(connect, 1200)
   // The first server gets a successor at the same address one day. A page that
   // stays open finds it without a reload.
   setInterval(() => !document.hidden && net.state.server === 1 && net.connect(), LOOK)
-  addEventListener('online', () => net.connect())
+  addEventListener('online', connect)
   addEventListener('offline', () => net.disconnect())
   addEventListener('pagehide', () => net.disconnect())
   addEventListener('pageshow', event => event.persisted && net.connect())

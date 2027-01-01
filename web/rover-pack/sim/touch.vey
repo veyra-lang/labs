@@ -2,7 +2,7 @@
 //
 // Every contact pushes two bodies apart along `n`, which points to rover `a`.
 // The other side is the ground (-1) or rover `b`.
-const TOUCHES = 128
+const TOUCHES = 640
 const ROUNDS = 6
 
 // What a rover touched: 1 the ground, 2 a wall, 3 a rover, 4 a thing.

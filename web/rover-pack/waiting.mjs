@@ -20,7 +20,7 @@ export const USUAL = {
   fill: true,
   grid: 6,
   skill: 1,
-  parts: 'equal',
+  parts: 'own',
   tire: null,
   turbo: true,
   coins: true,
@@ -84,28 +84,35 @@ export function rows(room) {
     },
     {
       key: 'seats',
-      name: 'Most players',
+      name: 'Driver limit',
       value: set.seats,
       values: counts.filter(n => n >= people),
       text: v => v,
+      rare: true,
     },
     {
       key: 'grid',
-      name: 'Bots',
+      name: 'Bot fill',
+      rare: true,
       value: room.fill ? set.grid : 0,
       values: [0, ...counts],
       text: v => (v ? `Fill up to ${v}` : 'None'),
       set: v => (v ? { fill: true, grid: v } : { fill: false }),
     },
-    pick('skill', 'Bots drive', { values: [0, 1, 2], names: SKILL }, { off: !room.fill }),
-    pick('parts', 'Rovers', from(PARTS), { rare: true }),
+    pick(
+      'skill',
+      'Difficulty',
+      { values: [0, 1, 2], names: SKILL },
+      { off: !room.fill, rare: true },
+    ),
+    pick('parts', 'Rovers', from(PARTS)),
     pick('tire', 'Tires', from(TIRE), { rare: true }),
     pick('sky', 'Weather', from(SKY), { rare: true }),
     flip('turbo', 'Turbo', on, { rare: true, off: rule === 'endless' }),
     flip('coins', 'Coins', on, { rare: true }),
     flip('random', 'New circuit each race', yes, { rare: true }),
     flip('late', 'Join during a race', yes, { rare: true }),
-    flip('listed', 'In the list of open rooms', yes, { rare: true }),
+    flip('listed', 'Public room', on),
   ]
 }
 /** The value one step on. Numbers have an end, words go round. */
@@ -192,12 +199,23 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const view = `${page.photo(room.track)}${page.shape(room.track)}<b>${esc(about?.name ?? 'Circuit')}</b><span>${esc([about?.by ? 'By ' + about.by : host.islands[about?.region], sky].filter(Boolean).join(' · '))}</span>`
     const some = boss && !more ? all.filter(r => !r.rare) : all
     const list = some.map(r => setting(r, boss)).join('')
-    const odd = all.filter(r => r.rare && r.value !== USUAL[r.key]).length
+    const most = room.rule === 'survival' ? SURVIVORS : room.most
+    const sizes = [...new Set([2, 6, 12, 20, most])].filter(n => n <= most)
+    const selected = n => room.set.seats === n && (!room.fill || room.set.grid === n)
+    const grid = boss
+      ? `<div class="grid-size" role="group" aria-label="Rovers on the grid">
+      <div><b>Grid size</b><label>Fill with bots<input type="checkbox" data-room-fill ${room.fill ? 'checked' : ''}></label></div>
+      <div>${sizes.map(n => button('room-size:' + n, n, 'grid-option', `aria-pressed="${selected(n)}" ${n < room.players.length ? 'disabled' : ''}`)).join('')}</div>
+    </div>`
+      : ''
+    const odd = all.filter(
+      r => r.rare && !['seats', 'grid'].includes(r.key) && r.value !== USUAL[r.key],
+    ).length
     return `${
       boss
         ? `<button class="tile here" data-act="room-pick" aria-label="Change circuit, now ${esc(about?.name)}">${view}<em>Change</em></button>`
         : `<div class="tile here">${view}</div>`
-    }${boss ? `<div class="sets">${list}</div><div class="set-more">${button('room-more', more ? 'Less' : 'More' + (odd ? `<small>${odd} changed</small>` : ''), 'tab', `aria-expanded="${more}"`)}${button('room-reset', 'Reset')}</div>` : `<dl class="sets">${list}</dl>`}`
+    }${grid}${boss ? `<div class="sets">${list}</div><div class="set-more">${button('room-more', more ? 'Less' : 'More' + (odd ? `<small>${odd} changed</small>` : ''), 'tab', `aria-expanded="${more}"`)}${button('room-reset', 'Reset')}</div>` : `<dl class="sets">${list}</dl>`}`
   }
   const state = r =>
     r.away && !r.results
@@ -211,10 +229,11 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
             : '<span class="mark"></span>'
   function seat(r, k, room) {
     const look = JSON.stringify(r.loadout ?? { skin: r.skin })
-    const url = pictureOf(look)
+    const compact = room.players.length > 12
+    const url = compact || k === room.me ? null : pictureOf(look)
     const words = r.division ?? (r.level ? 'Level ' + r.level : '')
     const mine = k === room.me
-    return `<li class="seat ${mine ? 'mine' : ''} ${r.away && !r.results ? 'away' : ''} ${fresh.has(r.id) ? 'came' : ''}" data-seat="${r.id}" ${page.paint(r.skin)}><button data-act="room-seat:${r.id}" aria-label="${esc(r.name)}${r.host ? ', host' : r.ready ? ', ready' : ''}"><i class="stand" ${url ? 'data-done' : ''} data-look='${esc(look)}'>${url ? `<img alt="" src="${url}">` : ''}</i><b>${esc(r.name)}</b><small>${esc(words)}</small>${state(r)}<em data-ping="${r.id}">${r.ping === null ? '' : r.ping + ' ms'}</em></button></li>`
+    return `<li class="seat ${mine ? 'mine' : ''} ${r.away && !r.results ? 'away' : ''} ${fresh.has(r.id) ? 'came' : ''}" data-seat="${r.id}" ${page.paint(r.skin)}><button data-act="room-seat:${r.id}" aria-label="${esc(r.name)}${r.host ? ', host' : r.ready ? ', ready' : ''}">${compact ? '' : `<i class="stand" ${url ? 'data-done' : ''} data-look='${esc(look)}'>${url ? `<img alt="" src="${url}">` : ''}</i>`}<b>${esc(r.name)}</b><small>${esc(pack.kindName(r.loadout?.kind) || words)}</small>${state(r)}<em data-ping="${r.id}">${r.ping === null ? '' : r.ping + ' ms'}</em></button></li>`
   }
   function crew(room) {
     const { players, set } = room
@@ -224,7 +243,7 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const shown = Math.min(free, people < 6 ? 6 - people : (4 - (people % 4)) % 4 || 1)
     const bots = room.fill ? Math.max(0, set.grid - people) : 0
     const size = Math.max(people + shown, 1)
-    return `<h2 class="subhead">Drivers <b>${people} / ${set.seats}</b>${bots ? `<small>and ${plural(bots, 'bot')}</small>` : ''}${room.spectators ? `<small>${room.spectators} watching</small>` : ''}</h2>
+    return `<h2 class="subhead">${plural(people, 'driver')} <b>/ ${set.seats}</b>${bots ? `<small>+ ${plural(bots, 'bot')}</small>` : ''}${room.spectators ? `<small>${room.spectators} watching</small>` : ''}</h2>
       <ol class="seats ${size <= 6 ? 'few' : size <= 12 ? 'some' : 'many'}">${players.map((r, k) => seat(r, k, room)).join('')}${Array.from({ length: shown }, (_, k) => `<li class="seat free"><span>${k === shown - 1 && free > shown ? `+${free - shown + 1} free` : people + k + 1}</span></li>`).join('')}</ol>${room.last ? before(room) : ''}`
   }
   function before({ last }) {
@@ -241,7 +260,7 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
   function head(room) {
     const boss = room.isHost
     const chief = room.players.find(p => p.host)
-    return `<div class="room-code"><h2 class="subhead">Room code</h2><h1 class="title code">${room.code}</h1></div>
+    return `<div class="room-code"><h2 class="subhead">${room.set.listed ? 'Public' : 'Private'} · Code</h2><h1 class="title code">${room.code}</h1></div>
       <div class="room-keys">${pack.touch?.handheld ? (navigator.share ? button('invite', shareIcon + 'Invite') : button('copy-code', 'Copy code')) : button('copy-invite', icon('save') + 'Copy link') + button('copy-code', 'Copy code')}${button('room-qr', 'QR code')}</div>
       <p class="room-say ${said ? 'news' : ''}" role="status">${
         starts !== null
@@ -249,7 +268,9 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
           : said
             ? esc(said)
             : boss
-              ? 'It starts when you say so'
+              ? room.set.listed
+                ? 'Anyone can join'
+                : 'Invite by code or link'
               : `${esc(chief?.name ?? 'The host')} starts the race`
       }</p>
       <div class="tabs room-tabs" role="tablist">${[
@@ -269,6 +290,8 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
       if (starts !== null)
         return button('hold', 'Stop', 'action stop', 'data-first aria-label="Stop the countdown"')
       const late = players.filter(r => !r.ready && !r.bot && (!r.away || r.results)).length
+      if (!room.fill && players.filter(p => !p.away).length < 2)
+        return button('launch', 'Waiting for a rival', 'action', 'disabled')
       return button(
         'launch',
         `<span>Start${late ? `<small>${late} not ready</small>` : ''}</span>${icon('arrow')}`,
@@ -309,7 +332,12 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const was = known?.code === room.code ? known : null
     known = { code: room.code, host: chief?.id, names }
     fresh = new Set()
-    if (!was) return
+    if (!was) {
+      more = false
+      tab = 'crew'
+      said = ''
+      return
+    }
     const came = [...names].filter(([id]) => !was.names.has(id))
     const left = [...was.names].filter(([id]) => !names.has(id))
     fresh = new Set(came.map(([id]) => id))
@@ -378,6 +406,15 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const room = now()
     return room?.isHost && room.set ? room : null
   }
+  acts['room-size'] = value => {
+    const room = mine()
+    const seats = +value
+    if (!room || seats < room.players.length || seats > room.most) return
+    send({ seats, grid: seats })
+  }
+  ui.addEventListener('change', event => {
+    if (event.target.hasAttribute('data-room-fill') && mine()) send({ fill: event.target.checked })
+  })
   acts['room-set'] = (_, whole) => {
     const [, key, by] = whole.split(':')
     const room = mine()
@@ -439,10 +476,21 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
   return {
     show,
     /** How a new room opens: as the last one was. */
-    opening(track) {
+    opening(track, listed = false) {
       const last = kept()
       const at = Number.isInteger(last.track) ? last.track : track
-      return { ...usual(at), ...last, track: at }
+      // Private unless deliberately listed for this session. Old installations
+      // saved 'equal' and a forced tire even when they were never selected.
+      return {
+        ...usual(at),
+        ...last,
+        track: at,
+        parts: 'own',
+        tire: null,
+        rule: null,
+        turbo: true,
+        listed,
+      }
     },
     /** Delays of the lines, without drawing anything again. */
     pings(list) {

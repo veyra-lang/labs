@@ -47,20 +47,6 @@ function wearable(g, raw) {
 }
 
 /**
- * What the next good race pays, in the words of the button "Not enough". The
- * rule of the game for the championship: 25, 10 for each star and 30 for each
- * new star. A podium has two stars. A quick race that is won pays 65.
- */
-export function payday(awards) {
-  let next = 0
-  while (next < 50 && awards?.[next]) next++
-  const stars = 2
-  return next < 50
-    ? `The next podium pays ${25 + 10 * stars + 30 * stars}`
-    : 'A quick race pays 65 for the win'
-}
-
-/**
  * The garage of a player who comes from the game without upgrades. Every part
  * they bought becomes one that costs at least as much today, and what was on
  * the rover stays on it. Everybody had a turbo then, so they keep a turbine.

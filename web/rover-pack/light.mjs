@@ -1,7 +1,7 @@
 // Light and shadow: how things stand on the ground, reflections, edges, the final picture.
 // Called once, after the hooks in pack.mjs exist. It may add hooks and wrap old ones.
 import { COURIER } from './light/bake.mjs'
-import { stand, surface } from './light/stand.mjs'
+import { lightSlots, stand, surface } from './light/stand.mjs'
 import { calmer, ground, lamps, near, skin } from './light/shade.mjs'
 import { cone } from './light/cone.mjs'
 import { evening, wordsOf } from './light/day.mjs'
@@ -138,6 +138,7 @@ export function light(host, pack) {
   const barsOf = []
   const LAMP = [0.104, 0.406, -0.42]
   const lampsOf = []
+  const closest = []
   api.lampOf = i => lampsOf[i] ?? LAMP
   /** The boxes of a kind of rover that darken the ground (area `types`). */
   const shapeOf = loadout => pack.types?.shade?.(loadout ?? {}) ?? COURIER
@@ -172,9 +173,19 @@ export function light(host, pack) {
       }
     }
     const only = cam === 4 ? me : -1
-    standing.place(cars, only, track, height)
+    const slots = lightSlots(cars, me, host.stage().camera.position, closest)
+    standing.place(cars, only, track, height, slots)
     const seconds = (host.race()?.race?.tick ?? 0) / 120
-    behind.update(cars, me, only, host.stage().fx?.glow, day?.light.lamps ?? 0, seconds, left)
+    behind.update(
+      cars,
+      me,
+      only,
+      host.stage().fx?.glow,
+      day?.light.lamps ?? 0,
+      seconds,
+      left,
+      slots,
+    )
   }
 
   const x = new host.T.V3()

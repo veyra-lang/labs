@@ -22,6 +22,7 @@ export function tails(T) {
   }
   const { tailAt, tailTo, tailHue } = uniforms
   const seen = new Uint8Array(MOST)
+  const slots = Array.from({ length: MOST }, (_, i) => i)
   return {
     uniforms,
     /**
@@ -29,7 +30,8 @@ export function tails(T) {
      * strip on the road, `along` its direction, `long` its length, strength 0..1.
      */
     flame(i, p, along, wide, long, colour, strength) {
-      if (i < 0 || i >= MOST) return
+      i = slots.indexOf(i)
+      if (i < 0) return
       const at = tailAt.value[i]
       const half = long / 2
       at.set(
@@ -45,17 +47,22 @@ export function tails(T) {
       seen[i] = 2
     },
     /** Once per frame: `glow` is the colour under your own rover or null, `lamps` 0..1 the dark, `left(i)` how much of a rover is seen. */
-    update(cars, me, only, glow, lamps, time, left) {
+    update(cars, me, only, glow, lamps, time, left, selected) {
       let any = 0
-      for (let i = 0; i < MOST; i++) {
-        const at = tailAt.value[i]
-        const to = tailTo.value[i]
-        const hue = tailHue.value[i]
+      for (let slot = 0; slot < MOST; slot++) {
+        const i = selected?.[slot] ?? slot
+        if (i !== slots[slot]) {
+          slots[slot] = i
+          seen[slot] = 0
+        }
+        const at = tailAt.value[slot]
+        const to = tailTo.value[slot]
+        const hue = tailHue.value[slot]
         const car = cars[i]
         const there = car && !(only >= 0 && only !== i)
         // Nobody spoke of this flame for two frames: it is out.
-        if (seen[i]) seen[i]--
-        const burns = there && seen[i] && at.w > 0.004
+        if (seen[slot]) seen[slot]--
+        const burns = there && seen[slot] && at.w > 0.004
         // The flame is never still.
         if (burns) at.w *= 0.9 + 0.1 * Math.sin(time * 67 + i * 9) * Math.sin(time * 41 + i)
         else {

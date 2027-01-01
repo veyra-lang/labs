@@ -5,7 +5,17 @@ import { moves } from './moves.mjs'
 import { PALETTES, KIN, GRADES } from './skies.mjs'
 import { loan, today } from './calendar.mjs'
 import { FIRST_KIND } from './attack.mjs'
-import { KEY, revive, settle, TRAILS, GLOWS, HORNS, PRIZE, coinPay, unlocked } from './driver.mjs'
+import {
+  KEY,
+  revive,
+  settle,
+  TRAILS,
+  GLOWS,
+  HORNS,
+  placePay,
+  coinPay,
+  unlocked,
+} from './driver.mjs'
 import { SAMPLE } from './duel.mjs'
 import { post } from './post.mjs'
 import { scenery } from './scenery.mjs'
@@ -41,6 +51,7 @@ import { types } from './types.mjs'
 import { scout } from './scout.mjs'
 import { survival } from './survival.mjs'
 import { touch } from './touch.mjs'
+import { wallet } from './wallet.mjs'
 
 // The game reads these before it makes the pack: circuit 51 is one of its circuits.
 export { WINTER, winter, SCOUT }
@@ -420,12 +431,30 @@ export function create(host) {
       comeback: race.laps > 1 && race.players.length > 3 && lastOnFinalLap(race),
     }
     if (mode === 'trial' || mode === 'daily') run.players = 0
-    else if (mode === 'bots')
-      reward.credits = (PRIZE[run.place - 1] ?? 15) + coinPay(run.count.cell)
+    reward.payout = []
+    if (mode === 'bots') {
+      const place = placePay(run.place)
+      const coins = coinPay(run.count.cell)
+      reward.payout.push({ name: 'Place ' + run.place, credits: place })
+      if (coins) reward.payout.push({ name: run.count.cell + ' coins', credits: coins })
+      reward.credits = place + coins
+    } else if (reward.credits) {
+      const name =
+        mode === 'trial'
+          ? reward.improved
+            ? 'Personal best'
+            : 'Lap'
+          : run.place === 1
+            ? 'Win'
+            : 'Finish'
+      reward.payout.push({ name, credits: reward.credits })
+    }
     pack.finish?.(race, run, reward)
     race.run = run
     race.settled = settle(profile, run, pack.facts, today(host.now()))
     const extra = (reward.extra ?? 0) + race.settled.credits
+    if (reward.extra) reward.payout.push({ name: 'Bonus', credits: reward.extra })
+    reward.payout.push(...race.settled.payout)
     host.credit(extra + (mode === 'bots' ? reward.credits : 0))
     reward.credits += extra
     if (race.settled.after.level > race.settled.before.level) music?.cue('level')
@@ -633,6 +662,7 @@ export function create(host) {
     survival,
     scout,
     touch,
+    wallet,
   ])
     area(host, pack)
   return pack

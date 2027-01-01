@@ -22,6 +22,7 @@ const FEATURES = [
   'survival',
   'choice',
   'rooms',
+  'matchmaking',
   'tables',
 ]
 const SET = [
@@ -81,9 +82,10 @@ export function network({
   let kind = 0 // the protocol of the server, 0 = not known yet
   let me = null
   let people = null
+  let activity = null
   let owner = null // the page, while it has a room or asks for one
   let pending = null // a call of join() or host() that waits for its room
-  let status = 'off'
+  let status = offline() ? 'off' : 'unknown'
   let other = null // fingerprint of a server that has another version of the game
   const ears = new Set()
 
@@ -120,6 +122,7 @@ export function network({
         kind = server.protocol
         other = server.other ?? null
         people = server.online
+        activity = null
         if (kind === 2) me = server.me
         turn('on')
         tell({ type: 'link' })
@@ -130,6 +133,7 @@ export function network({
         else timers.setTimeout(() => self === main && !owner && shut(), 0)
       },
       onEvent(event) {
+        if (event.type === 'activity') activity = event
         if (event.type === 'link') {
           people = self.server.online ?? people
           if (!self.live) turn('off')
@@ -184,8 +188,8 @@ export function network({
   // Only before the first race: after it a player may look at the results for long.
   const raced = new WeakSet()
   let waiting = null // { owner, timer } of a public room that has not started
-  function search({ status: now, private: closed, wait }) {
-    const open = !!owner && now === 'lobby' && !closed && !raced.has(owner)
+  function search({ status: now, private: closed, wait, searching }) {
+    const open = !!owner && now === 'lobby' && !closed && !searching && !raced.has(owner)
     if (open && waiting?.owner === owner) return
     if (waiting) timers.clearTimeout(waiting.timer)
     waiting = null
@@ -351,6 +355,7 @@ export function network({
         features: Object.fromEntries(FEATURES.map(k => [k, !!has[k]])),
         rtt: main?.state.rtt ?? 0,
         online: people,
+        activity: status === 'on' ? activity : null,
         other,
       }
     },
@@ -380,6 +385,7 @@ export function network({
         last: s.last ?? null, // the results of the race before
         seed: s.seed,
         wait: s.private ? null : s.wait,
+        searching: !!s.searching,
         me: s.me,
         message: s.message,
         spectators: s.spectators,

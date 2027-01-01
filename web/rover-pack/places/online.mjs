@@ -14,11 +14,11 @@ export const places = [
     'ei("call-sign")?.value?.trim()||"Racer"',
     'ei("call-sign")?.value?.trim()||we.name||"Racer"',
   ],
-  ['the code of an invitation', '(ei("ticket")?.value||"")', '(ei("ticket")?.value||Ai.code||"")'],
+  ['the code of an invitation', '(ei("ticket")?.value||"")', '(Ai.code||ei("ticket")?.value||"")'],
   [
     'the circuit of a quick race',
     'r.quick({track:o,skill:c})',
-    'r.quick({track:o,skill:c,wish:Ai.wish})',
+    'r.quick({track:o,skill:c,wish:Ai.wish,rival:!0})',
   ],
   [
     'the rule of a new room',

@@ -152,6 +152,7 @@ export function link({
     const { share, ...plain } = message
     if (share !== undefined) plain.player = who(share)
     if (!server.features.choice) delete plain.wish
+    if (!server.features.matchmaking) delete plain.rival
     if (plain.settings && server.protocol === 1) plain.settings = only(plain.settings, FIRST)
     if (['quick', 'create', 'join', 'watch'].includes(message.op)) wanted = true
     if (!say(plain)) onError('Connection busy. Try again in a moment.')
@@ -847,10 +848,11 @@ export function link({
       }
     },
     /** `wish` is a circuit to race on. Only a server with the feature `choice` hears of it. */
-    quick: ({ wish, ...settings } = {}) =>
+    quick: ({ wish, rival, ...settings } = {}) =>
       ask({
         op: 'quick',
         settings: only(settings, SETTINGS),
+        ...(rival ? { rival: true } : {}),
         ...(Number.isInteger(wish) ? { wish } : {}),
         share: false,
       }),

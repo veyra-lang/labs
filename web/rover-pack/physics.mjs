@@ -7,6 +7,7 @@
 // that runs today are built by the game itself and never come here.
 import { rover } from './sim/rover.mjs'
 import { chassis } from './kinds.mjs'
+import { VERSION } from './version.mjs'
 
 const WHEEL =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.4 10.5h17.2M12 13.5V21"/><circle cx="12" cy="12" r="1.6"/></svg>'
@@ -56,7 +57,10 @@ export function physics(host, pack) {
   let binary = null
   let loading = null
   const load = async () => {
-    const answer = await fetch('pack/rover.wasm')
+    // A returning player may still have the six-car binary in the HTTP cache.
+    // Saving a copy also checks the exact bytes against the offline manifest.
+    const integrity = typeof ROVER_WASM_INTEGRITY === 'string' ? ROVER_WASM_INTEGRITY : ''
+    const answer = await fetch('pack/rover.wasm?v=' + VERSION, { integrity })
     if (!answer.ok) throw Error('rover.wasm: ' + answer.status)
     binary = await WebAssembly.compile(await answer.arrayBuffer())
   }

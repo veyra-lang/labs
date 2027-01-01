@@ -5,6 +5,7 @@ import { lampsLit } from './startgate.mjs'
 import { offline } from './app/offline.mjs'
 import { VERSION } from './version.mjs'
 import { money } from './decals.mjs'
+import { balance } from './wallet.mjs'
 import { tilt } from './tilt.mjs'
 
 const arrow =
@@ -14,11 +15,76 @@ function fit(bank, options) {
   bank.classList.toggle('mirrored', options.swap)
   bank.classList.toggle('digital', options.buttons)
   bank.classList.toggle('latch', options.latch)
+  bank.classList.toggle('single', options.stick)
   bank.dataset.size = ['small', 'normal', 'large'][options.size]
 }
 
+// Shared by race setup and Settings. The latter also has a live test surface.
+export function gripSwitch(stick) {
+  const choice = (id, label, on) =>
+    `<button type="button" data-act="grip:${id}" aria-pressed="${on}">${label}</button>`
+  return `<div class="grip-switch" role="group" aria-label="Driving controls">
+    ${choice('pedals', 'Pedals', !stick)}${choice('stick', 'One thumb', stick)}
+  </div>`
+}
+
+function stickControl(bank, turbo, coast) {
+  const drive = document.createElement('button')
+  drive.type = 'button'
+  drive.className = 'thumb-drive'
+  drive.dataset.hold = 'stick'
+  const slow = coast ? 'Coast' : 'Brake'
+  drive.setAttribute(
+    'aria-label',
+    'Hold to drive, slide sideways to steer, down to ' +
+      slow.toLowerCase() +
+      (turbo ? ', up for turbo' : ''),
+  )
+  drive.innerHTML = `<span class="stick-axis" aria-hidden="true">
+    ${arrow}<i></i>${arrow}
+    <span class="stick-cap"></span>
+  </span>
+  <span class="stick-up">${turbo ? '↑ Turbo' : 'Hold to drive'}</span>
+  <span class="stick-down">↓ ${slow}</span>`
+  bank.append(drive)
+  const up = drive.querySelector('.stick-up')
+  let power, turn
+  function show(s) {
+    const next =
+      s.turn === null ? 'idle' : s.brake ? 'brake' : s.turbo ? 'turbo' : s.gas ? 'gas' : 'coast'
+    if (power !== next) {
+      power = drive.dataset.power = next
+      up.textContent =
+        next === 'idle'
+          ? turbo
+            ? 'Hold to drive · ↑ Turbo'
+            : 'Hold to drive'
+          : next === 'brake'
+            ? slow
+            : next === 'coast'
+              ? 'Coast'
+              : next === 'turbo'
+                ? 'Turbo'
+                : turbo
+                  ? 'Gas · ↑ Turbo'
+                  : 'Gas'
+    }
+    const value = Math.round((s.turn || 0) * 100)
+    if (turn !== value) drive.style.setProperty('--steer', (turn = value) / 100)
+  }
+  function geometry() {
+    const { width, height } = drive.getBoundingClientRect()
+    return {
+      travel: Math.max(38, Math.min(68, width * 0.235)),
+      stroke: Math.max(31, Math.min(52, height * 0.36)),
+      turbo,
+    }
+  }
+  return { show, geometry }
+}
+
 /** Measure on contact, never on a frame or in response to pointermove. */
-function connect(bank, pad, options, feedback) {
+function connect(bank, pad, options, feedback, coast = false) {
   const [wheel, pedals] = bank.children
   wheel.className = 'wheel-pad'
   pedals.className = 'drive-pad'
@@ -26,6 +92,7 @@ function connect(bank, pad, options, feedback) {
     [...bank.querySelectorAll('[data-hold]')].map(b => [b.dataset.hold, b]),
   )
   const { left, right, gas, brake, turbo } = controls
+  const stick = stickControl(bank, !!turbo || bank.classList.contains('practice'), coast)
   left.innerHTML = right.innerHTML = arrow
   wheel.insertAdjacentHTML('beforeend', '<i class="rack"></i><i class="grip"></i>')
   gas.innerHTML = '<i></i><b>Gas</b>'
@@ -33,6 +100,7 @@ function connect(bank, pad, options, feedback) {
   const caption = gas.lastChild
   function show() {
     const s = pad.state
+    if (options.stick) return stick.show(s)
     left.classList.toggle('pressed', s.turn < 0)
     right.classList.toggle('pressed', s.turn > 0)
     wheel.style.setProperty('--turn', s.turn || 0)
@@ -46,6 +114,7 @@ function connect(bank, pad, options, feedback) {
     else gas.removeAttribute('aria-pressed')
   }
   function geometry(key) {
+    if (key === 'stick') return stick.geometry()
     if (key === 'left' || key === 'right') return wheel.getBoundingClientRect()
     const a = brake.getBoundingClientRect()
     const b = gas.getBoundingClientRect()
@@ -70,12 +139,16 @@ function connect(bank, pad, options, feedback) {
     } catch {
       return
     }
-    pad.down(e.pointerId, key, geometry(key), e.clientX)
+    if (!pad.down(e.pointerId, key, geometry(key), e.clientX, e.clientY)) return
     show()
     feedback(8)
   })
   bank.addEventListener('pointermove', e => {
-    if (pad.move(e.pointerId, e.clientX, e.clientY)) show()
+    const { brake, turbo } = pad.state
+    if (!pad.move(e.pointerId, e.clientX, e.clientY)) return
+    if (pad.state.brake && !brake) feedback(10)
+    else if (pad.state.turbo && !turbo) feedback(14)
+    show()
   })
   const end = e => {
     if (pad.up(e.pointerId, e.type !== 'pointerup')) show()
@@ -288,6 +361,7 @@ export function touch(host, pack) {
   function options() {
     const check = (key, label) => h.Gi('touch-' + key, label, prefs[key])
     return `<div class="touch-options">
+      ${gripSwitch(prefs.stick)}
       <div class="try-drive">${preview()}<p class="wheel-tip"></p></div>
       ${check('swap', 'Steer on the right')}
       ${check('latch', 'Tap to lock gas')}
@@ -297,7 +371,7 @@ export function touch(host, pack) {
         [2, 'Large'],
       ])}
       ${check('buttons', 'Full steering only')}
-      <p class="touch-guide">Hold the brake to reverse. Slide up from the gas to use an installed turbo. Hold the camera to look back.</p>
+      <p class="touch-guide"></p>
     </div>`
   }
   function device() {
@@ -318,12 +392,14 @@ export function touch(host, pack) {
     wake()
     if (handheld && name === 'home') frameHome()
     if (handheld && name === 'circuits') showRegion()
-    if (handheld && ['settings', 'garage', 'skins'].includes(name)) {
+    if (name === 'garage' || (handheld && ['settings', 'skins'].includes(name))) {
       const funds = ui.querySelector('.top .funds')
       if (funds) {
         if (name === 'settings' && host.race()?.net && !host.race().results) {
           funds.textContent = 'Race live'
           funds.classList.add('still-racing')
+        } else if (name === 'garage') {
+          funds.outerHTML = balance(host.profile().credits)
         } else funds.innerHTML = money(host.profile().credits)
       }
     }
@@ -341,23 +417,43 @@ export function touch(host, pack) {
     more.append(keys)
     const settings = ui.querySelector('.touch-options')
     const hint = ui.querySelector('.wheel-tip')
+    const guide = ui.querySelector('.touch-guide')
+    const swap = ui.querySelector('[for="toggle-touch-swap"]')
     const toggle = ui.querySelector('[data-option="touch"]')
     const paint = connect(bank, pad, prefs, buzz)
     redraw = () => {
       settings.hidden = !toggle.checked
       more.open = !toggle.checked
-      hint.textContent =
-        (prefs.buttons
-          ? 'Hold either arrow for a full turn.'
-          : 'Try it here. Slide toward the middle for a gentler turn.') +
-        (prefs.latch
-          ? ' Tap gas again to coast. Braking overrides the lock.'
-          : ' Hold gas and slide across to brake.')
+      swap.textContent = prefs.stick ? 'Drive on the left' : 'Steer on the right'
+      for (const id of ['buttons', 'latch'])
+        ui.querySelector('#toggle-touch-' + id).closest('.row').hidden = prefs.stick
+      hint.textContent = prefs.stick
+        ? 'Hold to drive. Slide left or right to steer. Pull down to brake, push up for turbo.'
+        : (prefs.buttons
+            ? 'Hold either arrow for a full turn.'
+            : 'Try it here. Slide toward the middle for a gentler turn.') +
+          (prefs.latch
+            ? ' Tap gas again to coast. Braking overrides the lock.'
+            : ' Hold gas and slide across to brake.')
+      guide.textContent =
+        (prefs.stick
+          ? 'Lift to coast. Hold down to reverse. Turbo needs a turbine.'
+          : 'Hold the brake to reverse. Slide up from the gas to use an installed turbo.') +
+        ' Hold the camera to look back.'
       paint()
     }
     redraw()
   }
 
+  pack.acts.grip = id => {
+    if (!ui.querySelector('.grip-switch') || !['pedals', 'stick'].includes(id)) return
+    prefs.stick = id === 'stick'
+    for (const button of ui.querySelectorAll('.grip-switch button'))
+      button.setAttribute('aria-pressed', String(button.dataset.act === 'grip:' + id))
+    clear()
+    pack.save()
+    buzz(12)
+  }
   const option = pack.option
   pack.option = (input, key) => {
     if (key === 'touch') clear()
@@ -391,8 +487,8 @@ export function touch(host, pack) {
     if (!root || race.watch) return update
     const bank = root.querySelector('.pedals')
     fit(root, prefs)
-    redraw = connect(bank, pad, prefs, buzz)
-    motion.race(bank)
+    redraw = connect(bank, pad, prefs, buzz, race.plan?.rule === 'nobrake')
+    if (!prefs.stick) motion.race(bank)
     if (race.plan?.rule === 'nobrake') {
       const brake = bank.querySelector('.brake')
       brake.querySelector('b').textContent = 'Coast'

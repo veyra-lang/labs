@@ -1,0 +1,203 @@
+/* One thumb, anchored on the gas. Lift to reset the neutral position. */
+.grip-switch {
+  display: flex;
+  padding: 3px;
+  background: #101417e8;
+  gap: 3px;
+}
+.grip-switch button {
+  flex: 1;
+  min-height: 44px;
+  font-size: clamp(17px, 3.9vmin, 24px);
+  color: #fffdf2;
+  background: #ffffff0f;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.grip-switch button[aria-pressed='true'] {
+  background: var(--acid);
+  color: var(--ink);
+}
+#ui .grip-switch button:focus-visible {
+  outline: 2px solid #ec7146;
+  outline-offset: -5px;
+}
+#ui .pedals:not(.single) .thumb-drive,
+.pedals.single > :is(.wheel-pad, .drive-pad) {
+  display: none;
+}
+.hud.touch .pedals.single {
+  justify-content: flex-end;
+}
+.hud.touch.single {
+  --stick-width: min(60vw, calc(var(--pad) * 2.8));
+  --stick-height: clamp(94px, min(35vh, calc(var(--pad) * 1.54)), 162px);
+}
+.thumb-drive {
+  --accent: var(--acid);
+}
+#ui .pedals .thumb-drive {
+  --knob: min(calc(var(--stick-height) * 0.44), 62px);
+  --notch: 13px;
+  isolation: isolate;
+  position: relative;
+  touch-action: none;
+  border: none;
+  padding: 0;
+  display: grid;
+  grid-template-rows: 1fr 54% 1fr;
+  align-items: center;
+  justify-items: center;
+  justify-content: stretch;
+  gap: 0;
+  height: var(--stick-height);
+  width: var(--stick-width);
+  font-size: clamp(14px, calc(var(--stick-height) * 0.14), 20px);
+  letter-spacing: 0.025em;
+  line-height: 1;
+  transform: none;
+  color: #fffdf2;
+  background: none;
+  text-shadow: none;
+}
+.thumb-drive > * {
+  pointer-events: none;
+}
+.thumb-drive::before,
+.thumb-drive::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(
+    var(--notch) 0,
+    100% 0,
+    100% calc(100% - var(--notch)),
+    calc(100% - var(--notch)) 100%,
+    0 100%,
+    0 var(--notch)
+  );
+  background: linear-gradient(125deg, #fff8, #fff2 70%, #0007);
+}
+.thumb-drive::after {
+  inset: 1px 1px 4px;
+  background: linear-gradient(135deg, #14191fef, #07090bee);
+}
+.thumb-drive:not([data-power='idle'])::before {
+  background: var(--accent);
+}
+.thumb-drive[data-power='turbo'] {
+  --accent: #ffb53b;
+}
+.thumb-drive[data-power='brake'] {
+  --accent: #ff775d;
+}
+.thumb-drive[data-power='coast'] {
+  --accent: var(--paper);
+}
+.stick-axis {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  grid-row: 2;
+  width: 92%;
+  height: 100%;
+  border-radius: 48px;
+  border: 1px solid #ffffff24;
+  background: #040607b3;
+  box-shadow: inset 0 2px 6px #000a;
+  padding-inline: 5%;
+}
+.stick-axis svg {
+  height: 45%;
+  width: 14%;
+}
+.stick-axis svg:last-of-type {
+  transform: scaleX(-1);
+}
+.stick-axis i {
+  width: 63%;
+  height: 32%;
+  background: repeating-linear-gradient(90deg, #fff4 0 2px, transparent 2px 8px) center;
+}
+.stick-cap {
+  position: absolute;
+  width: var(--knob);
+  height: var(--knob);
+  left: 50%;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateX(calc(-50% + var(--steer, 0) * var(--stick-width) * 0.26));
+  box-shadow:
+    inset 0 2px #fff8,
+    inset 0 -3px #0003,
+    0 2px 6px #000;
+}
+[data-power='idle'] .stick-cap {
+  transition: transform 110ms ease-out;
+}
+.stick-cap::after {
+  content: '';
+  position: absolute;
+  inset: 29% 26%;
+  background: repeating-linear-gradient(90deg, #101417 0 22%, transparent 22% 39%);
+  transform: skew(-10deg);
+}
+.stick-up {
+  grid-row: 1;
+  color: var(--accent);
+}
+.stick-down {
+  color: #ff9a86;
+  padding-bottom: 4px;
+}
+.thumb-drive[data-power='brake'] .stick-down {
+  color: #fff;
+}
+.hud.touch.single .chase-map {
+  bottom: var(--bottom);
+  width: min(24vw, var(--stick-height));
+}
+.hud.touch.single .dial {
+  bottom: calc(var(--bottom) + var(--stick-height) + 7px);
+  font-size: clamp(24px, min(8.7vw, 8.6vh), 48px);
+}
+.hud.touch.single .tank {
+  width: calc(var(--stick-width) - min(25vw, 115px));
+  bottom: calc(var(--bottom) + var(--stick-height) + 10px);
+  right: calc(var(--rhs) + min(25vw, 115px));
+}
+.hud.touch.single.mirrored .tank {
+  right: auto;
+  left: calc(var(--lhs) + min(25vw, 115px));
+}
+.hud.touch.single .tank span {
+  display: none;
+}
+.hud.touch.single .scout .rear {
+  bottom: calc(var(--bottom) + var(--stick-height) + 6px);
+}
+.hud.touch.single .sketch {
+  bottom: 115%;
+}
+.try-drive .pedals.single {
+  --stick-width: min(90%, calc(212px * var(--scale)));
+  --stick-height: max(98px, calc(113px * var(--scale)));
+  justify-content: center;
+}
+@media (min-aspect-ratio: 13/10) and (min-width: 548px) {
+  .handheld[data-screen='settings'] .grip-switch {
+    grid-area: 1/2;
+  }
+  .handheld[data-screen='settings'] #ui .try-drive {
+    grid-area: 2/2 / span 4;
+  }
+  .handheld[data-screen='settings'] #ui .touch-guide {
+    grid-area: 6/2 / span 2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-power='idle'] .stick-cap {
+    transition: none;
+  }
+}
