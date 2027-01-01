@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright-core'
 import { firstDrive } from './rover-start.mjs'
+import { moduleOf } from '../web/rover-pack/modules.mjs'
 import { preview } from './rover-preview.mjs'
 const arg = name => process.argv.find(s => s.startsWith('--' + name + '='))?.split('=')[1]
 const apple = process.argv.includes('--webkit')
@@ -100,12 +101,14 @@ try {
     await check('goal-' + width)
   }
   await pick('launch')
+  const price = moduleOf('launch').price
+  assert.equal(await button.locator('.money').textContent(), String(price))
   await button.tap()
-  assert.equal(await p.evaluate(() => rally.profile.credits), 480)
+  assert.equal(await p.evaluate(() => rally.profile.credits), 720 - price)
   await check('equipped')
   await button.tap()
   await button.tap()
-  assert.equal(await p.evaluate(() => rally.profile.credits), 480)
+  assert.equal(await p.evaluate(() => rally.profile.credits), 720 - price)
   assert.deepEqual(errors, [])
   console.log('9 sizes, 10 modules, purchase, locks, equip and re-equip OK')
 } finally {

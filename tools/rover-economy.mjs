@@ -11,6 +11,7 @@
 // (matched skills, fields, difficult weather and driving styles), sprint,
 // crowd (200 opponents). --tracks=0,14 narrows any suite. For a retry,
 // --suite=retry --data=summary.json uses .rows with failed core results.
+// Keep the start and weather seeds so only the pilot's recovery changes.
 // Credits and XP are the result of a first race, including one-time bonuses.
 // For a sequence of races use the saved run with settleRace on a single state.
 // The standard controller is the game's racing line without manual turbo.
@@ -357,7 +358,7 @@ function scenarios() {
         {
           mode: entry.mode,
           pilot: 'recovery',
-          seed: 19771 + entry.track,
+          seed: entry.seed ?? 19771 + entry.track,
           weatherSeed: entry.weatherSeed,
         },
         tag,

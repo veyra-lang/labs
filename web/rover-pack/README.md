@@ -5,6 +5,10 @@ The pack patches the original published page and supplies a Veyra simulation
 shared with the race server. The build includes the compiled `files/rover.wasm`.
 After changing the Veyra units, run `node web/rover-pack/sim/build.mjs` before
 building the page and update the [server fingerprint](../rover-server/README.md).
+For an installed compiler, pass `--veyra=/path/to/veyra`. Both the native
+`@veyra-lang/cli` and the Labs `@veyra-lang/veyra` CLI work with the same build
+script. Check a new compiler without writing into the release directory with
+`node tools/rover-compiler-test.mjs --veyra=/path/to/veyra`.
 
 ```sh
 git clone --filter=blob:none --no-checkout --branch gh-pages https://github.com/veyra-lang/veyra site
