@@ -33,8 +33,7 @@ export const avatar = (p = {}) => {
   const tag = tags.test(p.tag) ? p.tag : ''
   const mine = p.mine || (tag && tag === packRef?.net?.me?.tag)
   const preset = fallback(p)
-  const id =
-    (mine ? packRef?.profile?.avatar : null) ?? p.avatar ?? cache.get(tag)?.value ?? preset
+  const id = (mine ? packRef?.profile?.avatar : null) ?? p.avatar ?? cache.get(tag)?.value ?? preset
   const color = (Number.isInteger(id) ? id : 0) % 8
   return `<i aria-hidden="true" class="avatar av-${color}" ${tag ? `data-pilot="${tag}" data-preset="${preset}"` : ''}>${image(id)}</i>`
 }
@@ -48,11 +47,11 @@ export function avatars(host, pack) {
     if (!tags.test(tag)) return
     // A missing public picture is a valid answer. Keep the same name-based
     // preset as the local driver button. Don't cache a tag-based substitute.
-    if(tag===pack.net?.me?.tag)value=pack.net.me.avatar??pack.profile.avatar??value
+    if (tag === pack.net?.me?.tag) value = pack.net.me.avatar ?? pack.profile.avatar ?? value
     if (cache.size >= 240) cache.delete(cache.keys().next().value)
     cache.set(tag, { value, at: Date.now() })
     for (const node of ui.querySelectorAll(`.avatar[data-pilot="${tag}"]`)) {
-      const id=value??Number(node.dataset.preset)
+      const id = value ?? Number(node.dataset.preset)
       node.className = 'avatar av-' + (Number.isInteger(id) ? id % 8 : 0)
       node.innerHTML = image(id)
     }
@@ -85,12 +84,19 @@ export function avatars(host, pack) {
     reach.add(tag)
     request()
   }
+  pack.watchPortrait = watch
+  const added = node => {
+    // The lineup already observes visible rows. Avoid fetching every friend
+    // and every circuit holder before the driver scrolls to them.
+    if (pack.roster && node.closest('.grid-driver') && pack.net.state.features.roster) return
+    watch(node)
+  }
   const observer = new MutationObserver(mutations => {
     for (const change of mutations)
       for (const node of change.addedNodes) {
         if (node.nodeType !== 1) continue
-        if (node.matches('.avatar[data-pilot]')) watch(node)
-        else for (const item of node.querySelectorAll('.avatar[data-pilot]')) watch(item)
+        if (node.matches('.avatar[data-pilot]')) added(node)
+        else for (const item of node.querySelectorAll('.avatar[data-pilot]')) added(item)
       }
   })
   observer.observe(ui, { subtree: true, childList: true })

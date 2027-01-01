@@ -358,7 +358,7 @@ export function smash(host, pack) {
     sound(context)
     bang?.stop()
     const { settings } = host
-    const to = pack.sound.master?.(context) ?? context.destination
+    const to = pack.sound.impacts?.(context) ?? pack.sound.master?.(context) ?? context.destination
     bang = bangs(context, to, () => (settings().muted ? 0 : settings().effects))
   }
   // Other areas hang their own calls on the hook.

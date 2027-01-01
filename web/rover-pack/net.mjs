@@ -14,8 +14,11 @@ import { fromText, putDrive, takePath, toText } from './wire.mjs'
 const FEATURES = [
   'boards',
   'profiles',
+  'showcase',
+  'roster',
   'progress',
   'friends',
+  'invites',
   'turbo',
   'winter',
   'daily',
@@ -315,7 +318,23 @@ export function network({
   async function ask(what, body, limit) {
     if (kind === 1) throw new No('old', OLD)
     if (!main?.live) throw new No('offline', OFFLINE)
-    return await main.question(what, body, limit)
+    const driver = me
+    const result = await main.question(what, body, limit)
+    // Use the existing board refresh. A new identity or a more recent
+    // finish may have arrived while this response was in flight.
+    if (driver && driver === me) {
+      const rank =
+        what === 'drivers'
+          ? result?.me?.rank
+          : what === 'board' && body?.standing
+            ? result?.standing
+            : undefined
+      if (Number.isSafeInteger(rank) && rank > 0 && rank !== driver.rank) {
+        me = { ...driver, rank }
+        tell({ type: 'standing' })
+      }
+    }
+    return result
   }
   const { submit, deliver, pendingRun } = recordQueue({
     shelf,
@@ -440,6 +459,9 @@ export function network({
       return { ...more, path: takePath(fromText(path)) }
     },
     player: tag => ask('player', { tag }),
+    showcase: body => ask('showcase', body),
+    publicWrap: (tag, stamp) => ask('publicWrap', { tag, stamp }),
+    invitation: body => ask('invitation', body),
     friends: () => ask('friends'),
     fans: () => ask('fans'),
     /** Who I am. The server makes the player when there is none yet. */
@@ -450,6 +472,7 @@ export function network({
     /** Rooms that everybody may join. */
     rooms: () => ask('rooms'),
     follow: (tag, on = true) => ask('follow', { tag, on: !!on }),
+    roster: tags => ask('roster', { tags }),
     avatars: tags => ask('avatars', { tags }),
     setAvatar: value => ask('avatar', { value }),
     garage(open) {

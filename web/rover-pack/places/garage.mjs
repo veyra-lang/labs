@@ -1,6 +1,16 @@
 // Places in the game for the garage: upgrades, looks, the pennant: [name, before, after].
 export const places = [
   [
+    'garage: parked neighbours have their own detail and private paint sheets',
+    'function dh({loadout:n,quality:e=1,hero:t=!1,decal:i=null}={}){let s={...JM,...n},r=t?e+1:0,',
+    'function dh({loadout:n,quality:e=1,hero:t=!1,decal:i=null,parked:PB=!1}={}){let s={...JM,...n},r=t?e+1:PB?1:0,',
+  ],
+  [
+    'garage: release moving display before restoring track lights',
+    'function ce(){RP.unmount(),ae=null,',
+    'function ce(){_==="pit"&&RP.pit.detach(),RP.unmount(),ae=null,',
+  ],
+  [
     'garage: keep dirt on both four- and six-wheel rovers',
     'e.wear.wheels.length===6',
     '[4,6].includes(e.wear.wheels.length)',
@@ -44,6 +54,11 @@ export const places = [
     'garage: the rover and its pennant',
     '(q&&Y(),x.yaw=M.startsWith("edit-")?0:b,x.steer=0,x.mastX=0,x.mastZ=0,',
     '((q||RP.pit.gliding)&&Y(),x.yaw=M.startsWith("edit-")?0:b,RP.pit.pose(x),',
+  ],
+  [
+    'garage: reflection follows the dolly',
+    'floorUV = (modelMatrix*vec4(position,1.0)).xz;',
+    'floorUV = (mat3(modelMatrix)*position).xz;',
   ],
   [
     'garage: light on the floor',

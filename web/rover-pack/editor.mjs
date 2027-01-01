@@ -45,6 +45,7 @@ export function editor(host, pack) {
     // An empty shelf opens the editor, so the way out of it leads to the page itself.
     home: record => (record ? pages.circuit(record) : pages.home()),
     share: pages.share,
+    revisit: pages.back,
     shelf,
     desk,
   }

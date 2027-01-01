@@ -37,6 +37,16 @@ one at a time. Modules affect solo races, test drives and hosted rooms
 with personal builds. Time attack, daily and ranked runs exclude modules.
 A garage holds 40 machines. See the [workshop renders](../../tools/rover-workshop/README.md).
 
+Home and the workshop show the selected vehicle on its own. Inside **My rovers**
+and **Shop**, moving between rows moves the camera past full-size parking bays.
+With reduced motion the camera cuts directly to the selected bay.
+
+**Rankings** on Home displays the driver's current world position once the
+server has one. The catalog loads current models and portraits in batches
+of up to eight as their rows approach the screen. A circuit record can
+show a different model under **Set with**. A missing build leaves the
+driver's avatar visible.
+
 **Solo race** starts immediately on Sunshade Loop with the player and 20 bots.
 In **Setup**, swipe the circuit photo or pick a circuit from the map. Choose
 1–200 bots, laps, difficulty and rules. The next race remembers the settings.
@@ -51,7 +61,15 @@ and moving scenery. Try the 194 m Pocket Oval, the 1,318 m Atlas Enduro
 or the 34 m climb on Crown Traverse. The longer races have fewer laps
 to leave room for the finish and the replay.
 
-**Settings → Audio → [Sound lab](sound/README.md)** lets you hear the
+**Settings → Audio** shows a small version label. Press it 15 times in
+succession to open Diagnostics. The gesture unlocks this tab only. Frame
+and Network trace a rolling minute at two samples per second. Scrub the
+graph to freeze a reading, resume or export just the local counters. Input
+checks keys, touch and gamepad without recording them. System shows the
+render target and build. Lock clears the sample history. The panel has no
+administrative actions, account keys, packet viewer or wallet controls.
+
+**Diagnostics → [Sound lab](sound/README.md)** lets you hear the
 engines, test surfaces and weather, move a source in 3D, compare A and B,
 and save presets or a four-second stereo recording.
 
@@ -113,8 +131,29 @@ and chase their verified ghost, when available.
 On older compatible servers, Quick match waits for a human and uses bots
 to fill a grid of six.
 
+**Rover** on a driver card shows the saved setup, actual part pictures
+and a 3D inspection view. Rotate it by dragging, zoom with pinch or the
+wheel, select a component to frame it, or reset the view. Built-in stickers
+travel with the profile. **Custom wrap · Friends** is off by default. When
+enabled it shares a rendered paint atlas only with mutual friends. Revoking
+access removes the served preview. A recipient can keep a screenshot.
+The per-room checkbox for sharing uploaded images is separate.
+
+**Replay** follows the driver by default. Switch to an entrant, the leader,
+nearby battles or automatic highlights. The running order and split times
+follow the playhead. Export a clip with the chosen crop, view, overlay,
+frame rate and quality. The audio option renders motor, contact and room
+effects. The compatibility recorder runs in real time. A public record
+uses a verified trajectory, without the driver's raw inputs or personal
+images. See [Circuit Studio](editor-guide.md) for imported tracks.
+
 **Public** lists a hosted room. **Private** accepts invitations by code,
-link or a locally generated QR code. Both room types default to the rover
+link or a locally generated QR code. The **+** in a free place sends an
+in-game invitation to one mutual friend. It expires after two minutes or
+when the room closes, fills, starts or changes circuit. It never reserves a
+seat. Friends can decline, join or reconnect before expiry. The room code
+is only returned to the invited driver on acceptance.
+Both room types default to the rover
 and parts selected in each driver's garage. The host can choose a circuit
 or shuffle, set a grid of up to 30 including bots, and choose whether to
 fill empty places. Visiting the garage reserves the seat and clears ready

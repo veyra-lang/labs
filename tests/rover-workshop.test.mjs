@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { backdrop, station, workshop } from '../web/rover-pack/workshop.mjs'
 import { LINES, full, plain } from '../web/rover-pack/upgrades.mjs'
-import { empty } from '../web/rover-pack/shop.mjs'
-import { KINDS, livery, mounts } from '../web/rover-pack/kinds.mjs'
+import { KINDS, mounts } from '../web/rover-pack/kinds.mjs'
 import { VIEWS } from '../web/rover-pack/pit.mjs'
 import { frameOf, silhouette } from '../web/rover-pack/bay-frame.mjs'
-import { parkedCars, parkingPlaces } from '../web/rover-pack/parked.mjs'
+import { footprint } from '../web/rover-pack/light/plate.mjs'
+import { BAY, carriage, rail } from '../web/rover-pack/parked.mjs'
 
 test('each upgrade line shares its section of the garage', () => {
   for (const part of LINES) {
@@ -176,67 +176,84 @@ test('a broken picture falls back to the base, a later visit retries without mot
   assert.equal(animations.length, 0)
 })
 
-test('parking prioritises the owner’s other builds, including copies of one chassis', () => {
-  const fleet = {}
-  const own = (id, details = {}) => {
-    const kind = id.split('-')[0]
-    fleet[id] = { ...empty(), kind, skin: livery(kind), ...details }
+test('parking has one fixed physical place per instance, even for identical chassis', () => {
+  const list = ['courier', 'courier-2', 'goose', 'pip', 'picnic'].map(id => ({
+    id,
+    kind: id.split('-')[0],
+  }))
+  const path = rail()
+  path.select(list, 'courier-2', false)
+  assert.deepEqual(
+    path.visible().map(s => s.key),
+    ['mine:courier', 'mine:courier-2', 'mine:goose'],
+  )
+  assert.equal(path.target.bay, 0)
+  path.select(list, 'goose', false)
+  assert.equal(path.target.bay, 1)
+  assert.equal(path.position, 0)
+  let frames = 0
+  while (path.moving) {
+    const prev = path.position
+    assert.ok(path.advance(1 / 60))
+    assert.ok(path.position > prev && path.position <= 1)
+    assert.equal(path.visible().find(v => v.bay === 0).record.id, 'courier-2')
+    assert.equal(path.visible().find(v => v.bay === 1).record.id, 'goose')
+    assert.ok(++frames < 60)
   }
-  own('courier', { used: 1001 })
-  own('goose', { gift: true })
-  own('rookie')
-  own('barrow', { art: 'bubbles' })
-  own('courier-2', { used: 1000 })
-  own('pip', { used: 950 })
-  const garage = {
-    first: true,
-    current: 'courier',
-    of: id => fleet[id],
-    list: Object.entries(fleet).map(([id, r]) => ({ id, kind: r.kind })),
-  }
-  assert.deepEqual(parkedCars(garage, 3), [])
-  garage.first = false
-  const ids = n => parkedCars(garage, n).map(r => r.id)
-  assert.deepEqual(ids(3), ['courier-2', 'pip', 'barrow'])
-  assert.deepEqual(ids(5).slice(-2), ['rookie', 'goose'])
-  garage.current = 'courier-2'
-  assert.deepEqual(ids(1), ['courier'])
-  assert.deepEqual(ids(0), [])
+  assert.equal(path.position, 1)
+  assert.equal(path.advance(1 / 60), false)
+  path.select(list, 'pip', false)
+  path.advance(0.15)
+  const mid = path.position,
+    lift = path.lift
+  path.select(list, 'courier-2', false)
+  assert.equal(path.position, mid)
+  assert.equal(path.lift, lift)
+  path.advance(0.01)
+  assert.ok(Math.abs(path.position - mid) < 0.05)
+  path.advance(0.01, true)
+  assert.equal(path.position, 0)
+  assert.equal(path.moving, false)
 })
 
-test('the row stays within the picture and off the workshop and storefront', () => {
-  for (const [w, h] of [
-    [320, 568],
-    [390, 844],
-    [568, 320],
-    [844, 390],
-    [820, 1180],
-    [700, 700],
-    [1024, 768],
-    [1440, 850],
-    [1920, 720],
-  ]) {
-    const tall = w / h < 0.91
-    for (const page of ['garage', 'home']) {
-      const spaces = parkingPlaces(page, w, h, tall)
-      assert.ok(spaces.length > 0 && spaces.length <= 3)
-      for (const { x, base, height } of spaces) {
-        assert.ok(x - height / 2 >= 0 && x + height / 2 <= w)
-        assert.ok(base - height > 0 && base < h)
-      }
-      for (const other of [
-        'rover',
-        'welcome',
-        'style',
-        'name',
-        'upgrades',
-        'online',
-        'lobby',
-        'race',
-      ])
-        assert.deepEqual(parkingPlaces(other, w, h, tall), [])
+test('a garage of forty never needs to build forty neighbours for a tap', () => {
+  const line = rail()
+  const list = Array.from({ length: 40 }, (_, n) => ({ id: 'courier-' + (n + 2), kind: 'courier' }))
+  let i = 0
+  for (const k of [0, 39, 10, 2, 9, 8, 39, 13, 8, 9, 0, 17, 21]) {
+    const before = line.position,
+      lift = line.lift
+    line.select(list, list[k].id, false)
+    assert.equal(line.position, before)
+    assert.equal(line.lift, lift)
+    assert.ok(Math.abs(line.target.bay - before) <= 3.5)
+    for (let j = 0; j < 11; j++) {
+      line.advance(0.022)
+      const visible = line.visible()
+      assert.ok(visible.length <= 4)
+      assert.equal(new Set(visible.map(s => s.key)).size, visible.length)
+      assert.ok(Math.abs(line.position - before) < 3.6)
     }
+    if (i++ % 2 === 0) line.advance(2)
   }
+  line.advance(1)
+  assert.deepEqual(
+    line.visible().map(s => s.index),
+    [20, 21, 22],
+  )
+})
+
+test('orbit and travel move the camera while the marked bays stay still', () => {
+  const pose = { angle: 0.6, high: 0.94, far: 3.16, aim: 0.45 }
+  const a = carriage(pose, 0, 0, 1, 0)
+  const b = carriage(pose, 0, 1, 1, 0)
+  assert.ok(Math.abs(a.x - b.x - BAY) < 1e-6)
+  assert.equal(a.z, b.z)
+  assert.equal(a.target - b.target, BAY)
+  const side = carriage(pose, Math.PI / 2 - pose.angle, 1, 1, 0)
+  assert.ok(side.y > 2.4)
+  assert.ok(Math.abs(side.z) < 0.00001)
+  assert.equal(side.target, b.target)
 })
 
 test('the inspection lens fits all nine chassis, including lifted builds and the longest pennant', () => {
@@ -299,5 +316,16 @@ test('the inspection lens fits all nine chassis, including lifted builds and the
           }
         }
       }
+    }
+})
+
+test('every parked footprint matches the visible wheels, even with a lift kit', () => {
+  for (const { id: kind } of KINDS)
+    for (const build of [plain(), full('road', 'v8')]) {
+      const m = mounts({ kind, build })
+      const { chassis, wheels, axles } = footprint(m)
+      assert.deepEqual(wheels, [m.wheel.x, m.wheel.w, m.wheel.r, m.track ? 1 : 0])
+      assert.deepEqual([...new Set(axles)], m.axles)
+      assert.equal(chassis[3], m.floor + (m.up ?? 0))
     }
 })

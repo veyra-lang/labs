@@ -4,16 +4,17 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 
 /** Volumes of the voices for a moment of the weather: 0 is silence. */
 export function loudness(now) {
-  const open = now.inside ? 0.28 : 1
+  const roof = clamp(now.shelter ?? (now.inside ? 1 : 0))
+  const open = 1 - 0.78 * roof
   return {
     rain: 0.21 * Math.sqrt(now.rain) * open,
     snow: 0.22 * now.snowfall * (0.47 + now.gale * 0.65) * open,
     // A roof keeps the rain outside: a dull hush is left.
-    bright: now.inside ? 620 : 2300 + 2400 * now.rain,
-    lid: 0.13 * clamp(now.rain * 1.15) * (now.inside ? 0 : 1),
-    wind: 0.38 * now.gale ** 1.4 * (now.inside ? 0.5 : 1),
+    bright: 620 + (1680 + 2400 * now.rain) * (1 - roof),
+    lid: 0.13 * clamp(now.rain * 1.15) * (1 - roof),
+    wind: 0.38 * now.gale ** 1.4 * (1 - 0.67 * roof),
     pitch: 170 + 330 * now.gale,
-    howl: 0.075 * clamp((now.gale - 0.45) * 2) * (now.inside ? 1.5 : 1),
+    howl: 0.075 * clamp((now.gale - 0.45) * 2) * (1 - 0.52 * roof),
     grains: 0.17 * Math.max(now.dust, now.snowfall * now.gale) * open,
   }
 }
@@ -112,7 +113,7 @@ export function voices(context, destination) {
   }
 
   /** A crack if it is near, then a long roll that comes in waves. */
-  function thunder(near, side, inside) {
+  function thunder(near, side, shelter) {
     const t = context.currentTime + 0.02
     const source = context.createBufferSource()
     source.buffer = noise
@@ -125,7 +126,7 @@ export function voices(context, destination) {
     low.frequency.exponentialRampToValueAtTime(150 + 60 * near, t + 0.5 + 0.5 * near)
     low.frequency.exponentialRampToValueAtTime(90, t + 4.5)
     const gain = context.createGain()
-    const top = (0.35 + 0.75 * near) * (inside ? 0.42 : 1)
+    const top = (0.35 + 0.75 * near) * (1 - 0.58 * shelter)
     gain.gain.setValueAtTime(0.0001, t)
     gain.gain.linearRampToValueAtTime(top, t + (near > 0.6 ? 0.012 : 0.25))
     const steps = 9
@@ -218,7 +219,7 @@ export function voices(context, destination) {
         thunder(
           now.thunderNear,
           clamp((x * tx + z * tz) / Math.max(0.01, Math.hypot(tx, tz)), -1, 1),
-          now.inside,
+          now.shelter ?? +!!now.inside,
         )
       }
     },

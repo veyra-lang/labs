@@ -2,7 +2,6 @@
 // canvas. Only a page that owns the garage photograph may change these layers.
 import { GROUPS, LINES } from './upgrades.mjs'
 import { GLIDE } from './pit.mjs'
-import { parking } from './parked.mjs'
 
 const bay = group => (group === 'tires' ? 'wheels' : group)
 const ORDER = [...GROUPS.map(g => bay(g.id)), 'paint']
@@ -41,7 +40,7 @@ export function workshop(host, pack) {
   const doc = host.ui.ownerDocument
   const win = doc.defaultView
   const floor = doc.getElementById('backplate')
-  const park = parking(host, pack, floor)
+
   const less = win.matchMedia('(prefers-reduced-motion: reduce)')
   const cache = new Map()
   const small = () => !!pack.touch?.handheld
@@ -130,7 +129,13 @@ export function workshop(host, pack) {
       trim()
       show()
     }
-    if (host.settings().reduced || less.matches || !image.animate || doc.hidden) {
+    if (
+      screen === 'rover' ||
+      host.settings().reduced ||
+      less.matches ||
+      !image.animate ||
+      doc.hidden
+    ) {
       finish()
       return
     }
@@ -197,7 +202,12 @@ export function workshop(host, pack) {
       screen = page
       owns = view !== undefined || page === 'paint'
       tall = portrait
-      park(page, tall)
+      pack.pit?.room?.(page, owns)
+      if (floor?.style) {
+        floor.style.position = owns ? 'fixed' : ''
+        floor.style.transform = ''
+        floor.style.filter = ''
+      }
       const room = station(page, view)
       if (!owns || (!room && page !== 'garage')) {
         leave()
@@ -206,6 +216,30 @@ export function workshop(host, pack) {
       if (page === 'upgrades') previous = room
       choose(room)
       if (page === 'garage') prepare()
+    },
+    frame(page, view, pose, yaw, position, amount) {
+      if (!owns || page !== screen || !floor?.style) return
+      const orbit = Math.sin(pose.angle + yaw - 0.662)
+      const shift = orbit * 2.5 + Math.sin(position * 0.63) * 2.25
+      const rise = (pose.high - 0.55) * 1.65
+      const scale = 1.04 + 0.042 * amount + 0.06 * Math.max(0, 3.15 - pose.far)
+      floor.style.transform =
+        'translate3d(' +
+        shift.toFixed(3) +
+        '%,' +
+        rise.toFixed(3) +
+        '%,0) scale(' +
+        scale.toFixed(4) +
+        ')'
+      const blur =
+        view === 'flag'
+          ? 3.2
+          : page === 'rover'
+            ? 1.5
+            : page === 'upgrades' || page === 'style'
+              ? 1.12
+              : 0
+      floor.style.filter = blur ? 'blur(' + blur + 'px) brightness(.87)' : ''
     },
     focus(group) {
       if (screen !== 'upgrades' || !owns) return
@@ -218,7 +252,6 @@ export function workshop(host, pack) {
       if (!owns) return false
       win.clearTimeout(warm)
       tall = portrait
-      park(screen, tall)
       if (screen === 'garage') prepare()
       else choose(station(screen, previous))
       trim()

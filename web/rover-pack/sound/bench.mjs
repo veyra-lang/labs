@@ -6,7 +6,9 @@ import { crank } from './crank.mjs'
 import { audition, warm } from './cues.mjs'
 import { rack } from './rack.mjs'
 import { contact, edgeSound, footprint } from './road.mjs'
-import { spatial, walls } from './spatial.mjs'
+import { spatial } from './spatial.mjs'
+import { roomReturn } from './return.mjs'
+import { laboratory, roomState } from './locations.mjs'
 
 const TAU = Math.PI * 2
 const EAR = { x: 0, y: 1.15, z: 0 }
@@ -50,7 +52,7 @@ export function motion(p, t, out = {}) {
   return out
 }
 
-export function sky(p, t, out = { wind: [0, 0] }) {
+export function sky(p, t, out = { wind: [0, 0] }, room = laboratory(p.place, t)) {
   const power = p.weatherLevel / 100
   const gust = 0.7 + 0.19 * Math.sin(t * 1.07) + 0.1 * Math.sin(t * 2.25)
   const storm = p.weather === 'storm'
@@ -64,7 +66,8 @@ export function sky(p, t, out = { wind: [0, 0] }) {
   out.thunderX = Math.sin(7 * out.thunder)
   out.thunderZ = Math.cos(7 * out.thunder)
   out.thunderNear = 0.8
-  out.inside = p.tunnel
+  out.shelter = room.cover
+  out.inside = room.cover > 0.5
   return out
 }
 
@@ -125,13 +128,26 @@ export function listen(read) {
   const source = context.createGain()
   const space = spatial(context, limiter, read().headphones)
   source.connect(space.input)
-  const reverb = walls(context, space.output, limiter)
+  const reverb = roomReturn(context, limiter)
+  space.output.connect(reverb.input)
+  const room = roomState()
   const skyBus = voices(context, limiter)
   const engine = context.createGain()
   const road = context.createGain()
   engine.connect(source)
   road.connect(source)
-  limiter.connect(master).connect(meter).connect(context.destination)
+  // Same ceiling as the game mix. A sudden impact or a hot imported tone
+  // cannot clip the recorded stereo samples before they reach WAV export.
+  const half = context.createGain()
+  half.gain.value = 0.5
+  const safe = context.createWaveShaper()
+  safe.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+    const x = (i - 2048) / 1024
+    return Math.abs(x) < 0.7
+      ? x
+      : Math.sign(x) * (0.7 + 0.28 * Math.tanh((Math.abs(x) - 0.7) / 0.28))
+  })
+  limiter.connect(half).connect(safe).connect(master).connect(meter).connect(context.destination)
   const where = {
     gain: 1,
     far: 2,
@@ -155,6 +171,8 @@ export function listen(read) {
   let last = 0
   let engineId = ''
   let motionId = ''
+  let placeId = '',
+    entered = 0
   let unitOf = null
   let since = 0
   let blast = 0
@@ -183,7 +201,13 @@ export function listen(read) {
     const t = now - since
     motion(p, t, controls)
     position(p, t, car)
-    sky(p, t, weather)
+    if (p.place !== placeId) {
+      placeId = p.place
+      entered = now
+    }
+    const range = Math.hypot(car.x, car.y - EAR.y, car.z)
+    laboratory(p.place, now - entered, p.lane / 100, range, room, p.reflections / 100)
+    sky(p, t, weather, room)
     car.speed = controls.speed
     car.drive = now < lift ? 0 : controls.throttle
     car.brake = controls.brake
@@ -221,7 +245,11 @@ export function listen(read) {
     sound.send()
     engine.gain.setTargetAtTime(p.engineGain / 100, now, 0.022)
     road.gain.setTargetAtTime(p.roadGain / 100, now, 0.022)
-    reverb?.update(p.tunnel ? 1 : 0)
+    reverb.update(room)
+    numbers.room = room.name
+    numbers.first = Math.min(room.left, room.right, room.t ? room.top : Infinity) * 1000
+    numbers.decay = room.decay
+    numbers.engine = reverb.kind
     skyBus.update(weather, p.worldGain / 100)
     master.gain.setTargetAtTime(p.level / 100, now, 0.02)
     numbers.rpm = at.rpm
@@ -247,7 +275,7 @@ export function listen(read) {
     spectrum,
     numbers,
     async start() {
-      await Promise.all([ready, sound.wake(context)])
+      await Promise.all([ready, sound.wake(context), reverb.ready])
       if (done) return
       if (!sound.ready)
         throw Error('Full sound needs AudioWorklet. Open the game in a current browser over HTTPS.')
@@ -290,7 +318,7 @@ export function listen(read) {
       master.gain.setTargetAtTime(0, context.currentTime, 0.009)
       setTimeout(() => {
         skyBus.stop()
-        reverb?.dispose()
+        reverb.dispose()
         space.dispose()
         sound.close()
         context.close().catch(() => {})

@@ -1,9 +1,8 @@
 // The view of the garage: how the rover turns, where the camera stands, the
 // lights that a trail and an underglow throw on the floor, and the pennant.
-//
-// The camera of the garage stands still and the rover turns, because the room
-// behind it is a photograph. A screen names a view; rover and camera glide there.
+// The camera orbits each parked chassis and rides a single rail in the shop.
 import { whip, pennants } from './whip.mjs'
+import { parking } from './parked.mjs'
 import { displayCamera } from './bay-frame.mjs'
 
 const TAU = Math.PI * 2
@@ -34,7 +33,7 @@ export const VIEWS = {
   glow: { see: -46, far: 3, high: 0.5, aim: 0.3 },
   flag: { see: -12, far: 1.75, high: 1.12, aim: 1.02 },
   horn: { see: -20, far: 2.9, high: 0.55, aim: 0.42 },
-  rover: { see: -38, far: 3.05, high: 0.55, aim: 0.42 },
+  rover: { see: -36, far: 3.16, high: 0.94, aim: 0.455 },
   repair: { see: -140, far: 2.9, high: 0.8, aim: 0.42 },
 }
 
@@ -83,6 +82,7 @@ export function pit(host, pack) {
   const { T } = host
   const flag = whip()
   const display = displayCamera(host)
+  const bays = parking(host, pack)
   // ---- where the camera and the rover are ----
   let name = 'garage'
   let now = null // the numbers of the camera
@@ -148,6 +148,12 @@ export function pit(host, pack) {
   }
 
   const self = {
+    room: bays.open,
+    detach: bays.detach,
+    park(list, id, stock) {
+      bays.select(list, id, stock)
+      if (name === 'rover') self.go('rover')
+    },
     /** A screen of the game opens. Returns where the rover stands turned. */
     enter(mode, before, at) {
       if (!VIEWS[mode]) pack.garage?.rest?.()
@@ -209,6 +215,7 @@ export function pit(host, pack) {
       if (mode.startsWith('edit-')) return was
       const [far, high, aim, angle, x, y, lens] = was
       const { back = 1, up = 0 } = pack.garage?.view?.() ?? {}
+      const end = name === 'rover' && bays.first && !tall && shape > 1.32 && !pack.touch?.handheld
       const look = VIEWS[name] && (pack.garage?.look?.(name) ?? VIEWS[name])
       to = look
         ? {
@@ -225,7 +232,14 @@ export function pit(host, pack) {
         const put = place?.({ tall, wide: shape, look, pose: to, name }) ?? {}
         to.x = put.x ?? x
         to.y = put.y ?? y
+        if (name === 'rover' && tall) to.y -= 0.024
         to.lens = put.lens ?? lens / (put.zoom ?? 1)
+        // Let the leading corner of the second bay clear the right panel.
+        // The other positions already show their neighbour on the far side.
+        if (end) {
+          to.x -= 0.02
+          to.lens *= 1.07
+        }
       }
       if (mode === 'home' && pack.touch?.handheld) {
         if (tall) {
@@ -239,6 +253,10 @@ export function pit(host, pack) {
           to.lens = Math.max(lens, 26, 40 / shape)
         }
       }
+      if (mode === 'garage' && bays.active) {
+        to.angle = 0.805
+        to.high = 0.67
+      }
       if (mode === 'garage' && tall && pack.touch?.handheld) {
         to.y = 0.43
         to.lens = Math.max(lens, innerHeight < 680 ? 54 : 44)
@@ -247,7 +265,9 @@ export function pit(host, pack) {
       if (fresh) {
         fresh = false
         // The nose looks along yaw 0 and the camera stands at -angle from it.
-        yawTo = look ? near(yawFrom, -to.angle - (look.see * Math.PI) / 180) : near(yawFrom, 0)
+        yawTo = look
+          ? near(yawFrom, -to.angle - ((look.see - (end ? 10 : 0)) * Math.PI) / 180)
+          : near(yawFrom, 0)
         if (!from) {
           from = to
           t = 1
@@ -269,7 +289,8 @@ export function pit(host, pack) {
     /** Once a picture, also when nothing is drawn. True when something moves. */
     step(b, dt, x) {
       clock = (clock + dt) % 1000
-      let moves = flag.step({ yaw: b }, dt) || self.gliding || auto
+      const travel = bays.step(dt)
+      let moves = flag.step({ yaw: bays.active ? 0 : b }, dt) || self.gliding || auto || travel
       const kit = host.stage()?.model?.kit
       for (const key of ['trail', 'glow']) {
         const before = power[key]
@@ -294,12 +315,15 @@ export function pit(host, pack) {
     /** Before the rover is drawn. */
     pose(x) {
       x.steer = 0
+      bays.pose(x)
       flag.wear(x)
     },
     draw(scene, sun) {
+      bays.draw(scene, sun, now, yaw, name, clock)
       if (lights) {
         if (lights.root.parent !== scene) scene.add(lights.root)
-        lights.root.rotation.y = -yaw
+        lights.root.position.x = bays.x
+        lights.root.rotation.y = bays.active ? 0 : -yaw
         lights.pool.visible = power.glow > 0
         lights.pool.material.uniforms.power.value = power.glow
         for (const m of lights.trails) {
@@ -333,6 +357,7 @@ export function pit(host, pack) {
     },
     /** The scene becomes a circuit. */
     leave() {
+      bays.clear()
       lights?.root.removeFromParent()
       looks = { trail: null, glow: null }
       power.trail = power.glow = shine = 0

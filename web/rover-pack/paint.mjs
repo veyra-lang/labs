@@ -67,8 +67,9 @@ export function paint(host, pack) {
     const use = !hero ? 'rival' : host.race() || host.screen() === 'loading' ? 'hero' : 'pit'
     // High-resolution stickers for the foreground without multiplying
     // canvas memory across thirty rivals.
-    const width =
-      pack.perf?.full && hero
+    const width = pack.inspecting
+      ? 1792
+      : pack.perf?.full && hero
         ? use === 'pit'
           ? 3584
           : 2560
@@ -81,8 +82,14 @@ export function paint(host, pack) {
       ...lookOf(art),
     })
     if (pack.perf?.full && hero) sheet.map.anisotropy = 12
-    if (use === 'pit') pit = sheet
-    latest = use === 'pit' ? sheet : null
+    if (art?.atlas) {
+      sheet.canvas
+        .getContext('2d')
+        .drawImage(art.atlas, 0, 0, sheet.canvas.width, sheet.canvas.height)
+      sheet.map.needsUpdate = true
+    }
+    if (use === 'pit' && !pack.inspecting) pit = sheet
+    latest = use === 'pit' && !pack.inspecting ? sheet : null
     let worn = art
     return {
       map: sheet.map,

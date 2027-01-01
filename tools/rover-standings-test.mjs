@@ -149,6 +149,8 @@ try {
     rally.pack.profile.seen.name = true
   })
   await p.locator('.home-day .record-time').waitFor({ state: 'attached' })
+  assert.equal(await p.locator('[data-home-rank]').textContent(), '#40')
+  assert.match(await p.locator('.home-rank').getAttribute('aria-label'), /your world rank #40/)
   const shots = process.argv.find(s => s.startsWith('--shots='))?.slice(8)
   if (shots) await mkdir(shots, { recursive: true })
   for (const [width, height] of [
@@ -162,6 +164,24 @@ try {
   ]) {
     await p.setViewportSize({ width, height })
     await p.evaluate(() => document.fonts.ready)
+    const badge = p.locator('.home-rank')
+    assert.ok(
+      await badge.evaluate(node => {
+        const b = node.getBoundingClientRect(),
+          icon = node.querySelector('.home-cup').getBoundingClientRect()
+        return (
+          icon.left >= b.left &&
+          icon.right <= b.right &&
+          icon.top >= b.top - 1 &&
+          b.bottom <= innerHeight + 1
+        )
+      }),
+      'rank does not fit at ' + width,
+    )
+    if (shots)
+      await p
+        .locator('.grid-start > div')
+        .screenshot({ path: `${shots}/standing-${width}.jpg`, quality: 96 })
     for (const name of ['darl', 'LongRacerName999']) {
       const ok = await p.locator('.home-day').evaluate((home, name) => {
         const field = home.querySelector('[data-day-leader]')

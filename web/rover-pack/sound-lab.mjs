@@ -10,6 +10,7 @@ import {
   decodePreset,
   preset,
 } from './sound/presets.mjs'
+import { VENUES } from './sound/locations.mjs'
 import { SURFACES } from './sound/road.mjs'
 
 const TITLE = { engine: 'Engine', road: 'Road', space: 'Space', mix: 'Mix' }
@@ -65,13 +66,16 @@ function controls(p, tab) {
   if (tab === 'road')
     return `${choices(p, 'surface', SURFACES)}
     ${slide('slip', 'Wheel slip')}${slide('wet', 'Wetness')}
-    <div class="sl-two">${choose('weather', 'Weather', WEATHER)}${toggle('tunnel', 'Tunnel')}</div>
+    <div class="sl-two">${choose('weather', 'Weather', WEATHER)}${choose('place', 'Environment', VENUES)}</div>
     ${slide('weatherLevel', 'Weather level')}
     <div class="sl-hits"><button data-hit="surface">Tire hit</button><button data-hit="knock">Impact</button><button data-hit="thunder">Thunder</button></div>`
   if (tab === 'space')
-    return `<div class="sl-two">${toggle('headphones', 'Headphones')}${toggle('doppler', 'Doppler')}</div>
+    return `<div class="sl-two sl-room">${choose('place', 'Environment', VENUES)}<output data-show="room" role="note" aria-live="off" title="First reflection and estimated decay"></output></div>
+    ${slide('reflections', 'Reflections')}${slide('lane', 'Lane offset')}
+    <div class="sl-hits"><button data-hit="knock">Impact</button><button data-hit="horn">Horn</button><button data-cmd="dry" aria-label="Direct sound only" aria-pressed="${p.reflections === 0}">Dry</button></div>
+    <div class="sl-two">${toggle('headphones', 'Headphones')}${toggle('doppler', 'Doppler')}</div>
     ${slide('angle', 'Direction')}${slide('distance', 'Distance')}${slide('height', 'Height')}${slide('speed', 'Speed')}
-    <p>Drag to position · Pass by for Doppler</p>`
+    <p>The times show the first echo and how long it rings. Try Drive through to hear a tunnel entrance.</p>`
   return `${slide('body', p.engine === 'electric' ? 'Gear hum' : 'Growl')}${slide('edge', p.engine === 'electric' ? 'Coils' : 'Intake')}
     ${p.engine === 'electric' ? '' : slide('crackle', 'Crackle')}
     <div class="sl-two sl-apply"><button data-cmd="apply">Use ${ENGINES[p.engine]} tone</button><button data-cmd="restore">Stock tone</button></div>
@@ -216,7 +220,7 @@ function display(canvas, scene, session) {
 export function soundLab(host, pack, book) {
   let open = null
   const command = () => {
-    if (open) return
+    if (open || !pack.debug?.unlocked || host.screen() !== 'settings') return
     const dialog = document.createElement('dialog')
     open = dialog
     dialog.className = 'sound-lab'
@@ -255,8 +259,27 @@ export function soundLab(host, pack, book) {
       clearTimeout(edit)
       edit = setTimeout(() => book.save(), 350)
     }
+    const savedReturn = [100, 100]
+    function spaceReport(numbers) {
+      const node = show('room')
+      if (!node) return
+      const p = current()
+      const name = VENUES[numbers?.room] ?? VENUES[p.place]
+      const info = !p.reflections
+        ? 'Direct only'
+        : !Number.isFinite(numbers?.decay)
+          ? 'Press Play'
+          : numbers.engine === 'dry'
+            ? 'Direct only'
+            : numbers.engine === 'pair'
+              ? 'Early echoes'
+              : Math.round(numbers.first) + ' ms · ' + numbers.decay.toFixed(2) + ' s'
+      const text = name + '\n' + info
+      if (node.textContent !== text) node.textContent = text
+    }
     const report = () => {
       const numbers = session?.numbers
+      spaceReport(numbers)
       const db = display(canvas, current(), session)
       show('rpm').textContent = Math.round(numbers?.rpm ?? 0).toLocaleString('en-US')
       show('speed').textContent = Math.round(numbers?.speed ?? 0) + ' km/h'
@@ -367,6 +390,7 @@ export function soundLab(host, pack, book) {
       const p = current()
       p[k] = typeof p[k] === 'number' ? +el.value : el.type === 'checkbox' ? el.checked : el.value
       if (el.type === 'range') slider(el)
+      if (k === 'reflections') key('dry')?.setAttribute('aria-pressed', String(!p.reflections))
       if (k === 'turbine') draw(true)
       else refresh()
       save()
@@ -411,6 +435,16 @@ export function soundLab(host, pack, book) {
     const act = {
       exit: close,
       listen: () => (session ? stop() : begin()),
+      dry: () => {
+        const p = current()
+        if (p.reflections) {
+          savedReturn[active] = p.reflections
+          p.reflections = 0
+        } else p.reflections = savedReturn[active]
+        draw(true)
+        key('dry').focus({ preventScroll: true })
+        save()
+      },
       copy: () => {
         book.slots[1 - active] = { ...current() }
         save()

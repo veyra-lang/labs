@@ -61,6 +61,18 @@
   pointer-events: none;
   isolation: isolate;
 }
+.rover-mini img:not([src]) {
+  visibility: hidden;
+}
+.rover-mini:has(img:not([src]))::before {
+  content: '';
+  position: absolute;
+  inset: 9% 14%;
+  background: currentColor;
+  opacity: 0.32;
+  mask: var(--silhouette) center/contain no-repeat;
+  -webkit-mask: var(--silhouette) center/contain no-repeat;
+}
 .rover-mini img {
   position: absolute;
   inset: 0;
@@ -308,13 +320,27 @@
   min-width: 0;
   gap: 10px;
 }
+/* Sprint's italic cap overhangs its advance width (in particular R, 2 and W).
+   Leave ink space on both edges. The title can wrap, rail labels ellipsise. */
 #ui [data-fleet-tab] .title > span,
 #ui .rover-rename > span {
   display: block;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-inline: 0.045em 0.15em;
+  margin-inline-start: -0.045em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.02;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+#ui .rover-rack .gear b,
+#ui .whose.active-fleet b,
+#ui .bench-kind span {
+  padding-inline: 0.045em 0.145em;
+  margin-inline-start: -0.045em;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
 }
 #ui .rover-rename {
   display: flex;

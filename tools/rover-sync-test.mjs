@@ -2,8 +2,7 @@
 // A disposable loopback server and two independent storage partitions.
 // Never print Playwright errors, frames, private links, credentials or codes.
 import assert from 'node:assert/strict'
-import { fileURLToPath } from 'node:url'
-import { build } from 'esbuild'
+import { driveFinish } from './rover-drive-browser.mjs'
 import { chromium, webkit } from 'playwright-core'
 import { firstDrive } from './rover-start.mjs'
 import { preview } from './rover-preview.mjs'
@@ -19,7 +18,6 @@ let browser,
   server,
   phone,
   desk,
-  pilot,
   errors = 0,
   sockets = 0,
   foreign = 0,
@@ -251,26 +249,7 @@ async function race(p, solo) {
     await act(p, 'start')
   }
   await screen(p, 'race')
-  // Generate steering inputs in the page. This is the same finish path as
-  // a player, with no credit, XP, receipt, time or server-row injection.
-  const make = await p.evaluateHandle(pilot)
-  const r = await p.evaluate(make => {
-    const r = rally.race
-    const drive = make(r.track, r.local.actual, { skill: 2 })
-    r.countdown = 0
-    rally.bot = (_, encode) => encode(drive(0))
-    let frames = 0
-    while (frames++ < 2200 && !r.local.drive(0.1, () => ({}))) {}
-    rally.frame(0.02)
-    rally.bot = false
-    return {
-      mode: r.run?.mode,
-      count: r.players.length,
-      finished: r.run?.finished,
-      earned: r.reward?.credits,
-    }
-  }, make)
-  await make.dispose()
+  const r = await driveFinish(p)
   assert.equal(r.mode, solo ? 'bots' : 'trial')
   assert.equal(r.count, solo ? 3 : 1)
   assert.ok(r.finished > 0 && r.earned > 0)
@@ -363,14 +342,6 @@ async function checkSynced(source, target, expected, minimum) {
   return a.revision
 }
 try {
-  const { outputFiles } = await build({
-    entryPoints: [fileURLToPath(new URL('../web/rover-pack/course/pilot.mjs', import.meta.url))],
-    bundle: true,
-    write: false,
-    format: 'iife',
-    globalName: 'Driver',
-  })
-  pilot = '(()=>{' + outputFiles[0].text + ';return Driver.pilots})()'
   server = await preview({ site, lab: true })
   browser = await (apple ? webkit : chromium).launch({
     headless: true,

@@ -11,7 +11,9 @@ import { onRoom, play } from './sound/cues.mjs'
 import { engineOf } from './sound/engines.mjs'
 import { rack as makeRack } from './sound/rack.mjs'
 import { contact, edge, footprint } from './sound/road.mjs'
-import { audience, spatial, walls } from './sound/spatial.mjs'
+import { audience, spatial } from './sound/spatial.mjs'
+import { soundMap, laboratory, roomState } from './sound/locations.mjs'
+import { roomReturn } from './sound/return.mjs'
 import { preview } from './sound/preview.mjs'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -30,17 +32,62 @@ export function sound(host, pack) {
   const rack = makeRack({ full: () => (saving() ? 1 : phone() ? 2 : 3) })
   const heard = audience()
   const book = library(pack.garage?.store)
-  pack.reloadSounds=()=>{
-    const next=library(pack.garage.store)
-    book.slots.splice(0,book.slots.length,...next.slots)
-    for (const key of Object.keys(book.tones))delete book.tones[key]
-    Object.assign(book.tones,next.tones)
+  pack.reloadSounds = () => {
+    const next = library(pack.garage.store)
+    book.slots.splice(0, book.slots.length, ...next.slots)
+    for (const key of Object.keys(book.tones)) delete book.tones[key]
+    Object.assign(book.tones, next.tones)
   }
   const riders = [] // per rover: its crank and what the ear needs
   let grid = null
   let pedal = 0
   let desk = null
   let trial = null
+  let road = null
+  const space = roomState()
+  const garage = laboratory('garage', 0, 0.17, 1.65)
+  const listener = {}
+  const live = () => !!(road && host.race())
+  const soundsInRoom = new Set(['horn', 'ship', 'duck', 'knock', 'burner', 'launch', 'fit'])
+  function shade(car, b) {
+    if (!road || !Number.isFinite(car.s)) return
+    const distance = clamp((b.distance - 3) / 12)
+    const crossing = Math.abs(space.cover - road.coverAt(car.s)) * distance
+    // A car beyond the portal loses its treble first. Retain a clear
+    // throttle and tyre attack on the camera target at short range.
+    b.hz *= 1 - 0.61 * crossing
+    b.gain *= 1 - 0.35 * crossing + 0.07 * space.cover * distance
+  }
+  function venue(context, bus) {
+    master(context)
+    const current = desk
+    const tap = context.createGain()
+    // The native race signal has not passed its own compressor yet.
+    tap.gain.value = 0.58
+    bus.race.connect(tap).connect(current.room.input)
+    return {
+      update() {},
+      pause() {
+        current.room.reset()
+      },
+      dispose() {
+        tap.disconnect()
+        current.room.dispose()
+      },
+    }
+  }
+  function acoustics(car) {
+    if (!desk || !road || !car) return
+    const m = host.stage()?.camera?.matrixWorld?.elements
+    if (m) {
+      listener.x = m[12]
+      listener.y = m[13]
+      listener.z = m[14]
+      listener.matrix = m
+    }
+    road.sample(car, m ? listener : null, space)
+    desk.room.update(space, !host.settings().muted)
+  }
 
   function riderOf(i) {
     const race = host.race()
@@ -83,7 +130,6 @@ export function sound(host, pack) {
     const race = host.race()
     if (!race?.players) return
     const actual = race.results ? null : race.local?.actual
-    desk?.walls?.update(pack.weather?.now?.inside ? 1 : 0)
     for (let i = 0; i < cars.length; i++) {
       // Even before the worklet is ready, a mass start only needs the
       // engines around the listener, plus the driver being followed.
@@ -119,6 +165,7 @@ export function sound(host, pack) {
 
   const effectsOf = pack.effects
   pack.effects = (cars, me, time, dt) => {
+    acoustics(cars[me])
     ride(cars, time, dt)
     return effectsOf(cars, me, time, dt)
   }
@@ -200,6 +247,7 @@ export function sound(host, pack) {
   /** Everything meets here: the game, the music, the effects. Nothing clips. */
   function master(context) {
     if (desk?.context === context) return desk.input
+    desk?.room.dispose()
     const input = context.createGain()
     const guard = context.createDynamicsCompressor()
     guard.threshold.value = -4
@@ -227,6 +275,17 @@ export function sound(host, pack) {
     // The effects of the game itself: clicks, starting lamps, its horn.
     const effects = context.createGain()
     effects.connect(input)
+    const acoustics = roomReturn(
+      context,
+      input,
+      saving() || phone() || host.stage?.()?.quality === 0,
+    )
+    trialBus.connect(acoustics.input)
+    const impacts = context.createGain()
+    impacts.connect(input)
+    impacts.connect(acoustics.input)
+    const physical = context.createGain()
+    physical.connect(impacts)
     desk = {
       context,
       input,
@@ -235,7 +294,9 @@ export function sound(host, pack) {
       game,
       effects,
       until: 0,
-      walls: walls(context, game, input),
+      room: acoustics,
+      impacts,
+      physical,
     }
     onRoom(context, room)
     return input
@@ -264,6 +325,12 @@ export function sound(host, pack) {
       desk.context.currentTime,
       0.02,
     )
+    if (s.muted) desk.room.mute()
+    desk.physical.gain.setTargetAtTime(
+      s.muted ? 0 : (s.effects ?? 0.77) * 0.62,
+      desk.context.currentTime,
+      0.02,
+    )
     desk.effects.gain.setTargetAtTime(
       s.muted ? 0 : (s.effects ?? 0.77) * 0.62,
       desk.context.currentTime,
@@ -284,7 +351,14 @@ export function sound(host, pack) {
       /** For a hard hit: room(0.7, 0.15) lets it through the roar. */
       room: (left, seconds) => room(0, left, seconds),
       motor,
-      spatial,
+      venue,
+      spatial: (context, to, headphones) => spatial(context, to, headphones, shade),
+      shelter: () => (road ? space.cover : pack.weather?.now?.inside ? 1 : 0),
+      field: () => ({ kind: desk?.room.kind ?? 'dry', ...space }),
+      impacts(context) {
+        master(context)
+        return desk.impacts
+      },
       button,
       audience(cars, me, ear, dt) {
         // Advance once per frame, even when car zero is out of earshot.
@@ -299,7 +373,7 @@ export function sound(host, pack) {
         level()
         return play(
           context,
-          desk.effects,
+          soundsInRoom.has(name) ? desk.physical : desk.effects,
           name,
           undefined,
           at,
@@ -312,6 +386,7 @@ export function sound(host, pack) {
       preview(build, how) {
         trial?.cut()
         level()
+        desk?.room.update(garage, !host.settings().muted)
         return (trial = preview(rack, () => desk?.trialBus, build, {
           ...how,
           tone: book.tones[engineOf(build).id],
@@ -330,7 +405,8 @@ export function sound(host, pack) {
   }
   const unmount = pack.unmount
   pack.unmount = () => {
-    desk?.walls?.update(0)
+    desk?.room.reset()
+    road = null
     grid = null
     riders.length = 0
     heard.reset()
@@ -347,9 +423,18 @@ export function sound(host, pack) {
       else if (e.kind === 'backfire') rack.bang(slot, 1.1 + 0.9 * (e.power ?? 0.5))
     })
   }
+  const oldCue = pack.cue
+  pack.cue = (name, value) => {
+    if (!desk || !soundsInRoom.has(name)) return oldCue?.(name, value)
+    level()
+    if (!live()) desk.room.update(garage, !host.settings().muted)
+    return desk.context.state === 'running' && play(desk.context, desk.physical, name, value)
+  }
   const mountOf = pack.mount
   pack.mount = stage => {
     listen()
+    road = soundMap(stage.track)
+    desk?.room.reset()
     return mountOf(stage)
   }
 }

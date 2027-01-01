@@ -37,6 +37,7 @@ import { decal } from './picture.mjs'
 import { division, letters } from './store.mjs'
 import { rematches } from './rematches.mjs'
 import { dailyRelay } from './daily-relay.mjs'
+import { invitations } from './invitations.mjs'
 
 export const GRID = 6
 export const SOLO = 8000
@@ -181,6 +182,7 @@ export function hall({
     c.wire.send(data)
   }
   const say = (c, m) => put(c, JSON.stringify(m))
+  const invites = features.invites ? invitations({ clock: now, people, rooms, store, say }) : null
   const refuse = (c, text) => say(c, { op: 'error', message: text })
   function cut(c, code, text) {
     if (!c.open) return
@@ -210,6 +212,12 @@ export function hall({
   function know(c, player) {
     if (c.player && c.player.id !== player?.id) {
       daily.leave(c)
+      if (c.previews) {
+        if (c.open)
+          for (const stamp of c.previews)
+            say(c, { op: 'event', event: { type: 'wrap-removed', stamp } })
+        c.previews.clear()
+      }
       const set = people.get(c.player.id)
       set?.delete(c)
       if (set && !set.size) people.delete(c.player.id)
@@ -228,6 +236,7 @@ export function hall({
       avatar: store.avatar(p.id),
       rating: Math.round(p.rating),
       rated: p.rated,
+      rank: store.placeOf(p),
       division: division(p.rating, p.rated),
     }
   /** The player changed: tell every line of the same player. */
@@ -379,6 +388,7 @@ export function hall({
       online: lines.size,
       me: me(c.player),
     })
+    invites?.deliver(c)
   }
   async function question(c, m) {
     const { id } = m
@@ -1703,6 +1713,7 @@ export function hall({
     daily.step(time)
     asks?.devices?.sweep()
     asks?.progress?.sweep()
+    invites?.sweep()
     for (const room of [...rooms.values()]) {
       if (room.status === 'racing') {
         if (!room.goAt) ripe(room, true)
@@ -1759,12 +1770,33 @@ export function hall({
     need,
     renew,
     changed,
+    // A card can be open on top of several leaderboard portraits. Forget
+    // the oldest one explicitly before evicting its revocation subscription.
+    seenWrap(c, stamp) {
+      const seen = (c.previews ??= new Set())
+      seen.delete(stamp)
+      if (seen.size >= 32) {
+        const prior = seen.values().next().value
+        seen.delete(prior)
+        say(c, { op: 'event', event: { type: 'wrap-removed', stamp: prior } })
+      }
+      seen.add(stamp)
+    },
+    // Only a socket which fetched this edition learns that it was removed.
+    withdraw(stamp, viewer) {
+      if (!stamp) return
+      for (const c of viewer ? (people.get(viewer) ?? []) : lines.values())
+        if (c.previews?.delete(stamp)) {
+          say(c, { op: 'event', event: { type: 'wrap-removed', stamp } })
+        }
+    },
     know: (c, id) => {
       know(c, store.byId(id))
       renew(id)
     },
     me,
     totals,
+    invites,
     most,
     listed,
     dayCount: daily.count,

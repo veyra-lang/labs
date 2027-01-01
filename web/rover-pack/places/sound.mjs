@@ -1,14 +1,19 @@
 // Places in the game for sound: the motors, first of all: [name, before, after].
 export const places = [
   [
-    'the sound lab sits at the top of Audio',
-    's=e==="audio"?Gi("muted","Mute",i.muted)',
-    's=e==="audio"?RP.sound.button()+Gi("muted","Mute",i.muted)',
-  ],
-  [
     'everything meets at one desk',
     'e=dg(n,n.destination,void 0,h)',
     'e=dg(n,RP.sound.game(n),void 0,h)',
+  ],
+  [
+    'one room for the race without music or menu buttons',
+    'let i=n3(n,e),s=t.channel(e.air,21)',
+    'let i=RP.sound.venue(n,e),s=t.channel(e.air,21)',
+  ],
+  [
+    'air and distant rumble follow the same shelter as the vehicle',
+    's.play("wind",(m?.029:.105)+g*.044,.81+g*.24,d,.24),r.play("tunnel",m?.151+x*.032:0,.95,d,.204),o.play("pier",y&&!m?.127:0,.91,d,.209)',
+    's.play("wind",(.105+g*.044)*(1-.79*RP.sound.shelter()),.81+g*.24,d,.13),r.play("tunnel",(.048+x*.023)*RP.sound.shelter(),.95,d,.17),o.play("pier",y?.127*(1-RP.sound.shelter()):0,.91,d,.17)',
   ],
   [
     'camera-relative sound and head shadow',

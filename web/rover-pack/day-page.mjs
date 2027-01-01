@@ -71,6 +71,16 @@ function target(got, time) {
     <span class="day-who">${avatar(leader)}<strong>${esc(leader.name)}</strong></span></div>`
 }
 
+function paintStanding(badge, rank) {
+  const text = Number.isSafeInteger(rank) && rank > 0 ? '#' + rank : ''
+  badge.textContent = text
+  badge.dataset.size = text.length > 6 ? 'large' : text.length > 4 ? 'medium' : 'small'
+  const button = badge.closest('button')
+  const label = text ? 'Rankings, your world rank ' + text : 'Rankings'
+  button.setAttribute('aria-label', label)
+  button.title = label
+}
+
 export function dayLeaders(host, pack, net) {
   const { ui, time } = host
   const dayNow = () => today(host.now())
@@ -101,7 +111,10 @@ export function dayLeaders(host, pack, net) {
         const home = node.closest('.home-day')
         if (home) {
           const name = home.querySelector(':scope > strong')?.textContent
-          home.setAttribute('aria-label', ['Daily challenge',name,top?.name,top && time(top.time)].filter(Boolean).join(', '))
+          home.setAttribute(
+            'aria-label',
+            ['Daily challenge', name, top?.name, top && time(top.time)].filter(Boolean).join(', '),
+          )
         }
       }
     }
@@ -135,13 +148,24 @@ export function dayLeaders(host, pack, net) {
     if (pending === day) return
     pending = day
     const started = performance.now()
-    net.ask('board', null, { daily: day, limit: 1 }).then(board => {
-      if (pending !== day) return
-      pending = null
-      if (started >= checked) update(day, board)
-    })
+    net
+      .ask('board', null, {
+        daily: day,
+        limit: 1,
+        standing: !!net.me?.rated && !!ui.querySelector('[data-home-rank]'),
+      })
+      .then(board => {
+        if (pending !== day) return
+        pending = null
+        if (started >= checked) update(day, board)
+      })
+  }
+  function paintRank() {
+    const badge = ui.querySelector('[data-home-rank]')
+    if (badge) paintStanding(badge, net.link === 'on' ? net.me?.rank : null)
   }
   pack.net?.on?.(e => {
+    if (['standing', 'link', 'me'].includes(e.type)) paintRank()
     if (e.type === 'record' && e.daily === dayNow()) {
       if (e.phase !== 'accepted')
         paintDayRecord(host, pack, e.daily, kept?.day === e.daily ? kept.board : null)
@@ -162,7 +186,10 @@ export function dayLeaders(host, pack, net) {
     refresh,
     update,
     get() {
-      queueMicrotask(refresh)
+      queueMicrotask(() => {
+        paintRank()
+        refresh()
+      })
       return kept?.day === dayNow() ? kept.board : null
     },
   }
@@ -208,7 +235,7 @@ export function dailyPage(
     </section>
     <section class="day-times table">
       <div class="day-best" data-day-best>${rank ? target(rank, time) : '<p class="day-notice">Checking today’s times…</p>'}</div>
-      <div class="day-personal"><span data-personal-day="${day}">${personal(host,pack,day,rank)}</span>
+      <div class="day-personal"><span data-personal-day="${day}">${personal(host, pack, day, rank)}</span>
        <span>${streak > 1 ? streak + ' days in a row' : course.laps + (course.laps === 1 ? ' lap' : ' laps')}</span></div>
       <div class="tabs" role="tablist">${tabs.map(([id, name]) => `<button role="tab" aria-selected="${id === tab}" class="tab ${id === tab ? 'on' : ''}" data-act="board:${id}">${labels[id] ?? name}</button>`).join('')}</div>
       <div id="board" class="scroll"></div>

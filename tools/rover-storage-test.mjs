@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright-core'
 import { preview } from './rover-preview.mjs'
 import { firstDrive } from './rover-start.mjs'
+import { driveFinish } from './rover-drive-browser.mjs'
 import { transferLink } from '../web/rover-pack/account-code.mjs'
 import { BOOK, FLEET, LEGACY } from '../web/rover-pack/slots.mjs'
 
@@ -299,9 +300,28 @@ try {
     step = 'issue a first link'
     assert.ok(await send(p))
     step = 'change progress and send again before the first link expires'
-    await earn(p)
+    // After the first Send, XP and credits are server-owned. A direct
+    // edit of either is correctly ignored. Use actual steering and rename.
+    const before = await live(p)
+    assert.ok(
+      await p.evaluate(() => {
+        const g = rally.pack.garage
+        return g.rename(g.current, 'Winter set')
+      }),
+    )
+    await p.evaluate(() => rally.go('track:0'))
+    await act(p, 'start')
+    await p.waitForFunction(() => rally.screen === 'race')
+    const result = await driveFinish(p)
+    assert.ok(result.finished > 0 && result.earned > 0)
+    await p.waitForFunction(() => rally.screen === 'award')
+    await p.evaluate(() => rally.go('home'))
+    await home(p)
     const fresh = await live(p)
-    const link = await send(p, false)
+    assert.equal(fresh[1], 'Winter set')
+    assert.equal(fresh[3], before[3] + result.earned)
+    assert.ok(fresh[4] > before[4])
+    const link = await send(p)
     assert.ok(link)
     step = 'import the second link on a different device'
     const target = await driver('Rio')

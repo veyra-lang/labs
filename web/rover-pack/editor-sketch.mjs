@@ -6,7 +6,9 @@
 // point 2 to point 3. So a jump stays where it is when a bend far away moves.
 // `clean()` is the only door for sketches from outside: links, storage, the server.
 import { KINDS, complete } from './course/kinds.mjs'
-import { stamp } from './course/build.mjs'
+import { stamp, widths } from './course/build.mjs'
+import { centre } from './course/line.mjs'
+import { curve } from './course/math.mjs'
 import {
   LIMITS,
   clamp,
@@ -56,7 +58,9 @@ export const SKIES = [
   { id: 'snow', name: 'Snow' },
   { id: 'wind', name: 'Wind' },
 ]
-/** Half widths that the brush paints. */
+// The simulation stores the distance from the centre. Display the full road
+// in metres, adjustable one fifth of a metre at a time.
+export const halfWidth = w => Math.round(clamp(Number.isFinite(w) ? w : 3, 2, 5) * 10) / 10
 export const WIDTHS = [
   [2, 'Narrow'],
   [3, 'Normal'],
@@ -83,6 +87,17 @@ export const PROPS = [
   ['tree', 'Tree', 0.3],
   ['gifts', 'Presents', 0.3],
   ['fence', 'Fence', 0.6],
+  ['pallet', 'Pallet', 0.41],
+  ['bin', 'Metal bin', 0.16],
+  ['planter', 'Planter', 0.38],
+  ['sandbags', 'Sandbags', 0.48],
+  ['flag', 'Flag', 0.1],
+  ['lantern', 'Lantern', 0.28],
+  ['bush', 'Bush', 0.28],
+  ['leaves', 'Leaves', 0.38],
+  ['snow', 'Drift', 0.4],
+  ['icicles', 'Icicles', 0.31],
+  ['signLeft', 'Left arrow', 0.45],
 ]
 
 /**
@@ -262,8 +277,13 @@ export const nameOf = (text, most = MOST.name) =>
     .join('')
     .trim()
 
-const near = (list, v) =>
-  list.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0]
+// Preserve the canonical three-field tuple of v1. It is hashed for best times.
+// The two optional fields store degrees and scale, independent of track heading.
+export function scenery(k, u, d, degrees = 0, size = 1) {
+  const ang = Number.isFinite(degrees) ? mod(Math.round(degrees / 5) * 5 + 180, 360) - 180 : 0
+  const scale = Number.isFinite(size) ? Math.round(clamp(size, 0.6, 1.6) * 10) / 10 : 1
+  return ang || scale !== 1 ? [k, u, d, ang, scale] : [k, u, d]
+}
 const byPlace = (a, b) => a[0] - b[0]
 
 /** A tidy copy of anything that looks like a sketch. Throws when it is not one. */
@@ -308,19 +328,19 @@ export function clean(raw) {
     v: 1,
     name: nameOf(raw.name) || 'Circuit',
     by: nameOf(raw.by, 16),
-    place: PLACES[raw.place] ? raw.place : 0,
-    time: TIMES[raw.time] ? raw.time : 0,
-    sky: SKIES[raw.sky] ? raw.sky : 0,
+    place: Number.isInteger(raw.place) && PLACES[raw.place] ? raw.place : 0,
+    time: Number.isInteger(raw.time) && TIMES[raw.time] ? raw.time : 0,
+    sky: Number.isInteger(raw.sky) && SKIES[raw.sky] ? raw.sky : 0,
     laps: Math.round(number(raw.laps, 1, 5, 2)),
     points,
     start: at(raw.start),
     over: number(raw.over, 0, (1 << LIMITS.bridges) - 1, 0) | 0,
-    width: some(raw.width, w => near(WIDTHS, number(w, 0, 9, 3))),
+    width: some(raw.width, halfWidth),
     ground: some(raw.ground, g => (Number.isInteger(g) && g >= 0 && g <= 8 ? g : 0)),
     items,
     props: spots(raw.props, MOST.props)
       .filter(p => Number.isInteger(p[0]) && PROPS[p[0]])
-      .map(p => [p[0], at(p[1]), tenth(number(p[2], -6, 6, 0))])
+      .map(p => scenery(p[0], at(p[1]), tenth(number(p[2], -6, 6, 0)), p[3], p[4]))
       .sort((a, b) => a[1] - b[1]),
     boosts: spots(raw.boosts, MOST.boosts)
       .map(p => [at(p[0]), tenth(number(p[1], -5, 5, 0))])
@@ -360,14 +380,13 @@ export const roadOf = sketch =>
   })
 
 const cm = v => Math.round(v * 100) / 100 + 0
-/** The plan for the builder. The numbers are short, so a server and a page read the same. */
-export function planOf(sketch, line = roadOf(sketch)) {
-  const { count, step: each, length } = line
-  const place = PLACES[sketch.place]
-  const s = u => cm(metresOf(line, u))
-  const height = []
-  for (let k = 0; k < count; k += 4) height.push([cm(k * each), cm(line.y[k])])
-  // The width changes over three metres instead of at once.
+const centreList = line =>
+  Array.from({ length: line.count }, (_, k) => [cm(line.x[k]), cm(line.z[k])])
+
+// Keep the original transition knots. Old links retain the exact same
+// signed course, including their best times and published lap proofs.
+function crossSections(sketch, line) {
+  const { length } = line
   const width = []
   const w = sketch.width
   if (w.length === 1) width.push([0, w[0][1]])
@@ -379,6 +398,34 @@ export function planOf(sketch, line = roadOf(sketch)) {
       width.push([cm(mod(from + soft / 2, length)), w[k][1]])
       width.push([cm(mod(from + run - soft / 2, length)), w[k][1]])
     }
+  return width.sort(byPlace)
+}
+
+// The map, bot and tyres agree even on a narrowing curve. For a drag we
+// need only the centre and both shoulders, not the entire terrain mesh.
+const sections = new WeakMap()
+export function halfAt(sketch, line, s, track) {
+  let profile = sections.get(line)
+  if (profile?.source !== sketch.width || (track && profile.nodes !== track.nodes)) {
+    const road = track ?? centre({ line: centreList(line) })
+    const { nodes, step, length } = road
+    if (!track) widths(nodes, curve(crossSections(sketch, line), length), step)
+    sections.set(line, (profile = { nodes, step, length, source: sketch.width }))
+  }
+  const { nodes, step, length } = profile
+  const k = mod(s, length) / step
+  const j = Math.min(nodes.length - 1, Math.floor(k))
+  const a = nodes[j].width
+  return a + (nodes[(j + 1) % nodes.length].width - a) * (k - j)
+}
+
+/** The plan for the builder. The numbers are short, so a server and a page read the same. */
+export function planOf(sketch, line = roadOf(sketch)) {
+  const { count, step: each, length } = line
+  const place = PLACES[sketch.place]
+  const s = u => cm(metresOf(line, u))
+  const height = []
+  for (let k = 0; k < count; k += 4) height.push([cm(k * each), cm(line.y[k])])
   const plan = {
     v: 1,
     id: 0,
@@ -387,12 +434,16 @@ export function planOf(sketch, line = roadOf(sketch)) {
     region: place.region,
     theme: place.theme,
     laps: sketch.laps,
-    line: Array.from({ length: count }, (_, k) => [cm(line.x[k]), cm(line.z[k])]),
+    line: centreList(line),
     height,
-    width: width.sort(byPlace),
+    width: crossSections(sketch, line),
     ground: sketch.ground.map(([u, g]) => [s(u), g]).sort(byPlace),
     items: sketch.items.map(({ u, ...a }) => ({ ...a, s: s(u) })),
-    props: sketch.props.map(([k, u, d]) => [PROPS[k][0], s(u), d]),
+    props: sketch.props.map(([k, u, d, angle, scale]) =>
+      angle === undefined
+        ? [PROPS[k][0], s(u), d]
+        : [PROPS[k][0], s(u), d, (angle * Math.PI) / 180, scale],
+    ),
     boosts: sketch.boosts.map(([u, d]) => [s(u), d]),
   }
   if (TIMES[sketch.time].id) plan.sky = TIMES[sketch.time].id
@@ -421,7 +472,7 @@ export function carry(sketch, from, to) {
     width: knots(sketch.width),
     ground: knots(sketch.ground),
     items: sketch.items.map(a => ({ ...a, u: move(a.u) })),
-    props: sketch.props.map(([k, u, d]) => [k, move(u), d]),
+    props: sketch.props.map(([k, u, ...rest]) => [k, move(u), ...rest]),
     boosts: sketch.boosts.map(([u, d]) => [move(u), d]),
   })
 }
@@ -455,7 +506,7 @@ export function reverse(sketch, line) {
     .map(a => ({ ...mirror(a), u: place(metresOf(line, a.u) + a.length) }))
     .sort((a, b) => a.u - b.u)
   turned.props = sketch.props
-    .map(([k, u, d]) => [k, place(metresOf(line, u)), -d || 0])
+    .map(([k, u, d, ...rest]) => [k, place(metresOf(line, u)), -d || 0, ...rest])
     .sort((a, b) => a[1] - b[1])
   turned.boosts = sketch.boosts
     .map(([u, d]) => [place(metresOf(line, u) + 1.5), -d || 0])
@@ -544,7 +595,7 @@ export function goodPlace(sketch, line, item, s) {
 export function element(type, line, s, sketch) {
   const item = round(complete({ type, s: 0 }), 0)
   const p = pose(line, s)
-  const wide = valueAt(sketch.width, placeOf(line, s))
+  const wide = halfAt(sketch, line, s)
   // The high side of a bowl is outside of the bend, blocks leave a way of two metres.
   if (type === 'bowl') item.side = p.bend > 0 ? -1 : 1
   if (type === 'camber') item.side = p.bend > 0 ? 1 : -1

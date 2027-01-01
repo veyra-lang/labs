@@ -155,6 +155,58 @@ try {
     await tab.click()
     assert.ok(await page.locator('[aria-label=Shop]').first().isVisible())
     console.log(mobile ? 'Touch' : 'Desktop', sizes.length, 'layouts checked')
+    if (!mobile) {
+      await page.locator('[data-act=garage]:visible').first().click()
+      await page.locator('[data-act=home]:visible').first().click()
+      await page.locator('.race-now').first().click()
+      await page.waitForFunction(() => rally.screen === 'race')
+      await page.locator('[data-act=pause]').click()
+      const list = page.locator('.menu .nav-choice')
+      await list.first().waitFor()
+      for (const [w, h] of [
+        [1280, 720],
+        [941, 949],
+        [820, 485],
+      ]) {
+        await page.setViewportSize({ width: w, height: h })
+        const line = await list.evaluateAll(nodes => nodes.map(n => n.dataset.act))
+        assert.ok(line.length >= 4)
+        const active = async i => {
+          const stated = await list.evaluateAll(nodes =>
+            nodes.map(n => [
+              n.classList.contains('main'),
+              getComputedStyle(n, '::before').backgroundColor,
+            ]),
+          )
+          assert.equal(stated.filter(([hot]) => hot).length, 1)
+          assert.equal(stated[i][0], true, 'Active pause row ' + line[i])
+          assert.equal(
+            stated.filter(([, c]) => c === stated[i][1]).length,
+            1,
+            JSON.stringify(stated),
+          )
+        }
+        await list.first().hover()
+        await active(0)
+        await list.first().focus()
+        for (let i = 1; i < line.length; i++) {
+          await page.keyboard.press('ArrowDown')
+          await active(i)
+        }
+        for (let i = line.length - 2; i >= 0; i--) {
+          await page.evaluate(() => rally.pack.step('up'))
+          await active(i)
+        }
+        const b = await list.nth(2).boundingBox()
+        await page.mouse.move(b.x + b.width * 0.3, b.y + b.height / 2)
+        await active(2)
+        await page.keyboard.press('ArrowUp')
+        await active(1)
+        await page.mouse.move(b.x + b.width * 0.3 + 2, b.y + b.height / 2)
+        await active(2)
+        if (shots) await page.screenshot({ path: shots + '/pause-' + w + '.jpg' })
+      }
+    }
     await page.close()
   }
 } finally {

@@ -329,6 +329,21 @@ limits text to 160 characters, checks sticker IDs and keeps only the latest
 32 messages in memory. A driver can mute notifications. Room codes, chat
 and custom livery photos are excluded from public profiles.
 
+### Private invitations and wraps
+
+In a hosted lobby an authenticated seated driver may invite a mutual
+friend. Only that person receives the invitation. A short-lived ticket
+contains no room code. Accepting checks the recipient and lobby again and
+uses normal admission. Pending cards are in memory, expire in two minutes
+and vanish at restart. Cancellation, unfollowing and changes to seat
+availability cannot grant membership.
+
+Only factory decals appear by default. An owner may opt in to sharing
+the painted panels of the active rover with mutual friends. The service
+stores one bounded raster separately from the private save, verifies the
+viewer on both card and image requests and invalidates previews upon
+revocation. Public record playback excludes this raster.
+
 ### Device transfers
 
 The `transfers` feature moves a one-time encrypted snapshot. The browser

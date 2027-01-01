@@ -1032,6 +1032,22 @@ export function replay({ ps, Fs, Xf }, r, results) {
     tick: total,
     photoStart: Math.max(0, Math.floor(flag) - 228),
     photoEnd: Math.min(total, Math.ceil(flag) + 119),
+    // Index only when someone watches. This simulator is independent of
+    // the player's seek cursor and never feeds commands back to the room.
+    *observe(visit) {
+      const sample = make()
+      const pads = Array.from({ length: n }, () => ({}))
+      const all = Array(n)
+      visit(sample)
+      while (sample.tick < total) {
+        for (let j = 0; j < n; j++) all[j] = unpack(field.known[j].at(sample.tick), pads[j])
+        sample.step(all)
+        sample.harm?.events()
+        sample.harm?.struck()
+        visit(sample)
+        if (sample.tick % 6 === 0) yield
+      }
+    },
     seek,
   }
 }

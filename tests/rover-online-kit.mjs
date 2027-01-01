@@ -23,6 +23,7 @@ const FEATURES = {
   profiles: true,
   progress: true,
   friends: true,
+  invites: true,
   turbo: true,
   reactions: true,
   daily: true,

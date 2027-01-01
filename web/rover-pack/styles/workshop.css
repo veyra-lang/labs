@@ -37,45 +37,21 @@
   }
 }
 
-/* Park at wheel level, behind the full size rover. The photo already has
-   transparent corners, so its silhouette can occlude its reflection. */
-.parked-rover {
-  position: absolute;
-  aspect-ratio: 1;
-  transform: translate(-50%, -100%) perspective(580px) rotateY(var(--turn));
-  pointer-events: none;
-  user-select: none;
-  opacity: 0;
-}
-.parked-rover.is-loaded {
-  opacity: 1;
-}
+/* Defocus only the distant workshop. The moving camera, the selected
+   component and every control remain sharp on the other two layers. */
 @media (prefers-reduced-motion: no-preference) {
-  .parked-rover.can-fade {
-    transition: opacity 0.18s ease-out;
+  :is([data-screen='style'], [data-screen='upgrades'], [data-screen='rover']) #backplate {
+    transition: filter 0.34s ease-out;
   }
 }
-.parked-rover::before {
-  content: '';
-  position: absolute;
-  inset: 76% -20% -9%;
-  background: radial-gradient(ellipse, #060506eb 0%, #070706a8 35%, transparent 69%);
-}
-.parked-rover img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center bottom;
-}
-.parked-car {
-  filter: brightness(0.76) saturate(0.88) blur(0.45px);
-}
-.parked-reflection {
-  transform-origin: center 97%;
-  transform: scaleY(-0.64) skewX(var(--turn));
-  opacity: 0.235;
-  filter: blur(1.45px);
-  mask-image: linear-gradient(to top, #000, transparent 65%);
+
+/* Keep the stationary neighbours visible without losing the numbers in the
+   comparison panel as a pale livery passes behind it. */
+@media (min-aspect-ratio: 91/100) {
+  :root[data-screen='rover'] #shade {
+    background:
+      linear-gradient(90deg, #060806dc, #06080694 21%, transparent 34%),
+      linear-gradient(270deg, #060806f8, #060806dd 29%, transparent 38%),
+      linear-gradient(0deg, #06080680, transparent 27%);
+  }
 }

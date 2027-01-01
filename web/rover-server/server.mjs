@@ -49,8 +49,11 @@ export async function serve(options = {}) {
   const features = {
     boards: true,
     profiles: true,
+    showcase: true,
+    roster: true,
     progress: true,
     friends: true,
+    invites: true,
     turbo: true,
     reactions: true,
     daily: true,

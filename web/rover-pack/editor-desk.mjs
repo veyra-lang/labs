@@ -8,9 +8,12 @@ import { esc } from './hud.mjs'
 import { LIMITS, clamp, metresOf, mod, nearest, placeOf, pose } from './editor-line.mjs'
 import { PLACES, PROPS, SHOWN, SKIES, TIMES, WIDTHS, element, nameOf } from './editor-sketch.mjs'
 import * as edit from './editor-edits.mjs'
-import { GROUND, drawMap, frame, pad, sampleOf, survey, thing } from './editor-map.mjs'
+import { GROUND, drawMap, frame, sampleOf, survey, thing } from './editor-map.mjs'
 import { SHAPES } from './editor-shapes.mjs'
 import { shareIcon } from './editor-drive.mjs'
+import { fileIcon, routeFile } from './editor-file.mjs'
+import { paper, plot, ink } from './editor-ink.mjs'
+import { thumbnail } from './editor-art.mjs'
 
 const ACID = '#ebff00'
 const PAPER = '#fffdf2'
@@ -37,18 +40,18 @@ const ICONS = {
 }
 const TOOLS = [
   ['line', 'Line'],
-  ['items', 'Elements'],
-  ['road', 'Surface'],
+  ['items', 'Objects'],
+  ['road', 'Road'],
   ['height', 'Height'],
   ['place', 'Place'],
 ]
 const GROUPS = [
+  ['Things', 'Trackside'],
   ['Air', 'Jumps'],
+  ['Moving', 'Moving'],
+  ['Lines', 'Barriers'],
   ['Ground', 'Rough'],
   ['Shape', 'Banks'],
-  ['Lines', 'Lines'],
-  ['Moving', 'Moving'],
-  ['Things', 'Things'],
 ]
 const PAD = 'pad'
 const TAP = 7 // points that a finger may move and still tap
@@ -70,8 +73,11 @@ export function desk(host, pack, { shelf, drives }) {
         future: [],
         name: record.sketch.name,
         tool: 'line',
-        group: 'Air',
-        brush: { what: 'ground', value: 3 },
+        group: 'Things',
+        brush: { what: 'width', value: record.sketch.width[0][1] },
+        paint: { ground: 3, width: record.sketch.width[0][1] },
+        draft: paper(),
+        zone: null,
         thing: null,
         mode: 'move',
         pick: null, // { kind: 'point' | 'item' | 'thing' | 'pad', k }
@@ -86,7 +92,10 @@ export function desk(host, pack, { shelf, drives }) {
 
   const button = (act, html, cls, more = '') =>
     `<button type="button" class="${cls}" data-desk="${act}" ${more}>${html}</button>`
+  const drawing = () => d.tool === 'line' && d.mode === 'draw'
   function show() {
+    fingers.clear()
+    pinch = null
     host.menu(
       `<section class="desk">
         <canvas class="desk-map" tabindex="-1" aria-label="Map of the circuit"></canvas>
@@ -102,8 +111,12 @@ export function desk(host, pack, { shelf, drives }) {
           </span>
         </header>
         <nav class="desk-tools" aria-label="Tools">${TOOLS.map(([id, name]) => button('tool:' + id, ICONS[id] + `<span>${name}</span>`, 'desk-tool', `aria-pressed="false"`)).join('')}</nav>
-        <p class="desk-fact" role="status"></p>
-        <div class="desk-side">${button('fit', ICONS.whole, 'desk-key', 'aria-label="Whole circuit" hidden')}</div>
+        <div class="desk-fact" role="status"></div>
+        <span class="desk-tip"></span>
+        <div class="desk-side">
+          ${iconButton('zoom-in', svg('M5 12h14M12 5v14'), 'Zoom in')}
+          ${iconButton('zoom-out', svg('M5 12h14'), 'Zoom out')}
+          ${button('fit', ICONS.whole, 'desk-key', 'aria-label="Whole circuit" hidden')}</div>
         <div class="desk-tray" id="desk-tray"></div>
         <div class="desk-start">
           ${button('line', ICONS.flag, 'desk-key', 'aria-label="Drive from the start line" hidden')}
@@ -121,6 +134,7 @@ export function desk(host, pack, { shelf, drives }) {
       over: root.querySelector('.desk-over'),
       tray: root.querySelector('.desk-tray'),
       fact: root.querySelector('.desk-fact'),
+      tip: root.querySelector('.desk-tip'),
       name: root.querySelector('.desk-name'),
     }
     listen(root)
@@ -168,6 +182,7 @@ export function desk(host, pack, { shelf, drives }) {
   function changed(quiet) {
     d.fresh = false
     d.bot = null
+    d.info = null
     save()
     refresh()
     if (!quiet) tray()
@@ -186,12 +201,24 @@ export function desk(host, pack, { shelf, drives }) {
     }, 1800)
   }
   function step(from, to) {
+    if (drawing()) {
+      const a = from === 'past' ? d.draft.strokes : d.draft.future
+      const b = to === 'past' ? d.draft.strokes : d.draft.future
+      if (a.length) b.push(a.pop())
+      return redrawInk()
+    }
     if (!d[from].length) return
+    d.zone = null
+    d.from = null
+    d.preview = null
     d[to].push(d.now)
     d.now = d[from].pop()
+    d.paint.width = d.now.sketch.width[0][1]
+    if (d.brush.what === 'width') d.brush.value = d.paint.width
     d.proof = edit.prove(d.now)
     d.pick = null
     changed()
+    fit()
   }
   let saver = 0
   function save(now = false) {
@@ -199,7 +226,9 @@ export function desk(host, pack, { shelf, drives }) {
     const write = () => {
       if (!d || d.fresh) return
       const sketch = { ...d.now.sketch, name: nameOf(d.name) || 'Circuit' }
-      if (!shelf.keep(d.record, sketch) && !save.told) {
+      d.persist = shelf.keep(d.record, sketch) ? 'saved' : 'failed'
+      if (shown()) facts()
+      if (d.persist === 'failed' && !save.told) {
         save.told = true
         host.notice(
           shelf.full
@@ -209,7 +238,10 @@ export function desk(host, pack, { shelf, drives }) {
       }
     }
     if (now) write()
-    else saver = setTimeout(write, 250)
+    else {
+      d.persist = 'saving'
+      saver = setTimeout(write, 250)
+    }
   }
   addEventListener('pagehide', () => shown() && save(true))
 
@@ -221,7 +253,8 @@ export function desk(host, pack, { shelf, drives }) {
     if (d.bot) return
     const { track } = d.proof
     tester = setTimeout(() => {
-      if (!d || d.proof.track !== track) return
+      if (!shown() || d.proof.track !== track || drawing() || ui.querySelector('.route-file'))
+        return
       drives.test(track, bot => {
         if (d?.proof.track !== track) return
         d.bot = { ...bot, since: performance.now() }
@@ -244,7 +277,7 @@ export function desk(host, pack, { shelf, drives }) {
     return s < 3 || s > line.length - 2 ? 0 : s
   }
   function drive(from = startOf()) {
-    if (d.preview) return
+    if (d.preview || drawing()) return
     save(true)
     drives.stop()
     clearTimeout(tester)
@@ -267,11 +300,15 @@ export function desk(host, pack, { shelf, drives }) {
     const tools = near('.desk-tools')
     const beside = tools.height > tools.width
     const bottom = Math.min(under.height ? under.top : 1e9, beside ? 1e9 : tools.top)
+    const top = bar.bottom - box.top
+    // Reserve the true tray and header, including the flag on a shallow screen.
+    const small = box.height < 430
+    const side = beside ? tools.right - box.left : 0
     return [
-      bar.bottom - box.top + 26,
-      26,
-      box.bottom - Math.min(bottom, box.bottom) + 26,
-      beside ? tools.right - box.left + 20 : 26,
+      top + (small ? 23 : 41),
+      beside && box.width > 690 ? 52 : 24,
+      box.bottom - Math.min(bottom, box.bottom) + (beside ? (small ? 4 : 22) : 67),
+      side + (small ? 9 : 26),
     ]
   }
   function size() {
@@ -293,23 +330,31 @@ export function desk(host, pack, { shelf, drives }) {
    */
   function settle() {
     if (!d.fitted || !d.w) return
-    const info = survey(state().sketch, state().line)
+    const info = d.info?.sketch === state().sketch ? d.info : survey(state().sketch, state().line)
     const [x0, z0, x1, z1] = info.box
     const [top, right, bottom, left] = room()
     const [a, b] = [screen({ x: x0, z: z0 }), screen({ x: x1, z: z1 })]
-    const seen = a.x > left - 6 && a.y > top - 6 && b.x < d.w - right + 6 && b.y < d.h - bottom + 26
-    if (!seen || frame(info, d.w, d.h, room()).scale > d.view.scale * 1.4) fit()
+    const margin = (Math.max(...info.half) + 0.4) * d.view.scale
+    const seen =
+      a.x > left + margin - 5 &&
+      a.y > top + margin - 5 &&
+      b.x < d.w - right - margin + 5 &&
+      b.y < d.h - bottom - margin + 5
+    const best = frame(info, d.w, d.h, room())
+    if (!seen || best.scale > d.view.scale * 1.13) fit()
   }
   function fit() {
     d.fitted = true
-    d.view = frame(survey(state().sketch, state().line), d.w, d.h, room())
+    const { sketch, line } = state()
+    const info = d.info?.sketch === sketch ? d.info : survey(sketch, line)
+    d.view = frame(info, d.w, d.h, room())
     ui.querySelector('[data-desk="fit"]').hidden = true
     dirty(true)
   }
   function moved() {
     d.fitted = false
     const { view } = d
-    view.scale = clamp(view.scale, 2.2, 46)
+    view.scale = clamp(view.scale, 0.5, 46)
     view.x = clamp(view.x, -LIMITS.size, LIMITS.size)
     view.z = clamp(view.z, -LIMITS.size, LIMITS.size)
     ui.querySelector('[data-desk="fit"]').hidden = false
@@ -317,7 +362,7 @@ export function desk(host, pack, { shelf, drives }) {
   }
   function zoom(x, y, factor) {
     const p = world({ x, y })
-    d.view.scale = clamp(d.view.scale * factor, 2.2, 46)
+    d.view.scale = clamp(d.view.scale * factor, 0.5, 46)
     d.view.x = p.x - (x - d.w / 2) / d.view.scale
     d.view.z = p.z - (y - d.h / 2) / d.view.scale
     moved()
@@ -340,12 +385,16 @@ export function desk(host, pack, { shelf, drives }) {
   }
   function refresh() {
     const now = state()
-    d.info = survey(now.sketch, now.line)
+    if (d.info?.sketch !== now.sketch || d.info.road !== now.line) {
+      const last = d.info
+      d.info = survey(now.sketch, now.line, d.preview ? null : d.proof.track)
+      if (last?.road === now.line) d.info.coast = last.coast
+    }
     dirty(true)
     if (d.tool === 'height') profile()
     for (const [act, list] of [
-      ['undo', d.past],
-      ['redo', d.future],
+      ['undo', drawing() ? d.draft.strokes : d.past],
+      ['redo', drawing() ? d.draft.future : d.future],
     ])
       ui.querySelector(`[data-desk="${act}"]`).disabled = !list.length
     ui.querySelector('[data-desk="line"]').hidden = startOf() === 0
@@ -360,15 +409,26 @@ export function desk(host, pack, { shelf, drives }) {
         ? '<span class="bad">A bot gets stuck here</span>'
         : `<span>Bot ${time(bot.time)}</span>`
     const own = shelf.best(d.record, d.proof.track.id)
-    const html = long + lap + (own ? `<span class="own">You ${time(own)}</span>` : '')
+    const stash =
+      d.persist === 'failed'
+        ? 'Retry save'
+        : d.persist === 'saving'
+          ? 'Saving…'
+          : d.persist === 'saved' || shelf.list.includes(d.record)
+            ? '✓ Saved'
+            : 'Save'
+    const saved = button('keep', stash, 'desk-keep' + (d.persist === 'failed' ? ' bad' : ''))
+    const html = long + lap + (own ? `<span class="own">You ${time(own)}</span>` : '') + saved
     if (el.fact.innerHTML !== html) el.fact.innerHTML = html
   }
   let running = 0
   function loop() {
     cancelAnimationFrame(running)
-    const turn = () => {
+    let stamp = 0
+    const turn = (at = 0) => {
       if (!shown()) return
       running = requestAnimationFrame(turn)
+      if (document.hidden || ui.querySelector('.route-file,.desk-catalog')) return
       if (mapDirty) {
         mapDirty = false
         drawMap(d.el.map.getContext('2d'), d.w, d.h, d.view, d.info, {
@@ -376,7 +436,8 @@ export function desk(host, pack, { shelf, drives }) {
           track: d.preview ? null : d.proof.track,
         })
       }
-      if (overDirty || d.bot?.line) {
+      if (overDirty || (d.bot?.line && !drawing() && at - stamp >= 33)) {
+        stamp = at
         overDirty = false
         over()
       }
@@ -391,6 +452,7 @@ export function desk(host, pack, { shelf, drives }) {
     ctx.setTransform(d.ratio, 0, 0, d.ratio, 0, 0)
     ctx.clearRect(0, 0, d.w, d.h)
     ctx.lineJoin = ctx.lineCap = 'round'
+    if (drawing()) return ink(ctx, d.draft, d.stroke, screen, d.w, d.h)
     const dot = (p, r, fill, edge, wide = 2) => {
       ctx.beginPath()
       ctx.arc(p.x, p.y, r, 0, 7)
@@ -509,14 +571,69 @@ export function desk(host, pack, { shelf, drives }) {
         ['pad', sketch.boosts, 1.1],
       ])
         if (pick?.kind === kind && list[pick.k]) {
-          const [u, off] = list[pick.k].slice(-2)
+          const [u, off] = kind === 'thing' ? list[pick.k].slice(1, 3) : list[pick.k]
           const p = at(metresOf(line, u), off)
           ctx.beginPath()
           ctx.arc(p.x, p.y, Math.max(12, r * d.view.scale), 0, 7)
           ctx.strokeStyle = ACID
           ctx.lineWidth = 3
           ctx.stroke()
+          // The selected object is only a few pixels wide on a phone.
+          // Show its real bearing and scale without changing map coordinates.
+          if (kind === 'thing' && d.view.scale < 17) {
+            const [type, u, , rotation = 0, size = 1] = list[pick.k]
+            const q = pose(line, metresOf(line, u))
+            const top = d.h < 430 ? 80 : 104
+            const side = p.y < top + 60 ? 1 : -1
+            const x = clamp(p.x + (p.x < d.w / 2 ? 32 : -32), 28, d.w - 28)
+            const y = p.y + side * 43
+            ctx.save()
+            ctx.strokeStyle = ACID
+            ctx.lineWidth = 1.5
+            ctx.setLineDash([3, 3])
+            ctx.beginPath()
+            ctx.moveTo(p.x, p.y)
+            ctx.lineTo(x, y)
+            ctx.stroke()
+            ctx.setLineDash([])
+            dot({ x, y }, 21, '#07131ff7', ACID)
+            ctx.translate(x, y)
+            ctx.rotate(Math.atan2(q.fx, -q.fz) + (rotation * Math.PI) / 180)
+            const magnify = size * Math.min(34, 16 / (PROPS[type][2] * 1.08))
+            ctx.scale(magnify, magnify)
+            thing(ctx, PROPS[type][0])
+            ctx.restore()
+          }
         }
+    }
+    if (d.tool === 'road') {
+      const zone = d.zone
+      if (zone && zone.run < line.length - 1) {
+        outline(zone.from, zone.run, INK, 6)
+        outline(zone.from, zone.run, ACID, 3)
+      }
+      if (d.brush.what === 'width') {
+        const targets =
+          zone && zone.run < line.length - 1
+            ? [zone.from + zone.run / 2]
+            : d.w < 550 || d.h < 470
+              ? [line.length * 0.27, line.length * 0.74]
+              : [0.16, 0.4, 0.65, 0.88].map(k => line.length * k)
+        for (const s of targets) {
+          const a = halfAt(s),
+            left = at(s, -a),
+            right = at(s, a)
+          ctx.beginPath()
+          ctx.moveTo(left.x, left.y)
+          ctx.lineTo(right.x, right.y)
+          ctx.lineWidth = 2.2
+          ctx.strokeStyle = ACID
+          ctx.stroke()
+          for (const p of [left, right]) dot(p, 3.5, ACID, INK, 1.5)
+          const mid = at(s)
+          label(ctx, clamp(mid.x, 34, d.w - 34), mid.y - 19, (2 * a).toFixed(1) + ' m', ACID)
+        }
+      }
     }
     // Advice: a small sign on the road, its text on touch.
     if (!d.preview)
@@ -647,10 +764,16 @@ export function desk(host, pack, { shelf, drives }) {
     const end = e => {
       if (!fingers.delete(e.pointerId)) return
       if (fingers.size < 2) pinch = null
-      if (d.drag) e.type === 'pointerup' ? finish() : cancel()
+      if (d.drag) {
+        if (e.type === 'pointerup') {
+          if (drawing()) dragTo(spot(e))
+          finish()
+        } else cancel()
+      }
     }
     canvas.addEventListener('pointerup', end)
     canvas.addEventListener('pointercancel', end)
+    canvas.addEventListener('lostpointercapture', end)
     canvas.addEventListener('contextmenu', e => e.preventDefault())
     root.addEventListener(
       'wheel',
@@ -718,7 +841,11 @@ export function desk(host, pack, { shelf, drives }) {
         if (far(pose(line, metresOf(line, a.u) + a.length)) < most)
           return { kind: 'end', k: pick.k }
       }
-      const spots = list => list.map(a => pose(line, metresOf(line, a.at(-2)), a.at(-1)))
+      const spots = list =>
+        list.map(a => {
+          const i = list === sketch.props ? 1 : 0
+          return pose(line, metresOf(line, a[i]), a[i + 1])
+        })
       const t = best(spots(sketch.props), Math.max(reach * 0.7, d.view.scale * 0.4))
       if (t >= 0) return { kind: 'thing', k: t }
       const b = best(spots(sketch.boosts), Math.max(reach * 0.7, d.view.scale))
@@ -888,7 +1015,7 @@ export function desk(host, pack, { shelf, drives }) {
             to => {
               const w = world(to)
               const q = nearest(line, w.x, w.z)
-              d.pick ??= hit
+              d.pick = hit
               return set(d.now, hit.k, q.s, q.d)
             },
             () => choose(hit),
@@ -934,7 +1061,7 @@ export function desk(host, pack, { shelf, drives }) {
     d.drag = null
     d.stroke = null
     dirty()
-    if (d.moved) settle()
+    if (d.moved && !drawing()) settle()
   }
   function cancel() {
     if (!d?.drag) return
@@ -943,20 +1070,52 @@ export function desk(host, pack, { shelf, drives }) {
   }
 
   /** Draw the line by hand: a part from road to road, or all of it. */
+  function redrawInk() {
+    if (!d) return
+    d.draft.caption = plot(d.draft, d.now)
+    tray()
+    refresh()
+  }
   function stroke() {
     d.stroke = []
+    const add = p => {
+      if (d.stroke.length >= 4000) return
+      const w = world(p)
+      const last = d.stroke.at(-1)
+      if (!last || Math.hypot(w.x - last.x, w.z - last.z) > 2.5 / d.view.scale) d.stroke.push(w)
+    }
+    const up = () => {
+      if (!d.stroke.length) add(d.drag.at)
+      const draft = d.draft
+      const first = draft.strokes[0]?.[0] ?? d.stroke[0]
+      const last = d.stroke.at(-1)
+      if (
+        !draft.section &&
+        (draft.strokes.length >= 2 || d.stroke.length >= 6) &&
+        Math.hypot(first.x - last.x, first.z - last.z) * d.view.scale < 19
+      ) {
+        d.stroke[d.stroke.length - 1] = first
+      }
+      if (
+        draft.strokes.length >= 128 ||
+        draft.strokes.reduce((n, a) => n + a.length, 0) + d.stroke.length > 8000
+      ) {
+        host.notice('Undo a stroke or start a new drawing.')
+        return
+      }
+      draft.strokes.push(d.stroke)
+      draft.future = []
+      d.stroke = null
+      redrawInk()
+    }
     return {
       move(p) {
-        const w = world(p)
-        const last = d.stroke.at(-1)
-        if (!last) d.stroke.push(world(d.drag.at))
-        else if (Math.hypot(w.x - last.x, w.z - last.z) > 3 / d.view.scale) d.stroke.push(w)
+        if (!d.stroke.length) add(d.drag.at)
+        add(p)
         dirty()
       },
-      up() {
-        if (d.stroke.length > 3) commit(edit.draw(d.now, d.stroke))
-      },
-      tap() {},
+      up,
+      tap: up,
     }
   }
   /** Follow the road with a finger: metres from the first touch, forwards and backwards. */
@@ -979,14 +1138,25 @@ export function desk(host, pack, { shelf, drives }) {
       return { low, high, now, d: q.d }
     }
   }
+  function paintZone(value) {
+    const { line } = d.now
+    const { from = 0, run = line.length } = d.zone ?? {}
+    return edit.paintRoad(d.now, d.brush.what, from, run, value)
+  }
   function paintFrom(on) {
-    const { what, value } = d.brush
     const follow = along(on)
-    const run = to => {
-      const { low, high } = follow(to)
-      return edit.paintRoad(d.now, what, on.s + low - 1, high - low + 2, value)
+    const apply = (lo, hi) => {
+      const radius = d.brush.what === 'width' ? 5 : 3
+      d.zone = { from: on.s + lo - radius, run: Math.min(d.now.line.length, hi - lo + 2 * radius) }
+      return paintZone(d.brush.value)
     }
-    return preview(run, () => commit(edit.paintRoad(d.now, what, on.s - 3, 6, value)))
+    return preview(
+      to => {
+        const { low, high } = follow(to)
+        return apply(low, high)
+      },
+      () => commit(apply(0, 0)),
+    )
   }
   /** Breakable things: a tap puts one, a drag a row of them. */
   function strew(on) {
@@ -1008,8 +1178,11 @@ export function desk(host, pack, { shelf, drives }) {
         return row.no ? row : { sketch: row.sketch, line: row.line }
       },
       () => {
-        d.pick = null
-        commit(row.no ? row : { sketch: row.sketch, line: row.line })
+        if (!row.no) d.pick = { kind: d.thing === PAD ? 'pad' : 'thing', k: row.pick }
+        if (!commit(row)) {
+          d.pick = null
+          tray()
+        }
       },
     )
   }
@@ -1036,11 +1209,11 @@ export function desk(host, pack, { shelf, drives }) {
   // ---- elements out of the palette ----
   let taken = null
   function lift(e) {
-    const card = e.target.closest('[data-type]')
+    const card = e.target.closest('[data-type],[data-thing]')
     if (!card || e.button > 0) return
     const box = d.el.root.getBoundingClientRect()
     const start = { x: e.clientX, y: e.clientY }
-    const { type } = card.dataset
+    const { type, thing: object } = card.dataset
     const mouse = e.pointerType === 'mouse'
     taken = null
     const move = m => {
@@ -1064,8 +1237,17 @@ export function desk(host, pack, { shelf, drives }) {
             refresh()
             return null
           }
-          const next = edit.addItem(d.now, type, q.s, true, Math.abs(q.d) < 0.4 ? 0 : q.d)
-          if (!next.no) d.pick = { kind: 'item', k: next.pick, fresh: true }
+          const next = type
+            ? edit.addItem(d.now, type, q.s, true, Math.abs(q.d) < 0.4 ? 0 : q.d)
+            : object === PAD
+              ? edit.addPad(d.now, q.s, q.d)
+              : edit.addThing(d.now, +object, q.s, q.d)
+          if (!next.no)
+            d.pick = {
+              kind: type ? 'item' : object === PAD ? 'pad' : 'thing',
+              k: next.pick,
+              fresh: !!type,
+            }
           return next
         })
       }
@@ -1084,8 +1266,17 @@ export function desk(host, pack, { shelf, drives }) {
       if (!taken) return
       const kept = m.type === 'pointerup' ? d.preview : null
       d.drag = d.carry = null
-      if (kept) placed(kept, true)
-      else cancelled()
+      if (kept) {
+        if (type) placed(kept, true)
+        else if (!commit(kept)) {
+          d.pick = null
+          tray()
+        }
+      } else {
+        d.pick = null
+        cancelled()
+        tray()
+      }
       // The click that follows belongs to this drag.
       setTimeout(() => (taken = null), 0)
     }
@@ -1169,40 +1360,121 @@ export function desk(host, pack, { shelf, drives }) {
     const { sketch } = d.now
     if (d.pick?.kind === 'item' && !sketch.items[d.pick.k]) d.pick = null
     if (d.pick?.kind === 'point' && !sketch.points[d.pick.k]) d.pick = null
+    if (
+      (d.pick?.kind === 'thing' && !sketch.props[d.pick.k]) ||
+      (d.pick?.kind === 'pad' && !sketch.boosts[d.pick.k])
+    )
+      d.pick = null
     el.root.dataset.tool = tool
     for (const node of el.root.querySelectorAll('.desk-tool')) {
       const on = node.dataset.desk === 'tool:' + tool
       node.classList.toggle('on', on)
       node.setAttribute('aria-pressed', on)
     }
+    d.el.root.classList.toggle('sketching', drawing())
+    d.el.tip.textContent = tip()
     const html = { line, items, road, height, place }[tool]()
     const at = el.tray.querySelector('.desk-row.wide')?.scrollLeft
     const same = el.tray.dataset.what === what()
     el.tray.dataset.what = what()
     el.tray.innerHTML = html
-    if (same && at) el.tray.querySelector('.desk-row.wide').scrollLeft = at
+    if (same && at && el.tray.querySelector('.desk-row.wide'))
+      el.tray.querySelector('.desk-row.wide').scrollLeft = at
     placeDrive()
     pictures()
     if (tool === 'height') watchProfile()
     settle()
   }
-  const what = () => [d.tool, d.group, d.pick?.kind === 'item' && !d.pick.fresh].join()
+  const what = () => [d.tool, d.group, d.pick?.kind, !d.pick?.fresh, d.mode, d.brush.what].join()
+
+  function tip() {
+    if (drawing())
+      return (
+        d.draft.caption ||
+        (d.draft.section
+          ? 'Draw between two spots on the road'
+          : 'Draw freely or tap to add points')
+      )
+    if (d.tool === 'road')
+      return d.zone && d.zone.run < d.now.line.length - 0.5
+        ? Math.round(d.zone.run) + ' m selected · Change the value or draw again'
+        : d.zone
+          ? 'Whole lap · Drag to paint a section'
+          : 'Drag to paint or tap Whole lap'
+    if (d.tool === 'items') {
+      if (d.pick?.kind === 'thing' || d.pick?.kind === 'pad')
+        return 'Drag to move · Tap away to finish'
+      if (d.pick?.kind === 'item') return KINDS[d.now.sketch.items[d.pick.k].type].text
+      if (d.thing !== null) return 'Tap the road to place one · Drag to make a row'
+      return d.group === 'Things'
+        ? 'Choose an object or drag it onto the road'
+        : 'Tap to auto-place · Drag for a precise spot'
+    }
+    if (d.tool === 'height') return 'Lift a point on the map or in the profile'
+    if (d.tool === 'place') {
+      const prior = shelf.otherWeather(d.record, d.proof.plan)
+      return prior ? 'Best in ' + prior.weather + ' · ' + time(prior.time) : ''
+    }
+    return d.pick
+      ? 'Drag to move · Use + to insert a point'
+      : 'Drag a point or pull a new one from the road'
+  }
+  const quick = (act, html, extra = '') => button(act, html, 'desk-chip plus', extra)
+  const iconButton = (act, icon, label, extra = '') =>
+    button(act, icon, 'desk-key', `aria-label="${label}" title="${label}" ${extra}`)
+  const range = (name, key, min, max, step, value, shown) =>
+    `<label class="desk-slider"><span>${name}</span><input data-slider="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><output>${shown}</output></label>`
 
   function line() {
-    const point = d.pick?.kind === 'point'
-    return `<div class="desk-row">
-        ${chip('mode:move', 'Points', d.mode === 'move')}${chip('mode:draw', 'Draw', d.mode === 'draw')}
+    const selected = d.pick?.kind === 'point'
+    if (drawing()) {
+      const { ready, smooth, section } = d.draft
+      return `<div class="desk-row sketch-commands">${iconButton('mode:move', ICONS.close, 'Leave drawing')}
+         ${chip('inking:lap', 'New lap', !section)}${chip('inking:section', 'Redraw part', section)}
+         <i class="desk-gap"></i>${quick('use-ink', section ? 'Apply' : 'Close loop', ready ? '' : 'disabled')}</div>
+         <div class="desk-row sketch-assist">${section ? '<small>Start and finish on the road</small>' : `<small>Smoothing</small>${chip('soft:0', 'Light', !smooth)}${chip('soft:10', 'Medium', smooth === 10)}${chip('soft:36', 'Strong', smooth === 36)}`}
+           <i class="desk-gap"></i>${iconButton('clear-ink', ICONS.bin, 'Clear drawing', d.draft.strokes.length ? '' : 'disabled')}</div>`
+    }
+    if (selected) {
+      const { k } = d.pick,
+        p = d.now.sketch.points[k]
+      return `<div class="desk-row"><h2>Point ${k + 1}</h2>
+         ${iconButton('point-next', svg('M5 12h14M12 5v14'), 'Add a point after this one')}
+         ${chip('point-soft', 'Smooth', false)}<i class="desk-gap"></i>
+         ${iconButton('drop', ICONS.bin, 'Delete point')}${iconButton('done', ICONS.close, 'Close')}</div>
+         <div class="desk-row point-readout"><b>${p.x.toFixed(2)} X</b><b>${p.z.toFixed(2)} Z</b>
+         ${range('Height', 'point-h', 0, LIMITS.top, 0.1, p.h, p.h.toFixed(1) + ' m')}</div>`
+    }
+    return `<div class="desk-row line-commands">
+        ${chip('mode:move', 'Points', true)}
+        ${chip('mode:draw', 'Draw', false)}
+        ${button('import', fileIcon + '<span>Import</span>', 'desk-chip from-file')}
         <i class="desk-gap"></i>
-        ${button('turn', ICONS.turn + '<span>Turn round</span>', 'desk-key', 'aria-label="Turn round"')}
-        ${button('drop', ICONS.bin + '<span>Point</span>', 'desk-key', 'aria-label="Delete point" ' + (point ? '' : 'disabled'))}
+        ${iconButton('auto-start', ICONS.flag, 'Find a good starting line')}
+        ${iconButton('turn', ICONS.turn, 'Reverse direction')}
       </div>
       <div class="desk-row wide scroll">${SHAPES.map((s, k) => tile('shape:' + k, s.name, false, `data-shape="${k}"`)).join('')}</div>`
   }
+
   function items() {
     if (d.pick?.kind === 'item' && !d.pick.fresh) return panel(d.now.sketch.items[d.pick.k])
-    if (d.pick?.kind === 'thing' || d.pick?.kind === 'pad') {
-      const name = d.pick.kind === 'pad' ? 'Turbo pad' : PROPS[d.now.sketch.props[d.pick.k][0]][1]
-      return `<div class="desk-row"><h2>${name}</h2><i class="desk-gap"></i>${button('drop', ICONS.bin + '<span>Delete</span>', 'desk-key')}${button('done', ICONS.close, 'desk-key', 'aria-label="Close"')}</div>`
+    const pick = d.pick
+    if (pick?.kind === 'thing' || pick?.kind === 'pad') {
+      const prop = pick.kind === 'thing'
+      const [type, , , angle = 0, size = 1] = prop ? d.now.sketch.props[pick.k] : []
+      return `<div class="desk-row">
+        <h2>${prop ? PROPS[type][1] : 'Turbo pad'}</h2><i class="desk-gap"></i>
+        ${prop ? iconButton('spin', ICONS.turn, 'Rotate 90 degrees') : ''}
+        ${iconButton('mirror', ICONS.flip, 'Move to the opposite side')}
+        ${prop ? iconButton('another', ICONS.copy, 'Duplicate') : ''}
+        ${iconButton('drop', ICONS.bin, 'Delete')}
+        ${iconButton('done', ICONS.close, 'Close')}</div>
+        ${
+          prop
+            ? `<div class="desk-form">${range('Turn', 'angle', -180, 180, 5, angle, angle + '°')}
+          ${range('Size', 'size', 60, 160, 10, Math.round(size * 100), Math.round(size * 100) + '%')}</div>`
+            : ''
+        }`
     }
     const list =
       d.group === 'Things'
@@ -1215,7 +1487,7 @@ export function desk(host, pack, { shelf, drives }) {
         : Object.entries(KINDS)
             .filter(([, k]) => k.group === d.group)
             .map(([type, k]) => tile('add:' + type, k.label, false, `data-type="${type}"`))
-    return `<div class="desk-row scroll">${GROUPS.map(([id, name]) => chip('group:' + id, name, d.group === id)).join('')}</div>
+    return `<div class="desk-row"><span class="desk-catalog-open">${button('catalog', svg('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z') + ' All', 'desk-chip')}</span><div class="desk-row scroll">${GROUPS.map(([id, name]) => chip('group:' + id, name, d.group === id)).join('')}</div></div>
       <div class="desk-row wide scroll">${list.join('')}</div>`
   }
   const swatches = (key, now) =>
@@ -1252,18 +1524,22 @@ export function desk(host, pack, { shelf, drives }) {
   }
   function road() {
     const { what, value } = d.brush
-    return `<div class="desk-row wide scroll">${KINDS.patch.params.ground.pick
-      .map(([code, name]) =>
-        tile(
-          'brush:ground:' + code,
-          name,
-          what === 'ground' && value === code,
-          `data-ground="${code}"`,
-        ),
+    const width = what === 'width'
+    const top = `<div class="desk-row road-control">
+      ${chip('coat:width', 'Width', width)}${chip('coat:ground', 'Surface', !width)}
+      <i class="desk-gap"></i>${quick('all-road', 'Whole lap')}</div>`
+    if (width)
+      return (
+        top +
+        `<div class="desk-row road-width">
+      ${range('Width', 'width', 4, 10, 0.2, value * 2, (2 * value).toFixed(1) + ' m')}
+      <div class="desk-row">${WIDTHS.map(([half]) => chip('brush:width:' + half, half * 2 + ' m', value === half)).join('')}</div>
+    </div>`
       )
-      .join('')}<i class="desk-bar-line"></i>${WIDTHS.map(([w, name]) =>
-      tile('brush:width:' + w, name, what === 'width' && value === w, `data-width="${w}"`),
-    ).join('')}</div>`
+    return (
+      top +
+      `<div class="desk-row wide scroll">${KINDS.patch.params.ground.pick.map(([code, name]) => tile('brush:ground:' + code, name, value === code, `data-ground="${code}"`)).join('')}</div>`
+    )
   }
   function height() {
     return `<div class="desk-row slim"><canvas class="desk-profile" aria-label="Heights along the lap"></canvas>${button('flat', ICONS.flat + '<span>Flat</span>', 'desk-key')}</div>`
@@ -1278,11 +1554,11 @@ export function desk(host, pack, { shelf, drives }) {
       <div class="desk-row scroll">${SKIES.map((t, k) => chip('sky:' + k, t.name, sketch.sky === k)).join('')}</div>`
   }
   /** Small drawings on the tiles. */
-  function pictures() {
+  function pictures(area = d.el.tray) {
     const ratio = Math.min(2, devicePixelRatio || 1)
     const { region } = PLACES[d.now.sketch.place]
     const ground = [0, 3, 4, 5, 0][region]
-    for (const node of d.el.tray.querySelectorAll('.desk-tile')) {
+    for (const node of area.querySelectorAll('.desk-tile')) {
       const canvas = node.querySelector('canvas')
       const w = canvas.clientWidth || 84
       const h = canvas.clientHeight || 44
@@ -1292,16 +1568,93 @@ export function desk(host, pack, { shelf, drives }) {
         sampleOf(canvas, element(type, d.now.line, 10, d.now.sketch), w, h, ratio, { ground })
       else if (code !== undefined) sampleOf(canvas, null, w, h, ratio, { ground: +code })
       else if (width) sampleOf(canvas, null, w, h, ratio, { width: +width, ground })
-      else if (what) {
-        const t = sampleOf(canvas, null, w, h, ratio, { ground, width: 1.3 })
-        t.ctx.translate(6.5, 0)
-        if (what === PAD) pad({ ...t, at: (s, off) => [s, off] }, 0, 0)
-        else {
-          t.ctx.rotate(Math.PI / 2)
-          thing(t.ctx, PROPS[what][0])
-        }
-      }
+      else if (what) thumbnail(canvas, what === PAD ? PAD : PROPS[what][0], w, h, ratio)
     }
+  }
+  function catalog() {
+    const box = document.createElement('dialog')
+    box.className = 'desk-catalog'
+    box.setAttribute('aria-label', 'Objects and road elements')
+    const section = (name, cards) => `<section><h3>${name}</h3><div>${cards}</div></section>`
+    const group = (name, types) =>
+      section(
+        name,
+        types
+          .map(id =>
+            id === PAD
+              ? tile('thing:pad', 'Turbo pad', d.thing === PAD, 'data-thing="pad"')
+              : tile('thing:' + id, PROPS[id][1], d.thing === id, `data-thing="${id}"`),
+          )
+          .join(''),
+      )
+    box.innerHTML = `<header><h2>Objects</h2>
+       <input type="search" placeholder="Find an object" aria-label="Find an object" maxlength="32" autocomplete="off">
+       ${iconButton('dismiss', ICONS.close, 'Close')}</header><div class="desk-library">
+       ${group('Trackside', [PAD, 0, 1, 2, 7, 22, 11, 16, 17, 15])}
+       ${group('Cargo', [3, 4, 5, 6, 10, 12, 13])}
+       ${group('Nature', [8, 9, 14, 18, 19, 20, 21])}
+       ${GROUPS.slice(1)
+         .map(([id, label]) =>
+           section(
+             label,
+             Object.entries(KINDS)
+               .filter(([, item]) => item.group === id)
+               .map(([type, item]) =>
+                 tile(
+                   'add:' + type,
+                   item.label,
+                   false,
+                   `data-type="${type}" title="${esc(item.text)}"`,
+                 ),
+               )
+               .join(''),
+           ),
+         )
+         .join('')}
+       <p hidden>No matching objects</p></div>`
+    const close = () => {
+      box.close()
+      box.remove()
+    }
+    box.addEventListener('click', e => {
+      e.stopPropagation()
+      const card = e.target.closest('[data-desk]')
+      if (!card) return
+      const action = card.dataset.desk
+      close()
+      if (action === 'dismiss') return
+      d.pick = null
+      d.thing = null
+      d.group = card.dataset.type ? KINDS[card.dataset.type].group : 'Things'
+      act(action)
+      d.el.tray
+        .querySelector('.desk-tile.on')
+        ?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    })
+    box.querySelector('input').addEventListener('input', e => {
+      const word = e.target.value.toLowerCase().trim()
+      let count = 0
+      for (const group of box.querySelectorAll('section')) {
+        const name = group.querySelector('h3').textContent.toLowerCase()
+        let shown = 0
+        for (const card of group.querySelectorAll('.desk-tile')) {
+          card.hidden = !(name + ' ' + card.textContent.toLowerCase()).includes(word)
+          if (!card.hidden) shown++
+        }
+        group.hidden = shown === 0
+        count += shown
+      }
+      box.querySelector('p').hidden = count > 0
+    })
+    box.addEventListener('cancel', e => {
+      e.preventDefault()
+      close()
+    })
+    box.addEventListener('keydown', e => e.stopPropagation())
+    ui.append(box)
+    box.querySelector('button').autofocus = true
+    box.showModal()
+    pictures(box)
   }
   function outlineOf(canvas, line, w, h, ratio) {
     canvas.width = w * ratio
@@ -1428,7 +1781,42 @@ export function desk(host, pack, { shelf, drives }) {
 
   // ---- sliders ----
   function slide(e) {
-    const { key, unit } = e.target.dataset
+    const { key, unit, slider } = e.target.dataset
+    if (slider) {
+      const n = +e.target.value
+      let label, next
+      if (slider === 'width') {
+        d.brush.value = d.paint.width = n / 2
+        label = n.toFixed(1) + ' m'
+        for (const el of d.el.tray.querySelectorAll('[data-desk^="brush:width"]')) {
+          const active = Number(el.dataset.desk.split(':')[2]) === n / 2
+          el.classList.toggle('on', active)
+          el.setAttribute('aria-pressed', String(active))
+        }
+        if (d.zone) next = paintZone(n / 2)
+      } else if (slider === 'point-h' && d.pick?.kind === 'point') {
+        label = n.toFixed(1) + ' m'
+        next = edit.lift(d.now, d.pick.k, n)
+      } else if (d.pick?.kind === 'thing') {
+        label = n + (slider === 'angle' ? '°' : '%')
+        next = edit.transformThing(
+          d.now,
+          d.pick.k,
+          slider === 'angle' ? { angle: n } : { size: n / 100 },
+        )
+      }
+      if (label) e.target.nextElementSibling.textContent = label
+      if (!next) return
+      if (e.type === 'input') {
+        if (!next.no) {
+          d.preview = next
+          refresh()
+        }
+      } else {
+        if (!commit(next, { quiet: true })) tray()
+      }
+      return
+    }
     if (!key || d.pick?.kind !== 'item') return
     const value = Number(e.target.value)
     const next = edit.setItem(d.now, d.pick.k, key, value)
@@ -1449,6 +1837,80 @@ export function desk(host, pack, { shelf, drives }) {
     const { now, pick } = d
     const look = more => commit({ ...now, sketch: { ...now.sketch, ...more } })
     switch (name) {
+      case 'keep':
+        d.fresh = false
+        save(true)
+        return
+      case 'import':
+        save(true)
+        drives.stop()
+        clearTimeout(tester)
+        return routeFile(host, {
+          shelf,
+          current: {
+            name: nameOf(d.name) || 'Circuit',
+            sketch: d.now.sketch,
+            track: d.proof.track,
+          },
+          onOpen: record => open(record),
+          onClose: () => {
+            if (shown()) test()
+          },
+        })
+      case 'auto-start': {
+        const next = edit.bestStart(now)
+        d.from = null
+        if (commit(next)) host.notice('Start moved to a clear stretch.')
+        return
+      }
+      case 'point-next': {
+        const { line } = now
+        const a = metresOf(line, pick.k),
+          b = metresOf(line, (pick.k + 1) % line.span)
+        const next = edit.addPoint(now, a + mod(b - a, line.length) / 2)
+        if (commit(next)) choose({ kind: 'point', k: next.pick })
+        return
+      }
+      case 'point-soft':
+        return commit(edit.smoothPoint(now, pick.k))
+      case 'inking':
+        d.draft.section = a === 'section'
+        return redrawInk()
+      case 'clear-ink':
+        d.draft.future.push(...d.draft.strokes.splice(0).reverse())
+        return redrawInk()
+      case 'soft':
+        d.draft.smooth = Number(a)
+        return redrawInk()
+      case 'use-ink': {
+        const ready = d.draft.ready
+        if (!ready) return
+        d.mode = 'move'
+        if (commit(ready)) {
+          d.draft = paper()
+          d.from = null
+          fit()
+          refresh()
+        } else d.mode = 'draw'
+        return
+      }
+      case 'catalog':
+        return catalog()
+      case 'another': {
+        const next = edit.copyThing(now, pick.k)
+        if (commit(next)) choose({ kind: 'thing', k: next.pick })
+        return
+      }
+      case 'spin':
+        return commit(
+          edit.transformThing(now, pick.k, { angle: (now.sketch.props[pick.k][3] ?? 0) + 90 }),
+        )
+      case 'mirror': {
+        if (pick.kind === 'thing')
+          return commit(edit.transformThing(now, pick.k, { side: -now.sketch.props[pick.k][2] }))
+        const [u, side] = now.sketch.boosts[pick.k]
+        return commit(edit.setPad(now, pick.k, metresOf(now.line, u), -side))
+      }
       case 'close':
         return close()
       case 'undo':
@@ -1462,6 +1924,23 @@ export function desk(host, pack, { shelf, drives }) {
       case 'share':
         save(true)
         return pack.editor.share(d.record, { proof: d.proof, drive: () => drive(0) })
+      case 'zoom-in':
+      case 'zoom-out': {
+        const [top, right, bottom, left] = room()
+        const x = (d.w + left - right) / 2,
+          y = (d.h + top - bottom) / 2
+        const { line, sketch } = d.now
+        const point = pick?.kind === 'point' ? sketch.points[pick.k] : null
+        const prop = pick?.kind === 'thing' ? sketch.props[pick.k] : null
+        const target = point ?? (prop && pose(line, metresOf(line, prop[1]), prop[2]))
+        if (target && name === 'zoom-in') {
+          d.view.x = target.x - (x - d.w / 2) / d.view.scale
+          d.view.z = target.z - (y - d.h / 2) / d.view.scale
+        }
+        const next = name === 'zoom-in' ? 1.55 : 1 / 1.55
+        zoom(x, y, next)
+        return
+      }
       case 'fit':
         return fit()
       case 'tray':
@@ -1469,14 +1948,25 @@ export function desk(host, pack, { shelf, drives }) {
       case 'tool':
         if (a === d.tool) return d.el.tray.hidden ? fold(false) : undefined
         d.tool = a
+        d.zone = null
         d.pick = null
         d.thing = null
+        d.preview = null
+        if (drawing()) redrawInk()
+        else if (!d.bot) test()
         if (d.el.tray.hidden) return fold(false)
         return (tray(), refresh())
       case 'mode':
         d.mode = a
         d.pick = null
-        return (tray(), dirty())
+        d.preview = null
+        if (drawing()) {
+          drives.stop()
+          clearTimeout(tester)
+          return redrawInk()
+        }
+        if (!d.bot) test()
+        return (tray(), refresh())
       case 'shape':
         if (commit(edit.drawNew(now.sketch, SHAPES[a].line))) {
           d.from = null
@@ -1493,6 +1983,8 @@ export function desk(host, pack, { shelf, drives }) {
         if (taken) return
         return placed(edit.addItem(now, a, wished()), true)
       case 'thing':
+        if (taken) return
+        d.pick = null
         d.thing = d.thing === (a === PAD ? PAD : +a) ? null : a === PAD ? PAD : +a
         return tray()
       case 'done':
@@ -1509,8 +2001,18 @@ export function desk(host, pack, { shelf, drives }) {
       case 'left':
       case 'right':
         return placed(edit.setItem(now, pick.k, name, +a))
+      case 'coat':
+        if (a !== d.brush.what) d.zone = null
+        d.brush = { what: a, value: d.paint[a] }
+        return (tray(), dirty())
+      case 'all-road':
+        d.zone = { from: 0, run: now.line.length + 20 }
+        if (!commit(paintZone(d.brush.value))) d.zone = null
+        return
       case 'brush':
         d.brush = { what: a, value: +b }
+        d.paint[a] = +b
+        if (d.zone) return commit(paintZone(+b))
         return tray()
       case 'flat':
         return commit(edit.flatten(now))
@@ -1546,7 +2048,7 @@ export function desk(host, pack, { shelf, drives }) {
   addEventListener(
     'keydown',
     e => {
-      if (!shown() || e.altKey) return
+      if (!shown() || e.altKey || ui.querySelector('.route-file,.desk-catalog')) return
       const text = e.target.matches?.('input:not([type="range"])')
       if (text) {
         if (e.key === 'Enter' || e.key === 'Escape') e.target.blur()
@@ -1565,6 +2067,7 @@ export function desk(host, pack, { shelf, drives }) {
       else if (ctrl) return
       else if (e.key === 'Escape') {
         if (d.drag) cancel()
+        else if (drawing()) act('mode:move')
         else if (pick || d.thing !== null) {
           d.thing = null
           choose(null)
@@ -1572,7 +2075,18 @@ export function desk(host, pack, { shelf, drives }) {
       } else if (e.key === 'Delete' || e.key === 'Backspace') drop()
       else if (e.key === 'Tab' && !e.shiftKey && document.activeElement === document.body) drive()
       else if (/^[1-5]$/.test(e.key)) act('tool:' + TOOLS[e.key - 1][0])
-      else if (nudge && pick?.kind === 'item' && e.target.type !== 'range') {
+      else if (nudge && ['thing', 'pad'].includes(pick?.kind) && e.target.type !== 'range') {
+        const prop = pick.kind === 'thing'
+        const row = (prop ? d.now.sketch.props : d.now.sketch.boosts)[pick.k]
+        const [u, side] = row.slice(prop ? 1 : 0)
+        const updated = (prop ? edit.setThing : edit.setPad)(
+          d.now,
+          pick.k,
+          metresOf(d.now.line, u) + nudge[0],
+          side + nudge[1],
+        )
+        if (commit(updated)) choose({ kind: pick.kind, k: updated.pick })
+      } else if (nudge && pick?.kind === 'item' && e.target.type !== 'range') {
         const a = d.now.sketch.items[pick.k]
         const s = metresOf(d.now.line, a.u)
         placed(edit.moveItem(d.now, pick.k, s + nudge[0], 'd' in a ? a.d + nudge[1] : null))
@@ -1588,7 +2102,13 @@ export function desk(host, pack, { shelf, drives }) {
     },
     true,
   )
-  addEventListener('resize', () => shown() && size())
+  addEventListener('resize', () => {
+    if (!shown()) return
+    size()
+    pictures()
+    const open = ui.querySelector('.desk-catalog')
+    if (open) pictures(open)
+  })
 
   return {
     open,

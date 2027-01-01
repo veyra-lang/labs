@@ -1,5 +1,6 @@
 // A Sound Lab file is a bounded description of one voice and its
 // surroundings. It never contains code, audio samples, or a garage build.
+import { VENUES } from './locations.mjs'
 import { SOUNDS, slotName } from '../slots.mjs'
 export const ENGINES = { electric: 'Electric', petrol: 'Petrol', diesel: 'Diesel', v8: 'V8' }
 export const MOTIONS = { run: 'Drive cycle', hold: 'Steady', pass: 'Pass by', orbit: 'Orbit' }
@@ -27,12 +28,14 @@ export const LIMITS = {
   angle: [-180, 180],
   distance: [1, 16],
   height: [-2, 6],
+  reflections: [0, 100],
+  lane: [-100, 100],
   engineGain: [0, 100],
   roadGain: [0, 100],
   worldGain: [0, 100],
   level: [0, 100],
 }
-const CHOICES = { engine: ENGINES, motion: MOTIONS, weather: WEATHER }
+const CHOICES = { engine: ENGINES, motion: MOTIONS, weather: WEATHER, place: VENUES }
 const BASE = {
   engine: 'v8',
   stage: 2,
@@ -54,7 +57,9 @@ const BASE = {
   height: 0,
   headphones: false,
   doppler: true,
-  tunnel: false,
+  place: 'open',
+  reflections: 100,
+  lane: 0,
   engineGain: 80,
   roadGain: 81,
   worldGain: 53,
@@ -100,11 +105,30 @@ export const SCENES = {
       stage: 3,
       surface: 7,
       wet: 82,
-      tunnel: true,
+      place: 'tunnel',
       weather: 'storm',
       motion: 'pass',
       speed: 71,
     },
+  ],
+  crossing: [
+    'Portal drive',
+    {
+      engine: 'petrol',
+      stage: 2,
+      speed: 51,
+      surface: 7,
+      wet: 68,
+      place: 'tour',
+      motion: 'hold',
+      weather: 'rain',
+      weatherLevel: 58,
+      lane: 27,
+    },
+  ],
+  service: [
+    'Workshop',
+    { engine: 'diesel', stage: 2, place: 'garage', motion: 'hold', speed: 0, throttle: 43 },
   ],
   skyline: [
     'Ice ridge',
@@ -137,10 +161,25 @@ function valid(value) {
   }
   return true
 }
+// A legacy export had exactly one boolean for the ceiling. Validate
+// the complete old set before extending either saved slot.
+function upgrade(value) {
+  if (
+    !value ||
+    typeof value.tunnel !== 'boolean' ||
+    !Object.hasOwn(value, 'tunnel') ||
+    Array.isArray(value)
+  )
+    return null
+  const { tunnel, ...previous } = value
+  if (['place', 'reflections', 'lane'].some(k => Object.hasOwn(previous, k))) return null
+  return { ...previous, place: tunnel ? 'tunnel' : 'open', reflections: 100, lane: 0 }
+}
+
 const TYPE = 'rover-sound'
 export function encodePreset(voice) {
   if (!valid(voice)) throw Error('Invalid sound settings.')
-  return JSON.stringify({ type: TYPE, version: 1, voice }, null, 2) + '\n'
+  return JSON.stringify({ type: TYPE, version: 2, voice }, null, 2) + '\n'
 }
 export function decodePreset(text) {
   if (typeof text !== 'string' || text.length > 4096)
@@ -149,15 +188,17 @@ export function decodePreset(text) {
   try {
     data = JSON.parse(text)
   } catch {}
-  if (data?.type !== TYPE || data.version !== 1 || !valid(data.voice))
-    throw Error('Choose a Rover Rally sound preset.')
-  return data.voice
+  const voice = data?.version === 2 ? data.voice : data?.version === 1 ? upgrade(data.voice) : null
+  if (data?.type !== TYPE || !valid(voice)) throw Error('Choose a Rover Rally sound preset.')
+  return voice
 }
 
 export function soundLibrary(saved) {
-  const slots = ['a', 'b'].map((_, i) =>
-    valid(saved?.slots?.[i]) ? saved.slots[i] : preset(i ? 'snow' : 'sprint'),
-  )
+  const slots = ['a', 'b'].map((_, i) => {
+    const value = saved?.slots?.[i]
+    const voice = valid(value) ? value : upgrade(value)
+    return valid(voice) ? voice : preset(i ? 'snow' : 'sprint')
+  })
   const tones = {}
   for (const id of Object.keys(ENGINES)) {
     const t = saved?.tones?.[id]

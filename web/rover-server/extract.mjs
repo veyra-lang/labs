@@ -20,7 +20,9 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 // Pieces of the page, in order: [first text, first text after it].
 const GAME = [
   ['var Wn=(', 'var A3=()=>', 'function us(n,e)'],
-  ['var Rg=[', 'var Zf=120,Rh=480'],
+  // A larger pack can independently minify an unrelated table to Rg.
+  // Include the stock equipment column names in this boundary.
+  ['var Rg=["skin","tires"', 'var Zf=120,Rh=480'],
 ]
 // The connection of the published page, for the bench that measures it.
 const CLIENT = ['var r1=30', 'var l1=["left"']

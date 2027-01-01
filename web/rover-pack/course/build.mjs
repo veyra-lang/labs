@@ -37,7 +37,7 @@ export function stamp(plan) {
 }
 
 /** Half widths that a rover can follow: never a jump, never wider than the bend allows. */
-function widths(nodes, half, step) {
+export function widths(nodes, half, step) {
   const n = nodes.length
   for (const a of nodes) a.width = Math.min(half(a.s), 0.83 / Math.max(0.01, Math.abs(a.curve)))
   for (let round = 0; round < 2; round++) {

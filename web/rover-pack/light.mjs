@@ -33,10 +33,7 @@ export function light(host, pack) {
     extra.push({ at: [x, y, z], colour, size, always })
 
   /** The darkness under a rover. On a circuit the shader of the road makes it. */
-  pack.contact = root =>
-    inGarage()
-      ? plate(host.T, root, standing, shapeOf(root.userData?.kind))
-      : { update() {}, dispose() {} }
+  pack.contact = root => (inGarage() ? plate(host.T, root) : { update() {}, dispose() {} })
 
   // Uniforms that every material shares: headlights, lamps, the glitter of the sun.
   let world = null

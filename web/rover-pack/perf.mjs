@@ -75,7 +75,7 @@ export const roads = small => [
 
 import { frameStats } from './frame-stats.mjs'
 export function perf(host, pack) {
-  const stats=frameStats()
+  const stats = frameStats()
   const pace = pacer()
   const limit = batteryLimit()
   const saving = () => pack.touch?.handheld && pack.profile.touch.saver
@@ -242,7 +242,10 @@ export function perf(host, pack) {
     reach: metres => (detail?.full ? Math.min(185, metres * 1.23) : metres),
     label: () => 'Auto · ' + ['Low', 'Medium', 'High'][recommended()],
     wait,
-    measure(){if(racing&&pack.profile.diagnostics>=2)stats.begin(host.stage()?.renderer)},
+    measure() {
+      if ((racing && pack.profile.diagnostics >= 2) || pack.debug?.active)
+        stats.begin(host.stage()?.renderer)
+    },
     worked,
     variant: variants(),
     prepare(renderer, scene, camera, quality, models, players, me, low) {
@@ -323,8 +326,9 @@ export function perf(host, pack) {
     return !pace.tick(now, automatic, pack.touch?.handheld)
   }
   function worked(began) {
-    const took=performance.now()-began
-    if(stats.active)stats.end(began,took)
+    const took = performance.now() - began
+    if (stats.active) stats.end(began, took)
+    if (pack.debug?.active) pack.debug.sample(began, took, stats)
     if (racing && !saving()) pace.worked(took)
   }
 

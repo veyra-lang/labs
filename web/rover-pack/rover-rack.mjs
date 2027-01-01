@@ -44,14 +44,14 @@ export function rackKey(kit, artRevision = 0) {
   return JSON.stringify([kit.kind, kit.skin, build, kit.flag ?? null, artRevision])
 }
 
-function cut(pixels) {
-  let left = SIZE,
+function cut(pixels, canvas, size) {
+  let left = size,
     right = 0,
-    bottom = SIZE,
+    bottom = size,
     top = 0
-  for (let y = 0; y < SIZE; y++)
-    for (let x = 0; x < SIZE; x++) {
-      if (pixels[4 * (y * SIZE + x) + 3] < 115) continue
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      if (pixels[4 * (y * size + x) + 3] < 115) continue
       left = Math.min(left, x)
       right = Math.max(right, x)
       bottom = Math.min(bottom, y)
@@ -59,12 +59,11 @@ function cut(pixels) {
     }
   if (right - left < 20 || top - bottom < 32) return null
   left = Math.max(0, left - 3)
-  right = Math.min(SIZE - 1, right + 3)
+  right = Math.min(size - 1, right + 3)
   bottom = Math.max(0, bottom - 3)
-  top = Math.min(SIZE - 1, top + 3)
+  top = Math.min(size - 1, top + 3)
   const width = right - left + 1,
     height = top - bottom + 1
-  const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   try {
@@ -72,7 +71,7 @@ function cut(pixels) {
     const out = ctx.createImageData(width, height)
     // The bottom row of a render target comes first.
     for (let y = 0; y < height; y++) {
-      const at = 4 * ((top - y) * SIZE + left)
+      const at = 4 * ((top - y) * size + left)
       out.data.set(pixels.subarray(at, at + 4 * width), 4 * width * y)
     }
     ctx.putImageData(out, 0, 0)
@@ -82,7 +81,9 @@ function cut(pixels) {
   }
 }
 
-async function photograph(host, kit, decal) {
+// Reuse one off-screen target and one readback canvas for a sequence of
+// portraits. The caller awaits each capture before changing the subject.
+export function photoBooth(host, quality = 0, size = SIZE) {
   const stage = host.stage()
   const source = stage?.model?.root?.parent
   const renderer = stage?.renderer
@@ -108,36 +109,57 @@ async function photograph(host, kit, decal) {
   camera.position.set(-1.91, 0.91, -2.32)
   camera.lookAt(0, 0.61, 0)
   camera.updateMatrixWorld()
-  const pixels = new Uint8Array(SIZE * SIZE * 4)
-  const target = new T.Target(SIZE, SIZE)
+  const pixels = new Uint8Array(size * size * 4)
+  const target = new T.Target(size, size)
   target.texture.colorSpace = renderer.outputColorSpace
-  const color = renderer.getClearColor(new T.Color())
-  const alpha = renderer.getClearAlpha()
-  const before = renderer.getRenderTarget()
-  let model, read
-  try {
+  const canvas = document.createElement('canvas')
+  const color = new T.Color()
+  async function capture(kit, decal) {
+    if (renderer.getRenderTarget() || renderer.getContext().isContextLost()) return null
+    renderer.getClearColor(color)
+    const alpha = renderer.getClearAlpha()
+    const before = renderer.getRenderTarget()
+    let model, read
     try {
-      // A low-detail rival uses a small texture and never replaces the
-      // live designer's paint sheet or the damage model of the active rover.
-      model = host.rackModel({ loadout: kit, hero: false, quality: 0, decal })
+      // Keep this a rival. A hero would replace the living garage's paint.
+      model = host.rackModel({ loadout: kit, hero: false, quality, decal })
       model.update({ mastExtension: 0.61 }, 0, 0)
       scene.add(model.root)
       renderer.setRenderTarget(target)
       renderer.setClearColor(0, 0)
       renderer.clear()
       renderer.render(scene, camera)
-      read = renderer.readRenderTargetPixelsAsync(target, 0, 0, SIZE, SIZE, pixels)
+      if (renderer.readRenderTargetPixelsAsync)
+        read = renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size, pixels)
+      else renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels)
     } finally {
       // Restore shared state before yielding to another frame.
       renderer.setRenderTarget(before)
       renderer.setClearColor(color, alpha)
+      if (model) scene.remove(model.root)
       model?.dispose()
-      scene.clear()
     }
     await read
-    return cut(pixels)
+    return cut(pixels, canvas, size)
+  }
+  return {
+    capture,
+    close() {
+      scene.environment = null
+      scene.clear()
+      target.dispose()
+      canvas.width = canvas.height = 0
+    },
+  }
+}
+
+async function photograph(host, kit, decal) {
+  const booth = photoBooth(host)
+  if (!booth) return null
+  try {
+    return await booth.capture(kit, decal)
   } finally {
-    target.dispose()
+    booth.close()
   }
 }
 
@@ -167,6 +189,7 @@ export function appearance(host, garage, record, showroom = false) {
 export function roverRack(host, pack) {
   const garage = pack.garage
   const photos = new Map()
+  const warm = new Image()
   const revisions = new WeakMap()
   const assigned = new WeakMap()
   const jobs = new Map()
@@ -202,7 +225,10 @@ export function roverRack(host, pack) {
       pack.touch?.handheld ? 150 : 75,
     )
   }
-  const valid = job => job.img.isConnected && assigned.get(job.img) === job && supported()
+  const valid = job =>
+    (job.img.isConnected || (job.img === warm && garage.current === job.id)) &&
+    assigned.get(job.img) === job &&
+    supported()
   async function run() {
     idle = 0
     if (document.hidden) return
@@ -217,6 +243,7 @@ export function roverRack(host, pack) {
       const { kit, art, img, id, key } = job
       let { decal } = job
       if (!decal && art) decal = await pack.paint3d?.load?.(art)
+      if (art && !decal) return
       if (!valid(job)) return
       if (decal && !revisions.has(decal)) revisions.set(decal, ++serial)
       const revision = decal ? revisions.get(decal) : 0
@@ -229,11 +256,8 @@ export function roverRack(host, pack) {
       photos.set(id, { key, revision, url })
       if (img.src !== url) img.src = url
     } catch {
-      /* Keep the packaged image if the renderer was suspended. */
+      /* Never present stock paint in place of an unresolved personal wrap. */
     } finally {
-      // Parking has no placeholder slot. If rendering failed there, reveal
-      // the factory photo once, without ever flashing it before custom paint.
-      if (job.fallback && valid(job) && !job.img.hasAttribute('src')) job.img.src = job.fallback
       busy = false
       schedule()
     }
@@ -245,29 +269,35 @@ export function roverRack(host, pack) {
     const { kit, art, decal } = appearance(host, garage, record)
     const key = rackKey(kit, art || 0)
     const cached = photos.get(id)
-    const hit = key && cached?.key === key
+    const known = decal ?? pack.paint3d?.cache?.get(art)
+    const hit = key && cached?.key === key && (!known || revisions.get(known) === cached.revision)
+    const url = hit ? cached.url : key && waitForBuild ? null : basic(record.kind)
     if (img) {
       const previous = assigned.get(img)
-      if (previous?.id === id && previous.key === key && jobs.has(img))
-        return waitForBuild && previous.fallback ? null : hit ? cached.url : basic(record.kind)
+      if (previous?.id === id && previous.key === key && jobs.has(img)) return url
       jobs.delete(img)
       const job = { img, id, key, kit, art, decal }
       assigned.set(img, job)
       if (key && (!hit || art) && host.rackModel) {
-        if (waitForBuild && !hit) job.fallback = basic(record.kind)
         jobs.set(img, job)
         schedule()
-        if (job.fallback) return null
       }
     }
-    return hit ? cached.url : basic(record.kind)
+    return url
   }
   pack.rackPhoto = photo
+  // Preheat only the active car during idle time. A detached image decodes it
+  // for the rail; all other user builds are scheduled by IntersectionObserver.
+  pack.warmRover = () => {
+    if (!supported() || garage.first || !host.rackModel) return
+    const url = photo(garage.current, warm, null, true)
+    if (url && warm.src !== url) warm.src = url
+  }
   function watch(root) {
     detach()
     const update = img => {
-      const url = photo(img.dataset.roverPhoto, img)
-      if (img.getAttribute('src') !== url) img.src = url
+      const url = photo(img.dataset.roverPhoto, img, null, true)
+      if (url && img.getAttribute('src') !== url) img.src = url
     }
     const all = root.querySelectorAll('[data-rover-photo]')
     if (!globalThis.IntersectionObserver) {

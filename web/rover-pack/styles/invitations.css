@@ -1,0 +1,218 @@
+#ui .room-crew .seats .seat.free [data-act='room-invite'] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font: var(--font);
+  font-size: clamp(16px, 2.5vh, 32px);
+  text-transform: uppercase;
+  color: var(--paper);
+  min-height: 44px;
+  gap: 0.28em;
+  padding: 2px 0;
+}
+#ui .room-crew .seats .seat.free [data-act='room-invite'] .icon {
+  color: var(--acid);
+  width: 1.43em;
+  height: 1.43em;
+}
+#ui .room-crew .seats .seat.free [data-act='room-invite']:is(:hover, :focus-visible) {
+  background: #efff0012;
+  color: var(--acid);
+  box-shadow: inset 0 -3px var(--acid);
+}
+#ui .room-crew .seats.many .seat.free [data-act='room-invite'] {
+  flex-direction: row;
+  font-size: clamp(15px, 2vh, 22px);
+}
+.friend-picker,
+.friend-invite {
+  color: var(--paper);
+  background: #0e1318f7;
+  font:
+    720 clamp(15px, 2vmin, 21px)/1.25 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  pointer-events: auto;
+}
+.friend-picker {
+  width: min(96vw, 32em);
+  max-width: calc(100vw - 20px);
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  box-shadow: 0 18px 80px #0009;
+  margin: auto;
+}
+.friend-picker[open] {
+  display: flex;
+  flex-direction: column;
+}
+.friend-picker::backdrop {
+  background: #050709b8;
+}
+.friend-picker header,
+.friend-picker footer,
+.friend-picker .invite-list > div {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  justify-content: space-between;
+}
+.friend-picker header {
+  margin: 0.9em 1.1em 0;
+}
+.friend-picker h2 {
+  font: var(--font);
+  text-transform: uppercase;
+  font-size: 1.95em;
+}
+.friend-picker p,
+.friend-picker [role='status'] {
+  color: #c7d1d8;
+  margin: 0.25em 1.1em 0.75em;
+}
+.friend-picker [role='status'] {
+  min-height: 1.35em;
+  margin: 0.65em 1.1em 0.1em;
+}
+.friend-picker .invite-list {
+  margin: 0 0.85em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  min-height: 56px;
+}
+.friend-picker .invite-list > div {
+  background: #1c252e;
+  padding: 0.46em 0.62em;
+  margin-bottom: 3px;
+}
+.friend-picker .invite-list > div > div,
+.friend-invite [data-invite-toggle] span {
+  flex: 1;
+  min-width: 0;
+}
+.friend-picker strong,
+.friend-invite b,
+.friend-invite small {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.friend-picker .avatar,
+.friend-invite .avatar {
+  font-size: clamp(29px, 4.3vmin, 48px);
+  flex: none;
+}
+.friend-picker small,
+.friend-invite small {
+  display: block;
+  color: #c7d1d8;
+  margin-top: 0.2em;
+  font-size: 0.9em;
+}
+.friend-picker .live {
+  color: #a9ebaf;
+}
+.friend-picker button,
+.friend-invite [data-rsvp] {
+  font: var(--font);
+  font-size: 1.18em;
+  text-transform: uppercase;
+  color: var(--paper);
+  background: #2a343e;
+  padding: 0.48em 0.83em;
+  min-height: 44px;
+}
+.friend-picker footer {
+  margin: 0.8em 1em 1em;
+}
+.friend-picker footer button,
+.friend-invite [data-rsvp] {
+  flex: 1;
+  gap: 0.4em;
+}
+.friend-picker button[data-invite-driver],
+.friend-invite [data-rsvp='accept'] {
+  background: var(--acid);
+  color: var(--ink);
+}
+.friend-picker button:disabled {
+  color: #c5d3d7;
+  background: #101820;
+}
+.friend-picker button:not(:disabled):is(:focus-visible, :hover),
+.friend-invite [data-rsvp]:is(:focus-visible, :hover) {
+  background: var(--paper);
+  color: var(--ink);
+}
+.friend-picker .invite-list .invite-empty {
+  flex-direction: column;
+  text-align: center;
+  padding: 1em;
+}
+.friend-picker .invite-empty .icon {
+  color: var(--acid);
+  font-size: 1.6em;
+}
+.friend-invite {
+  position: absolute;
+  z-index: 24;
+  right: var(--x);
+  top: calc(var(--y) + max(68px, 8vh));
+  width: min(22em, calc(100vw - 2 * var(--x)));
+  border-left: 4px solid var(--acid);
+  box-shadow: 0 10px 38px #0009;
+  padding: 0.5em 0.7em;
+}
+.friend-invite > button {
+  display: flex;
+  align-items: center;
+  gap: 0.67em;
+  width: 100%;
+  text-align: left;
+  margin: 0;
+  padding: 0.12em;
+  min-height: 44px;
+}
+.friend-invite [data-invite-toggle] .icon {
+  color: var(--acid);
+  transform: rotate(-90deg);
+}
+.friend-invite [aria-expanded='false'] .icon {
+  transform: rotate(90deg);
+}
+.friend-invite > div {
+  display: flex;
+  gap: 0.42em;
+  margin-top: 0.55em;
+}
+.friend-invite [aria-expanded='false'] + div {
+  display: none;
+}
+@media (max-height: 420px) {
+  .friend-picker header,
+  .friend-picker footer {
+    margin: 0.3em 0.85em;
+  }
+  .friend-picker [role='status'],
+  .friend-picker p {
+    margin: 0.2em 0.9em;
+  }
+  .friend-invite {
+    top: calc(var(--y) + 42px);
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .friend-invite {
+    animation: invite-slide 0.21s ease-out;
+  }
+}
+@keyframes invite-slide {
+  from {
+    transform: translateY(-0.5em);
+    opacity: 0;
+  }
+}

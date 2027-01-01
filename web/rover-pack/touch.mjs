@@ -411,6 +411,7 @@ export function touch(host, pack) {
     motion.screen()
     queueMicrotask(() => pack.sync?.resume())
     wake()
+    if (name === 'home' || name === 'garage') queueMicrotask(() => pack.warmRover?.())
     if (handheld && name === 'home') frameHome()
     if (handheld && name === 'circuits') showRegion()
     if (name === 'garage' || (handheld && ['settings', 'skins'].includes(name))) {

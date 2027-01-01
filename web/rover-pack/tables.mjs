@@ -1,8 +1,10 @@
 // Leaderboards: drivers by rating, the record of every circuit, the challenge of
 // today, and friends. Everything comes from the server; without it the page says so.
+import { watchButton } from './replay/record.mjs'
 import { signed } from './attack.mjs'
 import { esc } from './hud.mjs'
 import { nth } from './pages.mjs'
+import { driverRow } from './roster.mjs'
 import { avatar } from './avatar.mjs'
 
 const TABS = [
@@ -124,14 +126,18 @@ export function rankingsView(host, pack, page) {
         ? race('find', 'Race ranked')
         : race('online', 'Online')
   const action = (r, current) =>
-    r?.ghost && !r.mine && !current
-      ? button(
-          'table-chase:' + r.rank,
-          'Chase',
-          'rk-chase',
-          `aria-label="Chase ${esc(r.name)}’s ghost"`,
-        )
-      : ''
+    !r?.ghost
+      ? ''
+      : `<span class="rv-timed-actions">${watchButton(r.ghost, r.name)}${
+          !r.mine && !current
+            ? button(
+                'table-chase:' + r.rank,
+                'Chase',
+                'rk-chase',
+                `aria-label="Chase ${esc(r.name)}’s ghost"`,
+              )
+            : ''
+        }</span>`
   function champion(top, day, live) {
     const timed = !!day
     const title = timed ? 'Time to beat' : isPlaced(top) ? 'World leader' : 'Placement leader'
@@ -144,14 +150,14 @@ export function rankingsView(host, pack, page) {
       ? person(
           top,
           `<span class="rk-hero-rank">${icon('cup')} <b>1</b></span>
-      <span class="rk-hero-id">${avatar(top)}${line(top.name, title)}</span>
+      <span class="rk-hero-id">${driverRow(top, title, '', timed)}</span>
       <span class="rk-metric">${timed ? time(top.time) : count(top.rating)}${timed ? '' : '<small>Elo</small>'}</span>`,
           'rk-champion',
         )
       : ''
     const summary = top
       ? timed
-        ? `<div class="rk-caption">${esc(kind(top))}${action(top, top.mine)}</div>`
+        ? `<div class="rk-caption">${kind(top) ? 'Set with ' + esc(kind(top)) : ''}${action(top, top.mine)}</div>`
         : `<div class="rk-caption"><span>${esc(placement(top))}</span><span>${plural(top.wins, 'win')} · ${plural(top.races, 'race')}</span></div>`
       : ''
     return `<aside class="rk-podium ${timed ? 'rk-event-lead' : ''} ${top ? '' : 'rk-vacant'}">
@@ -212,16 +218,16 @@ export function rankingsView(host, pack, page) {
     const lineItems = visible
       .map(r => {
         const self = r.mine || r.tag === me?.tag
-        const place = timed ? kind(r) : placement(r)
+        const place = timed ? '' : placement(r)
         const note = timed
           ? ''
           : `<span class="rk-stat">${count(r.wins)} / ${count(r.races)}</span>`
-        const gap = timed?`<span class="rk-gap">${leaderGap(r,top,true)}</span>`:''
+        const gap = timed ? `<span class="rk-gap">${leaderGap(r, top, true)}</span>` : ''
         return `<li class="${self ? 'is-me' : ''}" data-rank="${r.rank}">
       ${person(
         r,
         `<b class="rk-num">${count(r.rank)}</b>
-        <span class="rk-driver">${avatar(r)}${line(r.name, place)}</span>${note}
+        <span class="rk-driver">${driverRow(r, place, timed ? kind(r) : '')}</span>${note}
         ${gap}<b class="rk-score">${timed ? time(r.time) : count(r.rating)}</b>`,
         'rk-row',
       )}
@@ -269,7 +275,7 @@ export function rankingsView(host, pack, page) {
         <span class="rk-target">${r ? time(r.time) : 'Set a time'}${icon('arrow')}</span>`
       return `<li class="rk-record ${owned ? 'is-me' : ''}">
         ${button('table-track:' + c.id, record, 'rk-open-track', `aria-label="${esc(c.name)}, ${r ? time(r.time) : 'set a time'}"`)}
-        ${r ? person(r, `${avatar(r)}<b>${esc(r.name)}</b>${gap ? `<span>${gap}</span>` : ''}`, 'rk-holder') : ''}</li>`
+        ${r ? person(r, `${driverRow(r, '', kind(r))}${gap ? `<span class="rk-holder-gap">${gap}</span>` : ''}`, 'rk-holder') : ''}${watchButton(r?.ghost, r?.name)}</li>`
     }
     return `<div class="rk-stage rk-tracks">
       <div class="rk-tools">${toggle('table-span', span, [
@@ -315,7 +321,7 @@ export function rankingsView(host, pack, page) {
       return `<li class="${p.online ? 'is-online' : ''}">
         ${person(
           p,
-          `${avatar(p)}${line(p.name, status)}
+          `${driverRow(p, status)}
         ${p.rating != null ? `<span class="rk-friend-elo">${count(p.rating)} <small>Elo</small></span>` : ''}`,
           'rk-friend',
         )}${side}</li>`
@@ -438,6 +444,7 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
           item.focus({ preventScroll: true })
           break
         }
+    pack.roster?.mount(node.firstElementChild)
     pack.menus.tell?.()
   }
   const locked = () =>
@@ -610,6 +617,18 @@ export function tables(host, pack, { page, net, today, named, inspectTrack, chas
     }
   }, 8000)
   return {
+    revisit() {
+      const y = $('.rk-scroll')?.scrollTop ?? 0
+      return () => {
+        host.menu(frame(), 'tables', host.shot(host.profile().track))
+        const root = $('.rankings')
+        if (root) root.dataset.tab = tab
+        if (!current) return void fill()
+        render()
+        const scroll = $('.rk-scroll')
+        if (scroll) scroll.scrollTop = y
+      }
+    },
     heard(event) {
       if (host.screen() !== 'tables') return
       if (event.type === 'link' && linkState !== connection()) void fill()

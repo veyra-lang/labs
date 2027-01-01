@@ -250,8 +250,18 @@ export function waiting(host, pack, { page, net, choose, pictureOf, stand, openC
     const shown = Math.min(free, people < 6 ? 6 - people : (4 - (people % 4)) % 4 || 1)
     const bots = room.fill ? Math.max(0, set.grid - people) : 0
     const size = Math.max(people + shown, 1)
+    const available = net.can('invites') && room.me >= 0 && room.starting === null
+    const empty = (_, k) => {
+      const total = k === shown - 1 && free > shown
+      const at = total ? `+${free - shown + 1} free` : people + k + 1
+      return `<li class="seat free">${
+        available
+          ? `<button type="button" data-act="room-invite" aria-haspopup="dialog" aria-label="Invite a friend · Place ${people + k + 1}">${icon('plus')}<span>${total ? at : 'Invite'}</span></button>`
+          : '<span>' + at + '</span>'
+      }</li>`
+    }
     return `<h2 class="subhead">${plural(people, 'driver')} <b>/ ${set.seats}</b>${bots ? `<small>+ ${plural(bots, 'bot')}</small>` : ''}${room.spectators ? `<small>${room.spectators} watching</small>` : ''}</h2>
-      <ol class="seats ${size <= 6 ? 'few' : size <= 12 ? 'some' : 'many'}">${players.map((r, k) => seat(r, k, room)).join('')}${Array.from({ length: shown }, (_, k) => `<li class="seat free"><span>${k === shown - 1 && free > shown ? `+${free - shown + 1} free` : people + k + 1}</span></li>`).join('')}</ol>${room.last ? before(room) : ''}`
+      <ol class="seats ${size <= 6 ? 'few' : size <= 12 ? 'some' : 'many'}">${players.map((r, k) => seat(r, k, room)).join('')}${Array.from({ length: shown }, empty).join('')}</ol>${room.last ? before(room) : ''}`
   }
   function before({ last }) {
     const first = last.rows.find(r => r.time)

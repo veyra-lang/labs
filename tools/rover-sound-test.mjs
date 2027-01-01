@@ -69,6 +69,7 @@ async function lab() {
   const button = s => tap(`.sound-lab [data-cmd="${s}"]`)
   await action('settings')
   await action('settings:audio')
+  for (let n = 0; n < 15; n++) await tap('[data-diagnostics-entry]')
   await action('sound-lab')
   await p.locator('dialog.sound-lab').waitFor()
   await button('listen')

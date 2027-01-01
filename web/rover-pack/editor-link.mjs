@@ -13,7 +13,11 @@ import { MOST, PROPS, TYPES, clean, nameOf } from './editor-sketch.mjs'
 import { LIMITS } from './editor-line.mjs'
 import { pack, unpack } from './duel.mjs'
 
-export const VERSION = 1
+// Older clients can still read a circuit that only uses the original tools.
+export const VERSION = 2
+const original = s =>
+  s.width.every(([, half]) => Number.isInteger(half)) &&
+  s.props.every(p => p[0] < 12 && p.length === 3)
 export const LONGEST = 4000 // letters of a link
 const DAMAGED = 'This link is damaged. Ask for a new one.'
 const NEWER = 'This circuit comes from a newer version of the game. Reload the page.'
@@ -145,7 +149,7 @@ function tools(coder) {
 }
 
 /** Every part of a circuit in its order. `c` is the circuit when writing, {} when reading. */
-function walk(t, c) {
+function walk(t, c, version) {
   const out = {}
   out.name = t.text('text', c.name, MOST.name * 4)
   out.by = t.text('text', c.by, 64)
@@ -176,7 +180,9 @@ function walk(t, c) {
   let place = places()
   out.width = t.list('width', c.width, MOST.knots, k => [
     place('at', k?.[0]),
-    t.num('wide', k?.[1], 9),
+    version === 1
+      ? t.num('wide', k?.[1], 9)
+      : 2 + t.num('width10', k && Math.round(k[1] * 10) - 20, 30) / 10,
   ])
   place = places()
   out.ground = t.list('ground', c.ground, MOST.knots, k => [
@@ -202,8 +208,15 @@ function walk(t, c) {
   out.props = t.list('props', c.props, MOST.props, p => {
     const u = place('prop', p?.[1])
     const kind = t.pick('kind', p?.[0], 32)
-    if (!PROPS[kind]) throw Error(NEWER)
-    return [kind, u, t.int('beside', p && Math.round(p[2] * 10), 80) / 10]
+    if (!PROPS[kind] || (version === 1 && kind >= 12)) throw Error(NEWER)
+    const out = [kind, u, t.int('beside', p && Math.round(p[2] * 10), 80) / 10]
+    if (version >= 2 && t.bit('transformed', p && p.length > 3)) {
+      out.push(
+        t.int('angle', p && Math.round(p[3] / 5), 36) * 5,
+        1 + t.int('size', p && Math.round(p[4] * 10) - 10, 6) / 10,
+      )
+    }
+    return out
   })
   place = places()
   out.boosts = t.list('boosts', c.boosts, MOST.boosts, p => [
@@ -224,10 +237,12 @@ function sum(bytes) {
 /** sketch, and the time of the author in seconds -> text for a link */
 export function encode(sketch, best = 0) {
   const coder = new Writer()
-  walk(tools(coder), { ...clean(sketch), best })
+  const normalized = clean(sketch)
+  const version = original(normalized) ? 1 : VERSION
+  walk(tools(coder), { ...normalized, best }, version)
   const body = coder.end()
   const all = new Uint8Array(body.length + 3)
-  all[0] = VERSION
+  all[0] = version
   all.set(body, 3)
   const check = sum(body)
   all[1] = check >> 8
@@ -244,7 +259,7 @@ export function decode(text) {
   if (!all[0]) throw Error(DAMAGED)
   const body = all.subarray(3)
   if (sum(body) !== ((all[1] << 8) | all[2])) throw Error(DAMAGED)
-  const { best, ...raw } = walk(tools(new Reader(body)), {})
+  const { best, ...raw } = walk(tools(new Reader(body)), {}, all[0])
   try {
     return { sketch: { ...clean(raw), by: nameOf(raw.by, 16) }, best }
   } catch {

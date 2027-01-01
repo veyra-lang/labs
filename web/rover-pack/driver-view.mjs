@@ -1,12 +1,13 @@
 // The public and personal driver views share one shell. Only their changing
 // facts are replaced when the server replies. Focus, scroll and the car survive.
+import { watchButton } from './replay/record.mjs'
 import { avatar } from './avatar.mjs'
 import { esc } from './hud.mjs'
 import { decal, money } from './decals.mjs'
 import { ACHIEVEMENTS, nutsOf } from './achievements.mjs'
 import { levelOf, jobOf } from './driver.mjs'
-import { MODULES, moduleOf } from './modules.mjs'
-import { engine, tire, LINES } from './upgrades.mjs'
+import { MODULES } from './modules.mjs'
+import { appearance, equipment } from './profile-look.mjs'
 
 const fmt = n => (Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : '—')
 const percent = (n, base) => (base ? Math.round((100 * n) / base) + '%' : '—')
@@ -43,16 +44,11 @@ const tabs = [
 ]
 const tabTitle = (name, action, icon = '') =>
   `<button class="pilot-btn" data-act="${action}">${icon}${name}</button>`
-const getLook = (host, state) => {
-  const { self, row, who } = state
-  return self || row?.mine
-    ? host.profile().kit
-    : (row?.loadout ?? who?.loadout ?? { skin: who?.skin ?? row?.skin ?? 0, kind: row?.kind })
-}
+const getLook = (host, state) => appearance(host, state).kit
 export function portraitBlock(host, state) {
   const kit = getLook(host, state)
   const { row, who, self } = state
-  return `<i class="stand" ${self || row?.mine ? 'data-self' : ''} data-seat-portrait="${row?.driver ?? ''}"
+  return `<i class="stand" data-profile-portrait ${self || row?.mine ? 'data-self' : ''} data-seat-portrait="${row?.driver ?? ''}"
   data-stickers="${esc(who?.stickers ?? '')}" data-look='${esc(JSON.stringify(kit))}'></i>`
 }
 export function driverFrame(host, pack, state) {
@@ -65,10 +61,11 @@ export function driverFrame(host, pack, state) {
   const paint = host.paint[getLook(host, state).skin] ?? '#ebff00'
   return `<section class="driver-file ${self ? 'personal' : ''}" aria-label="Driver profile" style="--driver:${paint}">
  <header class="pilot-top">${self ? `<button data-act="home" class="return">${icon('back')} Home</button>` : '<h2>Driver profile</h2>'}
+ <button class="pilot-inspect" data-act="inspect-rover" aria-label="Inspect rover in 3D"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2 20 6.4v9.2L12 20 4 15.6V6.4zM4 6.4l8 4.3 8-4.3M12 10.7V20"/><path d="M2 17c0 4 5 5 11 5m-2-2 2 2-2 2"/></svg><span>Inspect</span> 3D</button>
  ${self ? `<div id="keys">${tabTitle('Accounts', 'keys', icon('save'))}</div>` : '<button data-act="card-close" class="pilot-close" aria-label="Close driver profile">Close ' + icon('arrow') + '</button>'}
  </header>
  <div class="pilot-show">
- <div class="pilot-machine">${row?.loadout || who || self || row?.mine ? portraitBlock(host, state) : '<span class="pilot-loading" aria-hidden="true"></span>'}</div>
+ <div class="pilot-machine" data-rover-cutout>${row?.loadout || who || self || row?.mine ? portraitBlock(host, state) : '<span class="pilot-loading" aria-hidden="true"></span>'}</div>
  <div class="pilot-id">
  ${self ? `<button data-act="avatar" aria-label="Edit avatar" class="avatar-edit">` : '<div class="avatar-edit">'}
   <i class="driver-badge">${avatar({ name, tag, mine: me, avatar: who?.avatar })}${level ? `<b class="lvl">${level}</b>` : ''}</i>
@@ -84,7 +81,7 @@ export function driverFrame(host, pack, state) {
  </div>
  <footer class="pilot-actions">
  ${self ? tabTitle('Achievements', 'achievements', icon('star')) : ''}
- ${row?.ghost ? tabTitle('Chase lap', 'chase-rival', icon('race')) : ''}
+ ${row?.ghost ? tabTitle('Chase lap', 'chase-rival', icon('race')) + watchButton(row.ghost, row.name) : ''}
  ${row?.seat ? (row.away ? '' : tabTitle('Make host', 'crown:' + row.seat, icon('star'))) + tabTitle('Remove', 'kick:' + row.seat) : ''}
  ${!me && tag && pack.net?.state.features.friends ? '<button data-act="follow" class="pilot-btn" disabled>Follow</button>' : ''}
  ${self ? tabTitle('World rank', 'tables', icon('cup')) : ''}
@@ -153,28 +150,25 @@ function summary(host, pack, state) {
   return out
 }
 function kitView(host, pack, state) {
-  const look = getLook(host, state)
-  const build = look.build
-  const info = pack.kindName(look.kind) || 'Courier'
-  const title = state.self
-    ? pack.garage.name === info
-      ? 'My rover'
-      : pack.garage.name
-    : state.row?.driver
-      ? 'In this room'
-      : 'Last online rover'
-  const row = (label, value) =>
-    `<div class="pilot-pair"><span>${esc(label)}</span><b>${esc(value)}</b></div>`
-  const specs = build
-    ? row('Engine', engine(build.engine).name + ' · ' + (build.stage + 1)) +
-      row('Tires', tire(build.tire).name) +
-      row('Module', moduleOf(build.module)?.name ?? 'None') +
-      LINES.filter(l => build[l.id])
-        .map(l => row(l.name, l.steps[build[l.id] - 1]?.name ?? 'Stock'))
-        .join('')
-    : '<p class="pilot-note">No recorded parts yet.</p>'
-  return `<h3>${esc(title)} · ${esc(info)}</h3>${specs}${state.self ? row('Module collection', MODULES.filter(m => pack.profile.modules[m.id]).length + ' / ' + MODULES.length) : ''}${state.self ? tabTitle('Open garage', 'garage', host.icon('garage')) : ''}`
+  const { kit, origin } = appearance(host, state)
+  const title = pack.kindName(kit.kind) || 'Courier'
+  const name = state.self && pack.garage.name !== title ? pack.garage.name : origin
+  const published = !!state.who?.wrap
+  const personal = state.self && pack.showcase
+  const ready =
+    personal && pack.showcase.authorized(state.tag) && !state.busy && !!state.who && !state.changing
+  const images = personal && pack.showcase.custom()
+  const privacy = personal
+    ? `<div class="show-permission">
+   <button data-act="wrap-sharing" role="switch" aria-checked="${published}" ${ready && (images || published) ? '' : 'disabled'}>
+     <span>Custom wrap · Friends</span><b>${published ? 'On' : 'Off'}</b></button>
+    <small aria-live="polite">${esc(state.changing ? 'Saving…' : state.message || (published ? 'Only mutual friends can see your wrap. Turn off to delete the shared copy.' : !ready ? 'Connect to manage picture sharing.' : images ? 'Share this wrap with mutual friends. They can save a screenshot. Your original files stay private.' : 'Game stickers are visible. Uploaded pictures stay private until you share.'))}</small>
+    </div>`
+    : ''
+  return `<div class="show-title"><h3>${esc(name)} · ${esc(title)}</h3><button class="pilot-btn" data-act="inspect-rover">View 3D</button></div>${privacy}${equipment(host, kit)}
+  ${state.self ? '<div class="pilot-pair">Modules owned <b>' + MODULES.filter(m => pack.profile.modules[m.id]).length + ' / ' + MODULES.length + '</b></div>' + tabTitle('Open garage', 'garage', host.icon('garage')) : ''}`
 }
+
 export function canOpenRecord(host, pack) {
   return !pack.net?.room && ['tables', 'player', 'circuit'].includes(host.screen())
 }
@@ -218,12 +212,14 @@ function timesView(host, pack, state) {
     const go = live
       ? ` type="button" data-act="record-lap:${r.track}" aria-label="${esc(title)}, ${host.time(r.time)}"`
       : ''
-    return `<${tag} class="pilot-result"${go}>
+    const play = live && r.ghost ? watchButton(r.ghost, name) : ''
+    const result = `<${tag} class="pilot-result"${go}>
       ${track ? `<img class="result-road" loading="lazy" src="${host.asset(host.shot(r.track))}" alt="">` : ''}
       <b>${r.rank ? '#' + r.rank : '—'}</b>
       <div>${esc(name)}<small>${text}</small></div>
       <strong>${host.time(r.time)}</strong>${live ? host.icon('arrow') : ''}
     </${tag}>`
+    return play ? `<div class="rv-pilot-record">${result}${play}</div>` : result
   })
   const n = rows.filter(r => r.rank === 1).length
   return `<h3>${rows.length} ${rows.length === 1 ? 'circuit' : 'circuits'} · ${n} ${n === 1 ? 'world lead' : 'world leads'}</h3>
@@ -272,6 +268,8 @@ export function refreshDriver(host, pack, state) {
   if (!root?.isConnected) return
   const { who: w } = state
   const field = s => root.querySelector(s)
+  for (const b of root.querySelectorAll('[data-act=inspect-rover]'))
+    b.disabled = !!(state.busy && !state.row?.loadout && !state.self)
   const rank = field('.pilot-rating')
   rank.innerHTML =
     ladder(w ?? (state.self ? pack.net?.me : null)) ||
@@ -281,11 +279,11 @@ export function refreshDriver(host, pack, state) {
     const badge = field('.driver-badge')
     if (badge && !badge.querySelector('.lvl') && Number.isInteger(w.loadout?.level))
       badge.insertAdjacentHTML('beforeend', `<b class="lvl">${w.loadout.level}</b>`)
-    if (!field('.stand') || (!state.row?.loadout && !field('.stand[data-final]'))) {
+    if (!field('.stand') || (!state.row?.driver && !field('.stand[data-final]'))) {
       field('.pilot-machine').innerHTML = portraitBlock(host, state)
       field('.stand').dataset.final = ''
     }
-    root.style.setProperty('--driver', host.paint[w.skin] || '#ebff00')
+    root.style.setProperty('--driver', host.paint[getLook(host, state).skin] || '#ebff00')
   }
   const follow = field('[data-act=follow]')
   if (follow) {

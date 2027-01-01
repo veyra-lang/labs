@@ -19,6 +19,10 @@ import { chooser } from './choose.mjs'
 import { solo } from './solo.mjs'
 import { avatar } from './avatar.mjs'
 import { canOpenRecord, driverFrame, refreshDriver } from './driver-view.mjs'
+import { roster, driverRow } from './roster.mjs'
+import { showcase } from './showcase.mjs'
+import { inspectRover } from './profile-view.mjs'
+import { driverPaint } from './profile-look.mjs'
 import { statusLine, raceState } from './match.mjs'
 import { waiting } from './waiting.mjs'
 import { shine } from './decals.mjs'
@@ -440,7 +444,7 @@ export function menus(host, pack) {
     const { span, ...only } = query
     const where = c.day ? { daily: c.day } : { track: c.id, kind: 'lap', span }
     const got = await net.ask('board', null, { ...where, ...only, limit: 10, offset: 0 })
-    if (tab === 'all' || tab === 'around') rememberRank(c,got)
+    if (tab === 'all' || tab === 'around') rememberRank(c, got)
     if (c.day && tab === 'all') {
       c.top = got
       leaders.update(c.day, got)
@@ -492,11 +496,12 @@ export function menus(host, pack) {
               ? 'Friends'
               : 'World'
       leader.innerHTML = first
-        ? `<p class="kicker">${label} leader</p><button data-act="rival:0">${avatar(first)}<strong>${esc(first.name)}</strong><b>${host.time(first.time)}</b></button>`
+        ? `<p class="kicker">${label} leader</p><button data-act="rival:0">${driverRow(first, '', pack.kindName(first.kind))}<b>${host.time(first.time)}</b></button>`
         : shown.total === 0
           ? '<p class="quiet">Set the first time.</p>'
           : ''
     }
+    pack.roster?.mount(node.closest('.course-page'))
     ghostBox(c)
   }
   const ghostBox = c => {
@@ -715,6 +720,8 @@ export function menus(host, pack) {
   }
   measure.done = new Set()
 
+  showcase(host, pack)
+  roster(host, pack)
   let personal = null
   screens.player = () => {
     const tag = net.me?.tag
@@ -1167,7 +1174,8 @@ export function menus(host, pack) {
   function portrait(look, mine, art, identity = '') {
     if (mine) art = host.paint3d?.worn?.()
     const key = (mine ? 'me:' + host.profile().selected + ':' : identity) + JSON.stringify(look)
-    if (looks.has(key)) return looks.get(key)
+    const reusable = !art?.atlas && !Object.keys(art?.pics ?? {}).length
+    if (reusable && looks.has(key)) return looks.get(key)
     let url = ''
     try {
       const stage = host.stage()
@@ -1214,6 +1222,7 @@ export function menus(host, pack) {
     } catch {
       /* The paint of the rover stands there instead. */
     }
+    if (!reusable) return url
     if (looks.size >= 48) looks.delete(looks.keys().next().value)
     looks.set(key, url)
     return url
@@ -1230,7 +1239,10 @@ export function menus(host, pack) {
       identity = ''
     const sheet = member?.sheet
     const shared = node.dataset.stickers
-    if (!mine && (Number.isInteger(sheet) || shared)) {
+    if (!mine && node.hasAttribute('data-profile-portrait') && card?.root?.contains(node)) {
+      art = await driverPaint(host, pack, card).catch(() => null)
+      identity = 'card:' + (shared || '') + ':' + (sheet ?? '') + ':'
+    } else if (!mine && (Number.isInteger(sheet) || shared)) {
       const data = Number.isInteger(sheet)
         ? await pack.net.paint(sheet)
         : { code: shared, pics: [] }
@@ -1300,11 +1312,24 @@ export function menus(host, pack) {
 
   // ---- other players ----
   let card = null
+  pack.net.on(event => {
+    if (event.type !== 'wrap-removed' || !card?.root?.isConnected || card.who?.wrap !== event.stamp)
+      return
+    card.closeView?.()
+    card.photo = null
+    delete card.who.wrap
+    card.root.querySelector('.pilot-machine')?.replaceChildren()
+    refreshDriver(host, pack, card)
+    stand()
+  })
   function closeCard() {
     if (!card) return false
     const previous = card
     card = null
     const wasOpen = !!previous.root?.isConnected
+    previous.observer?.disconnect()
+    previous.closeView?.()
+    previous.photo = null
     previous.box?.remove()
     if (wasOpen && previous.trigger?.isConnected) previous.trigger.focus({ preventScroll: true })
     return wasOpen
@@ -1341,6 +1366,10 @@ export function menus(host, pack) {
       }
     }
     ui.append(box)
+    mine.observer = new MutationObserver(() => {
+      if (card === mine && !box.isConnected) closeCard()
+    })
+    mine.observer.observe(ui, { childList: true })
     refreshDriver(host, pack, mine)
     box.querySelector('[data-act=card-close]').focus({ preventScroll: true })
     stand()
@@ -1354,7 +1383,64 @@ export function menus(host, pack) {
     refreshDriver(host, pack, mine)
     stand()
   }
+  // Rebuild the original standings, including an open driver card, when
+  // leaving a public replay. Preserve the chosen period and scroll position.
+  pack.returnToRecords = () => {
+    const screen = host.screen()
+    const times = at
+    const table = screen === 'tables' ? charts.revisit() : null
+    const selected = card?.root?.isConnected ? card : null
+    const active = selected ?? (screen === 'player' ? personal : null)
+    const tab = active?.tab
+    const scroll = $('#board')?.scrollTop ?? 0
+    closeCard()
+    return () => {
+      host.leaveRace()
+      if (table) table()
+      else if (screen === 'circuit' && times) {
+        show(times)
+        if (scroll) {
+          const node = $('#board')
+          if (node) {
+            const observe = new MutationObserver(() => {
+              node.scrollTop = scroll
+              if (node.scrollTop || !node.isConnected) observe.disconnect()
+            })
+            observe.observe(node, { childList: true })
+            setTimeout(() => observe.disconnect(), 3000)
+          }
+        }
+      } else if (screen === 'player') screens.player()
+      else pack.home()
+      if (selected) void openCard(selected.tag, selected.row)
+      if (tab) acts['pilot-tab'](tab)
+    }
+  }
   const currentCard = () => (card?.root?.isConnected ? card : personal)
+  acts['inspect-rover'] = () => inspectRover(host, pack, currentCard())
+  acts['wrap-sharing'] = async () => {
+    const state = currentCard()
+    if (!state?.self || !state.who || state.changing || !pack.showcase.authorized(state.tag)) return
+    const off = !!state.who.wrap
+    if (!off && !pack.showcase.custom()) return
+    state.changing = true
+    refreshDriver(host, pack, state)
+    try {
+      const done = await pack.showcase.send(off ? 'clear' : 'publish', state.tag)
+      if (!done?.ok) throw Error('Could not update this profile.')
+      state.who.wrap = done.wrap
+      state.message = off
+        ? 'Shared wrap removed. Original pictures are private.'
+        : 'Only mutual friends can see this wrap. Turn off to delete the shared copy.'
+    } catch (e) {
+      state.message = e?.message || 'Could not save. Try again.'
+    } finally {
+      state.changing = false
+      refreshDriver(host, pack, state)
+      if (state.root?.isConnected)
+        state.root.querySelector('[data-act=wrap-sharing]')?.focus({ preventScroll: true })
+    }
+  }
   acts['pilot-tab'] = key => {
     const state = currentCard()
     if (!state?.root?.isConnected) return
@@ -1433,6 +1519,7 @@ export function menus(host, pack) {
   }
   ui.addEventListener('click', e => {
     if (e.target.matches?.('[data-close]')) closeCard()
+    else if (e.target.closest?.('[data-rover-cutout]')) acts['inspect-rover']()
   })
 
   /** What is earned outside a race, as in the garage: count it now and say so. */

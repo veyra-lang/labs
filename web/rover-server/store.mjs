@@ -7,6 +7,7 @@
 import { randomInt } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { look } from './names.mjs'
+import { visibleKit, standardCode } from '../rover-pack/public-rover.mjs'
 import { progressStore, PROGRESS_SCHEMA } from './progress/store.mjs'
 
 const DAY = 864e5
@@ -122,6 +123,12 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   for (let v = version; v <= STEPS.length; v++)
     db.exec(`BEGIN; ${v ? STEPS[v - 1] : SCHEMA} PRAGMA user_version=${v + 1}; COMMIT;`)
 
+  // Optional, disposable player presentation. Earlier servers can still
+  // read this database. No media is stored in or read from career_files.
+  db.exec(`CREATE TABLE IF NOT EXISTS public_rovers(
+    player INTEGER PRIMARY KEY REFERENCES players ON DELETE CASCADE,
+    kit TEXT NOT NULL, stickers TEXT, binding TEXT NOT NULL,
+    stamp TEXT, wrap TEXT)`)
   const known = new Map()
   const sql = text => {
     let s = known.get(text)
@@ -218,6 +225,32 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       stickers || null,
     )
   }
+  // The image is separate from the card response and is only returned by
+  // an exact player + edition lookup. A changed livery drops the old image.
+  function showcase(id, kit, code, binding, image) {
+    const before = one('SELECT stamp,binding FROM public_rovers WHERE player=?', id)
+    const keep = before?.binding === binding
+    const stamp = image ? letters(20) : keep ? before.stamp : null
+    const text = JSON.stringify(kit)
+    run(
+      `INSERT INTO public_rovers(player,kit,stickers,binding,stamp,wrap) VALUES(?,?,?,?,?,?)
+         ON CONFLICT(player) DO UPDATE SET kit=excluded.kit,stickers=excluded.stickers,
+         binding=excluded.binding,stamp=excluded.stamp,wrap=CASE
+         WHEN excluded.stamp=public_rovers.stamp THEN public_rovers.wrap ELSE excluded.wrap END
+         WHERE public_rovers.kit IS NOT excluded.kit OR public_rovers.binding IS NOT excluded.binding
+         OR public_rovers.stamp IS NOT excluded.stamp`,
+      id,
+      text,
+      code || null,
+      binding,
+      stamp,
+      image ?? null,
+    )
+    return stamp
+  }
+  const clearWrap = id => run('UPDATE public_rovers SET stamp=NULL,wrap=NULL WHERE player=?', id)
+  const publicWrap = (id, stamp) =>
+    one('SELECT wrap FROM public_rovers WHERE player=? AND stamp=?', id, stamp)?.wrap
   const setAvatar = (id, value) =>
     run('INSERT OR REPLACE INTO avatars(player,value) VALUES(?,?)', id, JSON.stringify(value))
   const avatar = id =>
@@ -525,6 +558,40 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     })
   }
 
+  // One bounded query for visible leaderboard rows. A public rover replaces
+  // the entire earlier online outfit, including an intentional empty design.
+  // Never join a private save, paint asset, custom image or profile history.
+  function roster(tags) {
+    return all(
+      `SELECT p.id,p.tag, r.player IS NOT NULL AS active,
+              CASE WHEN r.player IS NULL THEN c.kit ELSE r.kit END AS kit,
+              CASE WHEN r.player IS NULL THEN c.stickers ELSE r.stickers END AS stickers,
+              r.stamp
+         FROM json_each(?) f JOIN players p ON p.tag=f.value
+         LEFT JOIN public_rovers r ON r.player=p.id
+         LEFT JOIN driver_cards c ON c.player=p.id`,
+      JSON.stringify(tags),
+    ).flatMap(row => {
+      if (!row.kit) return []
+      try {
+        const loadout = visibleKit(JSON.parse(row.kit))
+        if (!loadout.kind) return []
+        return [
+          {
+            id: row.id,
+            tag: row.tag,
+            loadout,
+            showcase: !!row.active,
+            stickers: standardCode(row.stickers) || undefined,
+            stamp: row.stamp,
+          },
+        ]
+      } catch {
+        return [] // One incomplete old card need not hide the rest of the page.
+      }
+    })
+  }
+
   function profile(id) {
     const p = byId(id)
     if (!p) return null
@@ -537,6 +604,9 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       .map(r => ({ track: r.track, rank: rankOf(r.track, 'lap', 'a', id), ...r }))
       .sort((a, b) => a.rank - b.rank || a.track - b.track)
     const card = one('SELECT * FROM driver_cards WHERE player=?', id)
+    const publicLook = one('SELECT kit,stickers,stamp FROM public_rovers WHERE player=?', id)
+    const shown = publicLook ?? card
+    const kit = shown?.kit ? visibleKit(JSON.parse(shown.kit)) : { skin: p.skin }
     const history = all(
       `SELECT made,track,place,grid,time,rover,ranked,before,after
       FROM finishes WHERE player=? ORDER BY id DESC`,
@@ -547,8 +617,9 @@ export function store(file, { now = Date.now, rules, print = '' }) {
       name: p.name,
       skin: p.skin,
       avatar: avatar(id),
-      loadout: card?.kit ? JSON.parse(card.kit) : { skin: p.skin },
-      stickers: card?.stickers || undefined,
+      loadout: kit,
+      stickers: standardCode(shown?.stickers) || undefined,
+      ...(publicLook ? { showcase: true, wrap: publicLook.stamp ?? undefined } : {}),
       rating: Math.round(p.rating),
       rated: p.rated,
       rank: placeOf(p) || null,
@@ -625,7 +696,7 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     const s = span === 'week' ? 'w' + weekOf(dayOf(at)) : 'a'
     return Array.from({ length: circuits }, (_, track) => {
       const top = one(
-        `SELECT p.name, p.tag, p.skin, b.time, b.rover AS kind, b.made AS "when"
+        `SELECT p.name, p.tag, p.skin, b.time, b.run AS ghost, b.rover AS kind, b.made AS "when"
          FROM best b JOIN players p ON p.id = b.player
          WHERE b.track = ? AND b.kind = 'lap' AND b.rules = ? AND b.span = ?
          ORDER BY b.time, b.made, b.player LIMIT 1`,
@@ -680,6 +751,20 @@ export function store(file, { now = Date.now, rules, print = '' }) {
 
   // ---- circuits of players ----
   const HIDDEN = 5 // flags of different players that take a circuit out of the lists
+  // Some older clients let an author like or flag their own publication.
+  // Retain the historical rows but keep them out of visibility and ranking.
+  // Only those circuits whose stored counters differ are updated.
+  db.exec(`WITH own AS (
+    SELECT m.circuit AS id,
+      SUM(m.kind = 'like' AND m.player <> c.player) AS votes,
+      SUM(m.kind = 'flag' AND m.player <> c.player) AS reports
+    FROM marks m JOIN circuits c ON c.id = m.circuit
+    GROUP BY m.circuit HAVING SUM(m.player = c.player) > 0
+  )
+  UPDATE circuits SET likes = own.votes, flags = own.reports
+    FROM own WHERE circuits.id = own.id
+    AND (circuits.likes <> own.votes OR circuits.flags <> own.reports)`)
+
   const LIST = `c.id, c.name, c.region, c.theme, c.length, c.made AS "when", c.drives, c.likes,
     c.player, p.tag, p.name AS author`
   const shape = (c, player) => {
@@ -739,11 +824,9 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     )
     if (!c) return null
     const { plan, ...rest } = c
-    const liked = !!one(
-      "SELECT 1 FROM marks WHERE circuit = ? AND kind = 'like' AND player = ?",
-      id,
-      player,
-    )
+    const liked =
+      c.player !== player &&
+      !!one("SELECT 1 FROM marks WHERE circuit = ? AND kind = 'like' AND player = ?", id, player)
     return { ...shape(rest, player), rev: 1, plan: JSON.parse(plan), liked }
   }
   const made = (player, since = 0) =>
@@ -775,10 +858,18 @@ export function store(file, { now = Date.now, rules, print = '' }) {
   /** kind 'like' or 'flag'. Returns how many there are now. */
   function mark(id, kind, player, on) {
     return together(() => {
-      if (on)
+      const owner = one('SELECT player FROM circuits WHERE id = ?', id)?.player
+      if (owner === undefined) return 0
+      if (on && owner !== player)
         run('INSERT OR IGNORE INTO marks(circuit, kind, player) VALUES(?, ?, ?)', id, kind, player)
-      else run('DELETE FROM marks WHERE circuit = ? AND kind = ? AND player = ?', id, kind, player)
-      const { n } = one('SELECT count(*) n FROM marks WHERE circuit = ? AND kind = ?', id, kind)
+      else if (!on)
+        run('DELETE FROM marks WHERE circuit = ? AND kind = ? AND player = ?', id, kind, player)
+      const { n } = one(
+        'SELECT count(*) n FROM marks WHERE circuit = ? AND kind = ? AND player <> ?',
+        id,
+        kind,
+        owner,
+      )
       if (kind === 'like') run('UPDATE circuits SET likes = ? WHERE id = ?', n, id)
       else run('UPDATE circuits SET flags = ? WHERE id = ?', n, id)
       return n
@@ -818,6 +909,11 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     rename,
     dress,
     display,
+    showcase,
+    roster,
+    clearWrap,
+    publicWrap,
+    published: id => one('SELECT stamp FROM public_rovers WHERE player=?', id)?.stamp,
     setAvatar,
     avatar,
     setRecovery,
@@ -832,9 +928,12 @@ export function store(file, { now = Date.now, rules, print = '' }) {
     finished,
     profile,
     friends,
+    follows: (player, other) =>
+      !!one('SELECT 1 FROM follows WHERE player=? AND other=?', player, other),
     fans,
     follow,
     drivers,
+    placeOf,
     records,
     standings,
     circuits,

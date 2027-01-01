@@ -718,3 +718,22 @@
     font-size: 12px;
   }
 }
+
+.sl-room output {
+  display: grid;
+  align-items: center;
+  align-self: end;
+  min-height: 44px;
+  padding: 0.35em 0.6em;
+  font-size: clamp(12px, 1.7vh, 15px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: pre-line;
+  background: #182d34;
+  color: #b3ecff;
+}
+.sl-hits [data-cmd='dry'][aria-pressed='true'] {
+  color: var(--sl-highlight);
+  background: #303e29;
+  box-shadow: inset 0 -3px var(--sl-highlight);
+}

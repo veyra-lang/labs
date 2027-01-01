@@ -45,8 +45,14 @@ try {
         images.filter(img => img.src.startsWith('data:image/')).length === 3
       )
     })
-  const stats = () =>
-    page.evaluate(() => {
+  const stats = async () => {
+    // A moving camera can see both outgoing and incoming bays. Compare
+    // memory with the same selection at rest, after the neighbours unload.
+    await page.waitForFunction(() => !rally.pack.pit.gliding)
+    await page.evaluate(
+      () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))),
+    )
+    return page.evaluate(() => {
       const info = rally.stage.renderer.info
       return {
         contexts: window.webglCount,
@@ -56,8 +62,11 @@ try {
         textures: info.memory.textures,
         programs: info.programs.length,
         bodies: rally.pack.parts.kits.length,
+        parked: rally.stage.model.root.parent.children.filter(c => c.name.startsWith('Parked '))
+          .length,
       }
     })
+  }
   await page.addInitScript(() => {
     const seen = new WeakSet(),
       original = HTMLCanvasElement.prototype.getContext
@@ -204,7 +213,8 @@ try {
   assert.equal(warmed.contexts, contexts)
   assert.equal(warmed.photos, 3)
   assert.equal(warmed.pits, entered.pits)
-  assert.equal(warmed.bodies, 1)
+  assert.ok(warmed.parked >= 1 && warmed.parked <= 4)
+  assert.equal(warmed.bodies, 1 + warmed.parked)
   assert.deepEqual(
     await page
       .locator('.rover-mini img')

@@ -47,13 +47,15 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
   const full = () => total() >= garage.capacity
   const row = id => (shop ? catalog : garage.list).find(r => r.id === id)
   const price = kind => (typeof garage.price === 'function' ? garage.price(kind) : garage.price)
-  const artFor = entry => (shop ? rack.basic(entry.kind) : rack.photo(entry.id, null, entry))
+  const artFor = entry => (shop ? rack.basic(entry.kind) : rack.photo(entry.id, null, entry, true))
 
   function preview() {
+    pack.pit.park(shop ? catalog : garage.list, item.id, shop)
     const token = ++paintVersion
     const look = appearance(host, garage, item, shop)
-    host.stage().pit(look.kit, look.decal, 'rover', look.wear)
-    if (look.art && !look.decal)
+    const wrap = look.decal ?? host.paint3d?.cache?.get(look.art)
+    host.stage().pit(look.kit, wrap, 'rover', look.wear)
+    if (look.art && !wrap)
       pack.paint3d
         ?.load(look.art)
         .then(art => {
@@ -67,7 +69,7 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
     const selected = r.id === item.id
     const tally = shop ? money(price(r.kind)) : upgrades(fitted(garage.of(r.id)?.build))
     const src = artFor(r)
-    const img = `<span class="rover-mini" aria-hidden="true"><img src="${src}" ${shop ? '' : `data-rover-photo="${esc(r.id)}"`} alt="" decoding="async" draggable="false"><i>${icon('check')}</i></span>`
+    const img = `<span class="rover-mini" aria-hidden="true" style="--silhouette:url('${rack.basic(r.kind)}')"><img ${src ? `src="${src}"` : ''} ${shop ? '' : `data-rover-photo="${esc(r.id)}"`} alt="" decoding="async" draggable="false"><i>${icon('check')}</i></span>`
     const label = shop
       ? r.name + ', ' + price(r.kind) + ' credits'
       : r.name + ', ' + tally + (isCurrent ? ', current rover' : '')
@@ -164,6 +166,29 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
      <div class="figures"><h3><span>${heading}</span>${modified ? `<span class="versus">${choice(false, 'Stock')}${choice(true, 'With upgrades')}</span>` : ''}</h3>
      ${fields.map(key => barHtml(bar(key, compare ? reference[key] : candidate[key], candidate[key]))).join('')}</div>${shop ? offer() : wear}`
   }
+  // The numeral in Courier 02 and the last italic R overhang their text
+  // boxes. Name fitting belongs to the title, never to the whole spec panel.
+  function fitName() {
+    if (!live()) return
+    const node = $('.rover-rename > span')
+    if (!node) return
+    node.style.fontSize = ''
+    const size = parseFloat(getComputedStyle(node).fontSize)
+    // 20 characters maximum. Reflow when a long, unbroken name needs
+    // more than two lines. Keep short names at the original type size.
+    for (let px = size; px >= 14;) {
+      const height = parseFloat(getComputedStyle(node).lineHeight)
+      if (
+        node.getBoundingClientRect().height <= height * 2 + 0.75 &&
+        node.scrollWidth <= node.clientWidth + 1
+      )
+        break
+      if (px === 14) break
+      px = Math.max(14, Math.floor(px * 0.91))
+      node.style.fontSize = px + 'px'
+    }
+  }
+  let nameSize = null
   function draw(redisplay = false) {
     if (!live()) return
     hold(() => {
@@ -175,6 +200,7 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
           button.toggleAttribute('data-first', active)
         }
       detail()
+      fitName()
       $('.bench-info').scrollTop = 0
       center()
     })
@@ -200,10 +226,25 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
       'rover',
     )
     root = $('.bench[data-page="rover"]')
+    nameSize?.disconnect()
+    if (globalThis.ResizeObserver) {
+      let width = -1
+      nameSize = new ResizeObserver(entries => {
+        const next = entries[0].contentRect.width
+        if (width !== next) {
+          width = next
+          fitName()
+        }
+      })
+      nameSize.observe($('.bench-info'))
+    }
+    document.fonts?.ready.then(fitName)
     draw(true)
-    if (shop && !first) preview()
+    preview()
   }
   function leave() {
+    nameSize?.disconnect()
+    nameSize = null
     root = null
     paintVersion++
     dialog?.close()
@@ -275,8 +316,9 @@ export function roverSelection(host, pack, { button, top, barHtml, hold, center,
       : count(item.kind)
         ? 'Buy another ' + item.name + '?'
         : 'Buy ' + item.name + '?'
+    const photo = artFor(item)
     modal.innerHTML = `<form><div class="rover-prompt-head">
-     <img src="${artFor(item)}" alt=""><h2 id="rover-prompt-title">${esc(title)}</h2></div>
+     ${photo ? `<img src="${photo}" alt="">` : ''}<h2 id="rover-prompt-title">${esc(title)}</h2></div>
      ${
        rename
          ? `<label for="rover-name">Rover name</label>

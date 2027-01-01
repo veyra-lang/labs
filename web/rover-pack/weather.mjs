@@ -337,6 +337,7 @@ export function weather(host, pack) {
     calmClock += dt
     const car = cars[me]
     now.inside = w.open(car.s, car.d) < 0.5
+    now.shelter = pack.sound?.shelter?.() ?? +now.inside
     const { snow, sand } = now
     // Lids get wet with the first drops and dry in the wind of driving.
     api.skin.value.set(clamp(now.wet * 1.7 - 0.25), 0.62 * snow * (0.4 + 0.6 * now.snowfall))

@@ -28,7 +28,7 @@ export function bearing(ear, car, x, y, z, level = 1, out = {}) {
   return out
 }
 
-export function spatial(context, to, headphones) {
+export function spatial(context, to, headphones, environment) {
   const air = context.createBiquadFilter()
   air.type = 'lowpass'
   air.Q.value = -1
@@ -47,6 +47,7 @@ export function spatial(context, to, headphones) {
   let fresh = true
   function move(ear, car, x, y, z, t, volume = 1) {
     const b = bearing(ear, car, x, y, z, volume, position)
+    environment?.(car, b)
     if (space.positionX) {
       const lag = fresh ? 0.001 : 0.021
       space.positionX.setTargetAtTime(b.x, t, lag)
@@ -68,43 +69,6 @@ export function spatial(context, to, headphones) {
       air.disconnect()
       space.disconnect()
       gain.disconnect()
-    },
-  }
-}
-
-/** A shared pair of early reflections off the tunnel walls. All motors
- * and tires feed the pair, with different distances for the two sides. */
-export function walls(context, from, to) {
-  if (!context.createDelay || !context.createStereoPanner) return null
-  const send = context.createGain()
-  send.gain.value = 0
-  const air = context.createBiquadFilter()
-  air.type = 'lowpass'
-  air.frequency.value = 3450
-  air.Q.value = -1
-  from.connect(send).connect(air)
-  const nodes = [send, air]
-  for (const side of [-1, 1]) {
-    const delay = context.createDelay(0.13)
-    delay.delayTime.value = side < 0 ? 0.033 : 0.054
-    const pan = context.createStereoPanner()
-    pan.pan.value = side * 0.72
-    const back = context.createGain()
-    back.gain.value = 0.31
-    air.connect(delay).connect(pan).connect(to)
-    delay.connect(back).connect(delay)
-    nodes.push(pan, delay, back)
-  }
-  let was = 0
-  return {
-    update(amount) {
-      if (was === amount) return
-      was = amount
-      send.gain.setTargetAtTime(0.24 * clamp(amount), context.currentTime, 0.066)
-    },
-    dispose() {
-      from.disconnect(send)
-      for (const n of nodes) n.disconnect()
     },
   }
 }

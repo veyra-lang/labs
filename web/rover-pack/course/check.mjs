@@ -5,6 +5,7 @@
 //
 // `stop: true` means that the circuit cannot be driven like this. The rest is advice.
 import { build } from './build.mjs'
+import { issue } from './limits.mjs'
 import { FIRST_GP } from './catalog.mjs'
 import { known, plan as original } from './plans.mjs'
 import { KINDS } from './kinds.mjs'
@@ -27,6 +28,21 @@ export function check(plan, track) {
   const list = []
   const say = (s, what, text, stop = false) =>
     list.push({ s: Math.round(s * 10) / 10, what, text, stop })
+  if (!track) {
+    const problem = issue(plan)
+    if (problem)
+      return [
+        {
+          s: 0,
+          what: problem,
+          text:
+            problem === 'line'
+              ? 'Draw a closed line first.'
+              : 'Check the circuit ' + problem + ' and try again.',
+          stop: true,
+        },
+      ]
+  }
   if (!(plan.path?.length >= 3 || plan.line?.length >= 16))
     return [{ s: 0, what: 'line', text: 'Draw a closed line first.', stop: true }]
   if ((plan.items?.length ?? 0) > LIMITS.items)

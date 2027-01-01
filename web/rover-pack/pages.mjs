@@ -1,5 +1,6 @@
 // The pages of the menus as HTML: home, online, circuits, one circuit, results,
 // player, achievements. They only show what they are given.
+import { watchButton } from './replay/record.mjs'
 import { earlier, progress, progressText, wall } from './achievements.mjs'
 import { how, what } from './advice.mjs'
 import {
@@ -21,6 +22,7 @@ import { longFinish, showResults } from './race-field.mjs'
 import { since } from './rooms.mjs'
 import { VERSION } from './version.mjs'
 import { statusLine, lounge, publicRooms, match } from './match.mjs'
+import { driverRow } from './roster.mjs'
 import { avatar } from './avatar.mjs'
 import { balance, receipt } from './wallet.mjs'
 import { dailyLeader, dailyPage } from './day-page.mjs'
@@ -157,10 +159,10 @@ export function pages(host, pack) {
       const mine = me && r.id === me.id
       return `<li class="${mine ? 'mine' : ''}">${button(
         'rival:' + k,
-        `<b>${r.rank}</b>${avatar(r)}<strong>${esc(r.name)}${rover(r.kind)}</strong><small ${first ? '' : 'class="ago"'}>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
-        'row-line',
+        `<b>${r.rank}</b>${driverRow(r, '', pack.kindName(r.kind))}<small ${first ? '' : 'class="ago"'}>${!first ? since(r.when, now) : r.rank > 1 ? '+' + (r.time - first).toFixed(3) : ''}</small><em>${time(r.time)}</em>`,
+        'row-line grid-time',
         `aria-label="${esc(r.name)}, place ${r.rank}, ${time(r.time)}"`,
-      )}</li>`
+      )}${watchButton(r.ghost, r.name)}</li>`
     }
     const inside = me && rows.some(r => r.id === me.id)
     return `<ol class="board">${rows.map(row).join('')}${me && !inside ? '<li class="gap"></li>' + row(me, 'me') : ''}</ol>${total > rows.length ? `<p class="quiet">${plural(total, 'player')}</p>` : ''}`
@@ -218,7 +220,7 @@ export function pages(host, pack) {
           ${photo(featured.id)}<b>${icon('clock')} Daily challenge</b>
           <strong>${esc(featured.name)}</strong><span data-day-leader>Race today</span>${icon('arrow')}
         </button>
-        <div>${tools}${button('tables', icon('cup') + 'Rankings', 'side')}${button('settings', icon('settings') + 'Settings', 'side')}</div>
+        <div>${tools}${button('tables', '<span class="home-cup">' + icon('cup') + '<b data-home-rank></b></span>Rankings', 'side home-rank')}${button('settings', icon('settings') + 'Settings', 'side')}</div>
       </nav><small class="edition">Version ${VERSION}</small>`
     },
 

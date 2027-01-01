@@ -112,6 +112,7 @@ export function garage(host, pack) {
     try {
       if (store.save(all, pack.profile, me, extras)) {
         warned = false
+        pack.showcase?.changed()
         return true
       }
     } catch {

@@ -960,7 +960,7 @@ function battery(f, side, stage) {
     )
 }
 /** A round motor lying across, with fins and copper at both ends. */
-function motor(f, r, w, glow) {
+export function motor(f, r, w, glow) {
   f.at(0, r, 0, 0, 0, BACK, () => {
     f.drum(0, r * 0.9, w * 0.66, ALLOY, 24, 0.002)
     const n = f.detail > 1 ? 9 : 5

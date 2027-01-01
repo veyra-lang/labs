@@ -415,7 +415,7 @@ test('players: friends, another device, a new name, and gone without a trace', a
   assert.match(tag, /^[A-Z2-9]{5}$/)
   assert.equal((await a.wait(a.net.follow(tag))).ok, true)
   assert.deepEqual(await a.wait(a.net.friends()), [
-    { tag, name: 'Bob', skin: 0, division: null, online: true, circuit: null },
+    { tag, name: 'Bob', skin: 0, division: null, mutual: false, online: true, circuit: null },
   ])
   assert.equal((await a.wait(a.net.board({ track: 1, friends: true }))).total, 2)
   assert.equal((await b.wait(b.net.board({ track: 1, friends: true }))).total, 1)
