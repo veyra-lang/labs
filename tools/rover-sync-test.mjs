@@ -102,7 +102,11 @@ const identity = name =>
   server.records.db.prepare('SELECT id,rating,rated FROM players WHERE name=?').get(name)
 const receipts = player =>
   server.records.db
-    .prepare('SELECT COUNT(*) AS actions,COUNT(proof) AS races FROM career_receipts WHERE player=?')
+    .prepare(
+      `SELECT COUNT(*) FILTER(WHERE receipt NOT LIKE 'visit/%') AS actions,
+                   COUNT(*) FILTER(WHERE receipt LIKE 'visit/%') AS visits,
+                   COUNT(proof) AS races FROM career_receipts WHERE player=?`,
+    )
     .get(player)
 const best = player =>
   server.records.board({ player, track: 0, kind: 'lap', span: 'all', limit: 10, offset: 0 }).me
@@ -430,7 +434,13 @@ try {
   await online(desk)
   rev = await checkSynced(desk, phone, pending, rev + 1)
   at('load the shared design and library in the phone garage')
-  assert.deepEqual(await library(phone), [1, 1, 1, true, true])
+  const receivedLibrary = await library(phone)
+  const counts = receipts(who.id)
+  if (diagnostic)
+    console.log('asset counts, active artwork and server receipts', receivedLibrary, counts)
+  assert.deepEqual(receivedLibrary, [1, 1, 1, true, true])
+  // A previously visited local profile can already include today's visit.
+  assert.ok(counts.visits === 0 || counts.visits === 1)
   assert.equal(receipts(who.id).actions, 2)
   at('re-equip the paid part from the phone without another charge')
   await act(phone, 'garage')
@@ -474,6 +484,7 @@ try {
     assert.equal(row.credits, solo.credits)
     assert.deepEqual(await library(p), [1, 1, 1, true, true])
   }
+  assert.equal(receipts(who.id).visits, counts.visits, 'a reconnect never awards today twice')
   at('switch back to the original desktop driver')
   await switchTo(desk, 'Echo')
   assert.deepEqual(await local(desk), other)
