@@ -65,7 +65,7 @@ export class Reflections {
       t[9 + i] = Math.pow(0.001, this.lines[i].length / (decay * rate))
     // The side walls answer first. Further down the workshop the door
     // and the row of bays return separate, darker copies of the exhaust.
-    t[14]=p.name==='garage' ? .235*amount : 0
+    t[14] = p.name === 'garage' ? 0.235 * amount : 0
     t[13] = 1 - Math.exp((-Math.PI * 2 * near(p.cut, 1200, 11500, 4500) * 0.57) / rate)
     if (this.fresh) {
       this.level.set(t)
@@ -155,11 +155,11 @@ export class Reflections {
       if (++c[1] === b.length) c[1] = 0
       outL[i] = common + across + xl * p[6]
       outR[i] = common - across + xr * p[6]
-      if(p[14]>.0001){
-        const nearDoor = p[14]*read(m,mask,at-this.rate*.0513)
-        const farDoor = p[14]*read(m,mask,at-this.rate*.0788)
-        outL[i]+=nearDoor+.29*farDoor
-        outR[i]+=.28*nearDoor+.86*farDoor
+      if (p[14] > 0.0001) {
+        const nearDoor = p[14] * read(m, mask, at - this.rate * 0.0513)
+        const farDoor = p[14] * read(m, mask, at - this.rate * 0.0788)
+        outL[i] += nearDoor + 0.29 * farDoor
+        outR[i] += 0.28 * nearDoor + 0.86 * farDoor
       }
     }
     this.at = at

@@ -77,10 +77,12 @@ try {
       const other = [
         ...el.querySelectorAll(':scope>b,:scope>strong,.record-time,.record-driver'),
       ].map(n => [n, rect(n)])
-      const photo=rect(el.querySelector(':scope>img'))
-      if(photo.left>rect(el).left+2)throw Error('preview left its column')
-      const title=rect(el.querySelector(':scope>b')),driver=rect(el.querySelector('[data-day-leader]'))
-      if(driver.width&&title.right>driver.left+1)throw Error('daily caption overlaps the driver')
+      const photo = rect(el.querySelector(':scope>img'))
+      if (photo.left > rect(el).left + 2) throw Error('preview left its column')
+      const title = rect(el.querySelector(':scope>b')),
+        driver = rect(el.querySelector('[data-day-leader]'))
+      if (driver.width && title.right > driver.left + 1)
+        throw Error('daily caption overlaps the driver')
       const clash = other
         .filter(
           ([n, r]) =>

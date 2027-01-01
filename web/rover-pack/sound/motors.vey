@@ -391,9 +391,11 @@ fn burning(v: int) {
     let power = (0.15 + 0.85 * pow(air, 1.25)) * (1.0 + surge * 0.26 + load * 0.12)
     // The plenum rings at the interval between power strokes. A cross-plane
     // V8 has a second, uneven order from the opposite bank.
-    let ringLevel = tuned ? spec[s + P_RESONANCE] : (eight ? 0.085 : (diesel ? 0.076 : 0.052))
+    let ringLevel = tuned ? spec[s +
+            P_RESONANCE] : (eight ? 0.085 : (diesel ? 0.076 : 0.052))
     let weight = ringLevel * (1.0 + body * 0.88)
-    let throatTone = weight * (0.03 + 0.98 * load * load + 0.77 * surge) * on * (spark ? 1.0 : 0.24)
+    let throatTone = weight * (0.03 + 0.98 * load * load +
+            0.77 * surge) * on * (spark ? 1.0 : 0.24)
     let kick = sat(now[a + A_BOOM])
     let slow = fade(spec[s + P_SOFT] * (1.2 - 0.5 * load))
     let fast = fade(mix(spec[s + P_EDGE], spec[s + P_SHARP],
@@ -755,8 +757,10 @@ fn burning(v: int) {
             let order = bodyPhase * real(count)
             let resonant = turn(order + 0.03)
             if !lite {
-                let second = eight ? turn(3.0 * bodyPhase + 0.21) : turn(orderRatio * order + 0.17)
-                y += throatTone * (1.0 + 0.56 * voice[v].wander + 0.18 * voice[v].sway) * (resonant + second * colour)
+                let second = eight ? turn(3.0 * bodyPhase +
+                        0.21) : turn(orderRatio * order + 0.17)
+                y += throatTone * (1.0 + 0.56 * voice[v].wander +
+                        0.18 * voice[v].sway) * (resonant + second * colour)
                 knockTone = fract(knockTone + (96.0 + 70.0 * high) / rate)
                 y += (kick * 0.14 + hurt * 0.039 * load) * turn(knockTone)
                 y += hurt * 0.085 * soft16[n] * max(0.0,
