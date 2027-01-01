@@ -9,6 +9,8 @@ The [previous twelve](../heldout/README.md) motivated new compiler optimizations
 
 The JavaScript, C++ and Rust programs are unchanged between stages. The verifier pins the opponent binaries and flags, all sources and the input and output checks. The first compiler remains under [series/0d039ba](series/0d039ba). The active one comes from the Labs compiler lock. Measurements on this Apple M3 Pro describe steady-state computation. No distribution or whole-game frame rate follows from them.
 
+The C++ debug string tables in the published copies use a neutral build directory. Each entry in [the index](series.json) keeps the original recording hash and the separate `publishedHash` of the files as distributed. Run `python3 -B tools/check-benchmark-paths.py` in a full Labs clone to verify that every change is confined to a local path. The timing data and executable instructions are unchanged.
+
 ## What was measured
 
 The same process runs all five candidates on a single stream. Compare both the return value and every byte of the inputs and scratch arrays. A second call catches dependencies on the previous contents. The wide correlation also has an independent BigInt oracle. The timed batches repeat on the same input with no host work inside the program.

@@ -82,7 +82,7 @@ Place this Dockerfile in an empty directory. Building the image resolves the `ws
 FROM node:24-alpine
 WORKDIR /app
 
-RUN npm install --ignore-scripts --omit=dev --no-fund --no-audit @veyra-lang/relay@0.2.1
+RUN npm install --ignore-scripts --omit=dev --no-fund --no-audit @veyra-lang/relay@0.4.0
 USER node
 ENTRYPOINT ["./node_modules/.bin/veyra-relay", "serve", "--container", "--port", "4178"]
 ```

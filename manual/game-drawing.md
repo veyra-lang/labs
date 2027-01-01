@@ -57,7 +57,7 @@ JS
 
 ## Put the game on a page
 
-Use the matching 0.2.1 packages of `@veyra-lang/engine` and `@veyra-lang/veyra` in a browser project with a JavaScript bundler. Give the canvas its own size through CSS. A border or padding belongs on its wrapper so pointer coordinates correspond to the drawing area.
+Use the matching 0.4.0 packages of `@veyra-lang/engine` and `@veyra-lang/veyra` in a browser project with a JavaScript bundler. Give the canvas its own size through CSS. A border or padding belongs on its wrapper so pointer coordinates correspond to the drawing area.
 
 ```html
 <canvas id="board" aria-label="Prism Foundry. Rotate mirrors to light every receiver."></canvas>

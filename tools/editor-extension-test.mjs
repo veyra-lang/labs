@@ -24,6 +24,11 @@ assert.ok(manifest.includes('Version="' + version + '"'))
 assert.ok(manifest.includes('Publisher="veyra-lang"'))
 const pkg = JSON.parse(strFromU8(unpacked['extension/package.json']))
 assert.equal(pkg.version, version)
+const guideText = strFromU8(unpacked['extension/readme.md'])
+assert.ok(guideText.includes('Version ' + version + ' bundles'))
+assert.ok(
+  guideText.includes('https://veyra-lang.github.io/veyra/downloads/veyra-' + version + '.vsix'),
+)
 const root = mkdtempSync(resolve('.tmp/editor-extension-check-'))
 const dir = join(root, 'extension')
 mkdirSync(dir)

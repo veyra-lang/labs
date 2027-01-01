@@ -68,6 +68,12 @@ def selected(name):
 
 def relocate(name, raw):
     """Use the language package in this checkout, keeping export paths intact."""
+    if name == "packages/engine/README.md":
+        # The Engine manual lives in its own repository and on Engine Pages.
+        for slug in ("physics3", "nav"):
+            raw = raw.replace(f"](../../manual/{slug}.md)".encode(),
+                              f"](https://veyra-lang.github.io/engine/guide/{slug}.html)".encode())
+        return raw
     if not name.endswith(".mjs"):
         return raw
     text = raw.decode("utf8")

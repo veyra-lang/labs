@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process'
 import { unzipSync, strFromU8 } from 'fflate'
 import { Resvg } from '@resvg/resvg-js'
 import { compile, instantiate } from '../src/index.mjs'
-import { Game, gameSources, readGame } from '../packages/engine/play/index.mjs'
+import { Game, gameLimits, gameSources, readGame } from '../packages/engine/play/index.mjs'
 import assert from 'node:assert/strict'
 
 const args = process.argv.slice(2)
@@ -32,7 +32,12 @@ function verify(html, project) {
   assert.doesNotMatch(html, /<script\s+src=|'unsafe-eval'/)
   const data = JSON.parse(html.match(/<script id="data" type="text\/plain">([^<]+)<\/script>/)[1])
   assert.deepEqual(data.scene, project)
-  const artifact = compile(gameSources(project), { simd: false, fuel: 300000, maxBytes: 1048576 })
+  const artifact = compile(gameSources(project), {
+    simd: false,
+    fuel: gameLimits.budget,
+    optimize: 'speed',
+    maxBytes: gameLimits.bytes,
+  })
   assert.deepEqual(Buffer.from(data.wasm, 'base64'), Buffer.from(artifact.bytes))
   return artifact.bytes
 }

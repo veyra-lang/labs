@@ -23,14 +23,14 @@ In the table, a win requires the entire paired 95% bootstrap interval for that t
 
 | Input | Target | Veyra faster | Unclear | Rust faster | Median ratio |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Random A | WebAssembly | 105 | 8 | 7 | 1.302× |
-| Random A | Native | 76 | 40 | 4 | 1.133× |
-| Random B | WebAssembly | 103 | 9 | 8 | 1.308× |
-| Random B | Native | 76 | 39 | 5 | 1.136× |
-| Ramps | WebAssembly | 106 | 5 | 9 | 1.317× |
-| Ramps | Native | 76 | 35 | 9 | 1.132× |
-| Constant | WebAssembly | 106 | 7 | 7 | 1.402× |
-| Constant | Native | 72 | 43 | 5 | 1.139× |
+| Random A | WebAssembly | 105 | 8 | 7 | 1.309× |
+| Random A | Native | 75 | 41 | 4 | 1.139× |
+| Random B | WebAssembly | 104 | 10 | 6 | 1.305× |
+| Random B | Native | 73 | 45 | 2 | 1.147× |
+| Ramps | WebAssembly | 94 | 23 | 3 | 1.321× |
+| Ramps | Native | 67 | 52 | 1 | 1.159× |
+| Constant | WebAssembly | 101 | 16 | 3 | 1.411× |
+| Constant | Native | 76 | 41 | 3 | 1.163× |
 
 ## Why a task wins or loses
 

@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { compile, load } from '../src/index.mjs'
-import { Stage, sceneSources } from '../packages/engine/index.mjs'
+import { Stage, sceneMemory, sceneSources } from '../packages/engine/index.mjs'
 
 const args = process.argv.slice(2)
 const url = args.find(s => s.startsWith('http')) || 'http://127.0.0.1:42173/'
@@ -47,7 +47,12 @@ function checkMarkup(markup, scene) {
   assert.doesNotMatch(markup, /'unsafe-eval'|<script\s+src=/)
   const data = JSON.parse(markup.match(/id="data">([^<]+)<\/script>/)[1])
   assert.deepEqual(data.scene, scene)
-  const artifact = compile(sceneSources(scene), { maxBytes: 1048576, fuel: 300000, simd: false })
+  const artifact = compile(sceneSources(scene), {
+    maxBytes: sceneMemory(scene),
+    fuel: 300000,
+    optimize: 'speed',
+    simd: false,
+  })
   assert.deepEqual(Buffer.from(data.wasm, 'base64'), Buffer.from(artifact.bytes))
   return artifact.bytes
 }

@@ -13,11 +13,11 @@ For a complete project, start with [a game or a local service](first-project.md)
 Open the [playground](https://veyra-lang.github.io/veyra/lab/) or use Node.js 22.18 or later. These examples use a local installation. The compiler emits WebAssembly itself. A native executable additionally needs a C compiler and system linker.
 
 ```sh
-npm install @veyra-lang/veyra
+npm install --save-exact @veyra-lang/veyra@0.4.0
 npx veyra --version
 ```
 
-Before installing, check the [published versions](https://veyra-lang.github.io/veyra/install/). If the preview package is pending, open the Playground above or clone [Veyra Labs](https://github.com/veyra-lang/labs). From the repository root, run `npm ci` and substitute `node src/cli.mjs` for `npx veyra` in the examples. For native builds, the [standalone compiler](https://github.com/veyra-lang/veyra/releases) also works without Node.js.
+The version command should print `0.4.0`. To try the examples from a [Labs checkout](https://github.com/veyra-lang/labs), substitute `node src/cli.mjs` for `npx veyra` in the repository root. For native builds, the [standalone compiler](https://github.com/veyra-lang/veyra/releases) also works without Node.js.
 
 Choose packages on the [install page](https://veyra-lang.github.io/veyra/install/) to get one npm command or the matching entries for your `package.json`. To move an existing project to a new version, [preview the update](upgrading.md) first.
 

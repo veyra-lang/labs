@@ -120,6 +120,26 @@ const list = folder =>
     .map(entry => relative(folder, join(entry.parentPath, entry.name)).split(sep).join('/'))
     .filter(path => !path.startsWith('.git/'))
 
+// A compiler or documentation release can update its links while keeping
+// the independently deployed games, their saves and their assets intact.
+export function linkPublishedGames(site) {
+  const map = join(site, 'sitemap.xml')
+  let xml = readFileSync(map, 'utf8')
+  for (const game of games) {
+    if (game.site !== 'veyra') continue
+    const route = game.from + '/index.html'
+    const path = join(site, route)
+    if (game.from === 'rover' && !existsSync(path)) continue
+    if (!existsSync(path)) throw Error('Missing original game route ' + route)
+    writeFileSync(path, redirect(game))
+    xml = xml.replace('<url><loc>' + roots.veyra + game.from + '/</loc></url>\n', '')
+  }
+  for (const url of [home, ...games.map(game => home + game.name + '/')])
+    if (!xml.includes('<loc>' + url + '</loc>'))
+      xml = xml.replace('</urlset>', '<url><loc>' + url + '</loc></url>\n</urlset>')
+  writeFileSync(map, xml)
+}
+
 export function placeGames({ site, engine, covers }) {
   const folders = { veyra: site, engine }
   const origin = new Map()

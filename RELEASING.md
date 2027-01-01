@@ -28,12 +28,12 @@ The release suite includes executable examples, compiler comparisons, browser pl
 
 ## Make the downloads
 
-The collection uses the **site archive** for the [pinned Engine release](https://github.com/veyra-lang/engine/releases/tag/v0.2.1). The assembler checks its hash before reading the five examples. Build or retrieve the reviewed [optional Ledger checkpoint](bench/ledger/README.md) separately. Keep its absolute path outside the source tree. The release includes the modification notice and the original model license.
+The collection uses the **site archive** for the [pinned Engine release](https://github.com/veyra-lang/engine/releases/tag/v0.4.0). The assembler checks its hash before reading the five examples. Build or retrieve the reviewed [optional Ledger checkpoint](bench/ledger/README.md) separately. Keep its absolute path outside the source tree. The release includes the modification notice and the original model license.
 
 ```sh
 python3 -B tools/release-labs.py .tmp/candidate-a \
   --source "$(git rev-parse HEAD)" \
-  --engine-site /path/to/veyra-engine-0.2.1.zip \
+  --engine-site /path/to/veyra-engine-0.4.0.zip \
   --ledger /path/to/ledger.bin
 ```
 
@@ -59,7 +59,7 @@ Labs serves the main site through the language repository's Pages branch. Set a 
 python3 -B tools/pages.py --pages-remote language --prepare
 ```
 
-This creates a **local** Pages commit from the committed Labs source. It never pushes. A moved remote head requires another review and a fresh preparation. A staged package, a successful HTTP response and a merged source change each prove different things.
+This creates a **local** Pages commit from the committed Labs source. It preserves the separate games, Rover, Leonida, legacy game redirects and existing downloads. It refuses to remove published URLs. It never pushes. A moved remote head requires another review and a fresh preparation. A staged package, a successful HTTP response and a merged source change each prove different things.
 
 ## Recover and repeat
 

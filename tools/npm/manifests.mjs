@@ -22,6 +22,7 @@ export const configs = [
     id: 'veyra',
     description: root.description,
     source: '',
+    generate: { 'README.md': read(new URL('./README.md', import.meta.url), 'utf8') },
     bin: root.bin,
     exports: root.exports,
     files: [
@@ -43,6 +44,7 @@ export const configs = [
       'Makefile',
       'build-windows.cmd',
       'examples/*.vey',
+      'examples/dispatch',
       'examples/seeds',
       'examples/ten',
     ],

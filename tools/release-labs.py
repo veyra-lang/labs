@@ -21,8 +21,8 @@ DOCS = ROOT / 'docs'
 PACK = ROOT / 'web' / 'collection'
 ADAPTER = ROOT / 'bench' / 'ledger' / 'edition-2' / 'adapter'
 VERSION = json.loads((ROOT / 'tools' / 'npm' / 'release.json').read_bytes())['kit']
-ENGINE = '0.2.1'
-SITE_DIGEST = '41d9f3078956ce29b80a1b3f0aec047751160237187dd6d78d2b7c9df87f2f26'
+ENGINE = '0.4.0'
+SITE_DIGEST = '32dc757147e0e407ebe6b72c4bd08fe20183aeead40befce46eef8cd9c5052d2'
 FW = ('manrope-latin-600-normal.woff2', 'manrope-latin-800-normal.woff2')
 ENGINE_EXAMPLES = (
     ('wheel', 'Mimo & the Moonwheel', 'Balance racing', 'games', 'wheel.jpg'),

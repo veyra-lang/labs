@@ -7,13 +7,15 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
+from pages_routes import published_entry
+
 web = "https://veyra-lang.github.io/veyra/"
 repo = "https://github.com/veyra-lang/labs/"
 language = "https://github.com/veyra-lang/veyra/"
 release_notes = f"releases/{json.loads(Path('package.json').read_text())['version']}.md"
 root = Path("docs").resolve()
 native = set(json.loads(Path("language.lock.json").read_text())["files"])
-native.update(("compiler", "compiler/engine", "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "Makefile", "docs", "examples", "tests", "tests/atlas",
+native.update(("compiler", "compiler/engine", "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "Makefile", "docs", "docs/language.md", "examples", "tests", "tests/atlas",
                "releases", "examples/host/link", "examples/host/link/pair.rs"))
 # The two public scratch examples are mirrored alongside the compiler
 # sources. Require a real local file before accepting either project link.
@@ -45,7 +47,10 @@ engine_guides = {
     "guide/rollback.html": {""},
     "guide/tiles.html": {""},
     "guide/studio-offline.html": {""},
-    "guide/game-runtime.html": {""},
+    "guide/game-runtime.html": {"", "add-sound-to-a-simulation-step"},
+    "guide/command-line.html": {""},
+    "guide/nav.html": {""},
+    "guide/physics3.html": {""},
     "guide/game-drawing.html": {""},
     "guide/compare.html": {""},
     "guide/wheel.html": {""},
@@ -113,6 +118,10 @@ for f in root.rglob("*.html"):
 for f in [
     Path("README.md"),
     Path("SECURITY.md"),
+    Path("validation/README.md"),
+    Path("validation/review.md"),
+    Path("tools/npm/README.md"),
+    Path("editor/README.md"),
     Path("THIRD_PARTY.md"),
     Path("CONTRIBUTING.md"),
     *Path("manual").glob("*.md"),
@@ -142,8 +151,8 @@ for source, targets in sorted(links.items()):
                 issues.add(f"{source} escapes project path: {path}")
                 continue
             path = path[7:]
-            # Rover Rally is built outside this repository and published beside the site.
-            if path in ("rover/", "rover/index.html"):
+            # pages.py verifies these exact files against the parent and the staged tree.
+            if published_entry(path) and not uri.fragment:
                 count += 1
                 continue
             full = root / path

@@ -211,6 +211,12 @@ export const chapters = [
     'Run one input tape twice, find the first change in score or position and save a regression test.',
   ],
   [
+    'rover',
+    'Race a delivery rover',
+    'Games and models',
+    'Measure wheel grip, replay a turn and connect a private race server.',
+  ],
+  [
     'arcade',
     'Build a multiplayer arena',
     'Games and models',

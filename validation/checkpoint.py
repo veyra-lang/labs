@@ -39,7 +39,14 @@ def verify(root, full):
     receipt = read(HERE / 'play/results/build.json')
     check(receipt['revision'] == language['revision'], 'recorded compiler revision')
     check(receipt['compiler'] == language['wasmSha256'], 'recorded compiler digest')
-    check(receipt['engine'] == read(LABS / 'engine.lock.json')['revision'], 'recorded engine')
+    measured = read(HERE / 'frozen/11636ed/engine.lock.json')
+    check(receipt['engine'] == measured['revision'], 'recorded engine')
+    shipped = read(LABS / 'engine.lock.json')
+    check(shipped['repository'] == measured['repository'], 'engine repository')
+    changes = {name for name in shipped['files'].keys() | measured['files'].keys()
+               if shipped['files'].get(name) != measured['files'].get(name)}
+    check(changes <= {'packages/engine/README.md', 'tools/studio-test.mjs',
+                      'tools/studio-games-test.mjs'}, 'engine runtime differs from the recorded build')
     for directory, expected in [(ENGINE, receipt['engine']), (CORE, receipt['revision'])]:
         ref = subprocess.check_output(['git', '-C', str(directory), 'rev-parse', 'HEAD'], text=True)
         check(expected == ref.strip(), f'Use {directory.name} at {expected}')

@@ -12,9 +12,20 @@ Choose **Catch a side effect** and then **Check change**. The requested velocity
 
 For one local file run `veyra focus game.vey --goal "change gate clearance"`, repeat with a function name, and verify an answer with [`veyra patch`](agent-context.md). The [two-tool MCP mode](mcp.md) lets a connected client perform those steps against the exact project chosen at launch. The extension's **Copy Task and Preserve Original** command below includes the whole document.
 
+For a small local exercise, save this program as `fare.vey`. Ask the assistant to change the fare without changing the number of tickets. Run `veyra run fare.vey total` before the edit to check that four tickets cost 72.
+
+```veyra
+fn line(fare: int) -> int = 4 * fare
+
+pub fn total() -> int {
+    let fare = 18
+    return line(fare: fare)
+}
+```
+
 ## Configure VS Code
 
-Download [Veyra 0.2.1 for VS Code](https://veyra-lang.github.io/veyra/downloads/veyra-0.2.1.vsix) or the [current extension](https://veyra-lang.github.io/veyra/downloads/veyra.vsix). In the Extensions view, select **Install from VSIX** and choose the downloaded file. Use desktop VS Code 1.90 or later. The package includes its own compiler, worker and trace viewer.
+Download [Veyra 0.4.0 for VS Code](https://veyra-lang.github.io/veyra/downloads/veyra-0.4.0.vsix) or the [current extension](https://veyra-lang.github.io/veyra/downloads/veyra.vsix). In the Extensions view, select **Install from VSIX** and choose the downloaded file. Use desktop VS Code 1.90 or later. The package includes its own compiler, worker and trace viewer.
 
 Open a `.vey` document. Syntax colouring, hover, completions, Go to Definition, Find All References and the document outline use the current text. The Problems panel receives the first compiler diagnostic. Type `example` in the completion menu to insert a checked starter. **Format Document** uses the same formatter as `veyra fmt`.
 

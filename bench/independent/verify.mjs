@@ -17,6 +17,9 @@ export const files = [
   ...[22, 25].flatMap(k => inputs.map(input => k + '-' + input + '.json')),
 ]
 const hashJSON = data => digest(JSON.stringify(data))
+// The C++ debug string table is the only section with a local source path.
+// Preserve every timing receipt and verify the distributed copy separately.
+const publicCpp = '072f984231665415432ec436cdc7071524e54bb0d1d0be21319542b44556df52'
 function valuesEqual(found, expected) {
   if (typeof expected === 'number') {
     assert.ok(
@@ -117,7 +120,10 @@ export function verifyBuild(dir, compiler) {
     })
     assert.equal(digest(repeated.bytes), receipt.artifacts[id].sha256)
   }
-  assert.deepEqual(check(engines(dir, receipt.artifacts)), receipt.checks)
+  const artifacts = structuredClone(receipt.artifacts)
+  const cpp = digest(read(join(dir, 'cpp.wasm')))
+  if (cpp === publicCpp) artifacts.cpp.sha256 = publicCpp
+  assert.deepEqual(check(engines(dir, artifacts)), receipt.checks)
   const records = []
   for (const major of [22, 25])
     for (const input of inputs) {
@@ -138,6 +144,11 @@ export function verifySeries(entries) {
     assert.match(entry.id, /^[a-z0-9-]+$/)
     const path = join(here, 'series', entry.id)
     const hashes = Object.fromEntries(files.map(f => [f, digest(read(join(path, f)))]))
+    if (entry.publishedHash) {
+      assert.equal(hashJSON(hashes), entry.publishedHash)
+      assert.equal(hashes['cpp.wasm'], publicCpp)
+      hashes['cpp.wasm'] = JSON.parse(read(join(path, 'build.json'))).artifacts.cpp.sha256
+    }
     assert.equal(hashJSON(hashes), entry.hash)
     const compiler =
       entry === active ? bytes('../../compiler/veyrac.wasm') : read(join(path, 'veyrac.wasm'))

@@ -39,9 +39,12 @@ const compiler = local(
   archived ? '../frozen/bf2b997/veyrac.wasm' : '../../labs/compiler/veyrac.wasm',
 )
 const core = archived ? JSON.parse(local('../frozen/bf2b997/language.lock.json')) : lock
-const engine = JSON.parse(
-  local(archived ? '../frozen/bf2b997/engine.lock.json' : '../../labs/engine.lock.json'),
-)
+const engineLock = archived
+  ? '../frozen/bf2b997/engine.lock.json'
+  : id === '11636ed' && manifest.engine === 'c70d5998ff84d5c1929796062efa3ad83e8c621b'
+    ? '../frozen/11636ed/engine.lock.json'
+    : '../../labs/engine.lock.json'
+const engine = JSON.parse(local(engineLock))
 assert.equal(manifest.engine, engine.revision)
 assert.equal(manifest.revision, core.revision)
 assert.equal(manifest.compiler, core.wasmSha256)

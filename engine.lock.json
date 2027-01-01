@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/veyra-lang/engine",
-  "revision": "c70d5998ff84d5c1929796062efa3ad83e8c621b",
+  "revision": "4b2bc274fa9d87f95e15c57eb6a093fea4b9d740",
   "files": {
-    "packages/engine/README.md": "d97f354f9ea0f7b99ae3a83d1555a8bf41790e6501ad55cfaa4f0e875c3c64fd",
+    "packages/engine/README.md": "9ec3e3e28247fdf5b0fcd6d85833bcbfdd6afa47d28ed0c67e61022cfca1021f",
     "packages/engine/app/index.d.mts": "1f20360881c44f8db54d0f0287e5d5ed4168a66f16d2c64d90e9e81b4f00981d",
     "packages/engine/app/index.mjs": "7e996fe6284651a7c9100507aab5a1db2cc4d65c61c50ca0ea45a92b9225f328",
     "packages/engine/app/input.mjs": "acbbfb272a52ea13c4889f2df41aeb02b133afc9c9078f38d6f83b131c92e505",
@@ -390,7 +390,7 @@
     "tools/studio-assets-fixtures.mjs": "ab8cbc33d25c34847f9a7947191d241a1cd2216569601e61bef1cd6f87bcfba5",
     "tools/studio-compare-test.mjs": "8dc3436703917ad0b47ad33dac4bd9883c692d89283d41208ada63884da01338",
     "tools/studio-desktop-test.mjs": "0d6adb39e12c21d7db3dafce80f699e205a887298029a2ea26366750368072ac",
-    "tools/studio-games-test.mjs": "dccff1af7f3591bd992adc99cfb4169fb4a56b87c8f3a92b585753ea30db9d35",
+    "tools/studio-games-test.mjs": "89af81ef709073bfde0fde10dc939fc106546a6302f64b59afb711ec4a31e9c4",
     "tools/studio-layout-test.mjs": "2ce516d81e942caec125251503e4d2b4bfeb72cb2ff9deb6e1178e0ee1d4ba8b",
     "tools/studio-library-test.mjs": "6c774b3790ca775840a019a15a2e3fa27182a720e19e3647842baa7b4d45730d",
     "tools/studio-macos-test.mjs": "daa57a497236d573c203022ce208dbbd8bc9f7a19189a90d403c4e63eaad07a8",
@@ -401,7 +401,7 @@
     "tools/studio-rollback-test.mjs": "eaeb5ec8f7c561d395641c78b6ab92385fed9a89e7a4832febb163af78881285",
     "tools/studio-stage-native-test.mjs": "b4bb27fd8517b9a94196fd7c7a93c141caf1a6f277cd9a56771019a06238e702",
     "tools/studio-start-test.mjs": "d125a97120f526d1bfec95670dc1b349d8294799e97ee4962ea467360562c1e6",
-    "tools/studio-test.mjs": "19b51617b11498ff5651c436c59bfa2cdb2cdae2e360e185ab9ac49a49747679",
+    "tools/studio-test.mjs": "c15be114aca46268be50dfc42f93b06ca0711c4ab634e2b20ff790a67d4432f0",
     "tools/studio-tiles-test.mjs": "6551c2e15cc8e2e51c017ad9c4b1700f727060319ac813ea62f4da9341f14f7b",
     "web/covers/canal.jpg": "f6005a4fb7df8c850c4d84f71fb0c6c3766f55651f0a173dba6b43b5f92cba3a",
     "web/covers/garden.jpg": "19a07890a2978069bc32ddf97e42b0a9d5e1b51aec653a41f76f90f43d735e35",

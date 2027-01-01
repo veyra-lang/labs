@@ -40,6 +40,8 @@ node --test tests/rover-compiler.test.mjs tests/optimization-metered.test.mjs
 
 ## Reproduce across the three repositories
 
+The timing runs used the [recorded Engine revision](frozen/11636ed/engine.lock.json). The [release lock](../engine.lock.json) includes updated manual links and two browser test fixes. The checkpoint compares both lists of source hashes and rejects changes to the runtime.
+
 Use a POSIX host with Node.js 22.18 or later, Git, Python 3.11 or later, a C11 compiler and the locked dependencies. Begin in this Labs checkout. Keep full Git histories for earlier sources. Use a workspace with free sibling names `engine` and `veyra`.
 
 ```sh

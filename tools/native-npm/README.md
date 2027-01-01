@@ -1,6 +1,6 @@
 # Install the native Veyra command
 
-These instructions describe the local 0.4.0 candidate. Check registry availability before using a named package. Choose **one** package. The six platform packages contain a native executable with no npm dependencies, JavaScript or installation scripts. They work with `--ignore-scripts`.
+Install [Veyra 0.4.0](https://github.com/veyra-lang/veyra/releases/tag/v0.4.0) from npm. Choose **one** package. The six platform packages contain a native executable with no npm dependencies, JavaScript or installation scripts. They work with `--ignore-scripts`.
 
 Check the architecture npm sees with `node -p "process.platform + '-' + process.arch"`. On a Mac running Node through Rosetta this can report `darwin-x64`.
 
@@ -64,7 +64,7 @@ node tools/native-npm/bench.mjs "$work/install" "$work/timing"
 
 The build reads a fresh Git archive, checks the complete pinned input list, bootstraps the compiler and verifies that rebuilding C and WebAssembly produces identical bytes. Six executables are built with fresh Zig caches. macOS targets use the linker’s ad hoc signature and an 11.0 deployment target. Linux targets are static musl ELF binaries. Windows targets are PE32+ console executables. No publisher certificate, Apple identity or notarization is used.
 
-The binary and package indexes record the revision, source digest, compiler SHA-256, executable hashes and archive integrity. For a historical example, see the [binary index](releases/0.2.1/binaries.json) and [package index](releases/0.2.1/packages.json) with `--frozen`. To inspect an unrecorded candidate first, omit that flag. `verify.mjs` checks the complete file set, file modes, package contents, source identity, platform restrictions, notices, digests and installer target map. It rejects unexpected files and archive links.
+The binary and package indexes record the revision, source digest, compiler SHA-256, executable hashes and archive integrity. See the [binary index](releases/0.4.0/binaries.json) and [package index](releases/0.4.0/packages.json) with `--frozen`. To inspect an unrecorded candidate first, omit that flag. `verify.mjs` checks the complete file set, file modes, package contents, source identity, platform restrictions, notices, digests and installer target map. It rejects unexpected files and archive links.
 
 For a separate Windows host, run the target check with `--cc C:\llvm\bin\clang.exe`. To check a specific installed native file, add `--command PATH`. On Apple Silicon with Rosetta installed, use `--target darwin-x64` for the Intel build. These checks cover self-compilation, a Unicode filename, the scratch storage cap, WebAssembly execution and a native program.
 

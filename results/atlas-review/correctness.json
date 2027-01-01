@@ -319,7 +319,7 @@
     "atlas_inputs.py": "054ae3cd48ab07fa546841c09ecac0fca0b965562f208653088e94a200475677",
     "atlas_check.mjs": "cb8cf2c4101b18228f3bab891c34d664ef3ff62d4ea8588f52621f2d02074f39",
     "atlas_identity.mjs": "208b0a16bd94cfd9ee779b1b8fe33fadea55f1dadcb702715324ef861a1be5b9",
-    "atlas_coverage.mjs": "364fc967a1e0ae8856a419be12a4f5759144d73778859902ec69f6225121b732",
+    "atlas_coverage.mjs": "72dfbda6621b4964f38be9e4891702554b9bebbc33d3e8e7b2646b270085000e",
     "atlas_readout.py": "b398c1be2f0152258c23a97427a073b585228dde5dfa5b55509a8c266ce52f5d",
     "test_atlas.py": "4d46dcfdff71b74471ec00a611988bba88321129064d41779b44a961eb095d52",
     "verify.py": "1d4840967a3a87597b5c433c30754fded1a995335c90ede791604ca3e5e03de9",
@@ -327,15 +327,15 @@
   },
   "identity": {
     "seed": 2601287331,
-    "compiler": "a1bef36bbe56af690843d2b18ad58368c86d714a0a4ea8d289c568e6a0c3264b",
+    "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
     "sources": {
       "original": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
       "renamed": "656f448ca20ae938ecc775b2af24396b4cb3d34b74108cce9987c3871333bcb8",
       "permuted": "5152bb5d6d60238bc790bdbd8198c7b8a3a991d0c936e66b501c4cff152e2abc",
       "padded": "2afd4d141341c72f80dcf0cb5f1894e031665c20715ed815ee5f161910c47bfd"
     },
-    "wasm": "1b6fe83e8d42c80b3c58c7636c1a1c9215db880928f058964fa9c79604547bce",
-    "native": "71f3ebb32a0e37fc691e33b623c7da1e8573be1f682a4038933314257885b6ce",
+    "wasm": "0597e6d291af1589d76cd8053c1554dbaac0f613f80e6070fe0093b5dffc6209",
+    "native": "ed76ec27275fb8a8229ca102e47c38674d1ede4f69905763cd03ff508481191a",
     "wasmBodyCount": 120,
     "permutedCodeEqual": true,
     "wasmCodeEqual": true,
@@ -364,7 +364,7 @@
       0,
       0
     ],
-    "sourceFiles": 149,
+    "sourceFiles": 164,
     "literalHits": [],
     "records": [
       {
@@ -920,9 +920,6 @@
         "web": [
           {
             "kind": "proved-bounds"
-          },
-          {
-            "kind": "branchless-choice"
           },
           {
             "kind": "foot-tested-loop"
@@ -3099,6 +3096,9 @@
         "native": [
           {
             "kind": "proved-bounds"
+          },
+          {
+            "kind": "bit-step"
           }
         ]
       },
@@ -3603,9 +3603,9 @@
   "failures": [],
   "nativeControlSources": {
     "Scalar": "140cd5edfb7e8ebaf9b1c2023cb20523a936d4530eaadb068d0fbf59368cca0b",
-    "Renamed": "bfd6ca6a58f59c06762e8dfafb68af38c862a7ec70bd3b638f148c5b265d155d",
-    "Permuted": "b4d2db60df99211dd4d0232017d7823625a8fa08b2a93d126f398137f87b1db9",
-    "Padded": "0b9ede26db9dffd96c3cabc5250d64523de4a2af4e766452c7b470badd95611b"
+    "Renamed": "dd29fb7cc223b596bac929103fbda4803319fec98bd40ef9f1b9fb24053761bf",
+    "Permuted": "ae48d5217892f9a8910a7570a8cd924112fb2cb15188707ed18e5a5fd4d46dac",
+    "Padded": "c64fd189c0a2e26d3f1c450c3945023cc61a300f3984368b75c722d5deca9cef"
   },
   "nativeFlags": [
     "-O3",
@@ -3620,13 +3620,13 @@
   "node": "v25.9.0",
   "artifacts": {
     "reports": {
-      "atlas.json": "11ca73f52eb3a38471c0b171bae61b97c2a89f2c925e435b43f871e83d326590",
-      "atlas-repeat.json": "f039ee1254c0edc8783deae9a4f3ac6b9d1ba53bcab63ac66232ec632333610f",
-      "atlas-ramp.json": "a98f6d7753ded776f19ff05c3f726d9c2ddc556b0a4bb0c456ca1956e82e2ce5",
-      "atlas-flat.json": "59589cdd1b4f1d548c36c74905bb733e2cf162cc603e0e1ee54a1f580a832e85"
+      "atlas.json": "3febbc1b7969c4f16dbdfa4d9fa7ee3368a7449c2237b918a85a248a14650a78",
+      "atlas-repeat.json": "a4246d0018199c08267d3baef524fa8f40e28933ba745083ed2417e7828b685f",
+      "atlas-ramp.json": "43efe7d64cf7935ddabff71f69b188bb788de01ddec7228d00f909d3efe8cbe4",
+      "atlas-flat.json": "c2bc1e118da461df263fd1c7a89dc71de01072db78af8eba7789ccc8b5985ceb"
     },
     "binaries": {
-      "veyra.wasm": "1b6fe83e8d42c80b3c58c7636c1a1c9215db880928f058964fa9c79604547bce",
+      "veyra.wasm": "0597e6d291af1589d76cd8053c1554dbaac0f613f80e6070fe0093b5dffc6209",
       "before.wasm": "b052d1e8110ba61e1fdb5ef8f566a0d51e54e63d23334cc6b14feca50b2946a2",
       "gobench": "e93f7ae028dc9c766b274331eb880aaeb794bb3f9c233386447d271b3288c552",
       "nativebench": "515dd1316289d5cf4773405e4273a0b399d6abac336b294de0949978d42ed5a3",
@@ -3634,7 +3634,7 @@
       "rust.wasm": "19b2a0476293e4958f8e329b08c1a92546fa7dcafe2d993d15306430d42a4cff",
       "cpp.wasm": "e2415e304979a04ada9e9059419a68f0842efff74ee64dd7c935b5089e6035e4",
       "go.wasm": "b1be280d0efc0c3fa2e8afca413074aa174580921bf3439d0765e82ac7ba2b29",
-      "veyra.dylib": "100a656f22ba97eb86d0bdab559cd519171c813bf1e038e209c6789ada7db2af",
+      "veyra.dylib": "e5c20e6d013ffc383a9c5a5a51560c2efd1d5ee6a4d8768bc23f884587183fcd",
       "before.dylib": "7fcd4e139b5368463157a8a09ce309c9881f474050cf7b85962ae620c008eb23",
       "rust.dylib": "d2d4dc8c767f6531716fa309b20caa3f55ff208302f590590c574ca5f2257cfb",
       "cpp.dylib": "cc05de55db1ff2ca7ca8cbb7003b794e037b16b44d65aafa71272c77a98dd621"

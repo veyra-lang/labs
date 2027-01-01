@@ -42,8 +42,18 @@ source_templates = {
 }
 
 def verified_source_template(name, data):
-    """The four editable templates are also shipped next to a protected docs/ build."""
+    """Check editable source templates separately from the executable pages."""
     archive, marker, member = name.partition("!")
+    if archive == "docs/arcade/fizz-riot.zip" and member == "web/arcade/screen.html":
+        expected = root / member
+        if expected.is_symlink() or data != expected.read_bytes():
+            issue(name, "Arcade template differs from source")
+        scripts = re.findall(rb"<script\b[^>]*>.*?</script\s*>", data, re.I | re.S)
+        if scripts != [b"<script>/*APP*/</script>",
+                       b'<script type="text/plain" id="licenses">/*LICENSES*/</script>'] or \
+                re.search(rb"\son[a-z]+\s*=|javascript\s*:", data, re.I):
+            issue(name, "Unexpected active content in the Arcade source template")
+        return True
     if not marker or not re.fullmatch(r"docs/projects/[a-z0-9-]+\.zip", archive):
         return False
     if member not in source_templates:
@@ -194,6 +204,8 @@ for path in [*sorted(kit.glob("veyra-*-manifest.json")), current]:
                     if key == "package.json":
                         continue
                     target = root / "LICENSE" if key == "LICENSE" else source / key
+                    if name == "veyra" and key == "README.md":
+                        target = root / "tools/npm/README.md"
                     if target.is_file() and target.read_bytes() != package.extractfile(part).read():
                         issue(item["name"] + "/" + key, "Published bytes differ from source")
                     elif not target.is_file() and not (name == "tools" and key.endswith(".d.mts")):

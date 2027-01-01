@@ -65,7 +65,7 @@ export const independentApps = [
     genre: 'Racing',
     pitch:
       'Take six wheels over wet asphalt, sand and ice. Fill the turbo in the slipstream, win a cup or send a friend your lap as a link.',
-    url: 'rover/',
+    url: 'https://veyra-lang.github.io/veyra/games/rover-rally/',
     read: 'https://github.com/veyra-lang/labs/tree/main/web/rover-pack',
   },
   {
@@ -248,7 +248,7 @@ export async function landing(guides = []) {
   <div class="slot" id="first">${examples[0].listings.Veyra}</div><div class="slot" id="second">${examples[0].listings.Rust}</div></div>
   <div class="compare-files"><a href="cookbook/index.html">Browse the cookbook</a><a href="ten/index.html">Ten complete programs with tests</a><a id="download-vey" href="compare/${samples[0].id}/main.vey" download>Download Veyra</a><a id="edit-ts" class="text-link" hidden href="lab/index.html#ts-tour-${samples[0].id}">Run TypeScript in playground</a><a id="download-other" href="compare/${samples[0].id}/main.rs" download>Download Rust</a></div></section>
   ${languageTable()}
-  <section id="gallery" class="rule block"><div class="heading"><h2>Demos</h2><div class="row"><span class="mono sub">${demos.filter(x => x.game).length} games · ${demos.filter(x => !x.game).length} applications</span><a class="text-link" href="https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-collection-0.2.1.zip">40 offline demos ↓</a><a class="text-link" href="ideas/index.html">30 project ideas</a><a class="text-link" href="tour/index.html">Watch 30 seconds</a></div></div>
+  <section id="gallery" class="rule block"><div class="heading"><h2>Demos</h2><div class="row"><span class="mono sub">${demos.filter(x => x.game).length} games · ${demos.filter(x => !x.game).length} applications</span><a class="text-link" href="https://github.com/veyra-lang/labs/releases/download/v0.4.0/veyra-collection-0.4.0.zip">40 offline demos ↓</a><a class="text-link" href="ideas/index.html">30 project ideas</a><a class="text-link" href="tour/index.html">Watch 30 seconds</a></div></div>
   <div class="gallery-controls"><div class="tabs">${[
     ['all', 'All'],
     ['game', 'Games'],

@@ -10,27 +10,27 @@ Each entry is the number of tasks with the lower 95% confidence bound above one,
 
 | Input | Target | Veyra faster | Unclear | Rust faster | Median ratio |
 | --- | --- | ---: | ---: | ---: | ---: |
-| [Random A](../atlas.json) | WebAssembly | 105 | 8 | 7 | 1.302 |
-| [Random B](../atlas-repeat.json) | WebAssembly | 103 | 9 | 8 | 1.308 |
-| [Ramps](../atlas-ramp.json) | WebAssembly | 106 | 5 | 9 | 1.317 |
-| [Constant](../atlas-flat.json) | WebAssembly | 106 | 7 | 7 | 1.402 |
-| [Random A](../atlas.json) | Native | 76 | 40 | 4 | 1.133 |
-| [Random B](../atlas-repeat.json) | Native | 76 | 39 | 5 | 1.136 |
-| [Ramps](../atlas-ramp.json) | Native | 76 | 35 | 9 | 1.132 |
-| [Constant](../atlas-flat.json) | Native | 72 | 43 | 5 | 1.139 |
+| [Random A](../atlas.json) | WebAssembly | 105 | 8 | 7 | 1.309 |
+| [Random B](../atlas-repeat.json) | WebAssembly | 104 | 10 | 6 | 1.305 |
+| [Ramps](../atlas-ramp.json) | WebAssembly | 94 | 23 | 3 | 1.321 |
+| [Constant](../atlas-flat.json) | WebAssembly | 101 | 16 | 3 | 1.411 |
+| [Random A](../atlas.json) | Native | 75 | 41 | 4 | 1.139 |
+| [Random B](../atlas-repeat.json) | Native | 73 | 45 | 2 | 1.147 |
+| [Ramps](../atlas-ramp.json) | Native | 67 | 52 | 1 | 1.159 |
+| [Constant](../atlas-flat.json) | Native | 76 | 41 | 3 | 1.163 |
 
-Across 480 task and input pairs, the totals are **420 / 29 / 31** in WebAssembly and **300 / 157 / 23** in native code (Veyra faster / unclear / Rust faster).
+Across 480 task and input pairs, the totals are **404 / 57 / 19** in WebAssembly and **291 / 179 / 10** in native code (Veyra faster / unclear / Rust faster).
 
-A stricter question is whether a result holds in **all four runs**. Veyra has the lower median in 102 WebAssembly tasks and 76 native tasks on every input. Requiring all four intervals to exclude parity reduces those counts to **97 and 69**. The four-input geometric mean favours Veyra on 111 and 91 tasks. Relying on that last statistic alone would hide some losses. The intervals are individual and unadjusted for multiple comparisons.
+A stricter question is whether a result holds in **all four runs**. Veyra has the lower median in 103 WebAssembly tasks and 76 native tasks on every input. Requiring all four intervals to exclude parity reduces those counts to **88 and 63**. The four-input geometric mean favours Veyra on 113 and 100 tasks. Relying on that last statistic alone would hide some losses. The intervals are individual and unadjusted for multiple comparisons.
 
-Across the four reports the median of the individual round ratios and the ratio of medians disagree on direction in 6 web and 53 native comparisons. [The summary](summary.json) retains these sensitivities.
+Across the four reports the median of the individual round ratios and the ratio of medians disagree on direction in 10 web and 53 native comparisons. [The summary](summary.json) retains these sensitivities.
 
 ## Check for benchmark-specific behaviour
 
 - **Problem definitions.** [The inspection](../../bench/audit/ATLAS-INSPECTION.md) describes the operation and alternative calculation for every task. Timings use implementations translated from a common subset. Other idiomatic implementations or libraries can behave differently.
 - **Fresh inputs.** [The correctness run](correctness.json) includes the four published pairs, eight extra byte-based pairs and four sets of off-grid floating inputs. It compares all eight visible arrays after execution and after a repeated call. Enlarged arrays have guarded tails. There were 57,456 calls, 459,648 array comparisons, 51,072 guard checks and zero recorded failures. An additional 1,440 native Go outputs were checked without inspecting Go scratch storage.
 - **Source dependence.** Renaming functions and buffers preserved the Wasm bodies, generated C after restoring the exported names, and optimization labels. Reversing declarations preserved the checked Wasm bodies. Growing buffers by 79 entries changed 4 label sets. The affected tasks were transitions (web), editdistance (web), window (web), intervals (web). Results and memory still matched. These controls cannot rule out every specialization.
-- **Use outside the suite.** [The application sample](application.json) includes full gallery programs with extension rules, examples and generated shapes. WebAssembly used 62 labels. The other programs used 29 of them, including 6 of the 26 labels unique to one Atlas task. Native used 40 labels. The other programs used 18 of them, including 6 of the 22 labels unique to one Atlas task. A label records emitted code. It does not count how often the runtime condition succeeded.
+- **Use outside the suite.** [The application sample](application.json) includes full gallery programs with extension rules, examples and generated shapes. WebAssembly used 62 labels. The other programs used 29 of them, including 6 of the 26 labels unique to one Atlas task. Native used 41 labels. The other programs used 18 of them, including 6 of the 23 labels unique to one Atlas task. A label records emitted code. It does not count how often the runtime condition succeeded.
 - **Measurement.** [The calibration protocol](../../bench/atlas/protocol.json) records three probes per attempt and fixes each batch size before the 21 measured rounds. No median timed batch fell below 1 ms. The [first run](../../bench/atlas/history/pilot-1/REVIEW.md) had 20 such cases. An [earlier complete 0.2.1 series](../../bench/atlas/history/version-0.2.1-first/README.md) also failed the floor on one Python batch median. All four files from that attempt remain available. No individual timed round was removed.
 
 The checks found no dependency on the tested benchmark identifiers. This is bounded evidence. The compiler has been developed with these cases visible, so this suite alone is a weak predictor of new applications. Use [the independent generator](../../bench/audit/README.md) with fresh seeds and report slower cases too.

@@ -67,9 +67,9 @@ console.log(world.point(bob).x, world.point(bob).y, world.link(line).active)
 
 This two-dimensional solver supports bars, ropes and struts. Give a body zero mass to anchor it. An omitted rest length uses the initial distance. The fixed capacities determine the space available for particles, joints and contact records. Check `world.overflow` after a step. See [physics.vey](physics/physics.vey) for the numerical implementation and [the declarations](physics/index.d.mts) for available settings.
 
-For solid bodies in three dimensions, use `@veyra-lang/engine/physics3`. The [3D physics page](../../manual/physics3.md) has examples, measurements and limits.
+For solid bodies in three dimensions, use `@veyra-lang/engine/physics3`. The [3D physics page](https://veyra-lang.github.io/engine/guide/physics3.html) has examples, measurements and limits.
 
-`@veyra-lang/engine/nav` plans paths and leads crowds over a grid, a set of boxes or a height field. See [Find a way and lead a crowd](../../manual/nav.md).
+`@veyra-lang/engine/nav` plans paths and leads crowds over a grid, a set of boxes or a height field. See [Find a way and lead a crowd](https://veyra-lang.github.io/engine/guide/nav.html).
 
 ## Update a 3D surface
 

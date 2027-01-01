@@ -2,16 +2,19 @@
   {
     "id": "0d039ba",
     "revision": "0d039baf016b963460314ee006b108fc76c7d52a",
-    "hash": "40ea16e355b6faace6b3d733badec000452690ddbe2bcad72e39568a61d112c1"
+    "hash": "40ea16e355b6faace6b3d733badec000452690ddbe2bcad72e39568a61d112c1",
+    "publishedHash": "550e8e76793bd3997adcbd08ba33dfb8c59deeabffeae1bdf125f1fafe28366e"
   },
   {
     "id": "4d7a5ed",
     "revision": "4d7a5ed49c42ab40350874b8d2007313031a0ae6",
-    "hash": "5c1c3a5ea84038b1405732189719cd9095bc3328ae6df994b25db8265a0f4cab"
+    "hash": "5c1c3a5ea84038b1405732189719cd9095bc3328ae6df994b25db8265a0f4cab",
+    "publishedHash": "5b74c170910b42d26b134e0af9853c3e0e97e26e658441f5afebcede9d1bb04c"
   },
   {
     "id": "11636ed",
     "revision": "11636ed125bb7983afefc65a0d78d0e632b2c74b",
-    "hash": "9ce97e2564da8ebeecae72b72fa0efee79ac5c3d5dbcf2e8facb1915171c7219"
+    "hash": "9ce97e2564da8ebeecae72b72fa0efee79ac5c3d5dbcf2e8facb1915171c7219",
+    "publishedHash": "b6d3af8343a635d265fd547536465ef18aa4c48b6b8d9902e30a505bb503a71b"
   }
 ]

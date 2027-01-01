@@ -4,6 +4,8 @@ The compiler at `249e41e90561cd60e378d6231c4fd875f5b8d3d7` was fixed before thes
 
 These tasks then guided changes to the compiler, including vectorizing repeated row operations and widening reductions. The following measurements on `11636ed` are regression results. Earlier measurements on `4d7a5ed` are available for [Node 22](frozen/4d7a5ed-22.json) and [Node 25](frozen/4d7a5ed-25.json). The [next sixteen tasks](../independent/README.md) have a separate protocol and history.
 
+The frozen C++ and Rust modules replace local source paths in debug and panic strings. Their code sections and uncompressed lengths are unchanged. The timing reports retain the measured hashes and compressed lengths. [Verification](verify.mjs) checks the public copies separately. From a full Labs clone, run `python3 -B tools/check-benchmark-paths.py` to compare every changed byte with the original recording.
+
 ## Results on one Apple M3 Pro
 
 For each task divide Veyra's median time by the other implementation's median. A value below one favors Veyra. The first two columns summarize the same twelve ratios. The third divides the sum of the twelve Veyra times by the sum of the twelve C++ times, giving more weight to longer tasks. Rust and JavaScript columns show geometric means.

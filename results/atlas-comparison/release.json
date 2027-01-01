@@ -52,13 +52,13 @@
       {
         "code": 1,
         "name": "standard 1",
-        "digest": "f638561784b63b0b43184e01733a680a4b14cf397b8c0649998dab89ccd5acc5",
-        "bytes": 484
+        "digest": "b458350df8ff97c4dd1c4d714c3434c62a2730ef7cce5a3d7e7b9e32b1519c03",
+        "bytes": 11
       },
       {
         "code": 3,
         "name": "standard 3",
-        "digest": "096de5691c1c251780ddced9f514bf10b6741e373ab3b4af6e3987cd5ce1d1c2",
+        "digest": "2bc81753880476e07f41366fe5d0eee2784b5128286a3b1b89b15a11f750eaf8",
         "bytes": 123
       },
       {
@@ -76,22 +76,22 @@
       {
         "code": 10,
         "name": "standard 10",
-        "digest": "2f4cea4b02747727df1579fde917daa3c769991b53dd3b03fab7a6ab7848e7b9",
-        "bytes": 68020
+        "digest": "3dd6586bbdad1e5c7df1420007b343376b8b8ba316bab590fe9105275aa73702",
+        "bytes": 68024
       },
       {
         "code": 0,
         "name": "veyra",
-        "digest": "aa2d70aca374b90fd5d94b02b1afb44570481c98b2a9282aceeeb0d488889a43",
-        "bytes": 27124
+        "digest": "5adc4da3c97e270ec056f838b70b43ffbfc90e4accf080f3610d59703e3c785c",
+        "bytes": 27081
       }
     ],
-    "cBytes": 200670,
-    "compiler": "a1bef36bbe56af690843d2b18ad58368c86d714a0a4ea8d289c568e6a0c3264b",
+    "cBytes": 200744,
+    "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
     "source": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
-    "measuredNativeLibrary": "100a656f22ba97eb86d0bdab559cd519171c813bf1e038e209c6789ada7db2af",
-    "emittedNativeText": "71f3ebb32a0e37fc691e33b623c7da1e8573be1f682a4038933314257885b6ce",
-    "wasm": "1b6fe83e8d42c80b3c58c7636c1a1c9215db880928f058964fa9c79604547bce",
+    "measuredNativeLibrary": "e5c20e6d013ffc383a9c5a5a51560c2efd1d5ee6a4d8768bc23f884587183fcd",
+    "emittedNativeText": "ed76ec27275fb8a8229ca102e47c38674d1ede4f69905763cd03ff508481191a",
+    "wasm": "0597e6d291af1589d76cd8053c1554dbaac0f613f80e6070fe0093b5dffc6209",
     "version": "0.4.0"
   },
   "changedFields": [

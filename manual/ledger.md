@@ -48,7 +48,7 @@ Ask for the top customer last month. This table has neither customer names nor d
 
 Ledger includes a ten-layer transformer with 7,225,216 parameters. Its 7.3 MB checkpoint runs locally in WebAssembly. A worker handles inference while the table stays responsive. Closing the page discards table edits. Save a CSV if you want to keep them.
 
-For the larger model, [download the local edition](https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-ledger-local-0.2.1.zip) and extract it, or use the [adapter instructions](https://github.com/veyra-lang/labs/tree/main/bench/ledger) to build the 442.7 MB checkpoint. Open the model menu and select its `ledger.bin`. The 28-layer decoder uses weights adapted from Qwen3-0.6B, a reduced vocabulary and a specialised readout. It has 441,147,392 parameters. The two versions share [one Veyra decoder](https://github.com/veyra-lang/labs/blob/main/examples/ledger/transformer.vey). The training and packing tools use Python and MLX.
+For the larger model, [download the local edition](https://github.com/veyra-lang/labs/releases/download/v0.4.0/veyra-ledger-local-0.4.0.zip) and extract it, or use the [adapter instructions](https://github.com/veyra-lang/labs/tree/main/bench/ledger) to build the 442.7 MB checkpoint. Open the model menu and select its `ledger.bin`. The 28-layer decoder uses weights adapted from Qwen3-0.6B, a reduced vocabulary and a specialised readout. It has 441,147,392 parameters. The two versions share [one Veyra decoder](https://github.com/veyra-lang/labs/blob/main/examples/ledger/transformer.vey). The training and packing tools use Python and MLX.
 
 ## Verify the answers
 

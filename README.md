@@ -25,13 +25,13 @@ node src/cli.mjs test examples/dispatch/run.vey --update
 
 The [delivery route](examples/dispatch/run.vey) moves a bicycle by six and eight units, so its distance from the starting point is `10`. It loads the [depot](examples/dispatch/depot.vey) automatically. Two tests check delivery, empty slots and the counter reset between runs. The last command previews snapshot changes without writing to the source.
 
-Source runs and tests check integer overflow. Use `+%`, `-%` or `*%` where the calculation deliberately wraps. For a compiled module, request the checks with `--checked`. See the [language guide](https://github.com/veyra-lang/veyra/blob/main/docs/language.md), [native build](https://github.com/veyra-lang/veyra#try-it) and [cross-project checks](validation/README.md). This checkout has its own version. The npm registry and the hosted playground have separate release schedules.
+Source runs and tests check integer overflow. Use `+%`, `-%` or `*%` where the calculation deliberately wraps. For a compiled module, request the checks with `--checked`. See the [language guide](https://github.com/veyra-lang/veyra/blob/main/docs/language.md), [native build](https://github.com/veyra-lang/veyra#try-it) and [cross-project checks](validation/README.md). For installation without a checkout, use [the npm package](https://www.npmjs.com/package/@veyra-lang/veyra) or [download a native executable](https://github.com/veyra-lang/veyra/releases/tag/v0.4.0).
 
 ## Three things to try
 
 **Turn a missed jump into a test.** Open [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en), choose **Show a run** and take over before the first gap. Pause and rewind. Under **Export**, save a regression test. The browser and the native test can replay the same inputs.
 
-**[Play 40 examples offline](https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-collection-0.2.1.zip).** Extract the archive and open `index.html`. Race a wheel of cheese, build an island, guide a flock or query a table. The [larger Ledger model](https://github.com/veyra-lang/labs/releases/download/v0.2.1/veyra-ledger-local-0.2.1.zip) is a separate download for desktops.
+**[Play 40 examples offline](https://github.com/veyra-lang/labs/releases/download/v0.4.0/veyra-collection-0.4.0.zip).** Extract the archive and open `index.html`. Race a wheel of cheese, build an island, guide a flock or query a table. The [larger Ledger model](https://github.com/veyra-lang/labs/releases/download/v0.4.0/veyra-ledger-local-0.4.0.zip) is a separate download for desktops.
 
 **Find an assistant's mistake.** In [the playground](https://veyra-lang.github.io/veyra/lab/#hello), choose **AI review**. Replace the sum of squares with a plain sum and change the expected result to match. The proposal passes its own test. Veyra also runs the original assertion and shows why it failed. Follow the [walkthrough](https://veyra-lang.github.io/veyra/guide/first-project.html) or open a [trace of a failed write](https://veyra-lang.github.io/veyra/lab/#debug/trace) and inspect the last valid value.
 
@@ -93,10 +93,10 @@ The compiler lays out positions and velocities in two contiguous arrays. The Web
 
 [Open the playground](https://veyra-lang.github.io/veyra/lab/) to edit a program without installing anything. For a local project, use Node.js 22.18 or newer.
 
-Check [npm availability](https://veyra-lang.github.io/veyra/install/) for your release. To try the examples immediately from a source checkout, use `npm ci --ignore-scripts` and `node src/cli.mjs run examples/pilot.vey`. For a published release these commands create a flight game, a working pilot, tests and a task for a coding assistant.
+Choose [your packages](https://veyra-lang.github.io/veyra/install/) or start with the following commands to create a flight game, a working pilot, tests and a task for a coding assistant.
 
 ```sh
-npm install @veyra-lang/veyra
+npm install --save-exact @veyra-lang/veyra@0.4.0
 npx veyra new courier --template game
 cd courier
 npm start

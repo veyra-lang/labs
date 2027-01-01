@@ -304,7 +304,7 @@ Two differences appeared with React 19.3.1 in the tested scenarios. An edit made
 
 ## A score list backed by Veyra
 
-Use `createRows` from `@veyra-lang/react@0.2.1` when every record renders as one text element. Imagine a scoreboard that receives a complete ranking once per second and individual scores in between. The language can own the two columns.
+Use `createRows` from `@veyra-lang/react@0.4.0` when every record renders as one text element. Imagine a scoreboard that receives a complete ranking once per second and individual scores in between. The language can own the two columns.
 
 ```veyra
 // scores.vey

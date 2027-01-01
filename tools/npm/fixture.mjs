@@ -45,6 +45,9 @@ export async function verify(root, packages, { offline = false, post = false } =
     ...others,
   ])
   assert.ok(installed.includes('added') || installed.includes('up to date'), installed)
+  const delivery = 'node_modules/@veyra-lang/veyra/examples/dispatch/run.vey'
+  assert.equal(bin('veyra', 'run', delivery), '10')
+  bin('veyra', 'test', delivery)
   const require = createRequire(join(root, 'package.json'))
   const members = JSON.parse(read('tools/npm/release.json', 'utf8')).members
   for (const id of members) {

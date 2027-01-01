@@ -7,8 +7,8 @@
       "glue": "e26308478543a4221cd18e02d7b756359a5cc001c33fe4c3b51c136da2a44ba0"
     },
     "veyra": {
-      "dylib": "100a656f22ba97eb86d0bdab559cd519171c813bf1e038e209c6789ada7db2af",
-      "code": "71f3ebb32a0e37fc691e33b623c7da1e8573be1f682a4038933314257885b6ce",
+      "dylib": "e5c20e6d013ffc383a9c5a5a51560c2efd1d5ee6a4d8768bc23f884587183fcd",
+      "code": "ed76ec27275fb8a8229ca102e47c38674d1ede4f69905763cd03ff508481191a",
       "glue": "1de201d04660c4faa5f9efa680b12dc664740cdab4b6ab460520f803ee934030"
     },
     "rust": {
@@ -53,9 +53,9 @@
         "entry": "_task3",
         "entrySize": 54,
         "resolved": "_task3",
-        "firstLine": 13763,
-        "firstAddress": "0xda58",
-        "lastAddress": "0xdb2c",
+        "firstLine": 13776,
+        "firstAddress": "0xda8c",
+        "lastAddress": "0xdb60",
         "listedInstructions": 54,
         "operations": {
           "abs.4s": 4,
@@ -234,9 +234,9 @@
         "entry": "_task44",
         "entrySize": 101,
         "resolved": "_task44",
-        "firstLine": 15760,
-        "firstAddress": "0xf8e8",
-        "lastAddress": "0xfa78",
+        "firstLine": 15773,
+        "firstAddress": "0xf91c",
+        "lastAddress": "0xfaac",
         "listedInstructions": 101,
         "operations": {
           "add": 8,
@@ -324,9 +324,9 @@
         "entry": "_task47",
         "entrySize": 103,
         "resolved": "_task47",
-        "firstLine": 15866,
-        "firstAddress": "0xfa84",
-        "lastAddress": "0xfc1c",
+        "firstLine": 15879,
+        "firstAddress": "0xfab8",
+        "lastAddress": "0xfc50",
         "listedInstructions": 103,
         "operations": {
           "add": 16,
@@ -429,9 +429,9 @@
         "entry": "_task48",
         "entrySize": 65,
         "resolved": "_task48",
-        "firstLine": 15970,
-        "firstAddress": "0xfc20",
-        "lastAddress": "0xfd20",
+        "firstLine": 15983,
+        "firstAddress": "0xfc54",
+        "lastAddress": "0xfd54",
         "listedInstructions": 65,
         "operations": {
           "add": 10,
@@ -635,9 +635,9 @@
         "entry": "_task64",
         "entrySize": 134,
         "resolved": "_task64",
-        "firstLine": 17803,
-        "firstAddress": "0x11884",
-        "lastAddress": "0x11a98",
+        "firstLine": 17816,
+        "firstAddress": "0x118b8",
+        "lastAddress": "0x11acc",
         "listedInstructions": 134,
         "operations": {
           "add": 14,

@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 
+from pages_routes import ENTRYPOINTS, SHARED_ROOTS
+
 root = Path(__file__).resolve().parents[1]
 
 
@@ -33,12 +35,23 @@ def checkout(source, folder, index):
         del os.environ["GIT_INDEX_FILE"]
 
 
-def stage(site, index):
+def stage(site, index, parent):
     os.environ["GIT_INDEX_FILE"] = str(index)
     try:
         git("read-tree", "--empty")
         git("--work-tree=" + str(site), "add", "--force", "--all", "--", ".")
-        return git("write-tree")
+        for name in SHARED_ROOTS:
+            require(not (site / name).exists(), "Site overlaps independent content: " + name)
+            git("read-tree", "--prefix=" + name + "/", parent + ":" + name)
+        tree = git("write-tree")
+        for name in SHARED_ROOTS:
+            require(git("rev-parse", tree + ":" + name) == git("rev-parse", parent + ":" + name),
+                    "Changed independent site: " + name)
+        for entry in sorted(ENTRYPOINTS):
+            require(git("cat-file", "-t", tree + ":" + entry) == "blob" and
+                    int(git("cat-file", "-s", tree + ":" + entry)) > 0,
+                    "Missing published entry: " + entry)
+        return tree
     finally:
         del os.environ["GIT_INDEX_FILE"]
 
@@ -97,7 +110,7 @@ def main():
         ci = [npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"]
         if options.offline:
             ci.append("--offline")
-        run(sys.executable, '-B', 'tools/check-docs.py')
+        run(sys.executable, "-B", "tools/check-docs.py")
         run(*ci)
         run(sys.executable, "tools/language.py")
         run("node", "tools/layout.mjs")
@@ -106,15 +119,24 @@ def main():
         run(sys.executable, "tools/check-links.py")
         run(sys.executable, "tools/check-distribution.py")
         site = folder / "docs"
+        # Collection downloads use the standalone games from the unmodified build.
+        # Pages uses the permanent game URLs and forwards old invitations.
+        run("node", "--input-type=module", "-e",
+            "import {linkPublishedGames} from './tools/games.mjs'; linkPublishedGames('docs')")
+        run(sys.executable, "-B", "tools/check-links.py")
         files = inventory(site)
         print(f"Checked {len(files)} site files from {source}.")
         if not options.prepare:
             return
 
         parent = git("rev-parse", "--verify", f"refs/remotes/{remote}/gh-pages")
-        tree = stage(site, Path(tmp) / "pages-index")
+        previous = git("ls-tree", "-r", "--name-only", parent, "--", *SHARED_ROOTS).splitlines()
+        tree = stage(site, Path(tmp) / "pages-index", parent)
         staged = git("ls-tree", "-r", "--name-only", tree).splitlines()
-        require(set(staged) == set(files), "Git did not stage precisely the generated site.")
+        require(set(staged) == set(files).union(previous), "Unexpected files in Pages commit.")
+        print(f"Preserved {len(previous)} independently published files.")
+        lost = set(git("ls-tree", "-r", "--name-only", parent).splitlines()).difference(staged)
+        require(not lost, "Published paths would disappear: " + ", ".join(sorted(lost)))
         verify_downloads(parent, tree)
         if tree == git("rev-parse", parent + "^{tree}"):
             print("The checked site already matches the language gh-pages branch.")

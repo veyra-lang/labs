@@ -1,23 +1,23 @@
 {
   "web": {
-    "meanAboveOne": 111,
-    "meanBelowOne": 9,
-    "ratioAboveOneOnAllFour": 102,
-    "lowerBoundAboveOneOnAllFour": 97,
-    "upperBoundBelowOneOnAllFour": 4,
-    "lowerBoundAboveOneCells": 420,
-    "upperBoundBelowOneCells": 31,
-    "inconclusiveCells": 29,
+    "meanAboveOne": 113,
+    "meanBelowOne": 7,
+    "ratioAboveOneOnAllFour": 103,
+    "lowerBoundAboveOneOnAllFour": 88,
+    "upperBoundBelowOneOnAllFour": 2,
+    "lowerBoundAboveOneCells": 404,
+    "upperBoundBelowOneCells": 19,
+    "inconclusiveCells": 57,
     "reversals": [
       "mode8",
-      "heat",
-      "faces",
       "cachemiss",
       "probing",
       "sand"
     ],
     "aboveOneOnlyWithConstant": [
       "mode8",
+      "bilinear",
+      "probing",
       "sand"
     ],
     "hiddenLossOnBothRandomInputs": [
@@ -25,14 +25,13 @@
       "sand"
     ],
     "belowOneWithoutAnyDecisiveRustCell": [
-      "gradient",
-      "sieve"
+      "editdistance"
     ],
-    "ratioOfMediansVsMedianOfRatiosChangesSide": 6,
+    "ratioOfMediansVsMedianOfRatiosChangesSide": 10,
     "inputCounts": [
       {
         "input": "sample",
-        "medianRatio": 1.301600386355082,
+        "medianRatio": 1.3085904759266906,
         "aboveOne": 111,
         "belowOne": 9,
         "clearVeyra": 105,
@@ -42,208 +41,214 @@
       },
       {
         "input": "repeat",
-        "medianRatio": 1.3078829588035807,
-        "aboveOne": 108,
-        "belowOne": 12,
-        "clearVeyra": 103,
-        "clearRust": 8,
-        "unresolved": 9,
-        "lowestRecordedMedian": 101
+        "medianRatio": 1.3051911937211216,
+        "aboveOne": 110,
+        "belowOne": 10,
+        "clearVeyra": 104,
+        "clearRust": 6,
+        "unresolved": 10,
+        "lowestRecordedMedian": 102
       },
       {
         "input": "ramp",
-        "medianRatio": 1.3169092017417947,
-        "aboveOne": 109,
-        "belowOne": 11,
-        "clearVeyra": 106,
-        "clearRust": 9,
-        "unresolved": 5,
-        "lowestRecordedMedian": 101
+        "medianRatio": 1.320758643439674,
+        "aboveOne": 111,
+        "belowOne": 9,
+        "clearVeyra": 94,
+        "clearRust": 3,
+        "unresolved": 23,
+        "lowestRecordedMedian": 99
       },
       {
         "input": "flat",
-        "medianRatio": 1.4021586210059327,
-        "aboveOne": 110,
-        "belowOne": 10,
-        "clearVeyra": 106,
-        "clearRust": 7,
-        "unresolved": 7,
+        "medianRatio": 1.4112361806978366,
+        "aboveOne": 113,
+        "belowOne": 7,
+        "clearVeyra": 101,
+        "clearRust": 3,
+        "unresolved": 16,
         "lowestRecordedMedian": 101
       }
     ]
   },
   "native": {
-    "meanAboveOne": 91,
-    "meanBelowOne": 29,
+    "meanAboveOne": 100,
+    "meanBelowOne": 20,
     "ratioAboveOneOnAllFour": 76,
-    "lowerBoundAboveOneOnAllFour": 69,
-    "upperBoundBelowOneOnAllFour": 3,
-    "lowerBoundAboveOneCells": 300,
-    "upperBoundBelowOneCells": 23,
-    "inconclusiveCells": 157,
+    "lowerBoundAboveOneOnAllFour": 63,
+    "upperBoundBelowOneOnAllFour": 0,
+    "lowerBoundAboveOneCells": 291,
+    "upperBoundBelowOneCells": 10,
+    "inconclusiveCells": 179,
     "reversals": [
-      "impulses",
-      "tour"
+      "bfs"
     ],
     "aboveOneOnlyWithConstant": [
-      "disk"
+      "total",
+      "nearest",
+      "lcs",
+      "wavegrid",
+      "depthbuffer",
+      "kmeans",
+      "saturator"
     ],
     "hiddenLossOnBothRandomInputs": [
-      "sse",
-      "prim"
-    ],
-    "belowOneWithoutAnyDecisiveRustCell": [
       "total",
       "welford",
+      "uppercase",
+      "depthbuffer",
+      "saturator"
+    ],
+    "belowOneWithoutAnyDecisiveRustCell": [
+      "span",
       "backwards",
       "knockout",
-      "uppercase",
       "editdistance",
-      "luma",
       "bilinear",
-      "spring",
-      "wavegrid",
-      "boxes",
-      "kmeans",
       "highpass",
+      "biquad",
+      "cachemiss",
+      "scheduler",
+      "arena",
+      "bucket",
       "sand",
       "reservoir",
-      "traffic",
-      "pid"
+      "pid",
+      "bresenham"
     ],
     "ratioOfMediansVsMedianOfRatiosChangesSide": 53,
     "inputCounts": [
       {
         "input": "sample",
-        "medianRatio": 1.1327209057801775,
-        "aboveOne": 100,
-        "belowOne": 20,
-        "clearVeyra": 76,
+        "medianRatio": 1.1392576808710833,
+        "aboveOne": 96,
+        "belowOne": 24,
+        "clearVeyra": 75,
         "clearRust": 4,
-        "unresolved": 40,
-        "lowestRecordedMedian": 75
+        "unresolved": 41,
+        "lowestRecordedMedian": 81
       },
       {
         "input": "repeat",
-        "medianRatio": 1.1361181359644283,
-        "aboveOne": 92,
-        "belowOne": 28,
-        "clearVeyra": 76,
-        "clearRust": 5,
-        "unresolved": 39,
-        "lowestRecordedMedian": 76
+        "medianRatio": 1.146927597655824,
+        "aboveOne": 97,
+        "belowOne": 23,
+        "clearVeyra": 73,
+        "clearRust": 2,
+        "unresolved": 45,
+        "lowestRecordedMedian": 80
       },
       {
         "input": "ramp",
-        "medianRatio": 1.1320087549690148,
+        "medianRatio": 1.1587083270628562,
         "aboveOne": 92,
         "belowOne": 28,
-        "clearVeyra": 76,
-        "clearRust": 9,
-        "unresolved": 35,
-        "lowestRecordedMedian": 76
+        "clearVeyra": 67,
+        "clearRust": 1,
+        "unresolved": 52,
+        "lowestRecordedMedian": 72
       },
       {
         "input": "flat",
-        "medianRatio": 1.1388322641341113,
-        "aboveOne": 93,
-        "belowOne": 27,
-        "clearVeyra": 72,
-        "clearRust": 5,
-        "unresolved": 43,
-        "lowestRecordedMedian": 72
+        "medianRatio": 1.1629357618374485,
+        "aboveOne": 96,
+        "belowOne": 24,
+        "clearVeyra": 76,
+        "clearRust": 3,
+        "unresolved": 41,
+        "lowestRecordedMedian": 79
       }
     ]
   },
   "reports": {
-    "atlas.json": "11ca73f52eb3a38471c0b171bae61b97c2a89f2c925e435b43f871e83d326590",
-    "atlas-repeat.json": "f039ee1254c0edc8783deae9a4f3ac6b9d1ba53bcab63ac66232ec632333610f",
-    "atlas-ramp.json": "a98f6d7753ded776f19ff05c3f726d9c2ddc556b0a4bb0c456ca1956e82e2ce5",
-    "atlas-flat.json": "59589cdd1b4f1d548c36c74905bb733e2cf162cc603e0e1ee54a1f580a832e85"
+    "atlas.json": "3febbc1b7969c4f16dbdfa4d9fa7ee3368a7449c2237b918a85a248a14650a78",
+    "atlas-repeat.json": "a4246d0018199c08267d3baef524fa8f40e28933ba745083ed2417e7828b685f",
+    "atlas-ramp.json": "43efe7d64cf7935ddabff71f69b188bb788de01ddec7228d00f909d3efe8cbe4",
+    "atlas-flat.json": "c2bc1e118da461df263fd1c7a89dc71de01072db78af8eba7789ccc8b5985ceb"
   },
   "medianBatchDurations": {
     "web/Veyra": {
       "count": 480,
-      "minMs": 3.011375,
-      "medianMs": 6.9581040000000005,
-      "maxMs": 7.66325,
+      "minMs": 3.330125,
+      "medianMs": 7.0212495,
+      "maxMs": 9.09025,
       "under1ms": 0
     },
     "web/Rust": {
       "count": 480,
-      "minMs": 2.923875,
-      "medianMs": 6.9572915,
-      "maxMs": 7.94825,
+      "minMs": 1.787666,
+      "medianMs": 7.004542000000001,
+      "maxMs": 9.649417,
       "under1ms": 0
     },
     "web/C++": {
       "count": 480,
-      "minMs": 2.489042,
-      "medianMs": 6.9715,
-      "maxMs": 9.241125,
+      "minMs": 2.788375,
+      "medianMs": 7.017896,
+      "maxMs": 9.232375,
       "under1ms": 0
     },
     "web/Go": {
       "count": 480,
-      "minMs": 5.371,
-      "medianMs": 6.9936875,
-      "maxMs": 10.629875,
+      "minMs": 3.002417,
+      "medianMs": 7.0742085,
+      "maxMs": 10.321292,
       "under1ms": 0
     },
     "web/TypeScript": {
       "count": 480,
-      "minMs": 3.517375,
-      "medianMs": 6.985667,
-      "maxMs": 9.509458,
+      "minMs": 3.207209,
+      "medianMs": 7.0625,
+      "maxMs": 8.964042,
       "under1ms": 0
     },
     "web/Python": {
       "count": 480,
-      "minMs": 5.069375,
-      "medianMs": 6.959854,
-      "maxMs": 8.715833,
+      "minMs": 4.231834,
+      "medianMs": 7.1081665,
+      "maxMs": 13.174625,
       "under1ms": 0
     },
     "web/Previous": {
       "count": 480,
-      "minMs": 2.979125,
-      "medianMs": 6.98175,
-      "maxMs": 8.321125,
+      "minMs": 2.507958,
+      "medianMs": 7.050104,
+      "maxMs": 9.160292,
       "under1ms": 0
     },
     "native/Veyra": {
       "count": 480,
-      "minMs": 2.184,
-      "medianMs": 7.044,
-      "maxMs": 7.7,
+      "minMs": 3.73,
+      "medianMs": 7.117,
+      "maxMs": 7.994,
       "under1ms": 0
     },
     "native/Rust": {
       "count": 480,
-      "minMs": 2.225,
-      "medianMs": 7.04,
-      "maxMs": 8.99,
+      "minMs": 2.535,
+      "medianMs": 7.0905000000000005,
+      "maxMs": 8.375,
       "under1ms": 0
     },
     "native/C++": {
       "count": 480,
-      "minMs": 2.681,
-      "medianMs": 7.0665,
-      "maxMs": 7.707,
+      "minMs": 1.796,
+      "medianMs": 7.0865,
+      "maxMs": 8.063,
       "under1ms": 0
     },
     "native/Go": {
       "count": 480,
-      "minMs": 5.126875,
-      "medianMs": 7.013,
-      "maxMs": 7.953458,
+      "minMs": 4.300167,
+      "medianMs": 7.0658125,
+      "maxMs": 10.836334,
       "under1ms": 0
     },
     "native/Previous": {
       "count": 480,
-      "minMs": 4.629,
-      "medianMs": 7.056,
-      "maxMs": 7.866,
+      "minMs": 3.299,
+      "medianMs": 7.074,
+      "maxMs": 9.158,
       "under1ms": 0
     }
   }

@@ -7,7 +7,7 @@ The release you want to install includes a migration tool. It can check your cod
 Run this in your project directory with Node.js 22.18 or newer. A preview leaves your files untouched.
 
 ```sh
-npx --package=@veyra-lang/veyra@0.2.1 veyra upgrade --to 0.2.1
+npx --package=@veyra-lang/veyra@0.4.0 veyra upgrade --to 0.4.0
 ```
 
 This preview requests public metadata for your direct Veyra dependencies. By default it selects the highest common stable version at or below each package's `latest` tag. The example pins the tool and the requested version. Deprecated releases and unpublished placeholders are excluded. Use `--json` to return the plan to an editor or coding agent.

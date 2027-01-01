@@ -72,6 +72,17 @@ node "$run" compare --records "$job/receipts" --out "$job/comparison"
 
 Pass `--npm "$NPM_ALT"` to `measure` to use the other tested installation. `assemble` refuses an incomplete matrix. The comparison uses `prefreeze.json` for version 0.2.0 at commit `9719c5a`. It reports byte changes independently of timing. A historical median is shown only when the input digest, Node version and hardware description match. A release review should explain shifts in size or speed. The tool does not silently grade a compiler by noisy timing thresholds.
 
+## Build the compiler downloads
+
+After checking the two native build trees and committing their records, create the six archives and the browser compiler for the GitHub release. Compare the outputs, then verify the checksums in the release folder.
+
+```sh
+python3 -B tools/native-npm/archives.py "$work/build-a/out" "$job/compiler-a"
+python3 -B tools/native-npm/archives.py "$work/build-b/out" "$job/compiler-b"
+diff -qr "$job/compiler-a" "$job/compiler-b"
+(cd "$job/compiler-a" && shasum -a 256 -c SHA256SUMS)
+```
+
 ## Stage the reviewed files
 
 ```sh

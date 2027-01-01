@@ -4,18 +4,18 @@
   "compiler": "ebaff27dc5c6e370b7da9599e4e2afe15914c1032a05e389a27fdb796f7fa5cb",
   "backend": {
     "implementation": "Veyra",
-    "compiler": "a1bef36bbe56af690843d2b18ad58368c86d714a0a4ea8d289c568e6a0c3264b",
-    "source": "f325ad21a6cd21db0dda91d121487f3f1201fa0519f155440d51ed43f5a45fd2"
+    "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
+    "source": "4ef029e99168dcc397074fb726fc5df409481cd95a63499e602ac934d5dcbeea"
   },
   "wasm": {
     "before": "b052d1e8110ba61e1fdb5ef8f566a0d51e54e63d23334cc6b14feca50b2946a2",
-    "after": "1b6fe83e8d42c80b3c58c7636c1a1c9215db880928f058964fa9c79604547bce",
+    "after": "0597e6d291af1589d76cd8053c1554dbaac0f613f80e6070fe0093b5dffc6209",
     "rust": "19b2a0476293e4958f8e329b08c1a92546fa7dcafe2d993d15306430d42a4cff",
     "cpp": "e2415e304979a04ada9e9059419a68f0842efff74ee64dd7c935b5089e6035e4"
   },
   "native": {
     "before": "ad8027ddea0fbfbb91def6c4d828a42011ebd3877e1601a430cf06b32541a531",
-    "after": "71f3ebb32a0e37fc691e33b623c7da1e8573be1f682a4038933314257885b6ce"
+    "after": "ed76ec27275fb8a8229ca102e47c38674d1ede4f69905763cd03ff508481191a"
   },
   "fields": [
     "loads",
@@ -3585,7 +3585,6 @@
       "id": "lowerbound",
       "web": [
         "proved-bounds",
-        "branchless-choice",
         "foot-tested-loop",
         "forward-stores"
       ],
@@ -3607,8 +3606,8 @@
           "after": {
             "loads": 10754,
             "stores": 4096,
-            "conditions": 11266,
-            "selects": 12292,
+            "conditions": 17412,
+            "selects": 0,
             "vectors": 0,
             "bulk": 0
           },
@@ -3642,8 +3641,8 @@
           "after": {
             "loads": 10754,
             "stores": 4096,
-            "conditions": 11266,
-            "selects": 12292,
+            "conditions": 17412,
+            "selects": 0,
             "vectors": 0,
             "bulk": 0
           },
@@ -3677,8 +3676,8 @@
           "after": {
             "loads": 10752,
             "stores": 4096,
-            "conditions": 11264,
-            "selects": 12288,
+            "conditions": 17408,
+            "selects": 0,
             "vectors": 0,
             "bulk": 0
           },
@@ -3712,8 +3711,8 @@
           "after": {
             "loads": 10755,
             "stores": 4096,
-            "conditions": 11267,
-            "selects": 12294,
+            "conditions": 17414,
+            "selects": 0,
             "vectors": 0,
             "bulk": 0
           },
@@ -16044,7 +16043,8 @@
         "bit-step"
       ],
       "native": [
-        "proved-bounds"
+        "proved-bounds",
+        "bit-step"
       ],
       "fixtures": [
         {
@@ -16058,10 +16058,10 @@
             "bulk": 1
           },
           "after": {
-            "loads": 13399,
+            "loads": 13898,
             "stores": 6144,
-            "conditions": 16473,
-            "selects": 0,
+            "conditions": 14119,
+            "selects": 2853,
             "vectors": 0,
             "bulk": 1
           },
@@ -16093,10 +16093,10 @@
             "bulk": 1
           },
           "after": {
-            "loads": 13312,
+            "loads": 13824,
             "stores": 6144,
-            "conditions": 16386,
-            "selects": 0,
+            "conditions": 14082,
+            "selects": 2816,
             "vectors": 0,
             "bulk": 1
           },
@@ -16128,10 +16128,10 @@
             "bulk": 1
           },
           "after": {
-            "loads": 17408,
+            "loads": 18432,
             "stores": 6144,
-            "conditions": 20482,
-            "selects": 0,
+            "conditions": 16386,
+            "selects": 5120,
             "vectors": 0,
             "bulk": 1
           },
@@ -16163,10 +16163,10 @@
             "bulk": 1
           },
           "after": {
-            "loads": 13323,
+            "loads": 13832,
             "stores": 6144,
-            "conditions": 16397,
-            "selects": 0,
+            "conditions": 14086,
+            "selects": 2820,
             "vectors": 0,
             "bulk": 1
           },

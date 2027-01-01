@@ -1,6 +1,6 @@
 {
   "seed": 2601287331,
-  "compiler": "a1bef36bbe56af690843d2b18ad58368c86d714a0a4ea8d289c568e6a0c3264b",
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
   "modules": [
     {
       "group": "suite",
@@ -33,14 +33,14 @@
     {
       "group": "gallery",
       "id": "echo",
-      "sha256": "6fab07092c9621bb0e924116dcb021e84a566bb1d9c802c6d89fbd843a0840fe",
+      "sha256": "1e0970b5625979484557fb7b7ffcbd723dbbde23b49d3588876e3843ba77032b",
       "web": 28,
       "native": 28
     },
     {
       "group": "gallery",
       "id": "runes",
-      "sha256": "0adb5f2530a13e93339d82aab53edc34e7c84c2e98f43237c909b3b0ac1036ff",
+      "sha256": "6362237e91066d906dc49660a857388d8a2f6c6b64995c1f7cbf075edb9da652",
       "web": 37,
       "native": 37
     },
@@ -320,11 +320,11 @@
       "casesWithoutAdditionalLabels": 0
     },
     "native": {
-      "suiteLabels": 40,
-      "singleUse": 22,
+      "suiteLabels": 41,
+      "singleUse": 23,
       "seenOutside": 18,
       "singleSeenOutside": 6,
-      "casesWithoutAdditionalLabels": 48
+      "casesWithoutAdditionalLabels": 47
     }
   },
   "tables": {
@@ -568,7 +568,6 @@
       "branchless-choice": {
         "suite": [
           "mode8",
-          "lowerbound",
           "runs",
           "crlf",
           "dither",
@@ -677,7 +676,7 @@
           "lifespan",
           "bins"
         ],
-        "gallery": 522,
+        "gallery": 515,
         "examples": 7,
         "generated": 62
       },
@@ -819,7 +818,7 @@
           "arena",
           "lifecells"
         ],
-        "gallery": 39,
+        "gallery": 52,
         "examples": 0,
         "generated": 3
       },
@@ -1024,7 +1023,7 @@
           "highpass",
           "peaks"
         ],
-        "gallery": 52,
+        "gallery": 51,
         "examples": 0,
         "generated": 20
       },
@@ -1291,9 +1290,15 @@
         "examples": 3,
         "generated": 0
       },
+      "loop-state": {
+        "suite": [],
+        "gallery": 50,
+        "examples": 2,
+        "generated": 0
+      },
       "inlined-call": {
         "suite": [],
-        "gallery": 304,
+        "gallery": 305,
         "examples": 1,
         "generated": 0
       },
@@ -1838,6 +1843,14 @@
       "bounded-float-window": {
         "suite": [
           "haar"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "bit-step": {
+        "suite": [
+          "fenwick"
         ],
         "gallery": 0,
         "examples": 0,
