@@ -2,7 +2,7 @@ import { chromium, webkit } from 'playwright-core'
 import { readFileSync as read, mkdirSync } from 'node:fs'
 import { unzipSync, strFromU8 } from 'fflate'
 import assert from 'node:assert/strict'
-import { load } from '../src/index.mjs'
+import { load, version } from '../src/index.mjs'
 import { experiments } from '../web/ideas/experiments.mjs'
 import { scenes } from '../web/ideas/scenes.mjs'
 const args = process.argv.slice(2)
@@ -12,7 +12,9 @@ assert.ok(
   ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(root).hostname),
   'Run this check against a local site.',
 )
-const archive = unzipSync(read('docs/downloads/veyra-experiments.zip'))
+const download = 'downloads/veyra-experiments-' + version + '.zip'
+assert.ok(read('docs/ideas/index.html', 'utf8').includes('href="../' + download + '"'))
+const archive = unzipSync(read('docs/' + download))
 const axe = read('node_modules/axe-core/axe.min.js', 'utf8')
 const errors = []
 const elements = experiments.map(item => {

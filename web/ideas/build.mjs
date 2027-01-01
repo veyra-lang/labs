@@ -82,7 +82,9 @@ export async function buildExperiments() {
   kit['README.md'] = strToU8(
     '# Thirty Veyra experiments\n\nEach file isolates one mechanism from a design brief in the briefs directory. From a project with the compiler installed, run the commands below. Use the same commands with any of the other files.\n\n    npx veyra run kiln.vey main 4\n    npx veyra test kiln.vey --both\n    npx veyra trace kiln.vey main 4 -o turn.html\n    npx veyra build kiln.vey --native -o kiln\n\nEach run starts with fresh state. The browser plots the returned value against its integer input.\n',
   )
-  file('downloads/veyra-experiments.zip', zipSync(kit, { level: 9, mtime: new Date(2025, 0, 1) }))
+  // Keep the original unversioned download available to older projects.
+  const archive = 'downloads/veyra-experiments-' + version + '.zip'
+  file(archive, zipSync(kit, { level: 9, mtime: new Date(2025, 0, 1) }))
   const filters = [...new Set(experiments.map(x => x.category))]
     .map(s => '<option>' + html(s) + '</option>')
     .join('')
@@ -90,7 +92,7 @@ export async function buildExperiments() {
   <header class="idea-head">
     <h1>30 experiments</h1>
     <p>Move a slider to run a small Veyra program. See what changes, then open its source.</p>
-    <a href="../downloads/veyra-experiments.zip" download aria-label="All programs and briefs · ZIP download"><span>All programs and briefs · </span>ZIP</a>
+    <a href="../${archive}" download aria-label="All programs and briefs · ZIP download"><span>All programs and briefs · </span>ZIP</a>
   </header>
   <div class="idea-split">
     <div id="shelf"><aside id="catalog">
