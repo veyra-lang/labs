@@ -1,0 +1,363 @@
+// Twelve more programs from games and tools. The compiler was frozen before
+// they were run. Rust and C++ hold the same algorithms.
+buffer a: int[16384]
+buffer b: int[16384]
+buffer c: int[16384]
+buffer d: int[16384]
+buffer x: real[16384]
+buffer y: real[16384]
+buffer z: real[16384]
+buffer w: real[16384]
+buffer t: byte[16384]
+
+fn sift(start: int, size: int) {
+    let value = b[start]
+    var at = start
+    while at * 2 + 1 < size {
+        var child = at * 2 + 1
+        if child + 1 < size && b[child + 1] > b[child] {
+            child += 1
+        }
+        if b[child] <= value {
+            break
+        }
+        b[at] = b[child]
+        at = child
+    }
+    b[at] = value
+}
+
+// Sort 4,096 numbers with a heap.
+pub fn task0() -> int {
+    for i in 0..4096 {
+        b[i] = a[i]
+    }
+    var i = 2047
+    while i >= 0 {
+        sift(i, 4096)
+        i -= 1
+    }
+    var last = 4095
+    while last > 0 {
+        let top = b[0]
+        b[0] = b[last]
+        b[last] = top
+        sift(0, last)
+        last -= 1
+    }
+    return b[0] ^ (b[1000] * 3) ^ b[4095]
+}
+
+// Steer 256 birds towards the neighbours they can see.
+pub fn task1() -> real {
+    for i in 0..256 {
+        let px = x[i]
+        let py = y[i]
+        var ax = 0.0
+        var ay = 0.0
+        var seen = 0
+        for j in 0..256 {
+            let dx = x[j] - px
+            let dy = y[j] - py
+            if dx * dx + dy * dy < 64.0 {
+                ax += dx
+                ay += dy
+                seen += 1
+            }
+        }
+        z[i] = ax / real(seen)
+        w[i] = ay / real(seen)
+    }
+    return z[7] + w[200]
+}
+
+// Pass 16,384 samples through two filters.
+pub fn task2() -> real {
+    var p = 0.0
+    var q = 0.0
+    var r = 0.0
+    var s = 0.0
+    for i in 0..16384 {
+        let sample = x[i]
+        let first = sample * 0.0675 + p
+        p = sample * 0.1349 + first * 1.143 + q
+        q = sample * 0.0675 - first * 0.4128
+        let second = first * 0.0675 + r
+        r = first * 0.1349 + second * 1.143 + s
+        s = first * 0.0675 - second * 0.4128
+        w[i] = second
+    }
+    return w[5000] + w[16383]
+}
+
+// Draw a 96 by 96 Julia set.
+pub fn task3() -> int {
+    var sum = 0
+    for row in 0..96 {
+        for column in 0..96 {
+            var u = real(column - 48) * 0.03125
+            var v = real(row - 48) * 0.03125
+            var n = 0
+            while n < 48 && u * u + v * v < 4.0 {
+                let next = u * u - v * v - 0.745
+                v = 2.0 * u * v + 0.113
+                u = next
+                n += 1
+            }
+            sum += n
+        }
+    }
+    return sum
+}
+
+// Move 4,096 points to the screen.
+pub fn task4() -> real {
+    let m0 = x[8200] * 0.1
+    let m1 = x[8201] * 0.1
+    let m2 = x[8202] * 0.1
+    let m3 = x[8203] * 0.1
+    let m4 = x[8204] * 0.1
+    let m5 = x[8205] * 0.1
+    let m6 = x[8206] * 0.1
+    let m7 = x[8207] * 0.1
+    let m8 = x[8208] * 0.1
+    let m9 = x[8209] * 0.1
+    for i in 0..4096 {
+        let px = x[i]
+        let py = y[i]
+        let pz = x[i + 4096]
+        let scale = 1.0 / (px * m8 + py * m9 + pz + 1.0)
+        z[i] = (px * m0 + py * m1 + pz * m2 + m3) * scale
+        w[i] = (px * m4 + py * m5 + pz * m6 + m7) * scale
+    }
+    return z[77] + w[4000]
+}
+
+fn find(i: int) -> int {
+    var at = i
+    while c[at] != at {
+        c[at] = c[c[at]]
+        at = c[at]
+    }
+    return at
+}
+
+fn join(i: int, j: int) {
+    let p = find(i)
+    let q = find(j)
+    if p != q {
+        c[max(p, q)] = min(p, q)
+    }
+}
+
+// Count the islands on a 128 by 128 map.
+pub fn task5() -> int {
+    for i in 0..16384 {
+        c[i] = i
+    }
+    for i in 0..16384 {
+        if (a[i] & 1) != 0 {
+            if (i & 127) > 0 && (a[i - 1] & 1) != 0 {
+                join(i, i - 1)
+            }
+            if i >= 128 && (a[i - 128] & 1) != 0 {
+                join(i, i - 128)
+            }
+        }
+    }
+    var islands = 0
+    for i in 0..16384 {
+        if (a[i] & 1) != 0 && c[i] == i {
+            islands += 1
+        }
+    }
+    return islands
+}
+
+// Compare two texts of 256 letters.
+pub fn task6() -> int {
+    for j in 0..257 {
+        d[j] = j
+    }
+    for i in 1..257 {
+        var corner = d[0]
+        d[0] = i
+        let letter = t[i - 1]
+        for j in 1..257 {
+            let above = d[j]
+            let change = letter == t[511 + j] ? 0 : 1
+            d[j] = min(min(above + 1, d[j - 1] + 1), corner + change)
+            corner = above
+        }
+    }
+    return d[256]
+}
+
+// Fill a hash table with 8,192 keys, then look up as many.
+pub fn task7() -> int {
+    for i in 0..16384 {
+        b[i] = -1
+    }
+    for i in 0..8192 {
+        let key = a[i]
+        var slot = ((key * 0x9e3779b1) >>> 18) & 16383
+        while b[slot] != -1 && b[slot] != key {
+            slot = (slot + 1) & 16383
+        }
+        b[slot] = key
+        d[slot] = i
+    }
+    var sum = 0
+    for i in 4096..12288 {
+        let key = a[i]
+        var slot = ((key * 0x9e3779b1) >>> 18) & 16383
+        while b[slot] != -1 && b[slot] != key {
+            slot = (slot + 1) & 16383
+        }
+        if b[slot] == key {
+            sum += d[slot]
+        }
+    }
+    return sum
+}
+
+// Draw 64 triangles into a 128 by 128 depth buffer.
+pub fn task8() -> int {
+    for i in 0..16384 {
+        z[i] = 1000.0
+        d[i] = 0
+    }
+    for i in 0..64 {
+        let ax = x[i] * 4.0
+        let ay = y[i] * 4.0
+        let bx = ax + x[i + 64] - 16.0
+        let by = ay + y[i + 64] - 16.0
+        let cx = ax + x[i + 128] - 16.0
+        let cy = ay + y[i + 128] - 16.0
+        let area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        if area * area > 1.0 {
+            let turn = 1.0 / area
+            let left = max(int(min(min(ax, bx), cx)), 0)
+            let right = min(int(max(max(ax, bx), cx)) + 1, 128)
+            let top = max(int(min(min(ay, by), cy)), 0)
+            let bottom = min(int(max(max(ay, by), cy)) + 1, 128)
+            for row in top..bottom {
+                for column in left..right {
+                    let px = real(column) + 0.5
+                    let py = real(row) + 0.5
+                    let u = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * turn
+                    let v = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * turn
+                    let s = 1.0 - u - v
+                    if u >= 0.0 && v >= 0.0 && s >= 0.0 {
+                        let depth = u * x[i + 192] + v * x[i + 256] + s * x[i + 320]
+                        let at = row * 128 + column
+                        if depth < z[at] {
+                            z[at] = depth
+                            d[at] = i + 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+    var sum = 0
+    for i in 0..16384 {
+        sum += d[i]
+    }
+    return sum
+}
+
+fn tie(i: int, j: int) {
+    let dx = z[j] - z[i]
+    let dy = w[j] - w[i]
+    let far = sqrt(dx * dx + dy * dy) + 0.0001
+    let pull = (far - 1.0) / far * 0.5
+    z[i] += dx * pull
+    w[i] += dy * pull
+    z[j] -= dx * pull
+    w[j] -= dy * pull
+}
+
+// Pull a cloth of 64 by 32 knots into shape.
+pub fn task9() -> real {
+    for i in 0..2048 {
+        z[i] = real(i & 63) + x[i] * 0.02
+        w[i] = real(i >> 6) + y[i] * 0.02
+    }
+    repeat 4 {
+        for row in 0..32 {
+            for column in 0..63 {
+                tie(row * 64 + column, row * 64 + column + 1)
+            }
+        }
+        for row in 0..31 {
+            for column in 0..64 {
+                tie(row * 64 + column, row * 64 + column + 64)
+            }
+        }
+    }
+    return z[1000] + w[2000]
+}
+
+// Count the words of a text and find the most common one.
+pub fn task10() -> int {
+    for i in 0..1024 {
+        d[i] = 0
+    }
+    var hash = 5381
+    var length = 0
+    var words = 0
+    for i in 0..16384 {
+        let letter = t[i]
+        if letter < 4 {
+            if length > 0 {
+                d[hash & 1023] += 1
+                words += 1
+            }
+            hash = 5381
+            length = 0
+        } else {
+            hash = (hash * 33) ^ letter
+            length += 1
+        }
+    }
+    var most = 0
+    for i in 0..1024 {
+        most = max(most, d[i])
+    }
+    return words * 1000 + most
+}
+
+// March 2,048 rays through a scene of balls.
+pub fn task11() -> real {
+    var total = 0.0
+    for row in 0..32 {
+        for column in 0..64 {
+            let u = real(column - 32) * 0.03125
+            let v = real(16 - row) * 0.03125
+            let k = 1.0 / sqrt(u * u + v * v + 1.0)
+            var far = 0.0
+            for s in 0..32 {
+                let px = u * k * far
+                let py = v * k * far + 1.0
+                let pz = k * far
+                var near = py
+                for ball in 0..6 {
+                    let dx = px - x[ball] * 0.25 + 4.0
+                    let dy = py - 1.0
+                    let dz = pz - y[ball] * 0.25 - 3.0
+                    let gap = sqrt(dx * dx + dy * dy + dz * dz) - 0.8
+                    if gap < near {
+                        near = gap
+                    }
+                }
+                if near < 0.001 || far > 20.0 {
+                    break
+                }
+                far += near
+            }
+            total += far
+        }
+    }
+    return total
+}

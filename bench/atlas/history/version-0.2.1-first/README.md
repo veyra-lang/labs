@@ -24,4 +24,4 @@ Extract to a new folder. From that folder run `python3 -B bench/atlas/verify.py`
 python3 -B bench/audit/rejected_series.py
 ```
 
-The [accepted reports](../../../../results/atlas-review/README.md) include all outcomes. The [earlier calibration pilot](../pilot-1/REVIEW.md) was a different experiment on the prior compiler.
+The [accepted 0.2.1 reports](../version-0.2.1/README.md) include all outcomes. The [earlier calibration pilot](../pilot-1/REVIEW.md) was a different experiment on the prior compiler.

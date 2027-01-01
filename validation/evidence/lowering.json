@@ -1,0 +1,13 @@
+{
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
+  "programs": 720,
+  "ordinary": 17280,
+  "metered": 69120,
+  "stops": 57695,
+  "bytes": 12457082880,
+  "changed": 2880,
+  "retained": 848,
+  "state": 1920,
+  "calls": 2880,
+  "unrolled": 2880
+}

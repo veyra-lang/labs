@@ -7,6 +7,25 @@ import assert from 'node:assert/strict'
 
 const tasks = { ...leftTasks, ...rightTasks }
 export const operations = {
+  'branchless-choice':
+    'Select a result directly for eligible short branches. Only computations that cannot fail may run early.',
+  'split-conditions': 'Branch on individual conditions while preserving their short-circuit order.',
+  'foot-tested-loop': 'Test once before entry and then at the end of each iteration.',
+  'native-table-digits':
+    'Check the input table before grouping lookups for packed integer digits. Resume ordinary code if the checks fail.',
+  'cell-reuse':
+    'Keep the element read by a condition for its next use when no intervening operation can change it.',
+  'mixed-lanes':
+    'Use four lanes for independent rows mixing integer and floating-point operations.',
+  'shared-access-base': 'Use one base address for neighbouring reads with proven offsets.',
+  'native-reverse-groups':
+    'Prepare a descending loop for groups of independent updates on AVX2. Other CPUs keep the ordinary loop.',
+  'native-boundary-extrema':
+    'Accumulate a minimum or maximum in a local value and write the boundary element once.',
+  'carried-load':
+    'Keep a stored value for a later iteration when its distance and the intervening stores are known.',
+  'lane-conversion':
+    'Use a vector conversion and extract the requested lane with the same saturation rules.',
   'exact-vector-sum':
     'Use packed additions only when the values meet the checks for an exact sum. Other values keep the ordered calculation.',
   'unsigned-halfword-sum':
@@ -142,6 +161,9 @@ export const operations = {
   'i32x4-map': 'Apply the same integer calculation to four entries at once.',
   'i32x4-reduction': 'Accumulate four lanes of integer results before combining them.',
   'i32x4-rows': 'Process four integers together across a row.',
+  'byte-scan': 'Skip an inactive block of sixteen bytes when no branch can run.',
+  'ranked-rows': 'Select scores and indices for independent rows in candidate order.',
+  'i64x2-reduction': 'Widen four integer inputs and accumulate each pair in two 64-bit lanes.',
   'i32x4-search': 'Check four candidate positions at once and keep the first match.',
   'index-set': 'Prove that a table continues to contain valid indices when entries are copied.',
   'integer-series': 'Sum consecutive terms using a formula instead of visiting each term.',

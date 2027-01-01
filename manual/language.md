@@ -26,18 +26,20 @@ test "an invoice" {
 }
 ```
 
-`const` is a compile-time scalar. `state` is a mutable scalar stored per instance. Both appear at file scope. `let` is a local binding that cannot be reassigned, and `var` is mutable. An inferred type comes from the initializer. To choose another type, write `let price: double = 5.2`.
+`const` defines a compile-time value. Each instance has its own mutable `state`. Both can hold records or enums. Both appear at file scope. `let` is a local binding that cannot be reassigned, and `var` is mutable. An inferred type comes from the initializer. To choose another type, write `let price: double = 5.2`.
 
 | Spelling | Width | Behaviour |
 | --- | --- | --- |
-| `int`, `i32` | 32 bits | Signed two's complement. Addition, subtraction and multiplication wrap. |
+| `int`, `i32` | 32 bits | Signed two's complement. Run and test check integer arithmetic. |
+| `u32` | 32 bits | Unsigned, with explicit integer conversions. |
+| `i64`, `u64` | 64 bits | Exact signed and unsigned words in constants, locals, private functions and buffers. |
 | `real`, `f32` | 32 bits | Single-precision floating point. |
 | `double`, `f64` | 64 bits | Double-precision floating point. |
 | `bool` | 32 bits in a regular buffer | `true` and `false`. A mask uses one bit per flag. |
 | `byte` | 8 bits in storage | Available in byte buffers and packet fields. A buffer read is an `int`. |
 | `void` | No result | The default result of a function without an arrow. |
 
-Decimal fractions default to `real`. Write `1.0f64` for an explicit double. Numeric context can give an unsuffixed literal the expected type. Convert an existing binding explicitly with `int(x)`, `real(x)`, `double(x)` or `bool(x)`. Integer conversion of a floating value truncates toward zero and saturates at the signed limits. NaN converts to integer zero. Numeric conversion to bool tests for nonzero. The same rule applies when Veyra reads a boolean parameter, a buffer element or a mutable global supplied by the host. For example, writing 42 to a boolean global from JavaScript makes `int(flag)` return 1. Reading through Veyra does not overwrite the raw host value.
+Decimal fractions default to `real`. Write `1.0f64` for an explicit double. In `double(0.1)` the decimal also rounds directly to double. Converting an existing real preserves the rounding that already occurred. Numeric context can give an unsuffixed literal the expected type. Convert an existing binding explicitly with `int(x)`, `real(x)`, `double(x)` or `bool(x)`. Converting a float to int truncates toward zero. A checked conversion rejects an out-of-range result, infinity and NaN. A release conversion saturates at the signed limits and maps NaN to zero. Numeric conversion to bool tests for nonzero. The same rule applies when Veyra reads a boolean parameter, a buffer element or a mutable global supplied by the host. For example, writing 42 to a boolean global from JavaScript makes `int(flag)` return 1. Reading through Veyra does not overwrite the raw host value.
 
 ```veyra
 const FRAME = 16ms
@@ -101,7 +103,7 @@ test "exclusive end" {
 }
 ```
 
-An `if` condition is boolean. `unless` negates it. A `guard` failure block must leave its path with `return`, `break` or `continue`. A `match` is an expression with constant cases and a required final `_` alternative. All arms must agree on their type. Use `condition ? first : second` for a two-way expression.
+An `if` condition is boolean. `unless` negates it. A `guard` failure block must leave its path with `return`, `break` or `continue`. Use `match` for a value or a block of statements. A value needs a common result type. Finish with `_` or `else` when there are uncovered inputs. Integer ranges can be half-open or inclusive. Two ranges cannot overlap. Combine enum cases with `|`. A guarded case still needs a fallback. Use `condition ? first : second` for a two-way expression.
 
 `0..n` excludes n. `0..=n` includes it. Ranges advance by one and evaluate their endpoints once. `repeat n` omits the counter. Use `while` for a descending or data-dependent loop. The index of a range is immutable.
 
@@ -122,6 +124,124 @@ test "simultaneous update" {
 
 Both right-hand expressions finish before the paired assignment changes either destination. Destinations must be distinct mutable scalar bindings.
 
+## Record values and vectors
+
+```veyra
+struct Point { x: real, y: real }
+struct Ball { pos: Point, hp: int }
+
+const HOME = Point(x: 0.0, y: 0.0)
+
+state ball = Ball(pos: HOME, hp: 5)
+
+buffer saved: Ball[8]
+
+pub fn step(delta: Point) -> Ball {
+    saved[0] = ball
+    ball = Ball(..ball, pos: ball.pos + delta)
+    return ball
+}
+
+test "copy before moving" {
+    let next = step(Point(x: 3.0, y: 4.0))
+    assert length(next.pos) == 5.0
+    expect next.hp == 5
+    assert saved[0].pos == HOME
+}
+```
+
+The source of a copy runs once. All member expressions finish before the destination changes. An update such as `saved[i] = Ball(..saved[i], hp: 2)` can skip the other columns when the compiler proves the index stable and the overrides cannot change that row.
+
+A flat record with either all real or all double members supports `+`, `-`, multiplication by a scalar and division by a scalar. Use `dot(a, b)`, `length(a)` and, for three dimensions, `cross(a, b)`. A public record may nest other records with int, bool, real or double leaves. The host sees each leaf in declaration order. With metadata, `vm.call('step', 3, 4)` returns the array `[3, 4, 5]` for a fresh instance. The names `pos.x`, `pos.y` and `hp` are in the function's `results`.
+
+## Choosing a case
+
+```veyra
+enum Phase { Menu, Playing, Done(score: int) }
+
+state current: Phase = .Menu
+
+buffer games: Phase[4]
+
+fn reward(p: Phase) -> int = match p {
+    .Menu | .Playing => 0,
+    .Done(n) if n > 10 => 2,
+    .Done(_) => 1
+}
+
+fn level(n: int) -> int = match n {
+    1..5 => 1,
+    5..=9 => 2,
+    else => 0
+}
+
+test "a guarded case" {
+    games[0] = Phase.Done(8)
+    assert reward(games[0]) == 1 && reward(.Done(11)) == 2
+    assert level(4) == 1 && level(5) == 2
+}
+```
+
+Ranges also work on `u32`, `i64` and `u64`. A complete partition needs no default. A missing value above 2⁵³ still counts as a gap.
+
+The host can see the stored tag and payload columns. Keep enums inside Veyra functions and convert external input explicitly. A host edit which reorders cases changes the interpretation of a stored tag. Live replacement checks the case order before copying state.
+
+A case can hold an earlier struct or enum. The host receives one column per scalar leaf. For example, `logbook.gift.place.x` is the x coordinate inside a parcel. An unknown tag in an active case stops the read. Unused payloads do not participate in equality.
+
+```veyra
+struct Place { x: int, y: int }
+
+enum Gift { Empty, Parcel(place: Place) }
+enum Event { Skip, Accept(gift: Gift) }
+
+buffer logbook: Event[1]
+
+pub fn points(x: int) -> int {
+    logbook[0] = .Accept(.Parcel(Place(x: x, y: 10)))
+    return match logbook[0] {
+        .Accept(item) => match item {
+            .Parcel(pos) => pos.x + pos.y,
+            .Empty => 0
+        },
+        .Skip => 0
+    }
+}
+
+test "parcel at a named position" {
+    assert points(7) == 17
+}
+```
+
+## A lookup that can fail
+
+```veyra
+buffer keys = [4, 8, 15]
+
+fn find(key: int) -> int? {
+    for i in 0..keys.len {
+        if keys[i] == key {
+            return i
+        }
+    }
+    return none
+}
+
+pub fn found(key: int) -> bool {
+    guard let i = find(key) else {
+        return false
+    }
+    return keys[i] == key
+}
+
+test "slot zero is a value" {
+    assert found(4) && !found(7)
+    let slot = find(7) else 0
+    expect slot == 0
+}
+```
+
+A private function can return `int?`. A return type or `guard let` supplies the context for `none` in `match`, `if` or `?:`. The presence flag leaves every int available as a result. A default runs only when the value is absent. A private generic such as `fn larger<T: number>(a: T, b: T) -> T = max(a, b)` has three checked specializations, int, real and double. The Numeric module supplies `sort`, `lowerBound` and `findFirst` for these types.
+
 ## Operator order
 
 From tightest to loosest, with parentheses available at every level.
@@ -130,8 +250,8 @@ From tightest to loosest, with parentheses available at every level.
 | --- | --- |
 | Postfix | Function call, indexing and member access |
 | Unary | `!`, `~`, unary `+` and `-` |
-| Product | `*`, `/`, `%` |
-| Sum | `+`, `-` |
+| Product | `*`, `*%`, `/`, `%` |
+| Sum | `+`, `-`, `+%`, `-%` |
 | Shift | `<<`, `>>`, `>>>` |
 | Order | `<`, `<=`, `>`, `>=` |
 | Equality | `==`, `!=` |
@@ -140,7 +260,7 @@ From tightest to loosest, with parentheses available at every level.
 | Pipe | `\|>` |
 | Choice | `?` and `:` |
 
-Integer division truncates toward zero. A zero divisor traps for integer division and remainder. Dividing the smallest signed integer by −1 also traps. The remainder in that case is zero. Shifts use the low five bits of the shift count. `>>` copies the sign bit. `>>>` fills from the left with zeros.
+Integer division truncates toward zero. A zero divisor traps for integer division and remainder. Dividing the smallest signed integer by −1 also traps. The remainder in that case is zero. Shifts use the low five bits of the count for a 32-bit word, or six for a 64-bit word. `>>` copies the sign bit. `>>>` fills from the left with zeros.
 
 Boolean conjunction and disjunction short-circuit. A conditional expression evaluates only its selected branch. A compiler transformation may evaluate both sides when doing so cannot introduce a side effect or a trap.
 

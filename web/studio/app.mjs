@@ -2,6 +2,7 @@ import { liveFault, liveNotice } from './live-message.mjs'
 import { referencePicker, codeDiagnostic } from './object-reference.mjs'
 import { drawChart } from './tiles/editor.mjs'
 import { takeControls, stageWorker } from './stage-compare.mjs'
+import { studioAudio } from './sounds.mjs'
 import { Playback, playbackBar } from './playback.mjs'
 import { ruleCheck } from './rule-check.mjs'
 import { format } from '@veyra-lang/veyra'
@@ -76,6 +77,7 @@ async function openStudio() {
     inputs,
     unmountTrace
   const playback = new Playback()
+  const sound = studioAudio()
   const playbackStatus = playbackBar({
     playback,
     tr,
@@ -509,6 +511,7 @@ async function openStudio() {
     ui.rules()
     details()
     if (!running) inputs.clear()
+    if (mode === 'pause' || mode === 'edit') sound.pause()
     dirty = true
   }
   function exampleRoute() {
@@ -516,7 +519,7 @@ async function openStudio() {
     const key = Object.keys(templates).find(k => templates[k] === doc.level.name)
     if (!key) return null
     // Camera and lighting change the image but never the controller.
-    const layout = ({ appearance, shot, theme, camera, ...scene }) => JSON.stringify(scene)
+    const layout = ({ appearance, shot, theme, camera, sounds, ...scene }) => JSON.stringify(scene)
     return layout(doc.level) === layout(sampleScene(key)) ? courses[key] : null
   }
   function begin() {
@@ -532,6 +535,7 @@ async function openStudio() {
     if (media.matches) choose('properties')
     view.home()
     mode = 'run'
+    sound.play(doc.game, doc.level)
     refreshMode()
     stage.focus({ preventScroll: true })
     if (api.hasDraft()) message('Playing the last applied code. Your draft is still in Code.')

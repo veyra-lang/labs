@@ -1,0 +1,24 @@
+struct Unit { mode: int, left: int, x: real, y: real, speed: real, score: int }
+buffer units: Unit[65536]
+
+pub fn recordStep() {
+    each u in units {
+        u = match u.mode {
+            0 => Unit(..u, left: u.left - 1),
+            1 => Unit(..u, x: u.x + u.speed),
+            2 => Unit(..u, y: u.y + u.speed),
+            else => Unit(..u, score: u.score + 1)
+        }
+    }
+}
+
+pub fn columnStep() {
+    each u in units {
+        match u.mode {
+            0 => { u.left -= 1 }
+            1 => { u.x += u.speed }
+            2 => { u.y += u.speed }
+            else => { u.score += 1 }
+        }
+    }
+}

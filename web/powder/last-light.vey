@@ -479,7 +479,7 @@ fn layout() {
         foxTrail()
         return
     }
-    courseSeed.seed(11717 + 1049 * course)
+    courseSeed.seed(11717 +% 1049 *% course)
     arches = 8 + course * 2
     length = match course { 0 => 520.0, 1 => 690.0, _ => 855.0 }
     pitch = .285 + .019 * real(course)
@@ -1023,7 +1023,7 @@ pub fn step(word: int) -> bool {
     if outcome != 0 {
         phase = FINISHED
     }
-    rideHash = (rideHash * 65599) ^ word ^ (int(round(x * 64.0)) << 5) ^
+    rideHash = (rideHash *% 65599) ^ word ^ (int(round(x * 64.0)) << 5) ^
     int(round(z * 64.0)) ^ (design << 12) ^ outcome
     keepFrame()
     return true
@@ -2210,7 +2210,7 @@ pub fn showcase() -> int {
     let room = camera[35] > 2.5
     points = 0
     exhausted = false
-    forest.seed(931 + 141 * district())
+    forest.seed(931 +% 141 *% district())
     for i in -1..3 {
         balconySegment(first + real(i) * 24.0, room)
     }
@@ -3112,7 +3112,7 @@ fn divide(k: int, from: real, stop: real) {
 pub fn bake() -> int {
     lamps = 0
     mountainLight()
-    forest.seed(11891 + course * 421 + expedition * 349)
+    forest.seed(11891 +% course *% 421 +% expedition *% 349)
     points = 0
     exhausted = false
     mountains()
@@ -5624,8 +5624,8 @@ fn athlete(px: real, py: real, d: real, angle: real, edge: real, low: real, land
 // Snow dust is reconstructed from the visible part of the recording.
 // Rewinding never needs a second particle integrator or a random snapshot.
 fn snowflake(i: int) -> real {
-    let a = (i ^ (i >>> 16)) * 0x7feb352d
-    let b = (a ^ (a >>> 15)) * 0x846ca68b
+    let a = (i ^ (i >>> 16)) *% 0x7feb352d
+    let b = (a ^ (a >>> 15)) *% 0x846ca68b
     return real((b ^ (b >>> 16)) >>> 8) * (1.0 / 16777216.0)
 }
 

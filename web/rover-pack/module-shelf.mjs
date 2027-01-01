@@ -75,7 +75,7 @@ export function moduleShelf(host, pack) {
     const card = m => {
       const { need, count } = progressOf(m, p, host.list.length)
       const fitted = m === equipped()
-      return `<button data-module="${m.id}" data-state="${fitted?'on':owns(m)?'owned':m.price?'shop':'locked'}" type="button" aria-pressed="${m === focus}" style="--accent:${m.color}">
+      return `<button data-module="${m.id}" data-state="${fitted ? 'on' : owns(m) ? 'owned' : m.price ? 'shop' : 'locked'}" type="button" aria-pressed="${m === focus}" style="--accent:${m.color}">
         ${chip(m)}<span>${m.name}</span>
         <small>${fitted ? host.icon('check') + ' Equipped' : owns(m) ? 'Owned' : m.price ? money(quote(m)) : host.icon('lock') + count + ' / ' + need}</small>
       </button>`
@@ -114,7 +114,7 @@ export function moduleShelf(host, pack) {
         `<button type="button" class="${missing ? 'tab' : 'action'}" data-fit ${missing ? 'disabled' : ''}>
         ${missing ? host.icon('lock') + ' Locked' : fitted ? 'Unequip' : turbine ? 'Choose turbine' : own ? 'Equip' : use ? `Earn ${money(short)} more` : `Buy &amp; Equip ${money(quote(m))}`}
       </button>`
-      if(modal.open)keepSelected()
+      if (modal.open) keepSelected()
     }
     modal.onclick = e => {
       e.stopPropagation()
@@ -138,15 +138,19 @@ export function moduleShelf(host, pack) {
         return pack.wallet({ ...m, price })
       }
       if (
-        !pack.garage.change(() => {
-          if (price) {
-            host.profile().credits -= price
-            pack.garage.own.modules[m.id] = true
-            p.modules[m.id] = true
-          }
-          if (remove) delete current().module
-          else current().module = m.id
-        },false,price?{type:'module',id,key:m.id}:null)
+        !pack.garage.change(
+          () => {
+            if (price) {
+              host.profile().credits -= price
+              pack.garage.own.modules[m.id] = true
+              p.modules[m.id] = true
+            }
+            if (remove) delete current().module
+            else current().module = m.id
+          },
+          false,
+          price ? { type: 'module', id, key: m.id } : null,
+        )
       ) {
         $('.chip-goal').textContent = 'Not saved. Check storage or reload.'
         return
@@ -159,7 +163,7 @@ export function moduleShelf(host, pack) {
     const keepSelected = () => {
       const rack = $('.chip-rack')
       const button = rack.querySelector('[aria-pressed=true]')
-      if(!modal.open || !button) return
+      if (!modal.open || !button) return
       const card = button.getBoundingClientRect()
       const box = rack.getBoundingClientRect()
       if (card.top < box.top) rack.scrollTop += card.top - box.top - 2

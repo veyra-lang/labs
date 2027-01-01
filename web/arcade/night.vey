@@ -103,7 +103,7 @@ pub fn listNight(n: int) {
 }
 
 fn writeGuests() {
-    gloom.seed(nightBase ^ (night * 7919))
+    gloom.seed(nightBase ^ (night *% 7919))
     served = 0
     coming = guestsTonight(night)
     for k in 0..coming {
@@ -755,7 +755,7 @@ fn slamRules() {
 }
 
 fn fillTray() {
-    gloom.seed(nightBase ^ (night * 104729 + 17))
+    gloom.seed(nightBase ^ (night *% 104729 +% 17))
     for k in 0..3 {
         tray[k] = -1
     }

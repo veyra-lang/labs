@@ -2,6 +2,7 @@
 // Veyra readable for native builds and the editor's download command.
 import { readFileSync as read, writeFileSync as write, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { playerSize } from '../packages/engine/stage-layout.mjs'
 import { displaySource } from './style.mjs'
 import { compile } from '../src/index.mjs'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
@@ -19,6 +20,12 @@ for (const key of ['stage', 'rules']) {
   }
   programs[key] = listing
 }
+if (
+  !programs.stage.includes('const BODY_RADIUS = ' + playerSize[0] / 2 + '\n') ||
+  !programs.stage.includes('const BODY_HEIGHT = ' + playerSize[1] + '\n') ||
+  playerSize[0] !== playerSize[2]
+)
+  throw Error('Keep the stage controller and transformed contact dimensions in sync.')
 compile(
   programs.stage +
     '\n' +

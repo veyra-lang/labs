@@ -66,20 +66,26 @@ function allowed(id, name) {
     /^[a-zA-Z0-9._/-]+$/.test(name) &&
     !name.split('/').some(k => k.startsWith('.')) &&
     (/\.(?:mjs|mts|vey|wasm)$/.test(name) ||
-      /^compiler\/(?:object-cache\.h|driver\.c|win32\.c|README\.md|UNICODE-LICENSE\.txt|engine\/order|boot\/(?:prepare|seed|stage|compare)\.c|check\/unicode\.c|runtime\/pool\.h|host\/[\w-]+\.h)$/.test(
+      /^compiler\/(?:object-cache\.h|driver\.c|win32\.c|README\.md|UNICODE-LICENSE\.txt|engine\/order|boot\/(?:prepare|seed|stage|compare)\.c|check\/unicode\.c|runtime\/(?:pool|traps)\.h|host\/[\w-]+\.h)$/.test(
         name,
       ) ||
       /^godot\/(?:binding\.c|(?:kernel|player|board|stage|assemble|verify|controls)\.gd|sea\.vshader|README\.md)$/.test(
         name,
       ) ||
-      /^desktop\/(?:Makefile|board\.h|metal\.[hm]|stage\.metal|drawing\.[hm]|player\.m|replay\.c|README\.md)$/.test(
+      /^desktop\/(?:Makefile|board\.h|audio\.[hm]|metal\.[hm]|stage\.metal|drawing\.[hm]|player\.m|replay\.c|README\.md)$/.test(
         name,
       ) ||
       /^gen\/(?:rpc|meet|studio|player|games|flat|start|rollback)\.html\.gz$/.test(name) ||
       name === 'gen/game.icns' ||
       name === 'gen/studio.icns' ||
+      (id === 'engine' && name === 'app/page.css') ||
       /^app\/(?:host\.m|game\.[mh])$/.test(name) ||
-      (id === 'engine' && /^(?:mesh|character|island|gamepad)\/README\.md$/.test(name)) ||
+      (id === 'engine' &&
+        /^cli\/templates\/(?:common\/(?:AGENTS\.md|README\.md|package\.json|gitignore)|[23]d\/game\.json)$/.test(
+          name,
+        )) ||
+      (id === 'engine' &&
+        /^(?:mesh|character|island|gamepad|nav|physics3)\/README\.md$/.test(name)) ||
       (id === 'studio' && portResources.has(name)) ||
       [readme, 'LICENSE', 'package.json', 'Makefile', 'build-windows.cmd'].includes(name))
   )

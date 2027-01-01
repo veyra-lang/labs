@@ -10,6 +10,7 @@ const names = {
   force: 'Launch speed',
   channel: 'Channel',
   motion: 'Motion',
+  transform: 'Node transform',
   artwork: 'Artwork',
   added: 'Added',
   removed: 'Removed',
@@ -51,6 +52,10 @@ function measure(field, v, tr) {
       : v.axis === 'none'
         ? 'Still'
         : v.axis.toUpperCase() + ' · ' + v.travel + ' × ' + v.duration
+  if (field === 'transform')
+    return Object.entries(v)
+      .map(([k, n]) => k.slice(-1) + ' ' + n + (k.startsWith('scale') ? '×' : '°'))
+      .join(' · ')
   if (field === 'artwork') {
     if (!v.asset) return 'Built-in'
     const values = [v.asset]

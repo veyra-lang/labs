@@ -1,3 +1,4 @@
+import { createAudio } from '@veyra-lang/engine/audio'
 import { instantiate } from '@veyra-lang/veyra'
 import { readGame, readFrame, gameLimits } from '@veyra-lang/engine/play'
 import { createPainter } from '@veyra-lang/engine/paint'
@@ -19,6 +20,17 @@ function failure(error) {
 function start() {
   const data = JSON.parse($('data').textContent)
   const project = readGame(data.scene)
+  const audio = project.sounds ? createAudio(project) : null
+  let muted = false
+  if (audio) {
+    $('mute').hidden = false
+    $('mute').onclick = () => {
+      muted = !muted
+      if (muted) audio.pause()
+      else if (mode === 'run') void audio.resume()
+      $('mute').textContent = muted ? 'Unmute' : 'Mute'
+    }
+  }
   const module = new WebAssembly.Module(Uint8Array.from(atob(data.wasm), s => s.charCodeAt(0)))
   const canvas = $('screen')
   const title = tr(project.name)
@@ -46,12 +58,14 @@ function start() {
   function reset() {
     vm = instantiate(module)
     call('playReset')
+    audio?.sync(vm)
     dirty = true
   }
   function status(next, frame) {
     mode = next
     const running = mode === 'run',
       paused = mode === 'paused'
+    if (paused) audio?.pause()
     $('shade').hidden = running
     $('pause').hidden = !running
     $('restart').hidden = !paused
@@ -69,6 +83,7 @@ function start() {
   }
   function step() {
     call('playStep', inputs.read(true))
+    audio?.step(vm)
     dirty = true
     if (project.outcome) {
       const o = project.outcome,
@@ -97,6 +112,7 @@ function start() {
     try {
       if (again) reset()
       clock.reset()
+      if (!muted) void audio?.resume()
       status('run')
     } catch (error) {
       failure(error)

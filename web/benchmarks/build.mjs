@@ -98,6 +98,7 @@ export async function buildAtlas() {
       <p>The same source also runs through an <a href="earlier.json" download>earlier development build</a> of Veyra. Its samples join the same rotation, outside the language ranking. The native comparison includes a change in the <a href="${repo}/blob/main/bench/atlas/native-glue.mjs">calling interface</a>. The earlier build returns a status and writes an output argument. The current module returns the result directly. The twelve cases in the review are the largest relative losses to Rust in that original WebAssembly run. The same twelve stay selected when you switch targets.</p>
       <p>The <a href="https://github.com/veyra-lang/veyra/tree/main/compiler/engine">compiler is written in Veyra</a>. It emits WebAssembly directly and generates C11 for the native toolchain. The <a href="compile.html">compilation study</a> measures how long it takes to build the files used here.</p>
       <p>For WebAssembly, V8 executes five compiled modules. TypeScript runs as JavaScript in the same process. CPython runs in a separate process. For native code the C harness calls both Veyra builds, Rust and C++. Go uses its own harness. Module loading, compilation, rendering and most input construction are outside the timer.</p>
+      <p>The recorded native builds use the host CPU flag <code>${html(data.common.find(flag => /^-m(?:cpu|arch)=native$/.test(flag)) ?? 'portable')}</code>. To request host instructions on this checkout, run <code>veyra build game.vey --native --cpu native -o game</code>. Omit the CPU option for a portable build. CPU selection has no effect on the WebAssembly results.</p>
       <p>These are results from one ${html(data.cpu)} on ${html(data.os)} on ${when} UTC. A workload that loses here may still save memory. A win in one loop does not predict end-to-end application speed.</p>
       <p>Download the 21 rounds for each input. ${inputs.map(o => '<a download href="' + o.file + '">' + o.title + '</a>').join(' · ')}</p>
       ${code(
@@ -163,7 +164,7 @@ export async function buildAtlas() {
       </details>
       <details id="passes">
         <summary>What the compiler changed</summary>
-        <p>These are the transformations reported for this function by the current Veyra compiler.</p>
+        <p>These transformations are from the measured compiler. The archived Atlas run used Veyra 0.4.0 at commit 249e41e.</p>
         <ul id="changes-list"></ul><p id="ordinary">The compiler reported no special loop transformation here. The runtime or C compiler may still optimise the code.</p>
         <p id="explain-then"></p><p id="explain-interval"></p>
         <p>Earlier Veyra, nanoseconds per call across 21 rounds. Each batch contains <span id="before-batch"></span> calls.</p>

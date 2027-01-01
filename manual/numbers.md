@@ -6,7 +6,7 @@ Numeric built-ins are functions. Calls to ordinary functions can use named argum
 
 | Operation | Domain | Result |
 | --- | --- | --- |
-| `abs(x)` | Number | Magnitude. The smallest int wraps to itself |
+| `abs(x)` | Number | Magnitude. The smallest signed integer traps in checked arithmetic and wraps in a release build |
 | `min(a,b)`, `max(a,b)` | Same numeric type | Smaller or larger value |
 | `clamp(x,lo,hi)` | Same numeric type | `min(max(x,lo),hi)` |
 | `sqr(x)` | Number | Square, evaluating x once |
@@ -44,6 +44,30 @@ test "bit positions" {
     assert ctz(0) == 32
     assert clz(1) == 31
     assert fromBits(floatBits(1.25)) == 1.25
+}
+```
+
+## Exact words
+
+Use a word buffer to transfer 64-bit values without passing them through a JavaScript number. A JavaScript host reads `i64` through BigInt64Array, `u64` through BigUint64Array and `u32` through Uint32Array. Integer casts keep the low bits when narrowing. Use `*%` to specify a product modulo the word size.
+
+```veyra
+buffer bytes: byte[5] = [104, 101, 108, 108, 111]
+buffer digest: u64[1]
+
+fn hash64(input: byte[]) -> u64 {
+    var h = u64(0xcbf29ce484222325)
+    for b in input {
+        h ^= u64(b)
+        h *%= 0x100000001b3
+    }
+    return h
+}
+
+test "FNV-1a" {
+    digest[0] = hash64(bytes)
+    assert digest[0] == 0xa430d84680aabd0b
+    assert double(0.1) == 0.1f64
 }
 ```
 

@@ -303,7 +303,8 @@ export const cases = [
   },
   {
     id: 'retry',
-    file: 'packages/relay/kernels/relay.vey',
+    // Keep the original challenge after correcting the live kernel.
+    file: 'bench/prompts/fixtures/relay.vey',
     target: 'nextWake',
     goal: 'Saturate exponential retries at a positive deadline before the integer multiplication overflows. Keep the early retry times.',
     replacement: `{

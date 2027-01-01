@@ -1,3 +1,4 @@
+import { bases, envelope } from '../../../packages/engine/transforms.mjs'
 import { Stage } from '../../../packages/engine/runtime.mjs'
 import { StageView } from '../../../packages/engine/view.mjs'
 import { element as el } from '../panels.mjs'
@@ -6,16 +7,17 @@ function extent(game, roots) {
   const ids = new Set(roots)
   const low = [Infinity, Infinity, Infinity],
     high = [-Infinity, -Infinity, -Infinity]
-  for (const [i, n] of game.objects.entries()) {
+  const objects = game.objects,
+    frames = bases(objects, game.level.mode === '2d')
+  for (const [i, n] of objects.entries()) {
     if (ids.has(n.parent)) ids.add(n.id)
     if (!ids.has(n.id)) continue
     const scale = n.scale ?? 1
-    const size = [n.width * scale, n.height * scale, n.depth * scale]
+    const { center, radii } = envelope(n, frames.get(n.id))
     for (const [k, axis] of ['x', 'y', 'z'].entries()) {
-      let centre = game.vm.arrays['item.' + axis][i]
-      if (k === 1) centre += (n.kind === 'floor' ? -0.5 : 0.5) * size[k]
-      low[k] = Math.min(low[k], centre - size[k] / 2)
-      high[k] = Math.max(high[k], centre + size[k] / 2)
+      const centre = game.vm.arrays['item.' + axis][i] + center[k] * scale
+      low[k] = Math.min(low[k], centre - radii[k] * scale)
+      high[k] = Math.max(high[k], centre + radii[k] * scale)
     }
   }
   const centre = low.map((v, k) => (high[k] + v) / 2)

@@ -8,7 +8,7 @@ export function testRules({ before, after }, sources, start) {
       .map(m => m.source)
       .join('\n')
   const result = review(combined(before), combined(after), {
-    maxBytes: 1048576,
+    maxBytes: 4 * 1048576,
     budget: 10000000,
   })
   if (result.ok) start(after)

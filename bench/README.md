@@ -1,5 +1,7 @@
 # Reproducing the measurements
 
+- [Twelve game workloads](heldout/README.md) compare identical Wasm and JavaScript inputs across three compiler revisions. Recheck the original binaries with `node bench/heldout/verify.mjs`.
+- [Sixteen further tasks](independent/README.md) compare both Veyra profiles with C++, Rust and JavaScript over three streams on Node 22 and 25. Check all series with `node bench/independent/verify.mjs`.
 - [Atlas](atlas/README.md) contains the 120 algorithms and their independent checks. The suite compares native and Wasm targets separately.
 - [Bit counting](idioms/README.md) compares one Veyra loop with four Rust implementations. Run `npm run bench:bits` for the Node recording.
 - `npm run bench:compiler` measures standalone Veyra and Rust builds. `node bench/compile/corpus.mjs --native` also exercises the language implementation on real standalone and multi-file programs.

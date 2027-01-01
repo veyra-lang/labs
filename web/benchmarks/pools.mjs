@@ -238,11 +238,18 @@ function example(doc) {
   </section>`
 }
 export async function buildPools() {
-  const raw = read('results/memory-study.json')
+  // The published decision tables describe this exact historical recording.
+  // Keep their observations independent of later compiler measurements.
+  const raw = read('bench/memory-lab/history/pools-0.2.1.json')
   const trial = JSON.parse(raw)
   const doc = JSON.parse(text('bench/memory-lab/decisions.json'))
   const ref = doc.measurements
-  assert.equal(doc.languageVersion, version)
+  assert.equal(doc.languageVersion, '0.2.1')
+  assert.equal(trial.build.versions.veyra, 'Veyra ' + doc.languageVersion)
+  assert.equal(
+    createHash('sha256').update(read('bench/memory-lab/history/pools-0.2.1.csv.gz')).digest('hex'),
+    trial.raw.sha256,
+  )
   assert.equal(ref.sha256, createHash('sha256').update(raw).digest('hex'))
   assert.equal(ref.compilerWasm, trial.build.compiler.wasm)
   assert.equal(doc.rows.length, 16)
@@ -269,7 +276,7 @@ export async function buildPools() {
   const body = `<article class="frame pool-study">
       <nav class="crumb"><a href="index.html">Benchmarks</a><a href="memory.html">Memory tools</a><a href="#choices">Compare memory models</a></nav>
       <h1>Memory per burst</h1>
-      <p class="intro">The same pool fills, empties and fills again. Reserve all ${number(trial.limit)} slots up front, or grow the pool when space runs out.</p>
+      <p class="intro">Recorded with Veyra ${html(doc.languageVersion)}. The live examples use Veyra ${html(version)}. The same pool fills, empties and fills again. Reserve all ${number(trial.limit)} slots up front, or grow the pool when space runs out.</p>
       <section id="pool-run" aria-labelledby="run-title">
         <h2 class="plot-title" id="run-title">Follow one recording</h2>
         <div class="plot-tools">
@@ -341,7 +348,7 @@ export async function buildPools() {
           <a href="${repo}/tree/main/bench/memory-lab">Bench sources</a>
           <a href="memory-study.json" download>Observations</a>
           <a href="memory-decisions.json" download>Profiles with sources</a>
-          <a href="${repo}/tree/main/results">Raw trial files</a></p>
+          <a href="${repo}/blob/main/bench/memory-lab/history/pools-0.2.1.csv.gz">Raw trial file</a></p>
       </section>
     </article>`
   page('benchmarks/pools.html', {

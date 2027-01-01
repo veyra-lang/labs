@@ -1,5 +1,7 @@
 # Rebuild the 120 cases
 
+The stored Atlas series was recorded with [249e41e](https://github.com/veyra-lang/veyra/commit/249e41e90561cd60e378d6231c4fd875f5b8d3d7). Its compiler hash differs from the current checkout. A strict check against the current compiler requires rebuilding and rerunning the four reports. For current measurements see [the twelve tasks](../heldout/README.md), [sixteen additional programs](../independent/README.md) and [the complete starter game](../../validation/play/README.md).
+
 Run these commands at the root of the source tree or the extracted benchmark archive. The atlas uses Node.js built-ins, the local Veyra sources and the Python standard library. The extra operation counters use WABT in an untimed pass.
 
 ```sh
@@ -9,7 +11,7 @@ node bench/atlas/run.mjs
 python3 -B bench/atlas/verify.py
 ```
 
-The first command verifies the recorded data. The build regenerates the sources and fixtures, recompiles all implementations and writes executables to `.tmp/atlas`. The run command replaces all four `results/atlas*.json` timing reports together. The [0.2.0 archive](history/version-0.2.0/) preserves the prior measurements and verification tools. Use `node bench/atlas/run.mjs --quick` after building to exercise all drivers without replacing the public evidence.
+The first command verifies the recorded data. The build regenerates the sources and fixtures, recompiles all implementations and writes executables to `.tmp/atlas`. The run command replaces all four `results/atlas*.json` timing reports together. The [0.2.0 archive](history/version-0.2.0/) and [accepted 0.2.1 archive](history/version-0.2.1/) preserve earlier measurements and verification tools. Run `python3 -B bench/audit/verify_history.py` to compare that pair in a temporary checkout. Use `node bench/atlas/run.mjs --quick` after building to exercise all drivers without replacing the public evidence.
 
 Use a POSIX host with a little-endian CPU, Node.js 22.18 or later, Python 3.10 or later, a system C/C++ toolchain, Rust with `wasm32-unknown-unknown`, Go with WASI reactor support and Zig. The recorded versions and flags are in `results/atlas.json`. Override executable paths with `RUSTC`, `ZIG`, `GO`, `CC`, `CXX` and `PYTHON`. The Rust target can be installed with `rustup target add wasm32-unknown-unknown`.
 

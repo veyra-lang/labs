@@ -679,6 +679,13 @@
   background: currentColor;
 }
 
-.day-banner .record-driver { min-width:0; }
+.day-banner .record-driver {
+  min-width: 0;
+}
 .day-banner .record-time,
-.day-fastest > span > b { flex:none; white-space:nowrap; padding-inline-end:.16em; line-height:1.12; }
+.day-fastest > span > b {
+  flex: none;
+  white-space: nowrap;
+  padding-inline-end: 0.16em;
+  line-height: 1.12;
+}

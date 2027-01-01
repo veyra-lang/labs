@@ -1,0 +1,1752 @@
+{
+  "format": "veyra.exam.report.1",
+  "compilerHash": "7e334e8b7c7b19fca8dc579a0e186dfc9fd05f24e47db6507bc31d1778d26da8",
+  "calibrationHash": "69f861718997438411683a7f192936790c365359493d09c8f3733094db6af174",
+  "conditions": [
+    "bare",
+    "examples",
+    "feedback"
+  ],
+  "models": [
+    {
+      "model": "mlx-community/Qwen2.5-Coder-1.5B-Instruct-4bit",
+      "revision": "b3252a2f97102b1fb1571fec2c9b27219a8536be",
+      "transcript": "6b47224963afe3c2960fba0f1eb85a40b61e22aa94655795c838f5e0c9b18272",
+      "generations": 210,
+      "scores": {
+        "veyra": {
+          "bare": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "examples": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "feedback": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 6,
+            "meanSolved": null,
+            "byRound": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "tasks": [
+        {
+          "id": "blast",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "flight",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "rail",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "cards",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "courier",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "radio",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "mirrors",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "rain",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "bridge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "ink",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "attention",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "growth",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "mill",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "service",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "prediction",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "retry",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "signals",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-arch",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-lamps",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-samples",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-damping",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-flight",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-jump",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-quarry",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-replay",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-tickets",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-wire",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "bells",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "salvage",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "stairs",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8006"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        }
+      ]
+    },
+    {
+      "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+      "revision": "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b",
+      "transcript": "09df47483ce9d429cd36696d49404d5b218203c9465e6f92afe203dbd6ee066e",
+      "generations": 168,
+      "scores": {
+        "veyra": {
+          "bare": {
+            "solved": 4,
+            "total": 30,
+            "percent": 13.3,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              4
+            ]
+          },
+          "examples": {
+            "solved": 7,
+            "total": 30,
+            "percent": 23.3,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              7
+            ]
+          },
+          "feedback": {
+            "solved": 9,
+            "total": 30,
+            "percent": 30,
+            "meanRounds": 4.6,
+            "meanSolved": 1.333,
+            "byRound": [
+              7,
+              1,
+              1,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "tasks": [
+        {
+          "id": "blast",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "flight",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "rail",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8006"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "cards",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V3003"
+          }
+        },
+        {
+          "id": "courier",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "radio",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "mirrors",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "rain",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V3003"
+          }
+        },
+        {
+          "id": "bridge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8007"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "ink",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8007"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8007"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8007"
+          }
+        },
+        {
+          "id": "attention",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8006"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8006"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8006"
+          }
+        },
+        {
+          "id": "growth",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8005"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 3
+          }
+        },
+        {
+          "id": "mill",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8010"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V3003"
+          }
+        },
+        {
+          "id": "service",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "prediction",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "retry",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "signals",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "lesson-arch",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "lesson-lamps",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V2502"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V2505"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V2505"
+          }
+        },
+        {
+          "id": "lesson-samples",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8006"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8006"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8006"
+          }
+        },
+        {
+          "id": "lesson-damping",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "lesson-flight",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "lesson-jump",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "lesson-quarry",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V3003"
+          }
+        },
+        {
+          "id": "lesson-replay",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "lesson-tickets",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "lesson-wire",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "bells",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V3003"
+          }
+        },
+        {
+          "id": "salvage",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "stairs",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        }
+      ]
+    },
+    {
+      "model": "mlx-community/SmolLM3-3B-4bit",
+      "revision": "d3a7e0594d6642dbcfb7d149bed8b0bdf49f95ce",
+      "transcript": "2ea26dd1bf162edcfa3167458dba51a3eeac687f4a5c95cefb6da1ff21168667",
+      "generations": 210,
+      "scores": {
+        "veyra": {
+          "bare": {
+            "solved": 1,
+            "total": 30,
+            "percent": 3.3,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              1
+            ]
+          },
+          "examples": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "feedback": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 6,
+            "meanSolved": null,
+            "byRound": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "tasks": [
+        {
+          "id": "blast",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "flight",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8004"
+          }
+        },
+        {
+          "id": "rail",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8004"
+          }
+        },
+        {
+          "id": "cards",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "courier",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "radio",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "mirrors",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8010"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "rain",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "bridge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "ink",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1004"
+          }
+        },
+        {
+          "id": "attention",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "growth",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1004"
+          }
+        },
+        {
+          "id": "mill",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8004"
+          }
+        },
+        {
+          "id": "service",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8004"
+          }
+        },
+        {
+          "id": "prediction",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "retry",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8006"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8006"
+          }
+        },
+        {
+          "id": "signals",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8004"
+          }
+        },
+        {
+          "id": "lesson-arch",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8008"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-lamps",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V2502"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V2502"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V2502"
+          }
+        },
+        {
+          "id": "lesson-samples",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-damping",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-flight",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8004"
+          }
+        },
+        {
+          "id": "lesson-jump",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-quarry",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1004"
+          }
+        },
+        {
+          "id": "lesson-replay",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8004"
+          }
+        },
+        {
+          "id": "lesson-tickets",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "A1005"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "A1005"
+          }
+        },
+        {
+          "id": "lesson-wire",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8004"
+          }
+        },
+        {
+          "id": "bells",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V3003"
+          }
+        },
+        {
+          "id": "salvage",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V3003"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V3003"
+          }
+        },
+        {
+          "id": "stairs",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "V8004"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "V8004"
+          }
+        }
+      ]
+    }
+  ]
+}

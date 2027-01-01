@@ -1,0 +1,106 @@
+{
+  "suite": "local",
+  "passed": true,
+  "checks": [
+    {
+      "command": "node tools/compiler.mjs",
+      "ok": true,
+      "ms": 88
+    },
+    {
+      "command": "node tools/physics-study.mjs",
+      "ok": true,
+      "ms": 71
+    },
+    {
+      "command": "node tools/engine-kernels.mjs --check",
+      "ok": true,
+      "ms": 367
+    },
+    {
+      "command": "node tools/render-program.mjs --check",
+      "ok": true,
+      "ms": 447
+    },
+    {
+      "command": "node tools/gamepad-source.mjs --check",
+      "ok": true,
+      "ms": 84
+    },
+    {
+      "command": "node tools/character-source.mjs --check",
+      "ok": true,
+      "ms": 83
+    },
+    {
+      "command": "node tools/lighting-kernel.mjs --check",
+      "ok": true,
+      "ms": 133
+    },
+    {
+      "command": "node tools/island-source.mjs --check",
+      "ok": true,
+      "ms": 66
+    },
+    {
+      "command": "node tools/arena-template.mjs --check",
+      "ok": true,
+      "ms": 87
+    },
+    {
+      "command": "node tools/glass-template.mjs --check",
+      "ok": true,
+      "ms": 95
+    },
+    {
+      "command": "node tools/bridge-source.mjs --check",
+      "ok": true,
+      "ms": 456
+    },
+    {
+      "command": "node tools/physics3-source.mjs --check",
+      "ok": true,
+      "ms": 874
+    },
+    {
+      "command": "node tools/nav-source.mjs --check",
+      "ok": true,
+      "ms": 258
+    },
+    {
+      "command": "node --test --test-concurrency=3 tests/agent.test.mjs tests/bridge-physics.test.mjs tests/character-motor.test.mjs tests/character-rally.test.mjs tests/character-routes.test.mjs tests/directory.test.mjs tests/engine-assets-appearance.test.mjs tests/engine-assets-history.test.mjs tests/engine-assets.test.mjs tests/engine-audio.test.mjs tests/engine-cli.test.mjs tests/engine-clips.test.mjs tests/engine-compare.test.mjs tests/engine-motion.test.mjs tests/engine-native-audio.test.mjs tests/engine-playtest.test.mjs tests/engine-projection.test.mjs tests/engine-references.test.mjs tests/engine-scale.test.mjs tests/engine-surfaces.test.mjs tests/engine-transforms.test.mjs tests/engine.test.mjs tests/examples.test.mjs tests/game-lab.test.mjs tests/gamepad-input.test.mjs tests/gamepad-play.test.mjs tests/godot.test.mjs tests/island.test.mjs tests/languages.test.mjs tests/lighting.test.mjs tests/manual-examples.test.mjs tests/mesh-bake.test.mjs tests/murmuration.test.mjs tests/nav.test.mjs tests/physics3.test.mjs tests/play-paint.test.mjs tests/play-recording-source.test.mjs tests/play-runtime-arena.test.mjs tests/play-runtime.test.mjs tests/prefabs-engine.test.mjs tests/prefabs-history.test.mjs tests/render-glb.test.mjs tests/render-shapes.test.mjs tests/render-streams.test.mjs tests/render-surface.test.mjs tests/render.test.mjs tests/replay-expectations.test.mjs tests/rollback-engine.test.mjs tests/rollback-lantern.test.mjs tests/studio-app.test.mjs tests/studio-macos.test.mjs tests/studio-offline.test.mjs tests/studio-routes.test.mjs tests/study.test.mjs tests/terrain-export.test.mjs tests/tiles.test.mjs tests/wheel-acting.test.mjs tests/wheel-archipelago.test.mjs tests/wheel-campaign.test.mjs tests/wheel-craft.test.mjs tests/wheel-effects.test.mjs tests/wheel-gear.test.mjs tests/wheel-mesh.test.mjs tests/wheel-modes.test.mjs tests/wheel-motor.test.mjs tests/wheel-moulds.test.mjs tests/wheel-regatta.test.mjs tests/wheel-release.test.mjs tests/wheel-sailing.test.mjs tests/wheel-skins.test.mjs tests/wheel-sound.test.mjs tests/wheel-visibility.test.mjs",
+      "ok": true,
+      "ms": 162584
+    },
+    {
+      "command": "node packages/studio/agent/cli.mjs --self-test",
+      "ok": true,
+      "ms": 796
+    },
+    {
+      "command": "node packages/studio/agent/cli.mjs --rules --self-test",
+      "ok": true,
+      "ms": 741
+    },
+    {
+      "command": "node tools/studio-docs-test.mjs",
+      "ok": true,
+      "ms": 8239
+    },
+    {
+      "command": "node tools/wheel-contact.mjs",
+      "ok": true,
+      "ms": 18265
+    },
+    {
+      "command": "node tools/site.mjs",
+      "ok": true,
+      "ms": 17149
+    },
+    {
+      "command": "node tools/check-site.mjs",
+      "ok": true,
+      "ms": 1061
+    }
+  ]
+}

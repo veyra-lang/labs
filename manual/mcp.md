@@ -55,9 +55,9 @@ A normal call sends the result as structured content and a text copy for compati
 
 ## What a replay costs
 
-In [three recorded game edits](https://github.com/veyra-lang/labs/tree/main/bench/playtest), the client sent and received 5,839 tokens when it loaded the full tool list and inspected fields in groups. The `only` check with the same six tools reduced that total to 4,836. Advertising just the three tools needed for these edits with `--rules` brought it to 3,498. Each edit also had a deliberately faulty version. One moved a player for a single tick. An inspection of the score alone missed it. The field check caught all three mistakes.
+In [three recorded game edits](https://github.com/veyra-lang/labs/tree/main/bench/playtest), the client sent and received 5,851 tokens when it loaded the full tool list and inspected fields in groups. The `only` check with the same six tools reduced that total to 4,844. Advertising just the three tools needed for these edits with `--rules` brought it to 3,506. Each edit also had a deliberately faulty version. One moved a player for a single tick. An inspection of the score alone missed it. The field check caught all three mistakes.
 
-These counts include one tool list per game and one copy of each text reply. When the client already knows the tools, both modes using `only` exchange the same 2,058 tokens. The [full exchange](https://github.com/veyra-lang/labs/blob/main/bench/playtest/messages.json) includes the separate protocol fields.
+These counts include one tool list per game and one copy of each text reply. When the client already knows the tools, both modes using `only` exchange the same 2,066 tokens. The [full exchange](https://github.com/veyra-lang/labs/blob/main/bench/playtest/messages.json) includes the separate protocol fields.
 
 ## Give the agent a small task
 

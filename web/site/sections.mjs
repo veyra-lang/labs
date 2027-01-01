@@ -84,6 +84,25 @@ export function language() {
   // A failed assertion traps, so the page cannot claim a pass that did not happen.
   const built = compile(heal + '\n', { tests: true, metadata: true })
   instantiate(built).exports.$test0()
+  const program = [{ name: 'score.vey', source: score }]
+  const wrapped = instantiate(compile(program)).call('main')
+  let fault
+  try {
+    instantiate(compile(program, { checked: true })).call('main')
+  } catch (error) {
+    if (error.code !== 'V3009' || !error.line || !error.column) throw error
+    fault =
+      error.code +
+      ' at ' +
+      error.file +
+      ':' +
+      error.line +
+      ':' +
+      error.column +
+      '  ' +
+      error.message
+  }
+  if (!fault) throw Error('The example should detect overflow')
   const card = (title, words, source, label, answer, good = '') =>
     `<article><h3>${title}</h3><p>${words}</p><pre tabindex="0"><code>${highlight(source)}</code></pre><p class="reply${good}"><b>${label}</b><code>${html(answer)}</code></p></article>`
   return `<section class="block rule fresh" id="language"><div class="section-top"><h2>The language</h2><div class="row"><a class="text-link" href="guide/language.html">Read the guide</a><a class="text-link" href="https://github.com/veyra-lang/veyra/blob/main/releases/${version}.md">New in ${version.replace(/\.0$/, '')}</a></div></div>
@@ -91,12 +110,12 @@ export function language() {
   <div class="fresh-row">
   ${card('A table is a type', 'A <code>field</code> keeps each column together in memory. A <code>kernel fn</code> updates every row at once.', crates, 'Let the rows share a cell', shared)}
   ${card('States carry their own data', 'An enum case keeps the values that belong to it. A match has to cover every case.', moves, 'Leave out Jump', missing)}
-  ${card('Records in and out', 'Pass a whole ball, get a new one back. It costs the same as separate numbers.', ball, 'Return the wrong type', mixed)}
+  ${card('Records in and out', 'Pass a ball and return an updated copy. Each field travels in its own numeric slot.', ball, 'Return the wrong type', mixed)}
   ${card('Units that have to fit', 'Seconds, degrees and their ratios are checked while you compile and cost nothing later.', heading, 'Forget the time', units)}
   ${card('Tests live next to the code', 'Run them with <code>veyra test</code>. An agent has to pass them before its edit is saved.', heal, 'Run the test', '1 of 1 tests passed', ' good')}
-  ${card('A wrong sum stops the run', 'Add <code>--checked</code> while you test and the program stops on the line that overflowed.', score, 'An ordinary build returns -1294967296. A checked one says', 'V3009 at line 2, column 18: integer result out of range')}
+  ${card('Overflow stops the run', '<code>run</code> and <code>test</code> check arithmetic by default. Add <code>--checked</code> to a build for the same protection.', score, 'A release build returns ' + wrapped + '. Running the source gives', fault)}
   </div>
-  <p class="tools">Also in the box: modules and packages, a formatter, <a href="guide/tools.html">editor support</a>, <a href="guide/assistants.html">tools for agents</a>, <a href="guide/gpu.html">WebGPU</a>, a <a href="guide/native.html">C interface</a> and a <a href="guide/typescript.html">TypeScript one</a>.</p></section>`
+  <p class="tools">The tools include a formatter, local modules, <a href="guide/tools.html">editor support</a>, <a href="guide/assistants.html">tools for agents</a>, <a href="guide/gpu.html">WebGPU</a>, a <a href="guide/native.html">C interface</a> and a <a href="guide/typescript.html">TypeScript one</a>.</p></section>`
 }
 
 /** The game engine is a separate project with its own site. */
@@ -170,7 +189,7 @@ export function languageTable() {
     ],
     [
       'Integer overflow',
-      'Wraps, stops in a checked build',
+      'Checked on run and test, wraps in release',
       'Stops in debug, wraps in release',
       'Undefined for signed numbers',
       'Stops in safe builds',
@@ -213,5 +232,5 @@ export function languageTable() {
   <p class="intro">Choose Veyra for rules that move thousands of things, have to replay exactly and run in a browser. Choose another one when you need a heap, a large set of libraries or a finished language.</p>
   <div class="table-scroll" tabindex="0" role="region" aria-label="Languages compared"><table class="langs"><thead><tr><td></td>${names.map(([n, url], i) => `<th scope="col"${i ? '' : ' class="own"'}><a href="${url}">${n}</a></th>`).join('')}</tr></thead>
   <tbody>${rows.map(([title, ...cells]) => `<tr><th scope="row">${title}</th>${cells.map((c, i) => `<td class="${i ? '' : 'own'}${c.startsWith('+') ? ' plus' : ''}">${html(c.replace(/^\+/, ''))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="small sub">Checked on 30 December 2026. Speed is the average over <a href="${repo}/tree/main/bench/heldout">twelve programs</a>, higher is faster. Blood facts come from its repository.</p></section>`
+  <p class="small sub">Speed uses the geometric mean over <a href="${repo}/tree/main/bench/heldout">twelve programs</a>, higher is faster. Blood facts come from its repository.</p></section>`
 }

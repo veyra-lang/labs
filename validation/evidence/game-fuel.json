@@ -1,0 +1,75 @@
+{
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
+  "rows": [
+    {
+      "checked": false,
+      "baseline": "e1d6b46eb094ee6cfe1e903ccd03f0621b84b67da71b664429a530d8eac6d567",
+      "optimized": "f6e4ae8e7f80a7e1d0b37befec167f54beea8de3001813a1733fab815d84a9d0",
+      "bytes": [
+        7728,
+        10534
+      ],
+      "traces": [
+        {
+          "key": "player",
+          "frames": 1205,
+          "runs": 49422,
+          "stops": 47012,
+          "maxCost": 81,
+          "memoryBytes": 3238920192
+        },
+        {
+          "key": "idle",
+          "frames": 417,
+          "runs": 16700,
+          "stops": 15866,
+          "maxCost": 53,
+          "memoryBytes": 1094451200
+        },
+        {
+          "key": "changes",
+          "frames": 632,
+          "runs": 25568,
+          "stops": 24304,
+          "maxCost": 53,
+          "memoryBytes": 1675624448
+        }
+      ]
+    },
+    {
+      "checked": true,
+      "baseline": "360e15c7584f65683e63c6a474d13a12ea536afec2c22eee6cf5e4d13821a7b0",
+      "optimized": "b188d435659bc52d2aef7d0ed8a0461f427a1fdba518b9923da503a48d138cee",
+      "bytes": [
+        17849,
+        18577
+      ],
+      "traces": [
+        {
+          "key": "player",
+          "frames": 1205,
+          "runs": 49422,
+          "stops": 47012,
+          "maxCost": 81,
+          "memoryBytes": 3238920192
+        },
+        {
+          "key": "idle",
+          "frames": 417,
+          "runs": 16700,
+          "stops": 15866,
+          "maxCost": 53,
+          "memoryBytes": 1094451200
+        },
+        {
+          "key": "changes",
+          "frames": 632,
+          "runs": 25568,
+          "stops": 24304,
+          "maxCost": 53,
+          "memoryBytes": 1675624448
+        }
+      ]
+    }
+  ]
+}

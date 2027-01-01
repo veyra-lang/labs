@@ -4,18 +4,18 @@
   "compiler": "ebaff27dc5c6e370b7da9599e4e2afe15914c1032a05e389a27fdb796f7fa5cb",
   "backend": {
     "implementation": "Veyra",
-    "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
-    "source": "1feea1948c061c84c534548fc801205af4f0ae115c60b98b045604e785b3613a"
+    "compiler": "a1bef36bbe56af690843d2b18ad58368c86d714a0a4ea8d289c568e6a0c3264b",
+    "source": "f325ad21a6cd21db0dda91d121487f3f1201fa0519f155440d51ed43f5a45fd2"
   },
   "wasm": {
     "before": "b052d1e8110ba61e1fdb5ef8f566a0d51e54e63d23334cc6b14feca50b2946a2",
-    "after": "72495e8080186fd25ae5f2ab5911f0543cd6bc0e56b85c7b3e34320774ec983b",
+    "after": "1b6fe83e8d42c80b3c58c7636c1a1c9215db880928f058964fa9c79604547bce",
     "rust": "19b2a0476293e4958f8e329b08c1a92546fa7dcafe2d993d15306430d42a4cff",
     "cpp": "e2415e304979a04ada9e9059419a68f0842efff74ee64dd7c935b5089e6035e4"
   },
   "native": {
     "before": "ad8027ddea0fbfbb91def6c4d828a42011ebd3877e1601a430cf06b32541a531",
-    "after": "d44860f9693472214ba86e11e0adaf3544aa2d07d426133e886a6881d03d4712"
+    "after": "71f3ebb32a0e37fc691e33b623c7da1e8573be1f682a4038933314257885b6ce"
   },
   "fields": [
     "loads",
@@ -643,6 +643,9 @@
       "web": [
         "proved-bounds",
         "bulk-fill",
+        "branchless-choice",
+        "split-conditions",
+        "foot-tested-loop",
         "checked-indirect"
       ],
       "native": [
@@ -664,8 +667,8 @@
           "after": {
             "loads": 9726,
             "stores": 4096,
-            "conditions": 6398,
-            "selects": 0,
+            "conditions": 5631,
+            "selects": 255,
             "vectors": 0,
             "bulk": 1
           },
@@ -699,8 +702,8 @@
           "after": {
             "loads": 9726,
             "stores": 4096,
-            "conditions": 6398,
-            "selects": 0,
+            "conditions": 5631,
+            "selects": 255,
             "vectors": 0,
             "bulk": 1
           },
@@ -734,8 +737,8 @@
           "after": {
             "loads": 3070,
             "stores": 512,
-            "conditions": 2814,
-            "selects": 0,
+            "conditions": 2559,
+            "selects": 255,
             "vectors": 4096,
             "bulk": 1
           },
@@ -769,8 +772,8 @@
           "after": {
             "loads": 9734,
             "stores": 4096,
-            "conditions": 6398,
-            "selects": 0,
+            "conditions": 5635,
+            "selects": 255,
             "vectors": 32,
             "bulk": 1
           },
@@ -1258,6 +1261,7 @@
       "id": "rms",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "exact-vector-sum",
         "f64x2-rows"
       ],
@@ -1414,6 +1418,7 @@
       "web": [
         "proved-bounds",
         "bulk-fill",
+        "split-conditions",
         "checked-indirect"
       ],
       "native": [
@@ -1435,7 +1440,7 @@
           "after": {
             "loads": 9216,
             "stores": 4096,
-            "conditions": 5632,
+            "conditions": 5120,
             "selects": 0,
             "vectors": 0,
             "bulk": 1
@@ -1470,7 +1475,7 @@
           "after": {
             "loads": 9216,
             "stores": 4096,
-            "conditions": 5632,
+            "conditions": 5120,
             "selects": 0,
             "vectors": 0,
             "bulk": 1
@@ -1540,7 +1545,7 @@
           "after": {
             "loads": 9224,
             "stores": 4096,
-            "conditions": 5632,
+            "conditions": 5124,
             "selects": 0,
             "vectors": 32,
             "bulk": 1
@@ -1724,6 +1729,7 @@
       "id": "parity",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "unsigned-halfword-sum"
       ],
       "native": [
@@ -2031,6 +2037,7 @@
       "id": "morton",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "unsigned-halfword-sum"
       ],
       "native": [
@@ -2646,10 +2653,12 @@
       "id": "hamming",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "packed-table-digits"
       ],
       "native": [
-        "proved-bounds"
+        "proved-bounds",
+        "native-table-digits"
       ],
       "fixtures": [
         {
@@ -2951,6 +2960,7 @@
       "id": "transitions",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "unsigned-halfword-sum"
       ],
       "native": [
@@ -3106,6 +3116,7 @@
         "proved-bounds",
         "i32x4-reduction",
         "vector-unroll",
+        "foot-tested-loop",
         "guarded-store"
       ],
       "native": [
@@ -3259,6 +3270,8 @@
       "web": [
         "proved-bounds",
         "bulk-fill",
+        "split-conditions",
+        "foot-tested-loop",
         "integer-series",
         "checked-indirect"
       ],
@@ -3282,7 +3295,7 @@
           "after": {
             "loads": 9472,
             "stores": 4096,
-            "conditions": 6145,
+            "conditions": 5633,
             "selects": 0,
             "vectors": 0,
             "bulk": 1
@@ -3317,7 +3330,7 @@
           "after": {
             "loads": 9472,
             "stores": 4096,
-            "conditions": 6145,
+            "conditions": 5633,
             "selects": 0,
             "vectors": 0,
             "bulk": 1
@@ -3387,7 +3400,7 @@
           "after": {
             "loads": 9480,
             "stores": 4096,
-            "conditions": 6145,
+            "conditions": 5637,
             "selects": 0,
             "vectors": 32,
             "bulk": 1
@@ -3418,6 +3431,7 @@
         "bulk-copy",
         "i32x4-reduction",
         "vector-unroll",
+        "foot-tested-loop",
         "guarded-store"
       ],
       "native": [
@@ -3571,10 +3585,13 @@
       "id": "lowerbound",
       "web": [
         "proved-bounds",
+        "branchless-choice",
+        "foot-tested-loop",
         "forward-stores"
       ],
       "native": [
-        "proved-bounds"
+        "proved-bounds",
+        "forward-stores"
       ],
       "fixtures": [
         {
@@ -3590,8 +3607,8 @@
           "after": {
             "loads": 10754,
             "stores": 4096,
-            "conditions": 23558,
-            "selects": 0,
+            "conditions": 11266,
+            "selects": 12292,
             "vectors": 0,
             "bulk": 0
           },
@@ -3625,8 +3642,8 @@
           "after": {
             "loads": 10754,
             "stores": 4096,
-            "conditions": 23558,
-            "selects": 0,
+            "conditions": 11266,
+            "selects": 12292,
             "vectors": 0,
             "bulk": 0
           },
@@ -3660,8 +3677,8 @@
           "after": {
             "loads": 10752,
             "stores": 4096,
-            "conditions": 23552,
-            "selects": 0,
+            "conditions": 11264,
+            "selects": 12288,
             "vectors": 0,
             "bulk": 0
           },
@@ -3695,8 +3712,8 @@
           "after": {
             "loads": 10755,
             "stores": 4096,
-            "conditions": 23561,
-            "selects": 0,
+            "conditions": 11267,
+            "selects": 12294,
             "vectors": 0,
             "bulk": 0
           },
@@ -3723,6 +3740,8 @@
       "id": "merging",
       "web": [
         "proved-bounds",
+        "split-conditions",
+        "foot-tested-loop",
         "forward-stores"
       ],
       "native": [
@@ -3742,7 +3761,7 @@
           "after": {
             "loads": 16346,
             "stores": 4096,
-            "conditions": 30682,
+            "conditions": 20461,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -3777,7 +3796,7 @@
           "after": {
             "loads": 16382,
             "stores": 4096,
-            "conditions": 30717,
+            "conditions": 20478,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -3812,7 +3831,7 @@
           "after": {
             "loads": 12288,
             "stores": 4096,
-            "conditions": 26624,
+            "conditions": 18432,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -3847,7 +3866,7 @@
           "after": {
             "loads": 16294,
             "stores": 4096,
-            "conditions": 30585,
+            "conditions": 20390,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -3876,7 +3895,9 @@
       "web": [
         "proved-bounds",
         "i32x4-reduction",
-        "vector-unroll"
+        "vector-unroll",
+        "foot-tested-loop",
+        "cell-reuse"
       ],
       "native": [
         "proved-bounds"
@@ -3893,7 +3914,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 13312,
+            "loads": 9216,
             "stores": 4096,
             "conditions": 20738,
             "selects": 0,
@@ -3928,7 +3949,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 13312,
+            "loads": 9216,
             "stores": 4096,
             "conditions": 20738,
             "selects": 0,
@@ -3963,7 +3984,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 13312,
+            "loads": 9216,
             "stores": 4096,
             "conditions": 20738,
             "selects": 0,
@@ -3998,7 +4019,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 13312,
+            "loads": 9216,
             "stores": 4096,
             "conditions": 20738,
             "selects": 0,
@@ -4029,7 +4050,9 @@
       "web": [
         "proved-bounds",
         "bulk-fill",
-        "guarded-store"
+        "foot-tested-loop",
+        "guarded-store",
+        "mixed-lanes"
       ],
       "native": [
         "proved-bounds"
@@ -4046,11 +4069,11 @@
             "bulk": 0
           },
           "after": {
-            "loads": 12534,
+            "loads": 12528,
             "stores": 250,
-            "conditions": 8690,
+            "conditions": 8686,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 9,
             "bulk": 1
           },
           "rust": {
@@ -4081,11 +4104,11 @@
             "bulk": 0
           },
           "after": {
-            "loads": 14145,
+            "loads": 14139,
             "stores": 2105,
-            "conditions": 12156,
+            "conditions": 12152,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 9,
             "bulk": 1
           },
           "rust": {
@@ -4116,11 +4139,11 @@
             "bulk": 0
           },
           "after": {
-            "loads": 12331,
+            "loads": 12325,
             "stores": 36,
-            "conditions": 8273,
+            "conditions": 8269,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 9,
             "bulk": 1
           },
           "rust": {
@@ -4151,11 +4174,11 @@
             "bulk": 0
           },
           "after": {
-            "loads": 12620,
+            "loads": 12614,
             "stores": 332,
-            "conditions": 8858,
+            "conditions": 8854,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 9,
             "bulk": 1
           },
           "rust": {
@@ -4182,7 +4205,8 @@
       "web": [
         "proved-bounds",
         "i32x4-reduction",
-        "vector-unroll"
+        "vector-unroll",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds"
@@ -4335,7 +4359,9 @@
       "web": [
         "proved-bounds",
         "vector-unroll",
-        "i32x4-scan"
+        "i32x4-scan",
+        "split-conditions",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -4356,7 +4382,7 @@
           "after": {
             "loads": 8493,
             "stores": 0,
-            "conditions": 5612,
+            "conditions": 5598,
             "selects": 128,
             "vectors": 23585,
             "bulk": 0
@@ -4426,7 +4452,7 @@
           "after": {
             "loads": 16512,
             "stores": 0,
-            "conditions": 9089,
+            "conditions": 8961,
             "selects": 128,
             "vectors": 49280,
             "bulk": 0
@@ -4461,7 +4487,7 @@
           "after": {
             "loads": 8268,
             "stores": 0,
-            "conditions": 5481,
+            "conditions": 5473,
             "selects": 128,
             "vectors": 22808,
             "bulk": 0
@@ -4489,6 +4515,7 @@
       "id": "knockout",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "i32x4-index-fill",
         "checked-pairs"
       ],
@@ -4642,7 +4669,8 @@
       "id": "runs",
       "web": [
         "proved-bounds",
-        "unroll"
+        "unroll",
+        "branchless-choice"
       ],
       "native": [
         "proved-bounds",
@@ -4662,8 +4690,8 @@
           "after": {
             "loads": 4096,
             "stores": 0,
-            "conditions": 9216,
-            "selects": 0,
+            "conditions": 1024,
+            "selects": 8192,
             "vectors": 0,
             "bulk": 0
           },
@@ -4697,8 +4725,8 @@
           "after": {
             "loads": 4096,
             "stores": 0,
-            "conditions": 9216,
-            "selects": 0,
+            "conditions": 1024,
+            "selects": 8192,
             "vectors": 0,
             "bulk": 0
           },
@@ -4732,8 +4760,8 @@
           "after": {
             "loads": 4096,
             "stores": 0,
-            "conditions": 9216,
-            "selects": 0,
+            "conditions": 1024,
+            "selects": 8192,
             "vectors": 0,
             "bulk": 0
           },
@@ -4767,8 +4795,8 @@
           "after": {
             "loads": 4096,
             "stores": 0,
-            "conditions": 9216,
-            "selects": 0,
+            "conditions": 1024,
+            "selects": 8192,
             "vectors": 0,
             "bulk": 0
           },
@@ -4796,6 +4824,7 @@
       "web": [
         "proved-bounds",
         "i32x4-reduction",
+        "foot-tested-loop",
         "i32x4-dynamic-range",
         "bounded-run-fill"
       ],
@@ -5413,7 +5442,8 @@
     {
       "id": "linebreaks",
       "web": [
-        "proved-bounds"
+        "proved-bounds",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -5720,6 +5750,11 @@
     {
       "id": "crlf",
       "web": [
+        "proved-bounds",
+        "branchless-choice",
+        "split-conditions",
+        "shared-access-base",
+        "foot-tested-loop",
         "i32x4-pair-sum"
       ],
       "native": [
@@ -6184,10 +6219,13 @@
       "id": "minpath",
       "web": [
         "proved-bounds",
+        "shared-access-base",
+        "foot-tested-loop",
         "forward-stores"
       ],
       "native": [
-        "proved-bounds"
+        "proved-bounds",
+        "forward-stores"
       ],
       "fixtures": [
         {
@@ -6338,6 +6376,7 @@
         "proved-bounds",
         "i32x4-rows",
         "unroll",
+        "foot-tested-loop",
         "forward-stores"
       ],
       "native": [
@@ -6492,6 +6531,7 @@
         "proved-bounds",
         "bulk-fill",
         "unroll",
+        "foot-tested-loop",
         "forward-stores"
       ],
       "native": [
@@ -6646,10 +6686,12 @@
         "proved-bounds",
         "bulk-fill",
         "vector-unroll",
+        "foot-tested-loop",
         "i32x4-descending"
       ],
       "native": [
-        "proved-bounds"
+        "proved-bounds",
+        "native-reverse-groups"
       ],
       "fixtures": [
         {
@@ -6801,11 +6843,13 @@
         "i32x4-select",
         "vector-unroll",
         "i32x4-last",
+        "foot-tested-loop",
         "i32x4-cell-reduction",
         "i32x4-dynamic-range"
       ],
       "native": [
-        "proved-bounds"
+        "proved-bounds",
+        "native-boundary-extrema"
       ],
       "fixtures": [
         {
@@ -6955,6 +6999,8 @@
       "web": [
         "proved-bounds",
         "bulk-fill",
+        "split-conditions",
+        "foot-tested-loop",
         "grouped-conditions"
       ],
       "native": [
@@ -7110,6 +7156,7 @@
         "i32x4-reduction",
         "i32x4-rows",
         "vector-unroll",
+        "foot-tested-loop",
         "i32x4-row-update"
       ],
       "native": [
@@ -7265,7 +7312,9 @@
         "proved-bounds",
         "i32x4-rows",
         "vector-unroll",
-        "argmin"
+        "foot-tested-loop",
+        "argmin",
+        "mixed-lanes"
       ],
       "native": [
         "proved-bounds"
@@ -7283,10 +7332,10 @@
           },
           "after": {
             "loads": 4096,
-            "stores": 1217,
-            "conditions": 1154,
+            "stores": 1121,
+            "conditions": 1108,
             "selects": 64,
-            "vectors": 20544,
+            "vectors": 20578,
             "bulk": 0
           },
           "rust": {
@@ -7318,10 +7367,10 @@
           },
           "after": {
             "loads": 4096,
-            "stores": 1217,
-            "conditions": 1154,
+            "stores": 1121,
+            "conditions": 1108,
             "selects": 64,
-            "vectors": 20544,
+            "vectors": 20578,
             "bulk": 0
           },
           "rust": {
@@ -7353,10 +7402,10 @@
           },
           "after": {
             "loads": 4096,
-            "stores": 1217,
-            "conditions": 1154,
+            "stores": 1121,
+            "conditions": 1108,
             "selects": 64,
-            "vectors": 20544,
+            "vectors": 20578,
             "bulk": 0
           },
           "rust": {
@@ -7388,10 +7437,10 @@
           },
           "after": {
             "loads": 4096,
-            "stores": 1217,
-            "conditions": 1154,
+            "stores": 1121,
+            "conditions": 1108,
             "selects": 64,
-            "vectors": 20544,
+            "vectors": 20578,
             "bulk": 0
           },
           "rust": {
@@ -7420,7 +7469,9 @@
         "i32x4-rows",
         "i32x4-gather",
         "vector-unroll",
-        "argmin"
+        "foot-tested-loop",
+        "argmin",
+        "mixed-lanes"
       ],
       "native": [
         "proved-bounds"
@@ -7438,10 +7489,10 @@
           },
           "after": {
             "loads": 7168,
-            "stores": 1217,
-            "conditions": 1666,
+            "stores": 1121,
+            "conditions": 1620,
             "selects": 64,
-            "vectors": 36928,
+            "vectors": 36962,
             "bulk": 0
           },
           "rust": {
@@ -7473,10 +7524,10 @@
           },
           "after": {
             "loads": 7168,
-            "stores": 1217,
-            "conditions": 1666,
+            "stores": 1121,
+            "conditions": 1620,
             "selects": 64,
-            "vectors": 36928,
+            "vectors": 36962,
             "bulk": 0
           },
           "rust": {
@@ -7508,10 +7559,10 @@
           },
           "after": {
             "loads": 7168,
-            "stores": 1217,
-            "conditions": 1666,
+            "stores": 1121,
+            "conditions": 1620,
             "selects": 64,
-            "vectors": 36928,
+            "vectors": 36962,
             "bulk": 0
           },
           "rust": {
@@ -7543,10 +7594,10 @@
           },
           "after": {
             "loads": 7168,
-            "stores": 1217,
-            "conditions": 1666,
+            "stores": 1121,
+            "conditions": 1620,
             "selects": 64,
-            "vectors": 36928,
+            "vectors": 36962,
             "bulk": 0
           },
           "rust": {
@@ -7575,6 +7626,8 @@
         "i32x4-reduction",
         "i32x4-gather",
         "i32x4-last",
+        "shared-access-base",
+        "foot-tested-loop",
         "i32x4-dynamic-range"
       ],
       "native": [
@@ -7594,7 +7647,7 @@
           "after": {
             "loads": 12651,
             "stores": 528,
-            "conditions": 3700,
+            "conditions": 3344,
             "selects": 178,
             "vectors": 30772,
             "bulk": 0
@@ -7629,7 +7682,7 @@
           "after": {
             "loads": 12651,
             "stores": 528,
-            "conditions": 3700,
+            "conditions": 3344,
             "selects": 178,
             "vectors": 30772,
             "bulk": 0
@@ -7664,7 +7717,7 @@
           "after": {
             "loads": 12651,
             "stores": 528,
-            "conditions": 3700,
+            "conditions": 3344,
             "selects": 178,
             "vectors": 30772,
             "bulk": 0
@@ -7699,7 +7752,7 @@
           "after": {
             "loads": 12651,
             "stores": 528,
-            "conditions": 3700,
+            "conditions": 3344,
             "selects": 178,
             "vectors": 30772,
             "bulk": 0
@@ -7730,7 +7783,8 @@
         "i32x4-reduction",
         "i32x4-division",
         "i32x4-last",
-        "i32x4-taps"
+        "i32x4-taps",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds"
@@ -7884,7 +7938,8 @@
         "proved-bounds",
         "i32x4-reduction",
         "i32x4-last",
-        "i32x4-taps"
+        "i32x4-taps",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -8042,7 +8097,8 @@
         "scalar-slots",
         "compare-exchange",
         "i32x4-last",
-        "i32x4-taps"
+        "i32x4-taps",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -8198,7 +8254,8 @@
         "i32x4-reduction",
         "unroll",
         "i32x4-last",
-        "i32x4-taps"
+        "i32x4-taps",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -8506,7 +8563,10 @@
       "id": "dither",
       "web": [
         "proved-bounds",
-        "bulk-copy"
+        "bulk-copy",
+        "branchless-choice",
+        "foot-tested-loop",
+        "carried-load"
       ],
       "native": [
         "proved-bounds"
@@ -8523,10 +8583,10 @@
             "bulk": 1
           },
           "after": {
-            "loads": 23436,
+            "loads": 8001,
             "stores": 15624,
-            "conditions": 27469,
-            "selects": 0,
+            "conditions": 4033,
+            "selects": 7812,
             "vectors": 0,
             "bulk": 1
           },
@@ -8558,10 +8618,10 @@
             "bulk": 1
           },
           "after": {
-            "loads": 23436,
+            "loads": 8001,
             "stores": 15624,
-            "conditions": 27469,
-            "selects": 0,
+            "conditions": 4033,
+            "selects": 7812,
             "vectors": 0,
             "bulk": 1
           },
@@ -8593,10 +8653,10 @@
             "bulk": 1
           },
           "after": {
-            "loads": 23436,
+            "loads": 8001,
             "stores": 15624,
-            "conditions": 27469,
-            "selects": 0,
+            "conditions": 4033,
+            "selects": 7812,
             "vectors": 0,
             "bulk": 1
           },
@@ -8628,10 +8688,10 @@
             "bulk": 1
           },
           "after": {
-            "loads": 23436,
+            "loads": 8001,
             "stores": 15624,
-            "conditions": 27469,
-            "selects": 0,
+            "conditions": 4033,
+            "selects": 7812,
             "vectors": 0,
             "bulk": 1
           },
@@ -8817,7 +8877,8 @@
         "vector-unroll",
         "unroll",
         "i32x4-last",
-        "i32x4-taps"
+        "i32x4-taps",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -8837,7 +8898,7 @@
           "after": {
             "loads": 15580,
             "stores": 8128,
-            "conditions": 9674,
+            "conditions": 5642,
             "selects": 0,
             "vectors": 7809,
             "bulk": 0
@@ -8872,7 +8933,7 @@
           "after": {
             "loads": 15580,
             "stores": 8128,
-            "conditions": 9674,
+            "conditions": 5642,
             "selects": 0,
             "vectors": 7809,
             "bulk": 0
@@ -8907,7 +8968,7 @@
           "after": {
             "loads": 15580,
             "stores": 8128,
-            "conditions": 9674,
+            "conditions": 5642,
             "selects": 0,
             "vectors": 7809,
             "bulk": 0
@@ -8942,7 +9003,7 @@
           "after": {
             "loads": 15580,
             "stores": 8128,
-            "conditions": 9674,
+            "conditions": 5642,
             "selects": 0,
             "vectors": 7809,
             "bulk": 0
@@ -8974,6 +9035,7 @@
         "i32x4-rows",
         "vector-unroll",
         "i32x4-history",
+        "split-conditions",
         "checked-indirect",
         "i32x4-prefix"
       ],
@@ -8996,7 +9058,7 @@
           "after": {
             "loads": 17472,
             "stores": 4160,
-            "conditions": 10272,
+            "conditions": 9760,
             "selects": 0,
             "vectors": 834,
             "bulk": 1
@@ -9031,7 +9093,7 @@
           "after": {
             "loads": 17472,
             "stores": 4160,
-            "conditions": 10272,
+            "conditions": 9760,
             "selects": 0,
             "vectors": 834,
             "bulk": 1
@@ -9101,7 +9163,7 @@
           "after": {
             "loads": 17480,
             "stores": 4160,
-            "conditions": 10272,
+            "conditions": 9764,
             "selects": 0,
             "vectors": 866,
             "bulk": 1
@@ -9129,6 +9191,8 @@
       "id": "bilinear",
       "web": [
         "proved-bounds",
+        "shared-access-base",
+        "foot-tested-loop",
         "f64x2-rows",
         "ordered-blocks"
       ],
@@ -9907,6 +9971,9 @@
       "id": "impulses",
       "web": [
         "proved-bounds",
+        "split-conditions",
+        "shared-access-base",
+        "foot-tested-loop",
         "conditional-float-fold",
         "f64x2-rows",
         "ordered-blocks",
@@ -9933,7 +10000,7 @@
           "after": {
             "loads": 8190,
             "stores": 0,
-            "conditions": 4308,
+            "conditions": 4307,
             "selects": 0,
             "vectors": 21314,
             "bulk": 0
@@ -10038,7 +10105,7 @@
           "after": {
             "loads": 8190,
             "stores": 0,
-            "conditions": 4282,
+            "conditions": 4281,
             "selects": 0,
             "vectors": 21211,
             "bulk": 0
@@ -10066,6 +10133,7 @@
       "id": "wavegrid",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "f64x2-rows",
         "ordered-blocks"
       ],
@@ -10222,6 +10290,7 @@
       "web": [
         "proved-bounds",
         "bulk-copy",
+        "foot-tested-loop",
         "forward-neighbour",
         "exact-vector-sum",
         "f64x2-rows"
@@ -11311,6 +11380,8 @@
       "id": "area",
       "web": [
         "proved-bounds",
+        "branchless-choice",
+        "foot-tested-loop",
         "exact-vector-sum",
         "adjacent-sum"
       ],
@@ -11333,8 +11404,8 @@
           "after": {
             "loads": 4098,
             "stores": 0,
-            "conditions": 1028,
-            "selects": 0,
+            "conditions": 1027,
+            "selects": 1,
             "vectors": 32264,
             "bulk": 0
           },
@@ -11368,8 +11439,8 @@
           "after": {
             "loads": 4098,
             "stores": 0,
-            "conditions": 1028,
-            "selects": 0,
+            "conditions": 1027,
+            "selects": 1,
             "vectors": 32264,
             "bulk": 0
           },
@@ -11403,8 +11474,8 @@
           "after": {
             "loads": 4098,
             "stores": 0,
-            "conditions": 1028,
-            "selects": 0,
+            "conditions": 1027,
+            "selects": 1,
             "vectors": 32264,
             "bulk": 0
           },
@@ -11438,8 +11509,8 @@
           "after": {
             "loads": 4098,
             "stores": 0,
-            "conditions": 1028,
-            "selects": 0,
+            "conditions": 1027,
+            "selects": 1,
             "vectors": 32264,
             "bulk": 0
           },
@@ -11466,6 +11537,8 @@
       "id": "arclength",
       "web": [
         "proved-bounds",
+        "shared-access-base",
+        "foot-tested-loop",
         "ordered-blocks"
       ],
       "native": [
@@ -11619,7 +11692,10 @@
     {
       "id": "faces",
       "web": [
-        "proved-bounds"
+        "proved-bounds",
+        "split-conditions",
+        "shared-access-base",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds"
@@ -11638,7 +11714,7 @@
           "after": {
             "loads": 15246,
             "stores": 0,
-            "conditions": 43115,
+            "conditions": 38667,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -11673,7 +11749,7 @@
           "after": {
             "loads": 15616,
             "stores": 0,
-            "conditions": 44289,
+            "conditions": 39681,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -11743,7 +11819,7 @@
           "after": {
             "loads": 15747,
             "stores": 0,
-            "conditions": 44696,
+            "conditions": 40031,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -11773,7 +11849,8 @@
         "proved-bounds",
         "i32x4-reduction",
         "i32x4-last",
-        "i32x4-taps"
+        "i32x4-taps",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -12082,7 +12159,8 @@
         "proved-bounds",
         "i32x4-rows",
         "vector-unroll",
-        "unroll"
+        "unroll",
+        "cell-reuse"
       ],
       "native": [
         "proved-bounds"
@@ -12099,7 +12177,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 13188,
+            "loads": 12288,
             "stores": 964,
             "conditions": 9232,
             "selects": 0,
@@ -12134,7 +12212,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 12544,
+            "loads": 12288,
             "stores": 320,
             "conditions": 9232,
             "selects": 0,
@@ -12169,7 +12247,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 12289,
+            "loads": 12288,
             "stores": 65,
             "conditions": 9232,
             "selects": 0,
@@ -12204,7 +12282,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 13133,
+            "loads": 12288,
             "stores": 909,
             "conditions": 9232,
             "selects": 0,
@@ -12234,6 +12312,8 @@
       "id": "polygon",
       "web": [
         "proved-bounds",
+        "branchless-choice",
+        "foot-tested-loop",
         "adjacent-filter"
       ],
       "native": [
@@ -12539,6 +12619,7 @@
       "id": "matmul32",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "exact-vector-sum",
         "f64x2-rows",
         "f64x2-columns"
@@ -12696,6 +12777,7 @@
       "id": "l2norm",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "exact-vector-sum",
         "f64x2-rows",
         "ordered-blocks"
@@ -12853,6 +12935,7 @@
       "id": "layernorm",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "f64x2-rows",
         "ordered-blocks"
       ],
@@ -13164,6 +13247,8 @@
       "id": "quant",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
+        "lane-conversion",
         "ordered-blocks"
       ],
       "native": [
@@ -13187,7 +13272,7 @@
             "stores": 0,
             "conditions": 4737,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 12288,
             "bulk": 0
           },
           "rust": {
@@ -13222,7 +13307,7 @@
             "stores": 0,
             "conditions": 4737,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 12288,
             "bulk": 0
           },
           "rust": {
@@ -13257,7 +13342,7 @@
             "stores": 0,
             "conditions": 4737,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 12288,
             "bulk": 0
           },
           "rust": {
@@ -13292,7 +13377,7 @@
             "stores": 0,
             "conditions": 4737,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 12288,
             "bulk": 0
           },
           "rust": {
@@ -13318,6 +13403,7 @@
       "id": "gradient",
       "web": [
         "proved-bounds",
+        "foot-tested-loop",
         "ordered-blocks"
       ],
       "native": [
@@ -13946,6 +14032,7 @@
         "i32x4-reduction",
         "vector-unroll",
         "i32x4-history",
+        "foot-tested-loop",
         "i32x4-prefix"
       ],
       "native": [
@@ -14098,6 +14185,9 @@
       "id": "fir",
       "web": [
         "proved-bounds",
+        "unroll",
+        "shared-access-base",
+        "foot-tested-loop",
         "f64x2-offsets"
       ],
       "native": [
@@ -14118,7 +14208,7 @@
           "after": {
             "loads": 20456,
             "stores": 0,
-            "conditions": 4610,
+            "conditions": 4601,
             "selects": 0,
             "vectors": 59276,
             "bulk": 0
@@ -14153,7 +14243,7 @@
           "after": {
             "loads": 20456,
             "stores": 0,
-            "conditions": 4610,
+            "conditions": 4601,
             "selects": 0,
             "vectors": 59276,
             "bulk": 0
@@ -14188,7 +14278,7 @@
           "after": {
             "loads": 20456,
             "stores": 0,
-            "conditions": 4610,
+            "conditions": 4601,
             "selects": 0,
             "vectors": 59276,
             "bulk": 0
@@ -14223,7 +14313,7 @@
           "after": {
             "loads": 20456,
             "stores": 0,
-            "conditions": 4610,
+            "conditions": 4601,
             "selects": 0,
             "vectors": 59276,
             "bulk": 0
@@ -14251,6 +14341,8 @@
       "id": "highpass",
       "web": [
         "proved-bounds",
+        "shared-access-base",
+        "foot-tested-loop",
         "forward-neighbour",
         "ordered-blocks"
       ],
@@ -14873,7 +14965,8 @@
         "i32x4-reduction",
         "i32x4-select",
         "vector-unroll",
-        "i32x4-last"
+        "i32x4-last",
+        "shared-access-base"
       ],
       "native": [
         "proved-bounds",
@@ -15025,7 +15118,8 @@
     {
       "id": "envelope",
       "web": [
-        "proved-bounds"
+        "proved-bounds",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds"
@@ -15480,7 +15574,11 @@
     },
     {
       "id": "sieve",
-      "web": [],
+      "web": [
+        "proved-bounds",
+        "foot-tested-loop",
+        "mixed-lanes"
+      ],
       "native": [],
       "fixtures": [
         {
@@ -15495,10 +15593,10 @@
           },
           "after": {
             "loads": 3834,
-            "stores": 9913,
-            "conditions": 31859,
+            "stores": 7039,
+            "conditions": 15244,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 959,
             "bulk": 0
           },
           "rust": {
@@ -15530,10 +15628,10 @@
           },
           "after": {
             "loads": 3799,
-            "stores": 9819,
-            "conditions": 31562,
+            "stores": 6969,
+            "conditions": 15097,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 951,
             "bulk": 0
           },
           "rust": {
@@ -15565,10 +15663,10 @@
           },
           "after": {
             "loads": 3799,
-            "stores": 9819,
-            "conditions": 31562,
+            "stores": 6969,
+            "conditions": 15097,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 951,
             "bulk": 0
           },
           "rust": {
@@ -15600,10 +15698,10 @@
           },
           "after": {
             "loads": 3850,
-            "stores": 9960,
-            "conditions": 32002,
+            "stores": 7074,
+            "conditions": 15312,
             "selects": 0,
-            "vectors": 0,
+            "vectors": 963,
             "bulk": 0
           },
           "rust": {
@@ -15629,7 +15727,9 @@
       "id": "cachemiss",
       "web": [
         "proved-bounds",
-        "bulk-fill"
+        "bulk-fill",
+        "foot-tested-loop",
+        "cell-reuse"
       ],
       "native": [
         "proved-bounds"
@@ -15646,7 +15746,7 @@
             "bulk": 1
           },
           "after": {
-            "loads": 15894,
+            "loads": 12288,
             "stores": 3606,
             "conditions": 8193,
             "selects": 0,
@@ -15681,7 +15781,7 @@
             "bulk": 1
           },
           "after": {
-            "loads": 16384,
+            "loads": 12288,
             "stores": 4096,
             "conditions": 8193,
             "selects": 0,
@@ -15716,7 +15816,7 @@
             "bulk": 1
           },
           "after": {
-            "loads": 12289,
+            "loads": 12288,
             "stores": 1,
             "conditions": 8193,
             "selects": 0,
@@ -15751,7 +15851,7 @@
             "bulk": 1
           },
           "after": {
-            "loads": 15883,
+            "loads": 12288,
             "stores": 3595,
             "conditions": 8193,
             "selects": 0,
@@ -15786,6 +15886,7 @@
         "i32x4-select",
         "vector-unroll",
         "i32x4-history",
+        "foot-tested-loop",
         "i32x4-prefix"
       ],
       "native": [
@@ -15939,6 +16040,7 @@
       "web": [
         "proved-bounds",
         "bulk-fill",
+        "foot-tested-loop",
         "bit-step"
       ],
       "native": [
@@ -16091,7 +16193,9 @@
       "id": "unions",
       "web": [
         "proved-bounds",
-        "i32x4-index-fill"
+        "foot-tested-loop",
+        "i32x4-index-fill",
+        "cell-reuse"
       ],
       "native": [
         "proved-bounds"
@@ -16108,9 +16212,9 @@
             "bulk": 0
           },
           "after": {
-            "loads": 6668,
+            "loads": 4358,
             "stores": 1471,
-            "conditions": 6806,
+            "conditions": 6554,
             "selects": 0,
             "vectors": 193,
             "bulk": 0
@@ -16143,9 +16247,9 @@
             "bulk": 0
           },
           "after": {
-            "loads": 3584,
+            "loads": 2816,
             "stores": 576,
-            "conditions": 4369,
+            "conditions": 4241,
             "selects": 0,
             "vectors": 193,
             "bulk": 0
@@ -16178,9 +16282,9 @@
             "bulk": 0
           },
           "after": {
-            "loads": 4092,
+            "loads": 3070,
             "stores": 576,
-            "conditions": 4623,
+            "conditions": 4622,
             "selects": 0,
             "vectors": 193,
             "bulk": 0
@@ -16213,9 +16317,9 @@
             "bulk": 0
           },
           "after": {
-            "loads": 6540,
+            "loads": 4294,
             "stores": 1441,
-            "conditions": 6712,
+            "conditions": 6458,
             "selects": 0,
             "vectors": 193,
             "bulk": 0
@@ -16396,6 +16500,8 @@
       "web": [
         "proved-bounds",
         "bulk-fill",
+        "branchless-choice",
+        "foot-tested-loop",
         "paired-guard"
       ],
       "native": [
@@ -16415,7 +16521,7 @@
           "after": {
             "loads": 6664,
             "stores": 1536,
-            "conditions": 7203,
+            "conditions": 6645,
             "selects": 0,
             "vectors": 0,
             "bulk": 1
@@ -16450,7 +16556,7 @@
           "after": {
             "loads": 4608,
             "stores": 1536,
-            "conditions": 4353,
+            "conditions": 3073,
             "selects": 0,
             "vectors": 0,
             "bulk": 1
@@ -16485,7 +16591,7 @@
           "after": {
             "loads": 4608,
             "stores": 1536,
-            "conditions": 4608,
+            "conditions": 3073,
             "selects": 0,
             "vectors": 0,
             "bulk": 1
@@ -16520,7 +16626,7 @@
           "after": {
             "loads": 6811,
             "stores": 1536,
-            "conditions": 7501,
+            "conditions": 6933,
             "selects": 0,
             "vectors": 0,
             "bulk": 1
@@ -16547,7 +16653,8 @@
     {
       "id": "heap",
       "web": [
-        "proved-bounds"
+        "proved-bounds",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -16567,7 +16674,7 @@
           "after": {
             "loads": 26906,
             "stores": 8972,
-            "conditions": 44851,
+            "conditions": 22036,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -16602,7 +16709,7 @@
           "after": {
             "loads": 21061,
             "stores": 7021,
-            "conditions": 35104,
+            "conditions": 18138,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -16637,7 +16744,7 @@
           "after": {
             "loads": 12286,
             "stores": 4096,
-            "conditions": 20479,
+            "conditions": 12288,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -16672,7 +16779,7 @@
           "after": {
             "loads": 27446,
             "stores": 9150,
-            "conditions": 45747,
+            "conditions": 22395,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -16704,6 +16811,7 @@
         "i32x4-reduction",
         "vector-unroll",
         "i32x4-history",
+        "foot-tested-loop",
         "i32x4-prefix",
         "paired-indices"
       ],
@@ -16857,7 +16965,8 @@
     {
       "id": "bucket",
       "web": [
-        "proved-bounds"
+        "proved-bounds",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds"
@@ -17013,7 +17122,8 @@
         "i32x4-select",
         "unroll",
         "i32x4-last",
-        "i32x4-taps"
+        "i32x4-taps",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -17169,6 +17279,8 @@
         "proved-bounds",
         "i32x4-rows",
         "vector-unroll",
+        "foot-tested-loop",
+        "cell-reuse",
         "grouped-conditions"
       ],
       "native": [
@@ -17186,7 +17298,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 17952,
+            "loads": 15494,
             "stores": 13314,
             "conditions": 6135,
             "selects": 0,
@@ -17221,7 +17333,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 15408,
+            "loads": 13486,
             "stores": 10634,
             "conditions": 6271,
             "selects": 0,
@@ -17291,7 +17403,7 @@
             "bulk": 0
           },
           "after": {
-            "loads": 18666,
+            "loads": 16074,
             "stores": 13984,
             "conditions": 6179,
             "selects": 0,
@@ -17320,7 +17432,9 @@
     {
       "id": "inventory",
       "web": [
-        "proved-bounds"
+        "proved-bounds",
+        "branchless-choice",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds"
@@ -17339,8 +17453,8 @@
           "after": {
             "loads": 4096,
             "stores": 0,
-            "conditions": 8193,
-            "selects": 8192,
+            "conditions": 4097,
+            "selects": 16384,
             "vectors": 0,
             "bulk": 0
           },
@@ -17374,8 +17488,8 @@
           "after": {
             "loads": 4096,
             "stores": 0,
-            "conditions": 8193,
-            "selects": 8192,
+            "conditions": 4097,
+            "selects": 16384,
             "vectors": 0,
             "bulk": 0
           },
@@ -17409,8 +17523,8 @@
           "after": {
             "loads": 4096,
             "stores": 0,
-            "conditions": 8193,
-            "selects": 8192,
+            "conditions": 4097,
+            "selects": 16384,
             "vectors": 0,
             "bulk": 0
           },
@@ -17444,8 +17558,8 @@
           "after": {
             "loads": 4096,
             "stores": 0,
-            "conditions": 8193,
-            "selects": 8192,
+            "conditions": 4097,
+            "selects": 16384,
             "vectors": 0,
             "bulk": 0
           },
@@ -17471,7 +17585,8 @@
     {
       "id": "reservoir",
       "web": [
-        "proved-bounds"
+        "proved-bounds",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds"
@@ -17627,6 +17742,7 @@
         "bulk-fill",
         "i32x4-rows",
         "vector-unroll",
+        "foot-tested-loop",
         "grouped-conditions"
       ],
       "native": [
@@ -17778,7 +17894,8 @@
     {
       "id": "pid",
       "web": [
-        "proved-bounds"
+        "proved-bounds",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds"
@@ -17929,7 +18046,10 @@
     {
       "id": "bresenham",
       "web": [
-        "proved-bounds"
+        "proved-bounds",
+        "branchless-choice",
+        "split-conditions",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds"
@@ -17948,8 +18068,8 @@
           "after": {
             "loads": 512,
             "stores": 0,
-            "conditions": 173713,
-            "selects": 0,
+            "conditions": 44630,
+            "selects": 172944,
             "vectors": 0,
             "bulk": 0
           },
@@ -17983,8 +18103,8 @@
           "after": {
             "loads": 512,
             "stores": 0,
-            "conditions": 196865,
-            "selects": 0,
+            "conditions": 50613,
+            "selects": 196096,
             "vectors": 0,
             "bulk": 0
           },
@@ -18018,8 +18138,8 @@
           "after": {
             "loads": 512,
             "stores": 0,
-            "conditions": 261889,
-            "selects": 0,
+            "conditions": 131329,
+            "selects": 261120,
             "vectors": 0,
             "bulk": 0
           },
@@ -18053,8 +18173,8 @@
           "after": {
             "loads": 512,
             "stores": 0,
-            "conditions": 176629,
-            "selects": 0,
+            "conditions": 45559,
+            "selects": 175860,
             "vectors": 0,
             "bulk": 0
           },
@@ -18082,6 +18202,8 @@
       "web": [
         "proved-bounds",
         "bulk-fill",
+        "branchless-choice",
+        "foot-tested-loop",
         "argmin"
       ],
       "native": [
@@ -18238,7 +18360,8 @@
         "i32x4-reduction",
         "i32x4-rows",
         "i32x4-select",
-        "vector-unroll"
+        "vector-unroll",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -18392,7 +18515,9 @@
       "web": [
         "proved-bounds",
         "vector-unroll",
-        "i32x4-scan"
+        "i32x4-scan",
+        "split-conditions",
+        "foot-tested-loop"
       ],
       "native": [
         "proved-bounds",
@@ -18413,7 +18538,7 @@
           "after": {
             "loads": 5912,
             "stores": 479,
-            "conditions": 8422,
+            "conditions": 8327,
             "selects": 366,
             "vectors": 17860,
             "bulk": 0
@@ -18448,7 +18573,7 @@
           "after": {
             "loads": 5702,
             "stores": 488,
-            "conditions": 8078,
+            "conditions": 7974,
             "selects": 345,
             "vectors": 17122,
             "bulk": 0
@@ -18483,7 +18608,7 @@
           "after": {
             "loads": 1278,
             "stores": 386,
-            "conditions": 3073,
+            "conditions": 3071,
             "selects": 0,
             "vectors": 0,
             "bulk": 0
@@ -18518,7 +18643,7 @@
           "after": {
             "loads": 5890,
             "stores": 478,
-            "conditions": 8355,
+            "conditions": 8261,
             "selects": 367,
             "vectors": 17826,
             "bulk": 0

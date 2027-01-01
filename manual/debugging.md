@@ -136,6 +136,14 @@ The command line prints the test after the diagnostic. With `--json`, read `reco
 
 For a programmatic session, enable `vm.inspector.watch({coverage: true})` on a debug build before calling the entry point. Read `vm.inspector.coverage()` afterwards. A new watch resets the counters. Release builds have no callback for this feature.
 
+## Review test snapshots
+
+Use `expect cost(3) == 9` for an exact integer or boolean check. To record the initial answer, omit the comparison and run `veyra test prices.vey --update`. The preview identifies the file, source line and old and new literal. With `--json`, changes include the original UTF-8 byte range. To review a checked copy, use `veyra test prices.vey --update -o reviewed.vey` beside the original.
+
+Only the primary source can receive edits. Existing files, comments, assertions and dependencies stay intact. A snapshot must run exactly once in an update. Use `assert` for loops, sampled tests, computed expectations and approximate float comparisons. A failed assertion or a failed rerun prevents writing the proposed file. Review each changed value before accepting it.
+
+A source check with independent broken functions reports the first reliable error in each body, up to 20. A failure to parse the declarations can prevent recovery. In JavaScript, the first diagnostic carries an array of `related` diagnostics. In CLI JSON, read the `diagnostics` array.
+
 ## Errors worth handling
 
 | Code | Meaning | Next action |
@@ -145,11 +153,12 @@ For a programmatic session, enable `vm.inspector.watch({coverage: true})` on a d
 | V1001 | General source diagnostic | Start at `file`, `line` and `column` |
 | V2101 | Incompatible types | Correct the declaration or convert explicitly |
 | V2102 | Unknown name | Inspect the optional spelling suggestion |
-| V3001 | Dynamic bounds failure | Inspect `buffer`, `index` and `length` |
+| V3001 | Invalid element, range or case | Inspect `buffer` and `index`/`length`, `start`/`end` for a fill, or `tag`/`caseCount` for an invalid enum |
 | V3002 | Integer division trap | Check the divisor and signed limits |
 | V3003 | Failed assertion | Inspect the source expression and available operands |
 | V3005 | Collection bounds or capacity | Check `.len` and `.capacity`. Use `tryPush` or `tryAppend` to handle a full collection. |
 | V3004 | Budget exhausted | Check termination before raising the limit |
+| V3009 | Checked arithmetic exceeded the type range | Inspect the operation and operands. Use wrapping only for intentional modular arithmetic. |
 
 ## Inspect an instance programmatically
 

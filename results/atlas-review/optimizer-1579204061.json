@@ -18,7 +18,7 @@
   "runner": "778882d60dd0ef406e8a4a6ee826b2d260bc160310d880a5d1597158fdc89648",
   "node": "v25.9.0",
   "machine": "darwin-arm64",
-  "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
   "native": {
     "flags": [
       "-O3",
@@ -70,7 +70,10 @@
         },
         "segmentCost": {
           "wasm": [
-            "proved-bounds"
+            "branchless-choice",
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -82,7 +85,8 @@
         "categoryBalances": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -97,7 +101,8 @@
         "depositBatch": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -111,6 +116,7 @@
         },
         "settlePairs": {
           "wasm": [
+            "foot-tested-loop",
             "paired-indices",
             "proved-bounds"
           ],
@@ -126,6 +132,7 @@
         },
         "rollingPhase": {
           "wasm": [
+            "foot-tested-loop",
             "masked-sum",
             "proved-bounds"
           ],
@@ -151,7 +158,9 @@
         },
         "placeWords": {
           "wasm": [
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -202,9 +211,11 @@
         },
         "detector": {
           "wasm": [
+            "foot-tested-loop",
             "forward-neighbour",
             "ordered-blocks",
-            "proved-bounds"
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -214,6 +225,7 @@
         },
         "weightedReadings": {
           "wasm": [
+            "foot-tested-loop",
             "parallel-rows",
             "proved-bounds"
           ],
@@ -227,7 +239,10 @@
         "sensorEnergy": {
           "wasm": [
             "f64x2-offsets",
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base",
+            "unroll"
           ],
           "traps": [],
           "native": [
@@ -239,7 +254,10 @@
         "sampleFilter": {
           "wasm": [
             "f32x4-offsets",
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base",
+            "unroll"
           ],
           "traps": [],
           "native": [
@@ -251,6 +269,7 @@
         "projectCoordinates": {
           "wasm": [
             "f64x2-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -263,6 +282,7 @@
         "projectColor": {
           "wasm": [
             "f32x4-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -377,7 +397,9 @@
         },
         "segmentCost": {
           "wasm": [
+            "branchless-choice",
             "proved-bounds",
+            "shared-access-base",
             "unroll"
           ],
           "traps": [],
@@ -390,7 +412,8 @@
         "categoryBalances": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -405,7 +428,8 @@
         "depositBatch": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -419,6 +443,7 @@
         },
         "settlePairs": {
           "wasm": [
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [
@@ -433,6 +458,7 @@
         },
         "rollingPhase": {
           "wasm": [
+            "foot-tested-loop",
             "masked-sum",
             "proved-bounds"
           ],
@@ -458,7 +484,9 @@
         },
         "placeWords": {
           "wasm": [
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -519,6 +547,7 @@
         },
         "weightedReadings": {
           "wasm": [
+            "foot-tested-loop",
             "parallel-rows",
             "proved-bounds"
           ],
@@ -555,6 +584,7 @@
         "projectCoordinates": {
           "wasm": [
             "f64x2-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -567,6 +597,7 @@
         "projectColor": {
           "wasm": [
             "f32x4-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -681,7 +712,10 @@
         },
         "segmentCost": {
           "wasm": [
-            "proved-bounds"
+            "branchless-choice",
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -693,7 +727,8 @@
         "categoryBalances": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -708,7 +743,8 @@
         "depositBatch": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -722,6 +758,7 @@
         },
         "settlePairs": {
           "wasm": [
+            "foot-tested-loop",
             "paired-indices",
             "proved-bounds"
           ],
@@ -737,6 +774,7 @@
         },
         "rollingPhase": {
           "wasm": [
+            "foot-tested-loop",
             "masked-sum",
             "proved-bounds"
           ],
@@ -762,7 +800,9 @@
         },
         "placeWords": {
           "wasm": [
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -813,9 +853,11 @@
         },
         "detector": {
           "wasm": [
+            "foot-tested-loop",
             "forward-neighbour",
             "ordered-blocks",
-            "proved-bounds"
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -825,6 +867,7 @@
         },
         "weightedReadings": {
           "wasm": [
+            "foot-tested-loop",
             "parallel-rows",
             "proved-bounds"
           ],
@@ -838,6 +881,7 @@
         "sensorEnergy": {
           "wasm": [
             "f64x2-offsets",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -849,6 +893,7 @@
         "sampleFilter": {
           "wasm": [
             "f32x4-offsets",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -861,6 +906,7 @@
         "projectCoordinates": {
           "wasm": [
             "f64x2-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -873,6 +919,7 @@
         "projectColor": {
           "wasm": [
             "f32x4-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -976,6 +1023,7 @@
         "adjustMeters": {
           "wasm": [
             "f64x2",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -987,7 +1035,10 @@
         },
         "segmentCost": {
           "wasm": [
-            "proved-bounds"
+            "branchless-choice",
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -999,7 +1050,8 @@
         "categoryBalances": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -1014,7 +1066,8 @@
         "depositBatch": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -1028,6 +1081,7 @@
         },
         "settlePairs": {
           "wasm": [
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [
@@ -1041,6 +1095,7 @@
         },
         "rollingPhase": {
           "wasm": [
+            "foot-tested-loop",
             "masked-sum",
             "proved-bounds"
           ],
@@ -1066,7 +1121,9 @@
         },
         "placeWords": {
           "wasm": [
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -1117,9 +1174,11 @@
         },
         "detector": {
           "wasm": [
+            "foot-tested-loop",
             "forward-neighbour",
             "ordered-blocks",
-            "proved-bounds"
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -1129,6 +1188,7 @@
         },
         "weightedReadings": {
           "wasm": [
+            "foot-tested-loop",
             "parallel-rows",
             "proved-bounds"
           ],
@@ -1142,7 +1202,10 @@
         "sensorEnergy": {
           "wasm": [
             "f64x2-offsets",
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base",
+            "unroll"
           ],
           "traps": [],
           "native": [
@@ -1153,7 +1216,10 @@
         "sampleFilter": {
           "wasm": [
             "f32x4-offsets",
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base",
+            "unroll"
           ],
           "traps": [],
           "native": [
@@ -1165,6 +1231,7 @@
         "projectCoordinates": {
           "wasm": [
             "f64x2-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -1177,6 +1244,7 @@
         "projectColor": {
           "wasm": [
             "f32x4-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -1280,6 +1348,7 @@
         "adjustMeters": {
           "wasm": [
             "f64x2",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -1291,7 +1360,10 @@
         },
         "segmentCost": {
           "wasm": [
-            "proved-bounds"
+            "branchless-choice",
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -1303,7 +1375,8 @@
         "categoryBalances": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -1318,7 +1391,8 @@
         "depositBatch": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -1332,6 +1406,7 @@
         },
         "settlePairs": {
           "wasm": [
+            "foot-tested-loop",
             "paired-indices",
             "proved-bounds"
           ],
@@ -1347,6 +1422,7 @@
         },
         "rollingPhase": {
           "wasm": [
+            "foot-tested-loop",
             "masked-sum",
             "proved-bounds"
           ],
@@ -1372,7 +1448,9 @@
         },
         "placeWords": {
           "wasm": [
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -1423,9 +1501,11 @@
         },
         "detector": {
           "wasm": [
+            "foot-tested-loop",
             "forward-neighbour",
             "ordered-blocks",
-            "proved-bounds"
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -1435,6 +1515,7 @@
         },
         "weightedReadings": {
           "wasm": [
+            "foot-tested-loop",
             "parallel-rows",
             "proved-bounds"
           ],
@@ -1448,7 +1529,10 @@
         "sensorEnergy": {
           "wasm": [
             "f64x2-offsets",
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base",
+            "unroll"
           ],
           "traps": [],
           "native": [
@@ -1459,7 +1543,10 @@
         "sampleFilter": {
           "wasm": [
             "f32x4-offsets",
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base",
+            "unroll"
           ],
           "traps": [],
           "native": [
@@ -1471,6 +1558,7 @@
         "projectCoordinates": {
           "wasm": [
             "f64x2-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -1483,6 +1571,7 @@
         "projectColor": {
           "wasm": [
             "f32x4-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -1586,6 +1675,7 @@
         "adjustMeters": {
           "wasm": [
             "f64x2",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -1597,7 +1687,10 @@
         },
         "segmentCost": {
           "wasm": [
-            "proved-bounds"
+            "branchless-choice",
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -1609,7 +1702,8 @@
         "categoryBalances": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -1624,7 +1718,8 @@
         "depositBatch": {
           "wasm": [
             "checked-indirect",
-            "proved-bounds"
+            "proved-bounds",
+            "split-conditions"
           ],
           "traps": [
             "signed",
@@ -1638,6 +1733,7 @@
         },
         "settlePairs": {
           "wasm": [
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [
@@ -1651,6 +1747,7 @@
         },
         "rollingPhase": {
           "wasm": [
+            "foot-tested-loop",
             "masked-sum",
             "proved-bounds"
           ],
@@ -1676,7 +1773,9 @@
         },
         "placeWords": {
           "wasm": [
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -1727,9 +1826,11 @@
         },
         "detector": {
           "wasm": [
+            "foot-tested-loop",
             "forward-neighbour",
             "ordered-blocks",
-            "proved-bounds"
+            "proved-bounds",
+            "shared-access-base"
           ],
           "traps": [],
           "native": [
@@ -1739,6 +1840,7 @@
         },
         "weightedReadings": {
           "wasm": [
+            "foot-tested-loop",
             "parallel-rows",
             "proved-bounds"
           ],
@@ -1752,7 +1854,10 @@
         "sensorEnergy": {
           "wasm": [
             "f64x2-offsets",
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base",
+            "unroll"
           ],
           "traps": [],
           "native": [
@@ -1763,7 +1868,10 @@
         "sampleFilter": {
           "wasm": [
             "f32x4-offsets",
-            "proved-bounds"
+            "foot-tested-loop",
+            "proved-bounds",
+            "shared-access-base",
+            "unroll"
           ],
           "traps": [],
           "native": [
@@ -1775,6 +1883,7 @@
         "projectCoordinates": {
           "wasm": [
             "f64x2-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],
@@ -1787,6 +1896,7 @@
         "projectColor": {
           "wasm": [
             "f32x4-columns",
+            "foot-tested-loop",
             "proved-bounds"
           ],
           "traps": [],

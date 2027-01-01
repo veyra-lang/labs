@@ -42,8 +42,9 @@ LAYERS.push((race, track, { players, mode, modules, ranked }) => ({
     race,
     players.map(
       p =>
-        (mode==='bots'||(mode === 'race' && modules === true && !ranked) ? p?.build : withoutModule(p?.build)) ??
-        null,
+        (mode === 'bots' || (mode === 'race' && modules === true && !ranked)
+          ? p?.build
+          : withoutModule(p?.build)) ?? null,
     ),
     players.map(kindOf),
   ),
@@ -90,7 +91,9 @@ export function harm(track, players, sound, rule) {
     bare: players.map(p => fitOf(mounts(p)).flatMap((at, k) => (at ? [] : [FLIERS[k].name]))),
   }
 }
-LAYERS.push((race, track, { players, mode, rule }) => harm(track, players, mode !== 'race'&&mode!=='bots', rule))
+LAYERS.push((race, track, { players, mode, rule }) =>
+  harm(track, players, mode !== 'race' && mode !== 'bots', rule),
+)
 
 // ---- rain, snow and wind ----
 const skies = once(() => new Map())
@@ -100,7 +103,12 @@ export function weather(track, { seed, laps, mode, sky, plan, weatherSeed }) {
   if (plan && !plan.weather) return null
   const as = plan
     ? { seed: 1, laps, kind: plan.weather, mode: 'build' }
-    : { seed: mode==='bots'?weatherSeed:mode === 'race' ? seed : 0, laps, sky, mode: mode === 'race'||mode==='bots' ? 'race' : 'trial' }
+    : {
+        seed: mode === 'bots' ? weatherSeed : mode === 'race' ? seed : 0,
+        laps,
+        sky,
+        mode: mode === 'race' || mode === 'bots' ? 'race' : 'trial',
+      }
   const key = JSON.stringify(as)
   const all = skies(track)
   if (!all.has(key)) {

@@ -65,7 +65,7 @@ cc -std=c11 invoice.c prices.a -lm -o client
 ./client
 ```
 
-The host prints `30.00`. Every public function takes a state pointer first. The caller passes all arguments, including any with a Veyra default. Functions with a result take a final output pointer. The wrapper writes the result only on success and returns a status code. The C header is also usable from C++.
+The host prints `30.00`. Every public function takes a state pointer first. The caller passes all arguments, including any with a Veyra default. A scalar result takes a final output pointer. A record result takes one output pointer per scalar leaf in declaration order. These pointers must all be valid before the call. Failure leaves output slots untouched. Earlier writes to program state remain visible. The wrapper returns a status code. The C header is also usable from C++.
 
 | Status | Meaning |
 | --- | --- |
@@ -123,6 +123,8 @@ A growable collection can start with a null buffer and zero capacity. Its alloca
 
 Use separate instances for concurrent simulations. Do not call into a single state concurrently.
 
+A library that exposes records reports `library.abi` equal to 2. Scalar-only libraries use version 1. Read the parameter names and ordered `results` in the manifest to map nested members.
+
 `vy_manifest()` returns an immutable JSON description. `library.functions` lists the original Veyra names and exact public C symbols. Use that table to look up Unicode names. `compute[i].range.cName` identifies a kernel wrapper for a consecutive range of rows. Its arguments begin with the state, the first row and the exclusive end row, followed by any kernel arguments. An invalid range returns status 1 before the first write.
 
 Use `--threads 4` on an unmetered native executable to let four CPU threads share eligible kernels. For a standalone C source build on POSIX, pass `-pthread` when linking threaded code. A host embedding `--lib` controls when to call its own instances.
@@ -170,6 +172,8 @@ A server that needs separate state or recoverable errors can follow the [Rust ex
 When an existing host takes direct C snapshots, each `--module-c` output defines four storage helpers even for a program with no arrays. The [C wrappers](https://github.com/veyra-lang/veyra/tree/main/examples/host/link) rename `vy_column`, `vy_columns`, `vy_global` and `vy_globals` separately in each translation unit. Rename any overlapping `vx_` functions and named buffer accessors as well. Veyra 0.2.1 reserves `--prefix` for `--lib`. Direct modules still share static state within a module and can terminate the process on a trap.
 
 ## Floating-point policy
+
+To specialize an executable for the build computer, run `./build/veyra build total.vey --native --cpu native -o total`. The C driver selects `-mcpu=native` on Arm and `-march=native` on x86. A cached object from this mode cannot be reused in the default mode.
 
 Native builds use `-O3 -ffp-contract=off -fno-math-errno` by default. With [`--size`](cli.md) the toolchain uses `-Os` while keeping the same floating-point flags. The standalone command also has `--balanced` for `-O2` and `--debug` for `-O0 -g`. Integer wrapping uses unsigned operations where necessary. Clang or GCC may vectorise eligible loops. Check numerical tolerances for platform transcendental functions. Identical low bits across every math library are not guaranteed.
 

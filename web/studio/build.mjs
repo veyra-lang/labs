@@ -1,4 +1,4 @@
-import { engineFiles } from '../../tools/engine-files.mjs'
+import { engineFiles, checkPlayerBundle } from '../../tools/engine-files.mjs'
 import { projectTools } from './project-build.mjs'
 import { buildStart } from './start/build.mjs'
 import { buildGames } from './games/build.mjs'
@@ -27,12 +27,14 @@ async function bundle(name, define = {}) {
     format: 'iife',
     platform: 'browser',
     write: false,
+    metafile: name === 'player',
     minify: true,
     target: 'es2022',
     legalComments: 'none',
     charset: 'utf8',
     define,
     alias: {
+      '@veyra-lang/engine/audio': resolve('packages/engine/audio.mjs'),
       '@veyra-lang/engine/view': resolve('packages/engine/view.mjs'),
       '@veyra-lang/engine/scene': resolve('packages/engine/scene.mjs'),
       '@veyra-lang/engine/mesh': resolve('packages/engine/mesh/index.mjs'),
@@ -43,6 +45,7 @@ async function bundle(name, define = {}) {
       '@veyra-lang/veyra': resolve('src/index.mjs'),
     },
   })
+  if (result.metafile) checkPlayerBundle(result.metafile)
   return inline(result.outputFiles[0].text)
 }
 async function project() {
@@ -52,13 +55,14 @@ async function project() {
   add(
     'player.mjs',
     text(studio + 'player.mjs').replaceAll(
-      /'@veyra-lang\/engine\/(view|scene)'/g,
+      /'@veyra-lang\/engine\/(view|scene|audio)'/g,
       "'./engine/$1.mjs'",
     ),
   )
   for (const [path, data] of engineFiles([
     'view.mjs',
     'scene.mjs',
+    'audio.mjs',
     'runtime.mjs',
     'assets/index.mjs',
     'mesh/index.mjs',
@@ -70,6 +74,8 @@ async function project() {
   const desktop = 'packages/studio/desktop/'
   for (const name of [
     'board.h',
+    'audio.h',
+    'audio.m',
     'drawing.h',
     'drawing.m',
     'player.m',
@@ -84,6 +90,7 @@ async function project() {
   add('desktop/LICENSE', text('LICENSE'))
   for (const name of ['bridge.mjs', 'stage.mjs']) {
     const local = text(desktop + name)
+      .replaceAll("'@veyra-lang/engine/audio'", "'./audio.mjs'")
       .replaceAll("'@veyra-lang/engine/scene'", "'./scene.mjs'")
       .replaceAll("'@veyra-lang/engine/play'", "'./play/index.mjs'")
       .replaceAll("'@veyra-lang/engine/assets'", "'./assets/index.mjs'")

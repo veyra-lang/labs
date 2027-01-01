@@ -31,7 +31,7 @@ function valuesEqual(found, expected) {
   } else assert.equal(found, expected)
 }
 
-function verifyRecord(r, input, major, receipt, d) {
+export function verifyRecord(r, input, major, receipt, d) {
   assert.equal(r.format, 'veyra.independent.timing.1')
   assert.equal(r.revision, receipt.revision)
   assert.equal(r.receipt, d)

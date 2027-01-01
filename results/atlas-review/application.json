@@ -1,6 +1,6 @@
 {
   "seed": 2601287331,
-  "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+  "compiler": "a1bef36bbe56af690843d2b18ad58368c86d714a0a4ea8d289c568e6a0c3264b",
   "modules": [
     {
       "group": "suite",
@@ -12,79 +12,79 @@
     {
       "group": "gallery",
       "id": "play",
-      "sha256": "819388426e9155dd2458cea52f0e685711347424126910b2302b100b674e584f",
-      "web": 18,
-      "native": 18
+      "sha256": "83d20f155887db9b1a8bdb003ff7fa6d941c5eff095427b557098f0b2ba4a7a8",
+      "web": 26,
+      "native": 26
     },
     {
       "group": "gallery",
       "id": "islands",
-      "sha256": "54f11cd62de60a365f408e8b505a4ec5fb91f700d2d9fbf7c1076bb86c290014",
-      "web": 60,
-      "native": 60
+      "sha256": "075f5f1245386125ebcc1efc9917754f69b6cfa140846e8301959966755a7229",
+      "web": 107,
+      "native": 107
     },
     {
       "group": "gallery",
       "id": "rail",
-      "sha256": "eaba5a37340a41641b3775e1e097ea9cc0c872723e4996a1a961f410a6288b5d",
-      "web": 8,
-      "native": 8
+      "sha256": "210d0e6b043481e201f7a06047d48f327df131acdbc7d9c8c79fd3935e749b6f",
+      "web": 38,
+      "native": 38
     },
     {
       "group": "gallery",
       "id": "echo",
-      "sha256": "58daedae5fe3fc5fbcdf9bcc553235919f0997ede213c17750d762c4ea18e55e",
-      "web": 7,
-      "native": 7
+      "sha256": "6fab07092c9621bb0e924116dcb021e84a566bb1d9c802c6d89fbd843a0840fe",
+      "web": 28,
+      "native": 28
     },
     {
       "group": "gallery",
       "id": "runes",
-      "sha256": "72db4884c29bf749f663810bf8f334fbc9c1d95d0fbc2a563611e5e66b6b74cb",
-      "web": 20,
-      "native": 20
+      "sha256": "0adb5f2530a13e93339d82aab53edc34e7c84c2e98f43237c909b3b0ac1036ff",
+      "web": 37,
+      "native": 37
     },
     {
       "group": "gallery",
       "id": "deep",
-      "sha256": "67c8807ed61c002fd74595f49dab75315cc908a8576508bb2444b8c004d60c74",
-      "web": 9,
-      "native": 9
+      "sha256": "6d305e0721be04f494729b3c3d47cfe1554dda1c00b5dd8c1409c76d8dc422b6",
+      "web": 32,
+      "native": 32
     },
     {
       "group": "gallery",
       "id": "silk",
-      "sha256": "1f60f66f5ff167d3ae61cc53412298926559f1ce9e725ff2c76e7b70d09ee5b1",
-      "web": 9,
-      "native": 9
+      "sha256": "4229526a78606723f10bd2be52df26f7cda547839e29d641628e6004eb88aa9d",
+      "web": 21,
+      "native": 21
     },
     {
       "group": "gallery",
       "id": "glass",
-      "sha256": "eeee3d6e6a83c2aa6b48d8a4fd9e61a2dea300d67c37be494aff8da6e80c2670",
-      "web": 7,
-      "native": 7
+      "sha256": "08f4a6f1c92f95815cec24260d65530acff52685805dc55b833c61f22530feb0",
+      "web": 19,
+      "native": 19
     },
     {
       "group": "gallery",
       "id": "frost",
-      "sha256": "e4663a6e0e2172c3b6f58448e04e147deecc1e2e8251afd7cb346fc5a1680dd3",
-      "web": 14,
-      "native": 14
+      "sha256": "193c91fcbf85a88a7726f2b1f9a7a229b2ba0cbbef7b37eaa5277a19e3a30c3c",
+      "web": 51,
+      "native": 51
     },
     {
       "group": "gallery",
       "id": "cards",
-      "sha256": "6ae4ebb33dd128795ca75cd54abd436de1a15c9b401b9e726b5e922149fbdf0d",
-      "web": 17,
-      "native": 17
+      "sha256": "eac536be386fc1844e27129bc6dfe747cb3872bfb2cafd142a407a45b08c8b2e",
+      "web": 33,
+      "native": 33
     },
     {
       "group": "gallery",
       "id": "radio",
-      "sha256": "f6f470b080af3b3689ccc40516c2480019e34f640553fe2656b91c0a78344d62",
-      "web": 12,
-      "native": 12
+      "sha256": "a774429cf35409ed181fc94fd087e9d30d78cf05c3230a18b256f6073fbe5ae8",
+      "web": 60,
+      "native": 60
     },
     {
       "group": "gallery",
@@ -103,14 +103,14 @@
     {
       "group": "gallery",
       "id": "loop",
-      "sha256": "2ed3b528176a14dc6e8a73cfe127aa84675239df761eef330f56d0332acbd348",
-      "web": 6,
-      "native": 6
+      "sha256": "46f126e3d700b17ff1da7482b57ca87f626ac060f22e6cb073427d363844d2e6",
+      "web": 16,
+      "native": 16
     },
     {
       "group": "gallery",
       "id": "rows",
-      "sha256": "06caae38993feab8fba6152bbc628eef104d7b3c2a88a46bf909fc5eb1192732",
+      "sha256": "2c061464d82b431bdba7e26363e5450f3c51b41022e1854557c6aed4970e7369",
       "web": 7,
       "native": 7
     },
@@ -138,9 +138,9 @@
     {
       "group": "gallery",
       "id": "sound",
-      "sha256": "0dfe3abec111ea7b5855147f76966a4f8f583343a688cf904d142983a7613eaf",
-      "web": 8,
-      "native": 8
+      "sha256": "85e99da9945ed0bcedd17b41e0ddc6fc95234baa1a4cc27e312bd4e5a9207fab",
+      "web": 16,
+      "native": 16
     },
     {
       "group": "gallery",
@@ -159,7 +159,7 @@
     {
       "group": "gallery",
       "id": "draw",
-      "sha256": "dd537d34247f56b7c0be3622fb73013f75a04b45ea05e3b924d0a230db790cc2",
+      "sha256": "f5f58ce1cbb1a795f6e3ee3f8106a9641537322492417df99f720bda1cbd9be7",
       "web": 17,
       "native": 17
     },
@@ -187,16 +187,16 @@
     {
       "group": "gallery",
       "id": "chess",
-      "sha256": "daf7d5cccc7599897f6e1c3b10ca0863b28c8f3357f28bd6625b396a33c69b72",
-      "web": 10,
-      "native": 10
+      "sha256": "afeab692316f4e833e1084c91e4522b9a706797ca9684fb58b0fc048214e2f62",
+      "web": 25,
+      "native": 25
     },
     {
       "group": "gallery",
       "id": "maze",
-      "sha256": "57700628f987b1ce520f3a7522db8807b6cbf489899f5d95091f94d1904a982e",
-      "web": 6,
-      "native": 6
+      "sha256": "441f1ec470f8e66341ca2da3dcf3dc58f2f95364b95c63c6e366a75ea2cd2745",
+      "web": 29,
+      "native": 29
     },
     {
       "group": "gallery",
@@ -229,14 +229,14 @@
     {
       "group": "gallery",
       "id": "bridge",
-      "sha256": "5127df333420eee5cc1cb8d8938fae778767d513e9e43b2de43b22c8562bff66",
-      "web": 27,
-      "native": 27
+      "sha256": "5ba4b10b526fe79a55b5bf1ee6e2d4b62a5e8e5930400e13150c86369462c953",
+      "web": 52,
+      "native": 52
     },
     {
       "group": "gallery",
       "id": "islands/raster",
-      "sha256": "052c072efda97f9d38ceadcf41c148a614fc9b788020573c7eba1e7179493fbc",
+      "sha256": "c6d8385fe5775a5238e3e5c036cd409ac33ee1c5bbd0b3252841cec232d80160",
       "web": 9,
       "native": 9
     },
@@ -313,18 +313,18 @@
   ],
   "summary": {
     "web": {
-      "suiteLabels": 54,
-      "singleUse": 24,
-      "seenOutside": 20,
-      "singleSeenOutside": 4,
-      "casesWithoutAdditionalLabels": 10
+      "suiteLabels": 62,
+      "singleUse": 26,
+      "seenOutside": 29,
+      "singleSeenOutside": 6,
+      "casesWithoutAdditionalLabels": 0
     },
     "native": {
-      "suiteLabels": 36,
-      "singleUse": 19,
+      "suiteLabels": 40,
+      "singleUse": 22,
       "seenOutside": 18,
       "singleSeenOutside": 6,
-      "casesWithoutAdditionalLabels": 53
+      "casesWithoutAdditionalLabels": 48
     }
   },
   "tables": {
@@ -368,6 +368,7 @@
           "nesting",
           "linebreaks",
           "uppercase",
+          "crlf",
           "quoted",
           "words",
           "minpath",
@@ -429,6 +430,7 @@
           "envelope",
           "saturator",
           "biquad",
+          "sieve",
           "cachemiss",
           "scheduler",
           "fenwick",
@@ -449,8 +451,8 @@
           "lifespan",
           "bins"
         ],
-        "gallery": 180,
-        "examples": 5,
+        "gallery": 657,
+        "examples": 6,
         "generated": 102
       },
       "i32x4-reduction": {
@@ -493,7 +495,7 @@
           "lifecells",
           "lifespan"
         ],
-        "gallery": 3,
+        "gallery": 4,
         "examples": 0,
         "generated": 18
       },
@@ -559,9 +561,125 @@
           "traffic",
           "tour"
         ],
-        "gallery": 31,
+        "gallery": 46,
         "examples": 0,
         "generated": 0
+      },
+      "branchless-choice": {
+        "suite": [
+          "mode8",
+          "lowerbound",
+          "runs",
+          "crlf",
+          "dither",
+          "area",
+          "polygon",
+          "probing",
+          "inventory",
+          "bresenham",
+          "tour"
+        ],
+        "gallery": 657,
+        "examples": 3,
+        "generated": 6
+      },
+      "split-conditions": {
+        "suite": [
+          "mode8",
+          "equalpairs",
+          "counting",
+          "merging",
+          "linearsearch",
+          "crlf",
+          "bfs",
+          "equalize",
+          "impulses",
+          "faces",
+          "bresenham",
+          "bins"
+        ],
+        "gallery": 338,
+        "examples": 2,
+        "generated": 12
+      },
+      "foot-tested-loop": {
+        "suite": [
+          "mode8",
+          "rms",
+          "parity",
+          "morton",
+          "hamming",
+          "transitions",
+          "insertion",
+          "counting",
+          "shellsort",
+          "lowerbound",
+          "merging",
+          "partition",
+          "topk",
+          "nearest",
+          "linearsearch",
+          "knockout",
+          "unpackruns",
+          "linebreaks",
+          "crlf",
+          "minpath",
+          "editdistance",
+          "lcs",
+          "knapsack",
+          "lis",
+          "bfs",
+          "floyd",
+          "dijkstra",
+          "prim",
+          "chain",
+          "gaussian",
+          "sobel",
+          "crossmedian",
+          "morph",
+          "dither",
+          "summedarea",
+          "bilinear",
+          "impulses",
+          "wavegrid",
+          "heat",
+          "area",
+          "arclength",
+          "faces",
+          "stencil",
+          "polygon",
+          "matmul32",
+          "l2norm",
+          "layernorm",
+          "quant",
+          "gradient",
+          "window",
+          "fir",
+          "highpass",
+          "envelope",
+          "sieve",
+          "cachemiss",
+          "scheduler",
+          "fenwick",
+          "unions",
+          "probing",
+          "heap",
+          "intervals",
+          "bucket",
+          "lifecells",
+          "sand",
+          "inventory",
+          "reservoir",
+          "traffic",
+          "pid",
+          "bresenham",
+          "tour",
+          "lifespan",
+          "bins"
+        ],
+        "gallery": 522,
+        "examples": 7,
+        "generated": 62
       },
       "checked-indirect": {
         "suite": [
@@ -697,12 +815,13 @@
           "morph",
           "summedarea",
           "depthbuffer",
+          "fir",
           "arena",
           "lifecells"
         ],
-        "gallery": 11,
+        "gallery": 39,
         "examples": 0,
-        "generated": 1
+        "generated": 3
       },
       "i32x4-taps": {
         "suite": [
@@ -755,7 +874,7 @@
           "traffic",
           "lifespan"
         ],
-        "gallery": 3,
+        "gallery": 4,
         "examples": 0,
         "generated": 0
       },
@@ -769,6 +888,29 @@
         ],
         "gallery": 0,
         "examples": 0,
+        "generated": 0
+      },
+      "cell-reuse": {
+        "suite": [
+          "partition",
+          "depthbuffer",
+          "cachemiss",
+          "unions",
+          "sand"
+        ],
+        "gallery": 9,
+        "examples": 0,
+        "generated": 0
+      },
+      "mixed-lanes": {
+        "suite": [
+          "topk",
+          "dijkstra",
+          "prim",
+          "sieve"
+        ],
+        "gallery": 71,
+        "examples": 1,
         "generated": 0
       },
       "i32x4-scan": {
@@ -855,7 +997,7 @@
           "lifecells",
           "lifespan"
         ],
-        "gallery": 1,
+        "gallery": 3,
         "examples": 0,
         "generated": 0
       },
@@ -868,6 +1010,23 @@
         "gallery": 0,
         "examples": 0,
         "generated": 0
+      },
+      "shared-access-base": {
+        "suite": [
+          "crlf",
+          "minpath",
+          "chain",
+          "bilinear",
+          "impulses",
+          "arclength",
+          "faces",
+          "fir",
+          "highpass",
+          "peaks"
+        ],
+        "gallery": 52,
+        "examples": 0,
+        "generated": 20
       },
       "i32x4-pair-sum": {
         "suite": [
@@ -890,7 +1049,7 @@
           "traffic",
           "lifespan"
         ],
-        "gallery": 0,
+        "gallery": 3,
         "examples": 0,
         "generated": 0
       },
@@ -981,6 +1140,14 @@
         "examples": 0,
         "generated": 0
       },
+      "carried-load": {
+        "suite": [
+          "dither"
+        ],
+        "gallery": 1,
+        "examples": 0,
+        "generated": 0
+      },
       "parallel-trajectories": {
         "suite": [
           "gravity",
@@ -1060,6 +1227,14 @@
         "examples": 0,
         "generated": 6
       },
+      "lane-conversion": {
+        "suite": [
+          "quant"
+        ],
+        "gallery": 83,
+        "examples": 0,
+        "generated": 0
+      },
       "resident-columns": {
         "suite": [
           "linearattention"
@@ -1112,8 +1287,14 @@
       },
       "f32x4": {
         "suite": [],
-        "gallery": 7,
-        "examples": 2,
+        "gallery": 9,
+        "examples": 3,
+        "generated": 0
+      },
+      "inlined-call": {
+        "suite": [],
+        "gallery": 304,
+        "examples": 1,
         "generated": 0
       },
       "f32x4-dot": {
@@ -1130,7 +1311,13 @@
       },
       "scalar": {
         "suite": [],
-        "gallery": 1,
+        "gallery": 3,
+        "examples": 0,
+        "generated": 0
+      },
+      "loop-invariant-float": {
+        "suite": [],
+        "gallery": 4,
         "examples": 0,
         "generated": 0
       },
@@ -1280,8 +1467,8 @@
           "lifespan",
           "bins"
         ],
-        "gallery": 180,
-        "examples": 5,
+        "gallery": 279,
+        "examples": 6,
         "generated": 102
       },
       "grouped-indices": {
@@ -1437,6 +1624,14 @@
         "examples": 0,
         "generated": 6
       },
+      "native-table-digits": {
+        "suite": [
+          "hamming"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
       "integer-series": {
         "suite": [
           "counting"
@@ -1448,6 +1643,15 @@
       "guarded-store": {
         "suite": [
           "shellsort"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "forward-stores": {
+        "suite": [
+          "lowerbound",
+          "minpath"
         ],
         "gallery": 0,
         "examples": 0,
@@ -1501,6 +1705,22 @@
       "i32x4-pair-sum": {
         "suite": [
           "crlf"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "native-reverse-groups": {
+        "suite": [
+          "knapsack"
+        ],
+        "gallery": 0,
+        "examples": 0,
+        "generated": 0
+      },
+      "native-boundary-extrema": {
+        "suite": [
+          "lis"
         ],
         "gallery": 0,
         "examples": 0,
@@ -1569,7 +1789,7 @@
           "heat",
           "haar"
         ],
-        "gallery": 2,
+        "gallery": 3,
         "examples": 0,
         "generated": 0
       },
@@ -1647,21 +1867,21 @@
         "examples": 0,
         "generated": 0
       },
+      "f32x4": {
+        "suite": [],
+        "gallery": 9,
+        "examples": 3,
+        "generated": 0
+      },
       "f32x4-rows": {
         "suite": [],
         "gallery": 14,
         "examples": 0,
         "generated": 0
       },
-      "f32x4": {
-        "suite": [],
-        "gallery": 7,
-        "examples": 2,
-        "generated": 0
-      },
       "scalar": {
         "suite": [],
-        "gallery": 1,
+        "gallery": 3,
         "examples": 0,
         "generated": 0
       },

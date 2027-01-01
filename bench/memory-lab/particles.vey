@@ -22,13 +22,14 @@ pub fn emit(n: int, first: int, lifetime: int) -> bool {
     for i in 0..n {
         let id = first + i
         pool.push(id)
-        pool.push((id * 197 + 31) & 65535)
-        pool.push((id * 113 + 8191) & 65535)
-        pool.push(((id * 43) & 1023) - 512)
-        pool.push(((id * 61) & 1023) - 512)
+        // Only low bits of the seeded attributes and fingerprint survive.
+        pool.push((id *% 197 +% 31) & 65535)
+        pool.push((id *% 113 +% 8191) & 65535)
+        pool.push(((id *% 43) & 1023) - 512)
+        pool.push(((id *% 61) & 1023) - 512)
         pool.push(lifetime)
-        pool.push((id * 17 + 97) & 4095)
-        pool.push((id * 131 + 171) & 65535)
+        pool.push((id *% 17 +% 97) & 4095)
+        pool.push((id *% 131 +% 171) & 65535)
     }
     return true
 }
@@ -43,9 +44,9 @@ pub fn advance(wind: int, gravity: int, tick: int) {
             continue
         }
         let id = pool[k]
-        let vx = pool[k + 3] + wind + ((id + tick) & 3) - 1
+        let vx = pool[k + 3] + wind + ((id +% tick) & 3) - 1
         var vy = pool[k + 4] - gravity
-        let x = (pool[k + 1] + vx) & 65535
+        let x = (pool[k + 1] +% vx) & 65535
         var y = pool[k + 2] + vy
         if y < 0 {
             y = -y
@@ -56,7 +57,7 @@ pub fn advance(wind: int, gravity: int, tick: int) {
             vy = -(vy * 3 / 4)
         }
         let energy = (pool[k + 6] + (x & 63) + (y & 31)) & 4095
-        let colour = (pool[k + 7] + energy + tick) & 65535
+        let colour = (pool[k + 7] +% energy +% tick) & 65535
         pool[write] = id
         pool[write + 1] = x
         pool[write + 2] = y
@@ -75,7 +76,7 @@ pub fn advance(wind: int, gravity: int, tick: int) {
 pub fn fingerprint() -> int {
     var hash = 16568
     for value in pool {
-        hash = ((hash * 33) ^ value) & 2147483647
+        hash = ((hash *% 33) ^ value) & 2147483647
     }
     return hash
 }

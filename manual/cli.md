@@ -74,7 +74,13 @@ Review unfamiliar source before running it. The local tools assume a trusted pro
 
 ## Shared options
 
-`--with earlier.vey` adds declarations before the main file. Repeat it in dependency order. These files share one namespace. There are no package imports inside a Veyra source file.
+`--with earlier.vey` adds declarations before the main file. Repeat it in dependency order for files without paths in the source. A local import such as `import Market from "market.vey" { cost }` loads that dependency automatically from the importing file's directory. Use relative .vey paths without parent segments, symbolic links or network locations. The file commands resolve dependencies once and reject cycles. In a browser, pass the ordered source texts explicitly.
+
+`run` on source and `test` enable integer checks. Use `+%`, `-%` and `*%` for wrapping arithmetic. A normal build wraps by default. Add `--checked` to include checks in a build. Running an existing Wasm file uses the arithmetic mode chosen when it was compiled.
+
+`test --update` previews changes to literal expectations. Add `-o NEW.vey` to write a separate verified copy. [Review snapshots](debugging.md#review-test-snapshots).
+
+`--cpu native` requests instructions for this CPU when used with `build --native` or `build --lib`. Omit it to make a binary for distribution.
 
 `--json` prints machine-readable results. A failed check exits with status 1 and writes a diagnostic to standard error. A failed embedded test includes its name and location in the test report. Use `-` for source on standard input. A build from standard input needs an explicit output file.
 
@@ -126,6 +132,34 @@ npx veyra build invoice.vey --with rates.vey --native -o invoice
 The first command prints `321` and the last prints `642`.
 
 The same file order works with `task` and `review`. For example, `npx veyra task invoice.vey --with rates.vey` includes the complete text of both files. Use `npx veyra review invoice.vey proposal.vey --with rates.vey` to check a proposed invoice against the same rates. Each earlier source and its tests are present in both versions. See [reviewing one file in a larger program](first-project.md#review-one-file-in-a-larger-program) and [linking open documents in VS Code](assistants.md#work-with-several-files).
+
+A module can own private state. Save these examples in the same directory and run `veyra test shop.vey`. Each test and each program instance starts with its own sales total.
+
+```veyra
+// market.vey
+module Market {
+
+    state sold = 0
+    pub fn sell(n: int) -> int {
+        sold += n
+        return sold
+    }
+}
+```
+
+```veyra with=market
+// shop.vey
+import Market from "market.vey" { sell }
+
+test "two orders" {
+    expect sell(2) == 2
+    expect sell(3) == 5
+}
+
+test "a fresh instance" {
+    expect sell(1) == 1
+}
+```
 
 ## Choose a compiler
 
@@ -195,6 +229,12 @@ for (const optimize of [true, 'size']) {
 ```
 
 Both calls return `2304`. In a checkout, run `node bench/compile/sizes.mjs` for a comparison across the example programs. Add `--json` for individual files. The script runs the release and compact versions of each Wasm program and checks the result and stored data against a build without optional optimisations. The C row counts generated library source bytes only. The C compiler can apply a different size policy even when the source bytes are identical.
+
+### Optimize budgeted calls
+
+For a metered Wasm game, pass `{ fuel: 300000, simd: false, optimize: 'speed' }` to `compile` or `load`. A `LiveModule` takes `budget` and the same `optimize` option. Engine and Studio use this scalar profile for game steps. The compiler can copy a helper into its caller, specialize a short loop or reuse a value held in a local. Every entered iteration and call still pays the original charge. A failed step has the same source location and preceding writes.
+
+The default `true` keeps the original metered stream for applications that compare module bytes. Test and trace builds use their reference paths. An optimized game can be larger and its fingerprint may change. Keep client and server on the same verified binary during a network rollout.
 
 ## Compare the output directly
 

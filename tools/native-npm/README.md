@@ -1,25 +1,25 @@
 # Install the native Veyra command
 
-Choose **one** package. The six platform packages contain a native executable with no npm dependencies, JavaScript or installation scripts. They work with `--ignore-scripts`. These commands apply once the version is available in your registry. A local build or package index alone does not establish publication.
+These instructions describe the local 0.4.0 candidate. Check registry availability before using a named package. Choose **one** package. The six platform packages contain a native executable with no npm dependencies, JavaScript or installation scripts. They work with `--ignore-scripts`.
 
 Check the architecture npm sees with `node -p "process.platform + '-' + process.arch"`. On a Mac running Node through Rosetta this can report `darwin-x64`.
 
-| Platform | Install version 0.2.1 |
+| Platform | Install version 0.4.0 |
 | --- | --- |
-| Apple Silicon | `npm install -g --ignore-scripts @veyra-lang/cli-darwin-arm64@0.2.1` |
-| Intel Mac | `npm install -g --ignore-scripts @veyra-lang/cli-darwin-x64@0.2.1` |
-| Linux ARM64 | `npm install -g --ignore-scripts @veyra-lang/cli-linux-arm64@0.2.1` |
-| Linux x86-64 | `npm install -g --ignore-scripts @veyra-lang/cli-linux-x64@0.2.1` |
-| Windows ARM64 | `npm install -g --ignore-scripts @veyra-lang/cli-win32-arm64@0.2.1` |
-| Windows x86-64 | `npm install -g --ignore-scripts @veyra-lang/cli-win32-x64@0.2.1` |
+| Apple Silicon | `npm install -g --ignore-scripts @veyra-lang/cli-darwin-arm64@0.4.0` |
+| Intel Mac | `npm install -g --ignore-scripts @veyra-lang/cli-darwin-x64@0.4.0` |
+| Linux ARM64 | `npm install -g --ignore-scripts @veyra-lang/cli-linux-arm64@0.4.0` |
+| Linux x86-64 | `npm install -g --ignore-scripts @veyra-lang/cli-linux-x64@0.4.0` |
+| Windows ARM64 | `npm install -g --ignore-scripts @veyra-lang/cli-win32-arm64@0.4.0` |
+| Windows x86-64 | `npm install -g --ignore-scripts @veyra-lang/cli-win32-x64@0.4.0` |
 
-For automatic selection, `npm install -g @veyra-lang/cli@0.2.1` needs optional dependencies and permission to run a one-time npm preinstall script. The installer checks the local package’s name, exact version, platform, CPU, expected executable and SHA-256. It replaces its own diagnostic file atomically before npm links the command. No runtime JavaScript wrapper is needed. The installer itself does not fetch files or launch a shell.
+For automatic selection, `npm install -g @veyra-lang/cli@0.4.0` needs optional dependencies and permission to run a one-time npm preinstall script. The installer checks the local package’s name, exact version, platform, CPU, expected executable and SHA-256. It replaces its own diagnostic file atomically before npm links the command. No runtime JavaScript wrapper is needed. The installer itself does not fetch files or launch a shell.
 
 Both this command and the Labs package `@veyra-lang/veyra` provide `veyra`. Use separate npm prefixes or uninstall the existing provider before changing packages. Check `npm ls -g --depth=0` and `npm prefix -g` if you already have the command.
 
 ## Check the installation
 
-Run `veyra --version`. Expect `0.2.1` for this kit. Save the following as `main.vey`.
+Run `veyra --version`. Expect `0.4.0` for this kit. Save the following as `main.vey`.
 
 ```veyra
 pub fn main() -> int = 42
@@ -64,7 +64,7 @@ node tools/native-npm/bench.mjs "$work/install" "$work/timing"
 
 The build reads a fresh Git archive, checks the complete pinned input list, bootstraps the compiler and verifies that rebuilding C and WebAssembly produces identical bytes. Six executables are built with fresh Zig caches. macOS targets use the linker’s ad hoc signature and an 11.0 deployment target. Linux targets are static musl ELF binaries. Windows targets are PE32+ console executables. No publisher certificate, Apple identity or notarization is used.
 
-The binary and package indexes record the revision, source digest, compiler SHA-256, executable hashes and archive integrity. Verify the [binary index](releases/0.2.1/binaries.json) and [package index](releases/0.2.1/packages.json) with `--frozen`. To inspect an unrecorded candidate first, omit that flag. `verify.mjs` checks the complete file set, file modes, package contents, source identity, platform restrictions, notices, digests and installer target map. It rejects unexpected files and archive links.
+The binary and package indexes record the revision, source digest, compiler SHA-256, executable hashes and archive integrity. For a historical example, see the [binary index](releases/0.2.1/binaries.json) and [package index](releases/0.2.1/packages.json) with `--frozen`. To inspect an unrecorded candidate first, omit that flag. `verify.mjs` checks the complete file set, file modes, package contents, source identity, platform restrictions, notices, digests and installer target map. It rejects unexpected files and archive links.
 
 For a separate Windows host, run the target check with `--cc C:\llvm\bin\clang.exe`. To check a specific installed native file, add `--command PATH`. On Apple Silicon with Rosetta installed, use `--target darwin-x64` for the Intel build. These checks cover self-compilation, a Unicode filename, the scratch storage cap, WebAssembly execution and a native program.
 
@@ -79,7 +79,7 @@ The rehearsal creates a private Git fixture without remotes under the requested 
 
 For a real release, update the compiler and Labs version together. Refresh `language.lock.json` through `tools/language.py` after source review. Rebuild twice in clean directories. Compare both `out` directories and both package directories byte for byte before preserving new indexes under a fresh version. Keep historical records. A new compiler, packaging tool or toolchain can change the hashes.
 
-## What was measured
+## Historical measurements for 0.2.1
 
 The [verification record](releases/0.2.1/verification.json) identifies the source, tested clients, host, emulators and scope. Foreign archives were installed on the Mac into disposable prefixes with npm’s platform check overridden for byte inspection. Separate runtime checks exercised those same bytes. Windows command shims ran under Wine. This does not establish native Windows npm or PowerShell behaviour.
 

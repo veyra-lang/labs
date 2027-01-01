@@ -80,21 +80,21 @@ try {
   await wait(a, 'player')
   await a.locator('.driver-file .stand img').waitFor()
   await shot(a, 'driver')
-  for (const origin of ['player','online']) {
-    if(origin==='online') {
-      await act(a,'home')
-      await act(a,'online')
+  for (const origin of ['player', 'online']) {
+    if (origin === 'online') {
+      await act(a, 'home')
+      await act(a, 'online')
       await a.locator('.rating-link').waitFor()
     }
-    await act(a,'tables')
-    await wait(a,'tables')
+    await act(a, 'tables')
+    await wait(a, 'tables')
     await a.locator('.rk-tabs [data-act="table:drivers"][aria-selected=true]').waitFor()
     await a.locator('.rk-back').tap()
-    await wait(a,origin)
+    await wait(a, origin)
   }
-  await act(a,'home')
-  await act(a,'player')
-  await wait(a,'player')
+  await act(a, 'home')
+  await act(a, 'player')
+  await wait(a, 'player')
   await act(a, 'avatar')
   await shot(a, 'avatar')
   await a.locator('[data-icon="45"]').tap()

@@ -42,7 +42,7 @@ veyra test wider.vey
 
 An existing output file is refused. When using `--find`, match one exact span of complete tokens inside the function body. The command removes a single terminal newline from the replacement file for this mode. Omit `--find` to supply a new block starting with `{` or an expression starting with `=`. A complete function is also accepted if its signature matches. Add only `test` declarations in the test file. The compiler checks every top-level boundary again.
 
-Pass earlier files with repeated `--with FILE` in build order to both commands. Use distinct file names. Only the main file is editable. Command-line output from `-o` contains just the updated main file, so keep its dependencies. The browser combines the built-in bridge example with its shared physics source for a single-file download.
+Relative file imports are part of the source revision in both commands. For explicit units pass earlier files with repeated `--with FILE` in build order. Use distinct file names. Only the main file is editable. Command-line output from `-o` contains just the updated main file, so keep its dependencies. The browser combines the built-in bridge example with its shared physics source for a single-file download.
 
 ## What gets selected
 
@@ -64,20 +64,50 @@ Choose **Catch a side effect** on the [review page](https://veyra-lang.github.io
 
 The page separately runs `anchor(.5, .5, 0, 0)` followed by `gust()` and reads the actual position. It reports 0.625. Choose **Protect position**. The new assertion now rejects the reply with `V3003` and shows the expected 0.5 and observed 0.625. Remove `x += .125` and check again. This is a probe for that particular game. When editing another program, add assertions for the effects that must remain unchanged.
 
+## Check the model results
+
+The [local evaluation](https://veyra-lang.github.io/veyra/context/#exam) measures 30 changes to real functions, across 17 projects, ten short lessons and three recorded games. The model receives the task and the compiler's selection of source declarations. It must preserve the signature and pass existing and held-out tests. Only the last condition allows retries. It reuses the first response with examples and permits up to five further attempts with feedback. A failed held-out check reveals no expected value.
+
+| Local 4-bit model | Task only | With examples | With feedback |
+| --- | ---: | ---: | ---: |
+| Qwen2.5 Coder 1.5B | 0/30 | 0/30 | 0/30 |
+| Qwen3 4B Instruct 2507 | 4/30 | 7/30 | 9/30 |
+| SmolLM3 3B | 1/30 | 0/30 | 0/30 |
+
+One greedy run per condition gives a small sample. A malformed response counts as a failure. The best feedback score was 30%, with 4.6 attempts per task including failures. These scores describe a specific editing protocol. The compiler and verifier can still miss defects outside the tests. The repository contains the prompts, model revisions and answer logs in `bench/exam`. Run `node bench/exam/replay.mjs --current` to recheck them locally.
+
+## Compare 30 integer rules
+
+Choose a language under **Task set** to compare Veyra, Zig and MoonBit on the same expressions. All three get identical goals, the old rule and two integers between 0 and 128. A valid expression must compile to WebAssembly and produce the requested output on 2,116 pairs. After scoring, an independent replay checks accepted expressions on all 16,641 pairs.
+
+| Local 4-bit model | Language | Task only | With examples | With feedback |
+| --- | --- | ---: | ---: | ---: |
+| Qwen2.5 Coder 1.5B | Veyra | 0 | 0 | 0 |
+| Qwen2.5 Coder 1.5B | Zig | 0 | 0 | 0 |
+| Qwen2.5 Coder 1.5B | MoonBit | 0 | 0 | 1 |
+| Qwen3 4B | Veyra | 18 | 11 | 18 |
+| Qwen3 4B | Zig | 6 | 6 | 14 |
+| Qwen3 4B | MoonBit | 5 | 7 | 8 |
+| SmolLM3 3B | Veyra | 1 | 0 | 0 |
+| SmolLM3 3B | Zig | 2 | 0 | 0 |
+| SmolLM3 3B | MoonBit | 1 | 0 | 0 |
+
+Qwen3 solved seven fewer Veyra expressions when shown the five examples. Feedback brought the count back to 18. The integer tasks measure small, constrained edits. They do not predict performance on a complete game. The [experiment files](https://github.com/veyra-lang/labs/tree/main/bench/exam) include the separate project tasks, model settings, recorded answers and offline replay commands.
+
 ## Count the messages
 
 The [token study](https://veyra-lang.github.io/veyra/context/#study) uses the local `o200k_base` vocabulary. Every task has a known function, a written goal, a human answer and a test. No language model was queried. Counts describe the chosen messages. They cannot establish accuracy, model cost or throughput.
 
 | Input to the assistant | 17 projects | 10 short tutorials |
 | --- | ---: | ---: |
-| Full Veyra rules and dependencies | 66,781 | 3,460 |
-| Target with ten lines on each side and first direct test | 5,558 | 3,104 |
-| Nearby lines plus hand-selected declarations | 5,971 | 3,154 |
-| Compiler-selected prompt | 4,690 | 3,160 |
+| Full Veyra rules and dependencies | 90,207 | 3,454 |
+| Target with ten lines on each side and first direct test | 5,805 | 3,098 |
+| Nearby lines plus hand-selected declarations | 6,218 | 3,148 |
+| Compiler-selected prompt | 4,907 | 3,194 |
 
-In the flight example the full prompt has 6,247 tokens and the focused prompt has 155. A tiny file can be cheaper to send whole. On the ten short tutorials, nearby source used 56 fewer tokens than focus. On the 17 projects, the smaller compiler prompts retained all 42 items in a hand-selected checklist. Nearby lines contained 12. This measures exact text coverage, which is only one part of a useful answer.
+In the flight example the full prompt has 6,247 tokens and the focused prompt has 155. A tiny file can be cheaper to send whole. On the ten short tutorials, nearby source used 96 fewer tokens than focus. On the 17 projects, the smaller compiler prompts retained all 42 items in a hand-selected checklist. Nearby lines contained 12. This measures exact text coverage, which is only one part of a useful answer.
 
-Across the 17 projects, adding the same hand-written reply and final verdict to each prompt gives 70,360, 9,137, 9,550 and 8,269 tokens in table order. Those totals isolate the prompt choice. A separate [MCP](mcp.md) replay counted 11,854 tokens with the user goals, complete tool arguments, each result once and two failed attempts. Discovering two tools adds 513 tokens for their definitions if the client needs them. All nine definitions take 1,983. The transport carries a second compatibility copy. The [study scripts and records](https://github.com/veyra-lang/labs/tree/main/bench/prompts) explain all counts.
+Across the 17 projects, adding the same hand-written reply and final verdict to each prompt gives 93,786, 9,384, 9,797 and 8,486 tokens in table order. Those totals isolate the prompt choice. A separate [MCP](mcp.md) replay counted 12,086 tokens with the user goals, complete tool arguments, each result once and two failed attempts. Discovering two tools adds 513 tokens for their definitions if the client needs them. All nine definitions take 1,983. The transport carries a second compatibility copy. The [study scripts and records](https://github.com/veyra-lang/labs/tree/main/bench/prompts) explain all counts.
 
 ## Integrate the checks
 

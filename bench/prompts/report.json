@@ -27,26 +27,26 @@
       "focused": 42
     },
     "tokens": {
-      "full": 90190,
+      "full": 90207,
       "near": 5805,
       "guided": 6218,
       "focused": 4907,
       "reply": 2636,
       "verdict": 943,
-      "exchange": 12098,
+      "exchange": 12086,
       "failedAttempts": 363,
-      "wire": 23473,
-      "wireAll": 23401
+      "wire": 23455,
+      "wireAll": 23383
     },
     "matchedMessages": {
-      "full": 93769,
+      "full": 93786,
       "near": 9384,
       "guided": 9797,
       "focused": 8486
     },
     "comparison": {
       "full": {
-        "delta": 85283,
+        "delta": 85300,
         "fewer": 17,
         "tie": 0,
         "more": 0
@@ -70,12 +70,12 @@
         "file": "gallery/islands/sim.vey",
         "target": "arm",
         "kind": "compiled",
-        "revision": "84d2570c9708c20dd29e3b5e5c437ca4c8ff55c72caeb6496819746ace30c620",
+        "revision": "faccddc06bdabc92254ef7a34c74e29831b0803b37c1da7cb8bea270be9aba3f",
         "hashes": {
-          "source": "5d395a65da7069b46ae0e6e1ab001182a3c8dd74a71e5fb1c65f3135eeb3b13b",
+          "source": "d9fb61e48cc7ec851c3eb0bae5fc7c4c409e34017a9a6d811939f4014306a541",
           "prompt": "823274b1a9d4aace55068968a30a43f58b12153fe17c5b9f153ef55902da9473",
-          "answer": "133e3f03918a14a1dd84eae8895c2f058dc5a0671a300e71a8aa37a116e00fa3",
-          "wire": "e7af88800d5e4858d31a213b1d4deaa864209cf41e76993e19d331e07f3eea76"
+          "answer": "7df7b68a5759ca05d60e8ae60500483faf627f3fed04801d4d976a6a1c491626",
+          "wire": "b021f3f931e955b7923d32f5bb0f9560566e336c6540eb36b5c2723d68468f6f"
         },
         "tests": {
           "original": 0,
@@ -95,16 +95,16 @@
           "focused": 5
         },
         "tokens": {
-          "full": 31074,
+          "full": 31085,
           "near": 452,
           "guided": 508,
           "focused": 400,
           "reply": 376,
           "verdict": 54,
-          "exchange": 1168,
+          "exchange": 1166,
           "failedAttempts": 121,
-          "wire": 2115,
-          "wireAll": 2109
+          "wire": 2112,
+          "wireAll": 2106
         }
       },
       {
@@ -198,12 +198,12 @@
         "file": "gallery/cards/sim.vey",
         "target": "reward",
         "kind": "contract",
-        "revision": "fff98474e829bfaa5ba7d5e0a62102867fdc79c40c581a385697d42ae05f28d5",
+        "revision": "079024e32fb57c245f442529dcf62a49b7ac98670d24297905f76402ba9168c6",
         "hashes": {
-          "source": "612f2aaa18cfb92dc8512705e9d011bf74fa6fd05d403fe93160d5cea294c44d",
+          "source": "e9d34581db77ff51878e7bb37620655535e8c5c8cfcd431fef30b373d68fef1f",
           "prompt": "9ed1aca385e257303fb8dcacf76ab6d6bd3ceeb344650f3bfffb114cbec5e8fe",
-          "answer": "f7904f85b709bd483eb57d657ef38289adae21f49a278b128b6b1ac294ff2bb3",
-          "wire": "96a9fe2a6c86c03b515f545a27e0f912f535e85564ceec5126ba87d5892f9646"
+          "answer": "a6f43bfc7e05e5f47b82a91bbc0f2109c18a86a85cecb7a34a749399ea5f2bce",
+          "wire": "37dc567d62b4467c6ab3008c604367b51d62f7305c472b5c465320b2f6d7f6bb"
         },
         "tests": {
           "original": 4,
@@ -224,16 +224,16 @@
           "focused": 3
         },
         "tokens": {
-          "full": 5581,
+          "full": 5587,
           "near": 308,
           "guided": 355,
           "focused": 256,
           "reply": 120,
           "verdict": 54,
-          "exchange": 629,
+          "exchange": 623,
           "failedAttempts": 0,
-          "wire": 1226,
-          "wireAll": 1222
+          "wire": 1217,
+          "wireAll": 1213
         }
       },
       {
@@ -241,12 +241,12 @@
         "file": "gallery/echo/sim.vey",
         "target": "walk",
         "kind": "contract",
-        "revision": "90d026b2a8b337c28855ae37195e2e1780354c4fed925d04932e96bcca770b15",
+        "revision": "95fee738f338610fc63f64ca28c7fad356ee11b34b13ec67d29c0057544842a6",
         "hashes": {
-          "source": "1bb1275ea6267a21a7fe25bfa8a2259a3a8fb6ed39937d8b4614b7cdf0c30474",
+          "source": "4f7b32930a2de343505e9c3c3e89fb4d1101bcb2934122f1e9dc197e7053ff4e",
           "prompt": "19a2b4c6982babdb38a598126d1b995156bd051064e7e8a2bcaeedd7447576b7",
-          "answer": "b15b0f324bdd926fc6f8f7aaeb7c78ad7626eb7394fad50ad247842cfe722e97",
-          "wire": "3a23e9e43f012460bc9408ff59656936f09772b2dab9cf98df23a4e3e97f1830"
+          "answer": "f6c0e57ab5b2c5fb084dfda3156e05fb8747cfb26f6fb70f1c8e311de9021bea",
+          "wire": "5dedb676d2a0e109b2f11882d0c6090b06631792bb20c8237615781acdd3df48"
         },
         "tests": {
           "original": 3,
@@ -270,10 +270,10 @@
           "focused": 342,
           "reply": 177,
           "verdict": 42,
-          "exchange": 754,
+          "exchange": 750,
           "failedAttempts": 0,
-          "wire": 1467,
-          "wireAll": 1463
+          "wire": 1461,
+          "wireAll": 1457
         }
       },
       {
@@ -704,7 +704,7 @@
       },
       {
         "id": "retry",
-        "file": "packages/relay/kernels/relay.vey",
+        "file": "bench/prompts/fixtures/relay.vey",
         "target": "nextWake",
         "kind": "tested",
         "revision": "453018a8773b7bf1747b42e3831a611548a3d5fac0aa2692d129a0c8032fd835",

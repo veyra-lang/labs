@@ -115,7 +115,13 @@ function testScene(id) {
     level.appearance = { backdrop: 'transparent' }
     level.assets = [importAsset(boat(), { id: 'boat' }), importAsset(sprite(), { id: 'badge' })]
     level.nodes.push(
+      node('group', {
+        id: 'display',
+        transform: { rotationZ: 12, scaleX: 1.2, scaleY: 0.9 },
+      }),
       node('decor', {
+        parent: 'display',
+        transform: { rotationZ: 9 },
         asset: 'boat',
         id: 'ship',
         x: 0,
@@ -127,6 +133,7 @@ function testScene(id) {
         rotationY: 32,
       }),
       node('decor', {
+        parent: 'display',
         asset: 'badge',
         id: 'badge1',
         x: -2,
@@ -165,7 +172,10 @@ function testScene(id) {
     offset += image.pixels.length
   }
   assert.equal(bytes.length, offset)
-  if (custom) assert(geometry.textures.length > 0)
+  if (custom) {
+    assert(geometry.textures.length > 0)
+    assert.equal(geometry.bases.filter(Boolean).length, 3)
+  }
   const cflags = [
     '-std=c11',
     custom ? '-Os' : '-O3',

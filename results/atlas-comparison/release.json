@@ -1,55 +1,6 @@
 {
-  "changedFields": [
-    "version"
-  ],
-  "archive": "fc5bb1db05dad5934967ac76dab466b55a3ae214025d08e83b781856cb8035cc",
+  "archive": "fa93fa2b857550c79db5f64518e25ffb69ee6680a150dfb53fc1e72db1607981",
   "old": {
-    "sections": [
-      {
-        "code": 1,
-        "name": "standard 1",
-        "digest": "2502f811d854b8511025cc67f1e90159ff5563d106e8119c04ff1f4463169e3c",
-        "bytes": 486
-      },
-      {
-        "code": 3,
-        "name": "standard 3",
-        "digest": "8d56c9b2179ce1e089b969e8e0ce4067c7c146302093464f31f132d076e700cb",
-        "bytes": 126
-      },
-      {
-        "code": 5,
-        "name": "standard 5",
-        "digest": "d92f1af5b5e7cefa92d8f4ea50863404d40ed092d636dbd1322d8c41e69b7cfa",
-        "bytes": 9
-      },
-      {
-        "code": 7,
-        "name": "standard 7",
-        "digest": "7a0caa11f90d63706fe80539e59c36cc66d70a21d5a0fbdea0df89ca723fca81",
-        "bytes": 1105
-      },
-      {
-        "code": 10,
-        "name": "standard 10",
-        "digest": "d03f1e33b6b8841d35fba885626f9e5fe2fa932ecfd1a9c999f1d93536b6b27c",
-        "bytes": 68221
-      },
-      {
-        "code": 0,
-        "name": "veyra",
-        "digest": "10ad11c484f57e6267a024fe05f59be54a793120225db40d90ee9c3969c91641",
-        "bytes": 22142
-      }
-    ],
-    "compiler": "79d452f60aafe0aadaf5fe33e33e41f33eb0eeecf7308b2c806972d2e57e08b4",
-    "source": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
-    "measuredNativeLibrary": "a7b0f4be192ae30ccb914226676a86f3ec96485e9ed32cdd72ea40e1355928ec",
-    "emittedNativeText": "e61d22d9c423789284e39e10e826e93c6f03d053de0a427a84d901ace0e0ce57",
-    "wasm": "2f443028a0c79a1528438843358f729117cf9d2ce1cbea810ab002deb388a772",
-    "version": "0.2.0"
-  },
-  "current": {
     "sections": [
       {
         "code": 1,
@@ -88,6 +39,7 @@
         "bytes": 22142
       }
     ],
+    "cBytes": 196989,
     "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
     "source": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
     "measuredNativeLibrary": "a7b0f4be192ae30ccb914226676a86f3ec96485e9ed32cdd72ea40e1355928ec",
@@ -95,40 +47,145 @@
     "wasm": "72495e8080186fd25ae5f2ab5911f0543cd6bc0e56b85c7b3e34320774ec983b",
     "version": "0.2.1"
   },
-  "unchangedStandardSections": 5,
-  "changedCustomSections": [
-    "veyra"
+  "current": {
+    "sections": [
+      {
+        "code": 1,
+        "name": "standard 1",
+        "digest": "f638561784b63b0b43184e01733a680a4b14cf397b8c0649998dab89ccd5acc5",
+        "bytes": 484
+      },
+      {
+        "code": 3,
+        "name": "standard 3",
+        "digest": "096de5691c1c251780ddced9f514bf10b6741e373ab3b4af6e3987cd5ce1d1c2",
+        "bytes": 123
+      },
+      {
+        "code": 5,
+        "name": "standard 5",
+        "digest": "5f07593189a415939fd4e9726ac08a6571759878e8e96e9589bead8196d6dded",
+        "bytes": 6
+      },
+      {
+        "code": 7,
+        "name": "standard 7",
+        "digest": "d9e7f571222febeccd6cadf491c038b26efd7421812b99c0f0bd2f17bffa4e8e",
+        "bytes": 1103
+      },
+      {
+        "code": 10,
+        "name": "standard 10",
+        "digest": "2f4cea4b02747727df1579fde917daa3c769991b53dd3b03fab7a6ab7848e7b9",
+        "bytes": 68020
+      },
+      {
+        "code": 0,
+        "name": "veyra",
+        "digest": "aa2d70aca374b90fd5d94b02b1afb44570481c98b2a9282aceeeb0d488889a43",
+        "bytes": 27124
+      }
+    ],
+    "cBytes": 200670,
+    "compiler": "a1bef36bbe56af690843d2b18ad58368c86d714a0a4ea8d289c568e6a0c3264b",
+    "source": "56a3c33a0e760505adee88722d956454f7f3d6e3a3d4b58e29da29866d28c841",
+    "measuredNativeLibrary": "100a656f22ba97eb86d0bdab559cd519171c813bf1e038e209c6789ada7db2af",
+    "emittedNativeText": "71f3ebb32a0e37fc691e33b623c7da1e8573be1f682a4038933314257885b6ce",
+    "wasm": "1b6fe83e8d42c80b3c58c7636c1a1c9215db880928f058964fa9c79604547bce",
+    "version": "0.4.0"
+  },
+  "changedFields": [
+    "version",
+    "optimizations"
   ],
-  "sourceLineChanges": [
-    {
-      "line": 487,
-      "before": "H t1;{V load[2];memcpy(load,a0+((U)v5+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};",
-      "after": "H t1={0};{V load[2];memcpy(load,a0+((U)v5+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};"
-    },
-    {
-      "line": 572,
-      "before": "H t1;{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};",
-      "after": "H t1={0};{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};"
-    },
-    {
-      "line": 573,
-      "before": "H t2;{V load[2];memcpy(load,a1+((U)v7+(U)0),32);for(I l=0;l<8;l++)t2[l]=(uint16_t)load[l/4][l%4];};",
-      "after": "H t2={0};{V load[2];memcpy(load,a1+((U)v7+(U)0),32);for(I l=0;l<8;l++)t2[l]=(uint16_t)load[l/4][l%4];};"
-    },
-    {
-      "line": 767,
-      "before": "H t1;{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};",
-      "after": "H t1={0};{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t1[l]=(uint16_t)load[l/4][l%4];};"
-    },
-    {
-      "line": 770,
-      "before": "H t4;{V load[2];memcpy(load,a0+((U)v7+(U)-1),32);for(I l=0;l<8;l++)t4[l]=(uint16_t)load[l/4][l%4];};",
-      "after": "H t4={0};{V load[2];memcpy(load,a0+((U)v7+(U)-1),32);for(I l=0;l<8;l++)t4[l]=(uint16_t)load[l/4][l%4];};"
-    },
-    {
-      "line": 775,
-      "before": "H t9;{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t9[l]=(uint16_t)load[l/4][l%4];};",
-      "after": "H t9={0};{V load[2];memcpy(load,a0+((U)v7+(U)0),32);for(I l=0;l<8;l++)t9[l]=(uint16_t)load[l/4][l%4];};"
-    }
-  ]
+  "changedBodies": [
+    "mode8",
+    "rms",
+    "equalpairs",
+    "parity",
+    "morton",
+    "hamming",
+    "transitions",
+    "insertion",
+    "counting",
+    "shellsort",
+    "lowerbound",
+    "merging",
+    "partition",
+    "topk",
+    "nearest",
+    "linearsearch",
+    "knockout",
+    "runs",
+    "unpackruns",
+    "linebreaks",
+    "crlf",
+    "minpath",
+    "editdistance",
+    "lcs",
+    "knapsack",
+    "lis",
+    "bfs",
+    "floyd",
+    "dijkstra",
+    "prim",
+    "chain",
+    "gaussian",
+    "sobel",
+    "crossmedian",
+    "morph",
+    "dither",
+    "summedarea",
+    "equalize",
+    "bilinear",
+    "impulses",
+    "wavegrid",
+    "heat",
+    "area",
+    "arclength",
+    "faces",
+    "stencil",
+    "depthbuffer",
+    "polygon",
+    "matmul32",
+    "l2norm",
+    "layernorm",
+    "quant",
+    "gradient",
+    "window",
+    "fir",
+    "highpass",
+    "peaks",
+    "envelope",
+    "sieve",
+    "cachemiss",
+    "scheduler",
+    "fenwick",
+    "unions",
+    "probing",
+    "heap",
+    "intervals",
+    "bucket",
+    "lifecells",
+    "sand",
+    "inventory",
+    "reservoir",
+    "traffic",
+    "pid",
+    "bresenham",
+    "tour",
+    "lifespan",
+    "bins"
+  ],
+  "differentLibraries": [
+    "veyra",
+    "before",
+    "rust",
+    "cpp"
+  ],
+  "python": [
+    "Python 3.12.10",
+    "Python 3.13.3"
+  ],
+  "note": "Function bodies are compared as bytes. Native library hashes also changed for the comparator builds. These records alone do not establish a speed change."
 }

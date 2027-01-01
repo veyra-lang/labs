@@ -12,6 +12,10 @@ export const playtests = new Map(
 export function corpusInputs() {
   const paths = [
     'bench/compile/corpus.mjs',
+    'bench/compile/scenarios.mjs',
+    'packages/engine/cli/project.mjs',
+    'packages/engine/cli/templates/2d/game.json',
+    'packages/engine/cli/templates/3d/game.json',
     'bench/compile/corpus-inputs.mjs',
     'bench/compile/host.mjs',
     'bench/compile/recorded-games.mjs',
@@ -21,6 +25,7 @@ export function corpusInputs() {
     ),
     'web/arcade/compile.mjs',
     'tools/lib/demo-work.mjs',
+    'tools/lib/gallery-source.mjs',
     'packages/engine/scene.mjs',
     'packages/engine/templates.mjs',
   ]

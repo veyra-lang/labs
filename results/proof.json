@@ -1,10 +1,10 @@
 {
   "_meta": {
-    "when": "2026-12-29T04:44:19.141Z",
+    "when": "2027-01-01T17:41:41.861Z",
     "cpu": "Apple M3 Pro",
     "node": "v25.9.0",
     "platform": "darwin arm64",
-    "version": "0.2.1",
+    "version": "0.4.0",
     "rounds": 15,
     "unit": "µs",
     "driverHash": "dc1bee186c2ecf17faf35bcc4a0d76ea173b87a7500bab0f3a916ddc51de136e",
@@ -19,70 +19,70 @@
     ],
     "sourceHashes": [
       "9ab65cea204a6e4bbdcb94002e016370598ccdcb94397278873e7f3f5bfe8320",
-      "831ad02b4ff91ea939b7ddb462fde85588b5904ee78fed763447694374597c42",
-      "47fcebf55ea4eb3f5495d5572817416d4c23bbde94b50f8e0205e95c52c889d3",
+      "55cc0da7c0b6f0741c45d9f4a78b9370a895fc10d6cb1e6be5baedd56a5e7c77",
+      "caee8dfcd401ee84932c7c687d1d18ad55aea7f3703d98a9fd3176a38bf2b8b4",
       "d67a4b153758d37eebcfd24342d6ed68f85301e270518b47935e35f759b992cf"
     ],
-    "moduleHash": "10cb067c7b9891c1058ae00da638028f8c7907620009f9aaf728416ee5d4c58e",
-    "scalarModuleHash": "f09ac373fac118d22d8bdef84f957fb547898564230e473e314553cca493058e",
-    "lines": 332,
-    "bytes": 9743,
+    "moduleHash": "95a5800253277ac0e430b01ae17a76beae6a3a2297608f1f8665e0ddf49fe4ee",
+    "scalarModuleHash": "8fb56c631238719a1daaf68dad6133ae4c0ac36a5f97ffec07b80de9a45530f4",
+    "lines": 437,
+    "bytes": 12845,
     "memory": 65536,
     "footprint": {
       "payload": 1152,
       "alignment": 0,
       "pages": 1,
       "unused": 64384,
-      "globals": 152
+      "globals": 168
     },
     "work": "Simulate 240 assisted flight ticks",
     "unit": "distance units",
     "value": 189.74777221679688,
-    "batch": 128,
-    "optimized": 8.3796,
-    "scalar": 8.1292,
+    "batch": 64,
+    "optimized": 9.0462,
+    "scalar": 8.7376,
     "samples": [
-      8.9492,
-      8.6218,
-      8.7262,
-      8.068,
-      8.2826,
-      8.3796,
-      8.2106,
-      9.0088,
-      8.4466,
-      8.126,
-      8.1309,
-      8.1247,
-      8.4678,
-      8.6074,
-      8.0296
+      9.0462,
+      8.9395,
+      8.8548,
+      8.7441,
+      8.8184,
+      9.7305,
+      9.2643,
+      9.2546,
+      9.7754,
+      8.498,
+      9.8633,
+      8.181,
+      9.1901,
+      8.1777,
+      9.5508
     ],
     "scalarSamples": [
-      8.9154,
-      8.9144,
-      8.8994,
-      8.498,
-      8.1621,
-      8.0645,
-      8.0531,
-      9.234,
-      8.6038,
-      8.1292,
-      8.1283,
-      8.0202,
-      8.0293,
-      8.0075,
-      8.0036
+      8.7376,
+      8.6849,
+      11.0495,
+      8.9017,
+      8.6842,
+      8.9648,
+      9.2656,
+      9.1647,
+      10.9941,
+      9.2168,
+      8.4538,
+      8.1738,
+      8.3587,
+      8.0527,
+      8.2383
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "One fixed 120 Hz Veyra simulation accepts manual steering, the training controller or the learned policy. In the paired course it interpolates both crossings at the gate plane. Two joint hits in three open a gold route. Each successful shortcut shortens all remaining gate depths by 90 metres."
+        "The first pilot records steering commands. A second Veyra instance replays them from the start to verify the result. The returning pilot sees a partner positioned by progress between gates, so flying faster never erases a missed gate."
       ],
       [
         "Try it",
-        "Choose Fly pair and train in the browser. Compare the steering error for the two weight formats. Start a paired flight and select each turquoise marker. Take a gold shortcut, rewind past it and choose the regular gate instead. Replay uses both recorded steering streams."
+        "Choose Wing relay and try a practice partner. Fly the turquoise lane. Two joint hits in three gates open a gold gate on the next approach. Take it with B. Hold R to rewind and try the other line."
       ],
       [
         "How far did the pilot fly?",
@@ -90,15 +90,15 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 8.38 µs with compiler optimisations and 8.13 µs with them disabled. The two times differ by 3.1%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 9.05 µs with compiler optimisations and 8.74 µs with them disabled. The two times differ by 3.5%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "The menu autopilot follows a preset curve. The teacher responds to four live inputs and supplies the demonstrations. Training stays separate from flight. The deployable model holds 97 parameters, and the 244-byte version uses a scale per neuron."
+        "A recording of the screen would show a fixed pace. Sampling the path by gate lets the second pilot slow down, rewind or take a shortcut and still meet the lead."
       ],
       [
         "Limits",
-        "Training and evaluation share a course generator. The paired run puts both ships on one longitudinal clock and tests their lateral steering. It is an arcade model. The Veyra renderer draws the sea and aircraft from the chase camera."
+        "Both legs use the stock flight profile. A saved wing holds up to 9,600 input ticks. Replay checks consistency only. A wing does not identify its author."
       ]
     ]
   },
@@ -107,84 +107,84 @@
       "gallery/islands/sim.vey"
     ],
     "sourceHashes": [
-      "54f11cd62de60a365f408e8b505a4ec5fb91f700d2d9fbf7c1076bb86c290014"
+      "d9fb61e48cc7ec851c3eb0bae5fc7c4c409e34017a9a6d811939f4014306a541"
     ],
-    "moduleHash": "07203ebedfb111c7d836d7871a024d0a76deb3a567bf8b7ad0c11ff49d93c7cf",
-    "scalarModuleHash": "0fd5773d8ac756e246b97c1b6a6dd68c996f4cc9ebe168d02bbd065eedda68fa",
-    "lines": 2326,
-    "bytes": 67231,
+    "moduleHash": "d44d52dc4a759bba3979e756ac6cab440c9b9c17b0e3715b9913e951b514873a",
+    "scalarModuleHash": "5c3a811bf5f893bf2c43101cc1304faf9ba99d6936f409c879e140e767cdbf13",
+    "lines": 2973,
+    "bytes": 98640,
     "memory": 6029312,
     "footprint": {
-      "payload": 5996943,
-      "alignment": 305,
+      "payload": 6004987,
+      "alignment": 533,
       "pages": 92,
-      "unused": 32064,
-      "globals": 624
+      "unused": 23792,
+      "globals": 780
     },
     "work": "Rebuild every chunk of a 160 × 80 × 160 world",
     "unit": "visible quads",
     "value": 19400,
     "batch": 1,
-    "optimized": 22262.042,
-    "scalar": 21536.042,
+    "optimized": 9782.959,
+    "scalar": 21502.333,
     "samples": [
-      22397.458,
-      22017.833,
-      22126.417,
-      22562.791,
-      22054.667,
-      22122.542,
-      22195.291,
-      22132.334,
-      22920.708,
-      22445.25,
-      22262.042,
-      22384.792,
-      22320.875,
-      22312.208,
-      22199.125
+      9795.667,
+      9534.167,
+      9569.375,
+      10464.875,
+      9556.667,
+      9594.208,
+      10175.542,
+      9935.875,
+      9937.25,
+      9957,
+      9915.583,
+      9782.959,
+      9590.625,
+      9559.375,
+      9703.75
     ],
     "scalarSamples": [
-      21416.375,
-      21630.041,
-      21330.75,
-      21354.875,
-      21867.25,
-      21466.917,
-      21299.75,
-      21210.292,
-      21451.958,
-      21732.042,
-      21536.042,
-      21661.875,
-      21597.375,
-      21668.5,
-      21603.125
+      21213.625,
+      21062.583,
+      22321.834,
+      21717.75,
+      21225.666,
+      21033.5,
+      21260.75,
+      21832.25,
+      21502.333,
+      21960.625,
+      21128.541,
+      21891.542,
+      21305.625,
+      22100.333,
+      22257.958
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "A material takes one byte. A write marks its chunk and, at a shared boundary, the affected neighbour. Greedy meshing merges adjacent faces of equal material. A solid chunk surrounded by air can leave the mesher as six quads."
+        "Each block changes the height of one garden bed in the voxel world. The same five heights determine the turn, lift and width of the wind path. Scout previews the route that the flight solver uses."
       ],
       [
         "Try it",
-        "Open Wind Roads. Rotate the first vane to feed both stations, then fly through the three rings. Hold Rewind and change direction. The route file records inputs, so it can play back on another device. In Expedition, bridge two islands and connect a turbine to a beacon."
+        "Choose Cloud Orchard. Connect both wheels using all five beds. Keep adjacent heights within one block. Scout the line before you fly. Raise the starred bed to three and catch the wider sunseed in each garden to find Moonwell."
       ],
       [
         "How much geometry did the island need?",
         "Start Expedition in world 902. Rebuild all the surfaces in its 2,048,000 cells, even the regions a normal edit would skip. The renderer received 19,400 rectangles. Faces touching another solid block are hidden."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 22.26 ms with compiler optimisations and 21.54 ms with them disabled. The two times differ by 3.4%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 9.78 ms with compiler optimisations and 21.50 ms with them disabled. Turning on the optimisations took 55% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A cube mesh per cell is easy to prototype. A packed engine in Rust or C++ can also do greedy meshing. Here the declaration supplies the palette, storage, dirty mask, box queries and ray traversal as one checked interface."
+        "A fixed flight path is easier to tune. Here a single block edit can fix a broken connection or make an outside flower harder to catch. Undo the edit and compare the two paths."
       ],
       [
         "Limits",
-        "The 2,048,000-cell world is bounded. Geometry must be copied out before the next mesh call. The full rebuild below is a stress case. Ordinary edits visit a subset."
+        "A missed quota or a long excursion outside the current returns the skiff to the garden. A saved garden restarts at launch after a reload. The full-world mesh measurement covers terrain rather than a flight."
       ]
     ]
   },
@@ -193,84 +193,84 @@
       "gallery/rail/sim.vey"
     ],
     "sourceHashes": [
-      "eaba5a37340a41641b3775e1e097ea9cc0c872723e4996a1a961f410a6288b5d"
+      "9bb626193d2282b6df0c1eb6397a5a20119a27d41855961f3c73d3805e77264b"
     ],
-    "moduleHash": "098b281502dc0080c7d6c3ae7533621549d885330a189f3d209776bf359af1ea",
-    "scalarModuleHash": "e454d3aa4eb27e0d308bc913302a161f21f690f832568fa06452b2d985ca33c9",
-    "lines": 319,
-    "bytes": 7003,
+    "moduleHash": "16eb7d1468aa66598edf0aa8feee4893d492caaa47ca92bade0e79e8238abc29",
+    "scalarModuleHash": "d5766fe864cd2c2eb594819a3ca4ef81d63965da4d5babeb5dfd731e8ba05271",
+    "lines": 591,
+    "bytes": 14771,
     "memory": 65536,
     "footprint": {
-      "payload": 5832,
-      "alignment": 88,
+      "payload": 9368,
+      "alignment": 204,
       "pages": 1,
-      "unused": 59616,
-      "globals": 116
+      "unused": 55964,
+      "globals": 148
     },
     "work": "Advance the timetable by 600 ticks",
     "unit": "train position",
     "value": 18.719959259033203,
-    "batch": 64,
-    "optimized": 18.5182,
-    "scalar": 19.3014,
+    "batch": 128,
+    "optimized": 17.1784,
+    "scalar": 19.3454,
     "samples": [
-      18.4941,
-      18.4883,
-      19.7793,
-      18.2214,
-      18.2526,
-      18.2884,
-      18.7233,
-      18.5182,
-      18.4551,
-      18.3581,
-      19.9948,
-      18.5508,
-      18.9994,
-      19.1445,
-      18.6667
+      18.0173,
+      18.3988,
+      35.0872,
+      24.1315,
+      16.5879,
+      18.7712,
+      17.4157,
+      17.1784,
+      17.9554,
+      17.1589,
+      16.8831,
+      16.6253,
+      16.4105,
+      16.7666,
+      16.6217
     ],
     "scalarSamples": [
-      18.9499,
-      18.2708,
-      18.2461,
-      19.3379,
-      19.3457,
-      19.3014,
-      19.3119,
-      19.5586,
-      19.655,
-      19.4121,
-      19.8385,
-      18.7812,
-      19.0527,
-      18.724,
-      18.7168
+      19.4951,
+      20.2503,
+      19.9645,
+      24.6764,
+      18.8428,
+      18.7816,
+      19.3454,
+      18.5986,
+      19.0228,
+      19.4014,
+      19.8802,
+      18.3812,
+      19.8096,
+      19.3301,
+      18.7155
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "In Veyra a ticket keeps its destination when its owner changes trains. The simulation moves travellers from carriage to platform to a later service and checks their actual terminus. The same tick keeps the points locked until the last coach clears. Open Tickets to inspect the four times for a passenger who changed trains. The exported Veyra test checks every ticket against the actual result."
+        "The dispatch board counts seats separately from walking time. Changing an interchange transfers the whole passenger group between two reservation lists. A rider can still miss a connection in a queue. The ticket ledger follows the actual trip."
       ],
       [
         "Try it",
-        "Play Rush hour. Read the next request under each switch. Wait for transfers to get all 195 passengers home, including 50 who change trains. Open Tickets and compare the same routes without braking. Waiting brings home 195 in 86.90 seconds. Leaving on time brings home 186 in 83.65 seconds. Load the JSON to inspect a ticket again."
+        "Open Sky lifts. Compare seats with expected riders, then move one train to the other interchange. Watch both rows change. Dispatch the trains and inspect a missed connection in the ticket ledger."
       ],
       [
         "Where is the first train?",
         "Start the opening timetable and run the tracks and signals for ten simulated seconds. The first train reached position 18.72 along its track."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 18.52 µs with compiler optimisations and 19.30 µs with them disabled. The two times differ by 4.1%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 17.18 µs with compiler optimisations and 19.35 µs with them disabled. Turning on the optimisations took 11% less time for this task. The difference went in the same direction in 14 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A train count alone can hide a missed connection. Individual tickets make the choice measurable. A shared track reservation prevents a faster train from overlapping a service held at the platform."
+        "Capacity alone cannot reveal a late connection. Compare the predicted walk with the time on a passenger’s ticket to see how a queue or a held train changed the result."
       ],
       [
         "Limits",
-        "There are 18 services, three towns and one transfer platform. The two alternatives reuse the completed shift’s termini and set the points for each approaching train. They omit braking. This toy model omits real railway signalling, vehicle dynamics and operating procedures."
+        "A route locks when its train reaches the interchange. Walking estimates exclude queues. The timetable is specific to the selected shift."
       ]
     ]
   },
@@ -279,84 +279,84 @@
       "gallery/echo/sim.vey"
     ],
     "sourceHashes": [
-      "58daedae5fe3fc5fbcdf9bcc553235919f0997ede213c17750d762c4ea18e55e"
+      "4f7b32930a2de343505e9c3c3e89fb4d1101bcb2934122f1e9dc197e7053ff4e"
     ],
-    "moduleHash": "5e0d49ea2e27efab153c767f5304fbba2473d2369ae3e7a80acfd3fade74b552",
-    "scalarModuleHash": "73615ef41bfca7e65a64e940942845516040b30fff86df437cabafdee59a3e65",
-    "lines": 269,
-    "bytes": 5413,
+    "moduleHash": "3963420584e2b550886b1ac24cf6c5c80de620a219df5da5cab909c1e6af87cf",
+    "scalarModuleHash": "f6fd831d677263f480c7aa798086ad7ff0ee9a38df77953a31d956ff03c6b114",
+    "lines": 634,
+    "bytes": 16230,
     "memory": 65536,
     "footprint": {
-      "payload": 28900,
-      "alignment": 40,
+      "payload": 30856,
+      "alignment": 108,
       "pages": 1,
-      "unused": 36596,
-      "globals": 84
+      "unused": 34572,
+      "globals": 172
     },
     "work": "Save three routes and hold each final position until step 720",
     "unit": "previous takes",
     "value": 3,
     "batch": 128,
-    "optimized": 13.3389,
-    "scalar": 13.3135,
+    "optimized": 12.0482,
+    "scalar": 13.6852,
     "samples": [
-      13.3405,
-      13.347,
-      13.3376,
-      13.3389,
-      13.5286,
-      13.4551,
-      13.3509,
-      13.4274,
-      12.9873,
-      12.9994,
-      12.9935,
-      13.0013,
-      13.0052,
-      13.0296,
-      13.4583
+      12.0485,
+      12.1706,
+      12.0612,
+      12.0459,
+      11.9339,
+      11.7516,
+      11.8268,
+      11.7835,
+      12.6611,
+      11.8753,
+      12.723,
+      11.8249,
+      12.3535,
+      12.1341,
+      12.0482
     ],
     "scalarSamples": [
-      13.4889,
-      13.3356,
-      13.3923,
-      13.3708,
-      13.4219,
-      13.3265,
-      13.3135,
-      13.1947,
-      13.1715,
-      13.7734,
-      13.2679,
-      13.1478,
-      13.2913,
-      13.3005,
-      13.1436
+      13.5736,
+      14.5205,
+      13.8867,
+      14.4486,
+      13.4941,
+      14.4723,
+      14.3145,
+      13.391,
+      14.3001,
+      13.6852,
+      13.6686,
+      13.5775,
+      13.3503,
+      13.6227,
+      13.9326
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "Five takes share 720 clock ticks each. Veyra records two coordinates per sample, so the five routes occupy 28,800 payload bytes. Pressure plates read live and recorded positions at the same tick. The gem has exactly one owner and passes only when both actors meet."
+        "Stepping onto a brass plate records the frame and the courier’s position. The guard follows the recorded sound on the next take. The wall blocks the sight line. A handoff transfers both the diamond and the risk of being seen."
       ],
       [
         "Try it",
-        "Stand on plate one and cut. Choose Wait before walking and the first recording will open the door. In Records, film a trip to the blue clock and back. On the next take fetch the diamond and meet that recording before it leaves. Open Reels, select Handover and move one frame back to see who held the gem. Save the JSON and open it again, or take the Veyra test home."
+        "Choose IV · Footsteps. Cross brass plate A and cut the tape. Send the diamond past the guard while the earlier recording draws the guard away. In VI, hand the diamond to your earlier self by the clock."
       ],
       [
         "Can three past selves replay together?",
         "Record three routes of 200 steps each. Keep each double standing at its last position for the remaining 520 steps so the three recordings have the same length. All 3 routes are ready to replay on the next attempt."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 13.34 µs with compiler optimisations and 13.31 µs with them disabled. The two times differ by 0.2%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 12.05 µs with compiler optimisations and 13.69 µs with them disabled. Turning on the optimisations took 12% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A recording of the whole rendered scene would also store light and paper grain. Position tracks let the same gate tests run in a different viewport. A late handover can be retried while keeping the route of the courier."
+        "A switch that stays on while a courier stands still would continuously summon the guard. Recording just the crossing lets a short trip set up a much longer getaway."
       ],
       [
         "Limits",
-        "Recorded accomplices repeat their paths even after another decision changes the scene. The clock stops at twelve seconds. Retaking a scene discards its abandoned commands. JSON playback reconstructs the remaining takes from destinations, waits and sampled directions."
+        "Each take lasts twelve seconds. The night scenes use a separate recording format. Replaying a night recording checks the timing and position of footsteps."
       ]
     ]
   },
@@ -365,68 +365,68 @@
       "gallery/runes/sim.vey"
     ],
     "sourceHashes": [
-      "72db4884c29bf749f663810bf8f334fbc9c1d95d0fbc2a563611e5e66b6b74cb"
+      "53b6c865d750fed6407df35936b287defa11cc7289d5355eeb1998623075407d"
     ],
-    "moduleHash": "e332f58baa44061a239765d5c4db2f1639f8a17e98ce107fbc2f558203bff295",
-    "scalarModuleHash": "3bbe139f9e47bf6712070bc86241ebc105e8d8ab2a22c57aeb1e0ee8f056e1c8",
-    "lines": 432,
-    "bytes": 16321,
+    "moduleHash": "ea1faceafdb79763da3686f8eea4b7b26229796e7d2db93c92b21f6ef91a8ad8",
+    "scalarModuleHash": "d7e78fe1d6af6b4e6ae4c9fea56cffcea70ba420674a15e004745a749ad57b6d",
+    "lines": 708,
+    "bytes": 26714,
     "memory": 65536,
     "footprint": {
-      "payload": 19260,
-      "alignment": 120,
+      "payload": 19860,
+      "alignment": 128,
       "pages": 1,
-      "unused": 46156,
-      "globals": 92
+      "unused": 45548,
+      "globals": 156
     },
     "work": "Reset and train the three gestures for 1,560 updates",
     "unit": "final loss",
     "value": 0.0059239850379526615,
     "batch": 1,
-    "optimized": 1331.834,
-    "scalar": 3122.625,
+    "optimized": 1365.875,
+    "scalar": 3130.042,
     "samples": [
-      1376.125,
-      1330.792,
-      1331.375,
-      1365.792,
-      1331.834,
-      1359.417,
-      1386.625,
-      1349.5,
-      1328.667,
-      1305.208,
-      1364.875,
-      1370.541,
-      1328.709,
-      1273.292,
-      1320.584
+      1491.042,
+      1413.75,
+      1445,
+      1411.542,
+      1310.542,
+      1308.708,
+      1351.208,
+      1361.5,
+      1367.875,
+      1333.083,
+      1375.292,
+      1346.625,
+      1365.875,
+      1407.666,
+      1332.667
     ],
     "scalarSamples": [
-      3103.209,
-      3165.083,
-      3106.5,
-      3173.333,
-      3142.5,
-      3122.583,
-      3122.625,
-      3226.625,
-      3062.125,
-      3136.459,
-      3150.083,
-      3088.875,
-      3104.75,
-      3118.458,
-      3142.459
+      3091.334,
+      3155.417,
+      3100.166,
+      3191.167,
+      3134.542,
+      3084.625,
+      3112.542,
+      3176.042,
+      3139,
+      3156.125,
+      3056.084,
+      3114.125,
+      3130.042,
+      3282.625,
+      3108.167
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "Veyra normalises a stroke into twenty points, then a local classifier checks it against three learned gestures. The recognised summit changes the terrain. Forty-eight falling drops trace the slopes and mark a 41-cell channel. A bolt reaches a root only across a continuous wet path."
+        "The classifier recognizes a wave drawn in either direction. A second comparison against the reversed stroke decides which bank receives the tide. The same height function draws the ground and accelerates each droplet."
       ],
       [
         "Try it",
-        "Trace a summit, tide and bolt. The first stream goes right, the next goes left, and the last splits. Open Journal. In the water study, compare a bare channel, one slope and both slopes. The bolt reaches 0, 21 or 41 wet cells. Choose a new trial, teach a glyph, then compare your actual stroke against its template."
+        "Choose Guardian. Draw Summit, then send Tide towards the dry bank. Watch the slope change. Start the next wave at the gold dot and aim for the newly exposed roots. Check the Journal after the bolt."
       ],
       [
         "Can the book learn the three gestures?",
@@ -434,15 +434,15 @@
       ],
       [
         "Less time with optimisations",
-        "The same Veyra code took 1.33 ms with compiler optimisations and 3.12 ms with them disabled. Turning on the optimisations took 57% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
+        "The same Veyra code took 1.37 ms with compiler optimisations and 3.13 ms with them disabled. Turning on the optimisations took 56% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A template matcher is a good starting point for three signs. Training on perturbed strokes accepts changes in direction and shape. A separate distance check rejects unfamiliar strokes, and a duplicate template is refused before replacing the old sign."
+        "A label alone would send every wave the same way. Keeping the original stroke gives the player a second choice without adding another button or a second classifier."
       ],
       [
         "Limits",
-        "This is a fictional miniature landscape with a sampled runoff path. Three local templates and synthetic variants provide no estimate of handwriting accuracy on a population. A recording accepts 64 strokes and 10,240 points. Export the JSON to resume a trial, or a Veyra test to reproduce its matches and water distribution."
+        "A symmetric or retraced wave can be ambiguous. Shift the stroke towards the intended bank. Guardian journals and the original rune recordings use separate formats."
       ]
     ]
   },
@@ -451,68 +451,68 @@
       "gallery/deep/sim.vey"
     ],
     "sourceHashes": [
-      "67c8807ed61c002fd74595f49dab75315cc908a8576508bb2444b8c004d60c74"
+      "c3c3c04d2eeafc3a53d4db9b2dc6af5c050a66d334cbd0a7925578caab681963"
     ],
-    "moduleHash": "75041f9b1387887a7967244d08944d1403ed0affc54329dc5db8b5117f232269",
-    "scalarModuleHash": "d2272cb0171873b161a6fa1d4615a0d5c15342ca839176a492c224bf769e41e6",
-    "lines": 288,
-    "bytes": 6814,
+    "moduleHash": "84efc4ad7bda11582a6baf80ee1598d7a0fa4b262eb8ac49933ec1ad4d11058e",
+    "scalarModuleHash": "105e7da1f70c88c042077153f822df36675ae646321fb6ce06b572dcfff20f78",
+    "lines": 642,
+    "bytes": 17958,
     "memory": 65536,
     "footprint": {
-      "payload": 502,
-      "alignment": 170,
+      "payload": 2190,
+      "alignment": 314,
       "pages": 1,
-      "unused": 64864,
-      "globals": 80
+      "unused": 63032,
+      "globals": 200
     },
     "work": "Project nine bells over 120 frames with a light change",
     "unit": "dark adaptation",
     "value": 0.41600021719932556,
     "batch": 32,
-    "optimized": 78.2812,
-    "scalar": 78.1888,
+    "optimized": 79.8776,
+    "scalar": 81.7422,
     "samples": [
-      80.5404,
-      79.8841,
-      79.5807,
-      79.6445,
-      78.1172,
-      80.8047,
-      78.3698,
-      78.026,
-      78.3737,
-      77.8268,
-      77.8034,
-      78.2812,
-      78.2396,
-      77.9779,
-      77.9076
+      79.3346,
+      79.5599,
+      84.6719,
+      82.4844,
+      79.8776,
+      77.7174,
+      94.3633,
+      91.8867,
+      82.6484,
+      78.013,
+      80.2227,
+      78.8854,
+      78.487,
+      77.3906,
+      83.0286
     ],
     "scalarSamples": [
-      79.5195,
-      77.9297,
-      78.1888,
-      89.0508,
-      89.6914,
-      77.8972,
-      78.1823,
-      77.8958,
-      79.1146,
-      77.8906,
-      79.9479,
-      78.2096,
-      77.8815,
-      78.9909,
-      77.8711
+      83.4662,
+      80.0586,
+      80.0104,
+      92.0338,
+      77.9505,
+      97.8477,
+      89.8685,
+      81.6862,
+      79.0104,
+      85.8008,
+      77.8542,
+      82.8932,
+      80.6055,
+      81.7422,
+      86.6641
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "Nine projected bell centres determine framing, exposure and which animals are actually in the shot. Each flash builds a small graph from their positions. The earliest arrival time sets when a neighbour glows. The score rises only by the improvement over the best photo of that species."
+        "A lure steers the school at 120 updates per second. Close pairs exchange opposite impulses. The ring on screen and the passage test use the same centre, radius and tide. A call changes velocity, so an animal still needs time to turn."
       ],
       [
         "Try it",
-        "Photograph the Moon veil and Coral bell, switch off the lamp and find the Phantom. Tap Pulse briefly and photograph two or more glowing animals at once. Try a longer pulse, watch the group scatter and inspect the four-shot album."
+        "Choose Guide school. Keep your light inside the ring. An amber bell missed the last passage. Use a call before the next tide to draw it back. Bring at least six to the vents, then return to Photo dive to check your album."
       ],
       [
         "How quickly does the camera adapt?",
@@ -520,15 +520,15 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 78.28 µs with compiler optimisations and 78.19 µs with them disabled. The two times differ by 0.1%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 79.88 µs with compiler optimisations and 81.74 µs with them disabled. The two times differ by 2.3%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "Reading pixels back from the graphics card could identify a visible animal. Keeping the positions, shutter and propagation in Veyra also allows tests to reproduce a close call without loading a renderer. The host still draws tentacles and captures the actual frame."
+        "Moving every animal directly to the lure would keep the group together. Steering by acceleration lets a current split the group and makes the timing of the call matter."
       ],
       [
         "Limits",
-        "The creatures and their response distances are fictional. The fourth shot counts simultaneous lights separately from the 300-point species score. The simulation tests projected centres and does not infer a subject from pixels."
+        "Two consecutive misses lose a swimmer. The best crossing score uses local browser storage when available. Photos last for the current page."
       ]
     ]
   },
@@ -537,68 +537,68 @@
       "gallery/silk/sim.vey"
     ],
     "sourceHashes": [
-      "1f60f66f5ff167d3ae61cc53412298926559f1ce9e725ff2c76e7b70d09ee5b1"
+      "08cb59cf1ed06c4ca3c97c4bd34e2d6f13da8f736a6503a8ab4a3665fdd5c090"
     ],
-    "moduleHash": "4e788b60cd8d474d79a401f58ca5598b16e587d4a1af36f4d66849f6b22f7340",
-    "scalarModuleHash": "c02bf2ca7df352dfc3ec70913ca7c00b91091ea2dcdede76d31c64c4b847597f",
-    "lines": 256,
-    "bytes": 5348,
+    "moduleHash": "d6045501a421161893b0a343b41852968b8c3fa45d8c78ac357a8da64c4b434e",
+    "scalarModuleHash": "4264981bf4f8cb977f2b7b922f7114c36a2ccb95c4ab146394ab524415c29fd0",
+    "lines": 453,
+    "bytes": 11500,
     "memory": 65536,
     "footprint": {
-      "payload": 556,
-      "alignment": 56,
+      "payload": 1776,
+      "alignment": 120,
       "pages": 1,
-      "unused": 64924,
-      "globals": 92
+      "unused": 63640,
+      "globals": 140
     },
     "work": "Advance the scarf and grapple by 120 ticks",
     "unit": "horizontal distance",
     "value": 281.2371826171875,
     "batch": 16,
-    "optimized": 120.5391,
-    "scalar": 120.8698,
+    "optimized": 123.8386,
+    "scalar": 121.3984,
     "samples": [
-      120.6823,
-      122.3516,
-      121.5573,
-      121.513,
-      119.4323,
-      120.0417,
-      120.8541,
-      119.1536,
-      120.5391,
-      119.6719,
-      119.6354,
-      121.1119,
-      119.8984,
-      119.237,
-      120.5729
+      125.4583,
+      122.6224,
+      124.1276,
+      123.9271,
+      125.7761,
+      124.3359,
+      123.8386,
+      120.4297,
+      122.6797,
+      123.3776,
+      132.5781,
+      125.5286,
+      121.4271,
+      121.4661,
+      121.2317
     ],
     "scalarSamples": [
-      122.4583,
-      122.7812,
-      120.8698,
-      122.6224,
-      120.5521,
-      123.8307,
-      120.7942,
-      122.7266,
-      121.5859,
-      120.1615,
-      121.3881,
-      120.4609,
-      119.8724,
-      119.1119,
-      119.737
+      120.8803,
+      117.5703,
+      118.7474,
+      119.8125,
+      131.7266,
+      121.2526,
+      121.3984,
+      121.3073,
+      123.2006,
+      125.3516,
+      124.5182,
+      123.6433,
+      122.2344,
+      121.1875,
+      124.1328
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "Veyra checks a one-sided rope constraint at 120 Hz. When the scarf wraps a peg, the distance from the branch to the peg is subtracted from the free radius. The final spar adds an upward impulse on a timed release. A separate landing test checks foot height at the cliff face."
+        "A branch moves while the scarf is taut. The rope removes outward speed relative to that moving anchor. Changing the route affects only unused grips. A silk net catches a missed swing with an impulse at the moment of rescue."
       ],
       [
         "Try it",
-        "Choose Hook and release on the cue. On the second branch, watch the scarf bend around the peg. Rewind and release later. The final red pennant marks the spring that clears the far ledge."
+        "Choose Wind forks. Take the lower branch, then miss a grip to use the net. Rewind through the catch. Try the upper route and release while the next branch is coming towards you."
       ],
       [
         "How far does the first swing travel?",
@@ -606,15 +606,15 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 120.54 µs with compiler optimisations and 120.87 µs with them disabled. The two times differ by 0.3%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 123.84 µs with compiler optimisations and 121.40 µs with them disabled. The two times differ by 2.0%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A full rigid-body solver could handle arbitrary contacts. A single pivot switch is enough for these authored branches. Restoring the pivot, radius, velocities and 21 scarf points together lets you rewind through the wrap and choose a different release."
+        "A static anchor makes the release easier to predict. Here the anchor can move with the runner or against them. The same release height can produce two different landings."
       ],
       [
         "Limits",
-        "There are eleven branches per course and four selected pegs. Each swing supports one wrap. Slow cues stretch the time available for input. The arcade spring and scarf are stylised, and rewind stores only the most recent 480 simulation steps."
+        "Three forks give eight paths. Carry one rescue net at a time. Rewind holds 480 physics steps. A manual run without rewind ranks ribbons before time."
       ]
     ]
   },
@@ -625,10 +625,10 @@
     "sourceHashes": [
       "eeee3d6e6a83c2aa6b48d8a4fd9e61a2dea300d67c37be494aff8da6e80c2670"
     ],
-    "moduleHash": "d6633ea68815a634640a864a3140802afaa5b44e8fc2bcf561f28ed15e813b7f",
-    "scalarModuleHash": "7fe4edaa812567b07f467b9909532c6f4820c868a1d256b0960390403ad6ce0d",
+    "moduleHash": "84aee1c959198ab67ef09ba838d07dbb7974e83f8fc285c527db550fb326b7f0",
+    "scalarModuleHash": "a7820bef649cffe8152d4976f957153725cfc7f7fd48e14e0addac38282f305e",
     "lines": 429,
-    "bytes": 6895,
+    "bytes": 8043,
     "memory": 65536,
     "footprint": {
       "payload": 6177,
@@ -641,50 +641,50 @@
     "unit": "queued rays",
     "value": 29,
     "batch": 1024,
-    "optimized": 1.5968,
-    "scalar": 2.2847,
+    "optimized": 1.5338,
+    "scalar": 2.2393,
     "samples": [
-      1.6162,
-      1.5618,
-      1.6761,
-      1.5795,
-      1.6392,
-      1.6144,
-      1.6184,
-      1.5917,
-      1.5968,
-      1.5581,
-      1.5989,
-      1.6048,
-      1.5882,
-      1.5428,
-      1.542
+      1.6417,
+      1.5915,
+      1.6407,
+      1.54,
+      1.5338,
+      1.503,
+      1.4652,
+      1.4778,
+      1.6651,
+      1.5178,
+      1.5339,
+      1.5336,
+      1.5332,
+      1.5162,
+      1.5485
     ],
     "scalarSamples": [
-      2.3594,
-      2.318,
-      2.831,
-      2.2765,
-      2.2919,
-      2.3079,
-      2.2806,
-      2.3233,
-      2.268,
-      2.274,
-      2.2666,
-      2.2894,
-      2.2847,
-      2.2753,
-      2.2733
+      2.239,
+      2.2896,
+      2.2711,
+      2.2695,
+      2.2496,
+      2.2218,
+      2.2011,
+      2.2035,
+      2.2393,
+      2.2469,
+      2.2181,
+      2.2268,
+      2.2275,
+      2.3366,
+      2.2813
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "Veyra packs the three primary colours into a bit set. Each directed edge accepts a primary at most once, bounding the queue at 588 entries. The two timed chambers also count one beat per cell and one extra beat per reflection. Matching colours alone cannot light the final pane."
+        "Each pulse carries a colour and an arrival time. A dial before a fork delays both children. A dial after it changes just one branch. The recorded arrivals let you inspect the first disagreement one beat at a time."
       ],
       [
         "Try it",
-        "In Choir, direct both colours to the pane. Send them immediately and compare the arrival beats. Delay blue by five beats and try again. In Fresco, bring all three arrivals to beat nine. Each completed chamber lights a panel in the exported rose window."
+        "Enter Echo rooms and open chamber X. Play the pulse. One beam arrives at beat five and the other at six. Delay the early branch by one beat and step through the meeting again."
       ],
       [
         "How many rays does the chamber trace?",
@@ -692,15 +692,15 @@
       ],
       [
         "Less time with optimisations",
-        "The same Veyra code took 1.60 µs with compiler optimisations and 2.28 µs with them disabled. Turning on the optimisations took 30% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
+        "The same Veyra code took 1.53 µs with compiler optimisations and 2.24 µs with them disabled. Turning on the optimisations took 32% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A recursive beam tracer needs a way to terminate a reflected cycle. The queue retains only new colours. A second walk through each timed path preserves the arrival time that a union of colours would discard."
+        "A colour-only solver would accept the right mixture at different times. Here arriving one beat late leaves a trace that you can follow back to a single dial."
       ],
       [
         "Limits",
-        "The first seven chambers use static colour mixing. Timed chambers have a single path per source and no splitters. Source delays cycle from zero to five beats. The latest 256 turns can be undone and play continues past that limit."
+        "Each dial has six settings. Shared delays affect every downstream branch. The nine original rooms remain playable, with six additional chambers in the second chapter."
       ]
     ]
   },
@@ -709,84 +709,84 @@
       "gallery/frost/sim.vey"
     ],
     "sourceHashes": [
-      "e4663a6e0e2172c3b6f58448e04e147deecc1e2e8251afd7cb346fc5a1680dd3"
+      "d6343e6b4aa2f4ff4cae08beb115feb6d3b33a541f15a2851af1af769c4cb23a"
     ],
-    "moduleHash": "02314b7e958360ee66109991cd2df92cd1df5c10f7566cd5aed4c6c023c911f3",
-    "scalarModuleHash": "665ba72f0ad93842def1783a17eaece376e5618bdbc385fdb7f061185d7d4d4e",
-    "lines": 366,
-    "bytes": 8664,
+    "moduleHash": "d592ba2797eca0f514833859e64347c99b39e19bda746a817988f0a08d523e90",
+    "scalarModuleHash": "ed9029e76ad4a7752ca5fec1433f12ad61e850a3f24ac9e838693ade2e04d4d0",
+    "lines": 548,
+    "bytes": 13639,
     "memory": 65536,
     "footprint": {
-      "payload": 2108,
-      "alignment": 100,
+      "payload": 2288,
+      "alignment": 112,
       "pages": 1,
-      "unused": 63328,
-      "globals": 60
+      "unused": 63136,
+      "globals": 100
     },
     "work": "Build two towers and simulate 600 ticks",
     "unit": "raiders stopped",
     "value": 8,
-    "batch": 64,
-    "optimized": 35.9277,
-    "scalar": 42.5332,
+    "batch": 32,
+    "optimized": 45.3802,
+    "scalar": 42.5951,
     "samples": [
-      35.8581,
-      36.0273,
-      35.9277,
-      36.3711,
-      36.668,
-      35.9694,
-      36.1341,
-      35.4883,
-      35.5944,
-      35.4759,
-      35.3887,
-      35.8301,
-      35.4036,
-      35.9538,
-      36.0592
+      44.8242,
+      45.3998,
+      52.2995,
+      48.2695,
+      46.1732,
+      46.1667,
+      40.8945,
+      40.6445,
+      46.5208,
+      45.22,
+      42.2357,
+      40.7617,
+      46.4518,
+      45.3802,
+      45.0325
     ],
     "scalarSamples": [
-      42.2689,
-      42.4688,
-      42.4401,
-      42.6094,
-      42.4824,
-      42.5664,
-      42.9635,
-      42.5332,
-      42.7337,
-      43.0332,
-      42.2292,
-      42.7786,
-      42.5306,
-      42.6263,
-      42.4915
+      43.832,
+      43.1575,
+      41.6419,
+      43.2943,
+      42.6276,
+      42.5951,
+      40.5287,
+      41.0781,
+      40.3711,
+      44.7513,
+      40.3268,
+      41.22,
+      46.457,
+      42.2148,
+      43.3424
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "Eight letters move between the depot, carriers, dropped bags and the forest. The simulation checks that the counts still sum to eight. A tower targets escaping carriers first. Preview circles and live targeting share one range calculation."
+        "A carrier chooses a route when it reaches the cabin. The choice persists through a thaw. To cover the new path, move a tower to an empty plot. It keeps its upgrades and cannot fire early just because it moved."
       ],
       [
         "Try it",
-        "Compare the archer’s 2.96-cell radius with the other towers’ 2.71. Place a mortar near the first bend and ice inside the next loop. Watch the snow fox take a letter. Stop it on the return lane and click the bag before starting the next wave."
+        "Choose River run. Compare the forecast with the cabin crossing. Select a tower, call the sled and choose an empty plot across the river. Watch which carriers take the ice after the freeze."
       ],
       [
         "How many raiders did two towers stop?",
         "Place the same two towers and advance the first wave through 600 simulation steps. The towers stopped 8 raiders."
       ],
       [
-        "Less time with optimisations",
-        "The same Veyra code took 35.93 µs with compiler optimisations and 42.53 µs with them disabled. Turning on the optimisations took 16% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
+        "More time with optimisations",
+        "The same Veyra code took 45.38 µs with compiler optimisations and 42.60 µs with them disabled. Turning on the optimisations took 6.5% more time for this task. The difference went in the same direction in 12 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A one-way route could remove a life when a raider enters the depot. A reversible distance along the same path creates a second chance. The post remains recoverable until it reaches the edge of the map."
+        "Rebuilding the tower for each wave would lose its history. Transferring its level and cooldown makes a relocation a real choice, especially during a live wave."
       ],
       [
         "Limits",
-        "The six-wave map has ten building plots and room for 36 active raiders. The tower scans are bounded by that pool. Progress pauses between waves while bags are still on the ground."
+        "A move needs a sled charge and an empty plot. Moving during a wave costs travel time. A planning move costs a charge even before the first wave starts."
       ]
     ]
   },
@@ -795,84 +795,84 @@
       "gallery/cards/sim.vey"
     ],
     "sourceHashes": [
-      "6ae4ebb33dd128795ca75cd54abd436de1a15c9b401b9e726b5e922149fbdf0d"
+      "e9d34581db77ff51878e7bb37620655535e8c5c8cfcd431fef30b373d68fef1f"
     ],
-    "moduleHash": "97e1738d63b7eab9630240727691f49d4740d5dcccded801d6f9bcd57b59790b",
-    "scalarModuleHash": "81f420a85f6276e97bcecd9596af00758adcb70665b0b7c3b543fcf2e1f2cf7e",
-    "lines": 372,
-    "bytes": 7493,
+    "moduleHash": "342ae1d7aafb4addb6242b9c276aa4a97b9242d134de0d6782a297e84645fff0",
+    "scalarModuleHash": "2cd6b991a690116403151ee2944fcc18d12613798bf070b690f9dc0d062d22f3",
+    "lines": 549,
+    "bytes": 13442,
     "memory": 65536,
     "footprint": {
-      "payload": 40,
-      "alignment": 60,
+      "payload": 1040,
+      "alignment": 104,
       "pages": 1,
-      "unused": 65436,
-      "globals": 96
+      "unused": 64392,
+      "globals": 140
     },
     "work": "Deal and attempt each card for three rounds",
     "unit": "opponent health",
     "value": 0,
     "batch": 4096,
-    "optimized": 0.3898,
-    "scalar": 0.3813,
+    "optimized": 0.3722,
+    "scalar": 0.4065,
     "samples": [
-      0.3901,
-      0.391,
-      0.3877,
-      0.3872,
-      0.396,
-      0.387,
-      0.3967,
-      0.3899,
-      0.3869,
-      0.3898,
-      0.3901,
-      0.3862,
-      0.3867,
-      0.3877,
-      0.3984
+      0.3732,
+      0.3704,
+      0.3871,
+      0.3797,
+      0.4002,
+      0.3983,
+      0.371,
+      0.3722,
+      0.3735,
+      0.3667,
+      0.3689,
+      0.3699,
+      0.3683,
+      0.3579,
+      0.3872
     ],
     "scalarSamples": [
-      0.4064,
-      0.4025,
-      0.3828,
-      0.382,
-      0.3813,
-      0.3799,
-      0.3793,
-      0.379,
-      0.3788,
-      0.3834,
-      0.3793,
-      0.38,
-      0.3817,
-      0.3817,
-      0.379
+      0.4142,
+      0.4045,
+      0.4028,
+      0.4048,
+      0.4189,
+      0.4038,
+      0.4023,
+      0.4136,
+      0.4022,
+      0.4046,
+      0.4087,
+      0.4174,
+      0.4087,
+      0.4065,
+      0.4224
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "A playable card must be in your hand, affordable and effective. An edict binds both sides. Separate Veyra random streams select cards, shuffle your hand and plan the enemy’s moves. Each audience starts with the same deal for both players, even if one of them won the last fight sooner."
+        "The rival weighs the wounds left after a gift, whether a shield is legal and the cost of a two-hit attack. The forecast and the actual opening share a damage function. An appeal stops one response while leaving the sealed laws in force."
       ],
       [
         "Try it",
-        "Choose Challenges and enter 1. Open with Steel and Borrow time. Choose the damage gift after the knight, then issue a fresh edict to lift the king’s ward. Win and save your JSON file. Retry with the health gift and compare both runs."
+        "Choose Rival court. Issue Retribution, then use Longbow and Steel. Play Borrow time after ending the turn. Choose Disarmament and inspect both gifts before sealing the law. Compare a strike with an appeal."
       ],
       [
         "How much health did the opponent keep?",
         "Deal the first hand. Try each card in slot order and finish the turn. Repeat for three turns. The opponent ended with 0 health points."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 389.8 ns with compiler optimisations and 381.3 ns with them disabled. The two times differ by 2.2%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 372.2 ns with compiler optimisations and 406.5 ns with them disabled. Turning on the optimisations took 8.4% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A list of handcrafted exceptions would work for four cards. Here the same predicates drive the move mask, damage preview, enemy intention and gifts. Rewind restores the hand, the charter and the random stream together."
+        "A fixed opening would make each gift equally safe in every court. Reusing the actual history means the same offer can be dangerous after a different decree."
       ],
       [
         "Limits",
-        "Classic has a fixed deal. The 1,000 numbered challenges each have a tested winning path. Compare two wins on the same number by turns, then remaining health. Undo holds 48 actions. A shareable record holds up to 4,096 actions and 96 KiB. Verification replays moves locally and cannot identify the player."
+        "If the court has no prior law, the rival cites the first seal. Rival records compare with other Rival court runs. The 1,000 numbered challenges retain their original rules."
       ]
     ]
   },
@@ -881,68 +881,68 @@
       "gallery/radio/sim.vey"
     ],
     "sourceHashes": [
-      "f6f470b080af3b3689ccc40516c2480019e34f640553fe2656b91c0a78344d62"
+      "5dc5138119f28824b2a8a08be8333280be4e4e3ab0b06a2ead694533ef3adb09"
     ],
-    "moduleHash": "1439224f15f924fb8675c36ffc80eb55e1f94b0b6fd6ab1062847bd345accd70",
-    "scalarModuleHash": "50c001fd22887d27dc38369e9a6a812f0413b0f45afe7946033917e7e3f418be",
-    "lines": 258,
-    "bytes": 6385,
+    "moduleHash": "524953d73eaa45d11dfe2c925c933b6d04e6aeb8d5a1b744f51793619d2fec30",
+    "scalarModuleHash": "75b777968590dfc3a56e95bafea58b420177c47ebb0c47dd385d0258b4a8c4a6",
+    "lines": 553,
+    "bytes": 15897,
     "memory": 65536,
     "footprint": {
-      "payload": 3332,
-      "alignment": 68,
+      "payload": 3364,
+      "alignment": 72,
       "pages": 1,
-      "unused": 62136,
-      "globals": 100
+      "unused": 62100,
+      "globals": 188
     },
     "work": "Tune three known channels for 48 steps each",
     "unit": "bearings",
     "value": 3,
     "batch": 1,
-    "optimized": 4653.334,
-    "scalar": 4638.084,
+    "optimized": 4683.084,
+    "scalar": 4609.25,
     "samples": [
-      4665.75,
-      4684.208,
-      4716.459,
-      4678.791,
-      4623,
-      4698.875,
-      4653.334,
-      4614.291,
-      4636.625,
-      4589.542,
-      4666.084,
-      4606,
-      4628.791,
-      4681.416,
-      4610.584
+      4752.208,
+      4771.625,
+      4631.083,
+      4909.875,
+      4692.5,
+      4717.5,
+      4610.791,
+      4590.208,
+      4701.208,
+      4876.375,
+      4536,
+      4531.375,
+      4587.083,
+      4683.084,
+      4626.042
     ],
     "scalarSamples": [
+      4712.25,
+      4645.625,
+      4742.625,
+      4560.334,
       4609.25,
-      4706.042,
-      4680.333,
-      4659.083,
-      4638.084,
-      4632.625,
-      4625.125,
-      4682.375,
-      4639.25,
-      4656.375,
-      4611.584,
-      4623.375,
-      4705,
-      4592.708,
-      4613.667
+      4604.042,
+      4549.708,
+      4602.125,
+      4530.375,
+      4785.667,
+      4691.792,
+      4575.375,
+      4546.625,
+      4853.541,
+      4788.917
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "Veyra stores each station’s frequency, lock and direction together. Two sets of three directions give two positions by least squares. The module derives a velocity and solves for the first time a cutter can reach the moving vessel. The graph and map use that same prediction."
+        "Three sets of bearings give three positions. The last two fixes reveal a change of heading. The cutter can wait in port or leave early, then change its final speed. The intercept must fit both fuel and visibility limits."
       ],
       [
         "Try it",
-        "Select Orion. Catch all three peaks and open Report II. Catch the new peaks. Compare the two fixes, then set the time near six minutes. The range circle reaches the marker just as the curves cross. Send the cutter."
+        "Choose Course changes and select Tern. Tune all three peaks for each report. Compare the red cross with fix III. Open Orders, set both legs to Cruise and try 05:15. Rewind to report II to test another order."
       ],
       [
         "Can the receiver lock onto three stations?",
@@ -950,15 +950,15 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 4.65 ms with compiler optimisations and 4.64 ms with them disabled. The two times differ by 0.3%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 4.68 ms with compiler optimisations and 4.61 ms with them disabled. The two times differ by 1.6%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A script could put a rescue marker at a fixed point. Here the navigator still recovers course and speed when a test clears the scripted coordinates after recording the bearings. A separate bisection checks each of the four interception times."
+        "A straight projection of the first two fixes misses a turn. Keeping the third observation while rewinding the order lets you test a different departure against the same evidence."
       ],
       [
         "Limits",
-        "Five fictional cases use noiseless bearings, constant speed, straight courses and a flat chart. The first is a stationary exercise. The receiver is silent. This is a geometry puzzle, unsuitable for navigation."
+        "Four additional watches each have six combinations of orders. Full speed costs 55% more fuel per minute. Playback speed changes only how quickly the crossing is shown."
       ]
     ]
   },
@@ -969,10 +969,10 @@
     "sourceHashes": [
       "1395aa5b8e870e6594cf1f9c9e4e1ae52094254aec03e2177d9d57b540b7cedd"
     ],
-    "moduleHash": "a3f3a24e9b23baa71c8327d817198ca4367fb5310566b821b70dbdb42fef3ef9",
-    "scalarModuleHash": "dd328e134af642534ad9f29382fca9cd32ba39dddd04d0858d8983b9098c9058",
+    "moduleHash": "9b81c1b5a4ecd1e254bb7a92ab77bc1dccf07f068d55dcf4ef4fb105f7c891a1",
+    "scalarModuleHash": "f24f8501c4570101d8683cc73305ab466bc6bc0249903ae6354e988a7db870bd",
     "lines": 137,
-    "bytes": 4899,
+    "bytes": 5356,
     "memory": 65536,
     "footprint": {
       "payload": 10256,
@@ -985,41 +985,41 @@
     "unit": "accepted frames",
     "value": 512,
     "batch": 16,
-    "optimized": 64.1692,
-    "scalar": 65.862,
+    "optimized": 64.4505,
+    "scalar": 66.4453,
     "samples": [
-      74.1433,
-      63.6849,
-      63.1068,
-      64.1692,
-      69.3411,
-      63.6849,
-      66.5651,
-      68.2917,
-      63.3308,
-      64.3333,
-      62.5703,
-      63.8984,
-      68.3047,
-      64.6849,
-      63.9818
+      66.1276,
+      64.4505,
+      69.0182,
+      68.2604,
+      62.4244,
+      62.8672,
+      65.7448,
+      63.7656,
+      62.8828,
+      62.8464,
+      64.8854,
+      64.0312,
+      65.8281,
+      63.9063,
+      68.8308
     ],
     "scalarSamples": [
-      70.4505,
-      69.513,
-      66.5807,
-      65.4115,
-      65.4531,
-      66.2214,
-      64.8672,
-      65,
-      66.9792,
-      65.0261,
-      72.4844,
-      65.862,
-      66.0234,
+      72.526,
+      65.763,
+      70.3724,
+      67.7083,
+      65.4428,
+      69.8489,
       65.4141,
-      65.3958
+      71.2083,
+      65.5677,
+      66.4453,
+      66.1615,
+      65.4453,
+      64.474,
+      67.2943,
+      69.8072
     ],
     "panel": [
       [
@@ -1036,7 +1036,7 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 64.17 µs with compiler optimisations and 65.86 µs with them disabled. The two times differ by 2.6%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 64.45 µs with compiler optimisations and 66.45 µs with them disabled. The two times differ by 3.0%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1055,10 +1055,10 @@
     "sourceHashes": [
       "c81a31b5e6035b96c350df7158ca7613c5e5c5d7a129ebbc81622cc725791ff2"
     ],
-    "moduleHash": "0d2ed4b9b01d6ea4b59282012a69927b19045544847c7a87e02c679f2e7a28ca",
-    "scalarModuleHash": "e46c7c2252f74c6c77bc0b0ca7bb1ccea8a16ad5e74e8eaf9a06a4780c0ab79f",
+    "moduleHash": "0f2f4aba74271d34c6a8bc33ee7cdee996b7a7c15c81ed621ccf17a7f0f99289",
+    "scalarModuleHash": "fcac236fe06356ae48b85452e8432a66c1aa8d2d32066f9434680525fb4330f6",
     "lines": 399,
-    "bytes": 13344,
+    "bytes": 14506,
     "memory": 15663104,
     "footprint": {
       "payload": 15610892,
@@ -1071,41 +1071,41 @@
     "unit": "sample density",
     "value": 1.0008293390274048,
     "batch": 1,
-    "optimized": 9041.625,
-    "scalar": 9120.209,
+    "optimized": 8740.291,
+    "scalar": 9010.291,
     "samples": [
-      9033.791,
-      10328.458,
-      8992.875,
-      8847.708,
-      8843.958,
-      10378.458,
-      9063,
-      9820.125,
-      9588.958,
-      9041.625,
-      9066.917,
-      8981.542,
-      8911.333,
-      8909.708,
-      9247.292
+      8666.042,
+      8565.584,
+      8824.041,
+      8616.792,
+      8648.125,
+      8658.708,
+      9897.75,
+      9303.333,
+      8895.583,
+      9123.292,
+      8457.917,
+      8740.291,
+      8537.375,
+      9039.875,
+      8770.292
     ],
     "scalarSamples": [
-      9021.125,
-      8974.042,
-      8930.208,
-      9014.208,
-      8905.166,
-      9392.708,
-      9150.125,
-      9330.75,
-      9120.209,
-      9118.208,
-      9050.75,
-      9240.917,
-      9462.458,
-      9336.458,
-      9472.375
+      8936.375,
+      9137.375,
+      8933.125,
+      8877.25,
+      9004.041,
+      9131.208,
+      9426.542,
+      9369.625,
+      8679.333,
+      9010.291,
+      8767.917,
+      11176.875,
+      9193.167,
+      8729.875,
+      9191
     ],
     "panel": [
       [
@@ -1122,7 +1122,7 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 9.04 ms with compiler optimisations and 9.12 ms with them disabled. The two times differ by 0.9%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 8.74 ms with compiler optimisations and 9.01 ms with them disabled. The two times differ by 3.0%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1141,10 +1141,10 @@
     "sourceHashes": [
       "2ed3b528176a14dc6e8a73cfe127aa84675239df761eef330f56d0332acbd348"
     ],
-    "moduleHash": "9ab58b73ffb7bfb01e42958fceb32b4863f02fe2257733234ed1b4def8406543",
-    "scalarModuleHash": "a9cae57c73e1f9f425a780e36c9b75b925f6130566908ba8b726c0e084299616",
+    "moduleHash": "4057d737850aa84e1fc742c5a3f47fbd7857fc7f774675614e8763d545b64a0f",
+    "scalarModuleHash": "01bcfac11b54385aefc8427ae3d2d0a00640952d39c47e3a2f04f12fa1c6a5e5",
     "lines": 242,
-    "bytes": 6162,
+    "bytes": 6565,
     "memory": 65536,
     "footprint": {
       "payload": 11492,
@@ -1156,42 +1156,42 @@
     "work": "Schedule eleven requests on one shared wire",
     "unit": "ticks of total shift",
     "value": 8,
-    "batch": 1024,
-    "optimized": 1.2643,
-    "scalar": 1.4822,
+    "batch": 2048,
+    "optimized": 0.9434,
+    "scalar": 1.5452,
     "samples": [
-      1.2691,
-      1.2574,
-      1.2598,
-      1.2611,
-      1.3055,
-      1.2705,
-      1.2662,
-      1.262,
-      1.2629,
-      1.2598,
-      1.2773,
-      1.2719,
-      1.2643,
-      1.2646,
-      1.2587
+      0.925,
+      0.9135,
+      0.9847,
+      0.9218,
+      0.9307,
+      0.9421,
+      0.9787,
+      0.9317,
+      0.9703,
+      0.9434,
+      0.9673,
+      0.9622,
+      0.9423,
+      0.9998,
+      0.9654
     ],
     "scalarSamples": [
-      1.4974,
-      1.483,
-      1.4856,
-      1.4759,
-      1.4749,
-      1.4807,
-      1.4767,
-      1.5042,
-      1.4825,
-      1.4822,
-      1.482,
-      1.4839,
-      1.4821,
-      1.592,
-      1.4744
+      1.8977,
+      1.5497,
+      1.4771,
+      1.5452,
+      1.7099,
+      1.5869,
+      1.5775,
+      1.5054,
+      1.6274,
+      1.52,
+      1.5128,
+      1.5111,
+      1.4748,
+      1.5021,
+      1.5668
     ],
     "panel": [
       [
@@ -1208,7 +1208,7 @@
       ],
       [
         "Less time with optimisations",
-        "The same Veyra code took 1.26 µs with compiler optimisations and 1.48 µs with them disabled. Turning on the optimisations took 15% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
+        "The same Veyra code took 943.4 ns with compiler optimisations and 1.55 µs with them disabled. Turning on the optimisations took 39% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1225,12 +1225,12 @@
       "gallery/rows/sim.vey"
     ],
     "sourceHashes": [
-      "06caae38993feab8fba6152bbc628eef104d7b3c2a88a46bf909fc5eb1192732"
+      "2c061464d82b431bdba7e26363e5450f3c51b41022e1854557c6aed4970e7369"
     ],
-    "moduleHash": "131e5729d857a20504b5d6ecc0c32e0a0cd16a57bfd68edb65edcbbcc6ba30d2",
-    "scalarModuleHash": "b347980ce2e222dce21eb42cdd367f81d8cc86db9de7153ca7f896da049d4c59",
-    "lines": 190,
-    "bytes": 7532,
+    "moduleHash": "8a306668ee7425dc852c19ce0b90313de6f9bedb8e7f649b3cdbef347a2471c7",
+    "scalarModuleHash": "d8237b7973db30c4518e97a49f8f98c265c40dc31e26c1a08aaa2aa93999e200",
+    "lines": 215,
+    "bytes": 8844,
     "memory": 30146560,
     "footprint": {
       "payload": 30084352,
@@ -1243,41 +1243,41 @@
     "unit": "matches",
     "value": 467626,
     "batch": 1,
-    "optimized": 7744.291,
-    "scalar": 7795.166,
+    "optimized": 6156.709,
+    "scalar": 7605.666,
     "samples": [
-      7713.625,
-      7704,
-      7767.625,
-      7756.916,
-      7763.25,
-      7730.667,
-      7882.042,
-      7795.667,
-      7786.833,
-      7780.834,
-      7710.292,
-      7698.209,
-      7744.291,
-      7721.458,
-      7728.459
+      6171.542,
+      6209.208,
+      6022.833,
+      6207.667,
+      6104.417,
+      6085.583,
+      6156.709,
+      6453.667,
+      6051.333,
+      6059.292,
+      6055.75,
+      6068.959,
+      6351.75,
+      6524.416,
+      6353.291
     ],
     "scalarSamples": [
-      7795.166,
-      7792.625,
-      7808.208,
-      7869.458,
-      7840.25,
-      7796.541,
-      7843.625,
-      7870.792,
-      7929.375,
-      7791.958,
-      7781.166,
-      7739.916,
-      7730.709,
-      7770.75,
-      7790.375
+      7555.709,
+      7742.125,
+      7564.041,
+      7813.75,
+      7705.833,
+      8165.416,
+      7855.875,
+      7535.958,
+      7605.666,
+      7438.25,
+      7507.125,
+      7504.083,
+      7558.208,
+      7919.375,
+      7709.375
     ],
     "panel": [
       [
@@ -1293,8 +1293,8 @@
         "Start with 1,048,576 records. Keep horizontal bins 7–44 and vertical bins 17–58, then count the records that satisfy both ranges. Both builds selected 467,626 records."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 7.74 ms with compiler optimisations and 7.80 ms with them disabled. The two times differ by 0.7%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 6.16 ms with compiler optimisations and 7.61 ms with them disabled. Turning on the optimisations took 19% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1313,10 +1313,10 @@
     "sourceHashes": [
       "f94e5d88a2a69ba1883c546eea7213a57cff589a7296cfee04dda2de799e95d7"
     ],
-    "moduleHash": "5ba6f23a30d685bdbb982af868bdcc2a8d12e6661c9d52dda2c2467f81be83dd",
-    "scalarModuleHash": "e99ee49f3b9716b9845b56b3096141c882bbf1c308b3a1356d59f69e9b55c57f",
+    "moduleHash": "e2efe393773158e8ffb05c017e4cd31a527a208145a63248bce131efd0a9d956",
+    "scalarModuleHash": "13cfad38a2a0c362e874155c10d540c353ea9bf08ed626b6bc82cb5f1ebaaa9e",
     "lines": 436,
-    "bytes": 8720,
+    "bytes": 11949,
     "memory": 11730944,
     "footprint": {
       "payload": 11668268,
@@ -1329,41 +1329,41 @@
     "unit": "segments",
     "value": 27642,
     "batch": 1,
-    "optimized": 33971.375,
-    "scalar": 33789.75,
+    "optimized": 19967.375,
+    "scalar": 33458.209,
     "samples": [
-      34403,
-      32916.792,
-      32856,
-      33411.959,
-      35074.625,
-      34043.917,
-      34745.375,
-      33971.375,
-      33919.708,
-      34215.375,
-      34197.292,
-      33039.084,
-      33507.167,
-      33826.542,
-      34944.417
+      23231.917,
+      21458.042,
+      20954.958,
+      20170.209,
+      20003.792,
+      20003.958,
+      19499.125,
+      21304.084,
+      19004.875,
+      19045.583,
+      19898.75,
+      19521.667,
+      19967.375,
+      19682.5,
+      19344.667
     ],
     "scalarSamples": [
-      33334.542,
-      33357.583,
-      33312.541,
-      33789.75,
-      34260.792,
-      34252.791,
-      33970.458,
-      33485.25,
-      33657.25,
-      34393.208,
-      33923.417,
-      33442.584,
-      33406.25,
-      33935.958,
-      33976.125
+      34806.583,
+      35668.75,
+      35760.666,
+      33852.375,
+      36482.959,
+      33458.209,
+      32470.875,
+      32384.917,
+      32558.167,
+      31839.625,
+      31776.375,
+      33990.666,
+      34241,
+      32680.458,
+      32826.084
     ],
     "panel": [
       [
@@ -1379,8 +1379,8 @@
         "Take the same generated 600 × 600 image and turn its dark regions into groups of parallel lines. The plotter received 27,642 line segments."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 33.97 ms with compiler optimisations and 33.79 ms with them disabled. The two times differ by 0.5%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 19.97 ms with compiler optimisations and 33.46 ms with them disabled. Turning on the optimisations took 40% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1399,10 +1399,10 @@
     "sourceHashes": [
       "9242b66864e7f7b152d75d8729b497ab4ed2e8e81b2d94eeff9d8dda56d4d112"
     ],
-    "moduleHash": "d77d810f2a44bdf9e09d1813d2829a9964c54985dd9b5698600807fa22975973",
-    "scalarModuleHash": "9e921b7877a8eecfa609a8faf11ad18b42697eb6c27273e5e082dc3586808324",
+    "moduleHash": "7797869cf42c1541dd9339ce773ed9180c4b8daad77c57060bb7f751306ecf63",
+    "scalarModuleHash": "2e64f30ac6d5c51ae6707297886190aca65dbb0aadfda560ba077ddb6a89ee1a",
     "lines": 241,
-    "bytes": 12573,
+    "bytes": 13836,
     "memory": 3735552,
     "footprint": {
       "payload": 3706568,
@@ -1415,41 +1415,41 @@
     "unit": "sample x coordinate",
     "value": 83.40009307861328,
     "batch": 1,
-    "optimized": 14177.792,
-    "scalar": 17045.916,
+    "optimized": 13705.916,
+    "scalar": 16585.958,
     "samples": [
-      14460.542,
-      14375.791,
-      13990.5,
-      14037.833,
-      14476.292,
-      15414.833,
-      13638.167,
-      14197.125,
-      13597.667,
-      14073.792,
-      13997.084,
-      13609.25,
-      15346.333,
-      15444.416,
-      14177.792
+      13501.875,
+      13705.916,
+      15020.833,
+      14244.25,
+      15505.292,
+      14339,
+      13628.833,
+      13470.5,
+      13496.959,
+      13424.792,
+      13859.333,
+      15103.75,
+      13867.958,
+      13265.708,
+      13694.542
     ],
     "scalarSamples": [
-      17250.625,
-      17045.916,
-      16588.5,
-      16633.208,
-      16573.416,
-      18861,
-      17477.958,
-      17125.125,
-      16611.125,
-      16759.167,
-      17138.291,
-      17134.625,
-      18612.125,
-      16482.166,
-      17010.583
+      16518.917,
+      17203.75,
+      16988.125,
+      16751,
+      20276.958,
+      17096.958,
+      16486.041,
+      16245.167,
+      16327.667,
+      16383.541,
+      16594.625,
+      17837.042,
+      16585.958,
+      16055.541,
+      16072.042
     ],
     "panel": [
       [
@@ -1466,7 +1466,7 @@
       ],
       [
         "Less time with optimisations",
-        "The same Veyra code took 14.18 ms with compiler optimisations and 17.05 ms with them disabled. Turning on the optimisations took 17% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
+        "The same Veyra code took 13.71 ms with compiler optimisations and 16.59 ms with them disabled. Turning on the optimisations took 17% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1485,10 +1485,10 @@
     "sourceHashes": [
       "fc496c2b51f95276052f50062590c0d3f39566d0b7e48495739ca470fe99757a"
     ],
-    "moduleHash": "7faac025e7eed91f2ea1fb7f998cb1cd6ccced389a6425bc85ea73f956ded473",
-    "scalarModuleHash": "a1aa4b07f9af482464b26d04da6f93a5846160561e37815d397e0d7fc6a99feb",
+    "moduleHash": "cfc2dd60427981da2b1e7cb35a0b33bb00546561aef7dc005157d8da46bedb60",
+    "scalarModuleHash": "a5364ff829306aee7f9b2ec243bc1025b007532ec5ef32a9a483fc1039a7bb83",
     "lines": 303,
-    "bytes": 6814,
+    "bytes": 7521,
     "memory": 131072,
     "footprint": {
       "payload": 84160,
@@ -1500,42 +1500,42 @@
     "work": "Dispatch two couriers, then close the centre and north bridges after 12 minutes",
     "unit": "on-time stops",
     "value": 8,
-    "batch": 16,
-    "optimized": 88.9948,
-    "scalar": 91.4375,
+    "batch": 32,
+    "optimized": 72.7539,
+    "scalar": 85.8867,
     "samples": [
-      88.4922,
-      87.6537,
-      94.2213,
-      98.1041,
-      85.7864,
-      86.8229,
-      86.8411,
-      87.4167,
-      96.0365,
-      90.7864,
-      89.4271,
-      87.4192,
-      90.1745,
-      94.6094,
-      88.9948
+      73.8203,
+      80.2097,
+      72.7005,
+      72.7539,
+      72.1615,
+      71.138,
+      71.1732,
+      71.6276,
+      73.4075,
+      73.9674,
+      75.8528,
+      73.5247,
+      71.7552,
+      72.4388,
+      73.7995
     ],
     "scalarSamples": [
-      89.3828,
-      94.3984,
-      89.1875,
-      92.7448,
-      89.625,
-      89.7474,
-      89.3724,
-      91.4375,
-      101.3906,
-      96.9011,
-      98.0521,
-      90.0443,
-      88.4505,
-      97.1979,
-      97.5625
+      89.9662,
+      89.6888,
+      84.8398,
+      87.3151,
+      85.8203,
+      85.5534,
+      85.8867,
+      88.1511,
+      85.862,
+      84.3138,
+      85.7864,
+      85.5755,
+      87.1862,
+      86.9987,
+      85.9792
     ],
     "panel": [
       [
@@ -1551,8 +1551,8 @@
         "Let both couriers travel for 12 minutes. Close the centre bridge and then the north bridge. Each new schedule starts at the current positions and preserves completed deliveries. The resulting schedule completes 8 of 9 stops on time."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 88.99 µs with compiler optimisations and 91.44 µs with them disabled. The two times differ by 2.7%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 72.75 µs with compiler optimisations and 85.89 µs with them disabled. Turning on the optimisations took 15% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1571,10 +1571,10 @@
     "sourceHashes": [
       "0dfe3abec111ea7b5855147f76966a4f8f583343a688cf904d142983a7613eaf"
     ],
-    "moduleHash": "b479864c9ab1e203976786a32ba181988c53692a37455670c4bc4556e6968819",
-    "scalarModuleHash": "b621e01e3636a4f1b37ab862536917e9539a2ee4abcf4c1b7ba94fc584dec94a",
+    "moduleHash": "d5b31398dec6e93dd3401d01202b214e2d35036d0b71570508ac3ffe119f8c46",
+    "scalarModuleHash": "a5ddd9243a4811ef0a7bdbe2d4a2b10e6a9039f134f326be0deb299fbdeafc13",
     "lines": 428,
-    "bytes": 11829,
+    "bytes": 12994,
     "memory": 4390912,
     "footprint": {
       "payload": 4359216,
@@ -1587,41 +1587,41 @@
     "unit": "modelled dB reduction at 60 Hz",
     "value": 32.337379455566406,
     "batch": 32,
-    "optimized": 58.9401,
-    "scalar": 59.5951,
+    "optimized": 51.1224,
+    "scalar": 51.9037,
     "samples": [
-      55.9115,
-      56.3529,
-      60.1992,
-      60.6901,
-      61.2044,
-      62.349,
-      59.8451,
-      59.6927,
-      58.9401,
-      63.7318,
-      56.1367,
-      55.9909,
-      56.8594,
-      53.4531,
-      53.7865
+      49.9063,
+      51.2188,
+      51.7383,
+      50.0026,
+      50.0508,
+      50.0755,
+      50.9284,
+      50.875,
+      51.2422,
+      51.1289,
+      52.0963,
+      50.332,
+      52.1224,
+      51.1224,
+      51.263
     ],
     "scalarSamples": [
-      56.9075,
-      59.5951,
-      62.7474,
-      63.8841,
-      60.2813,
-      59.776,
-      60.2266,
-      61.2253,
-      63.9141,
-      56.5495,
-      53.3542,
-      54.375,
-      57.0378,
-      54.474,
-      54.9427
+      50.0833,
+      52.8698,
+      51.5872,
+      51.987,
+      51.9037,
+      53.1576,
+      50.6575,
+      51.1094,
+      52.3464,
+      52.7058,
+      53.5404,
+      51.901,
+      53.6107,
+      49.8607,
+      50.8776
     ],
     "panel": [
       [
@@ -1638,7 +1638,7 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 58.94 µs with compiler optimisations and 59.60 µs with them disabled. The two times differ by 1.1%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 51.12 µs with compiler optimisations and 51.90 µs with them disabled. The two times differ by 1.5%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1657,10 +1657,10 @@
     "sourceHashes": [
       "643292c27ab35aad5f3fdfede14db70d3f365fc18c5e80a98b0a11d78ba01b92"
     ],
-    "moduleHash": "b2f6f9cb35091078c1f4cdbc7f57751c423f569b3568d9e2e4ec3555d367ffc5",
-    "scalarModuleHash": "ad1e3fe811a1da7fd7b2328e5c9e72ec550240f0906c2351cf52a53cfa5b76f2",
+    "moduleHash": "09d5eba9a980dc78b4f74ded2a26ed6c3690c02d977138f6e28bc762185be6ed",
+    "scalarModuleHash": "843c8259d31d176774ef646ba7e19f81b7f5de13a52b1d1adab353a5a3846310",
     "lines": 367,
-    "bytes": 9291,
+    "bytes": 10709,
     "memory": 16777216,
     "footprint": {
       "payload": 16750968,
@@ -1673,41 +1673,41 @@
     "unit": "RGB error",
     "value": 5.2844929695129395,
     "batch": 1,
-    "optimized": 36733.792,
-    "scalar": 37143,
+    "optimized": 33383.625,
+    "scalar": 36125.875,
     "samples": [
-      35653.833,
-      35473.417,
-      36632.208,
-      37564.417,
-      36629.583,
-      36276.458,
-      36641.666,
-      37335.875,
-      37140.166,
-      36221.084,
-      40381.084,
-      36733.792,
-      37040.083,
-      37465.833,
-      36897.875
+      36245.416,
+      33178.333,
+      32286.667,
+      32142.75,
+      32689.791,
+      32850.875,
+      32466.708,
+      34497.833,
+      59124.875,
+      36662.542,
+      33218.5,
+      39645.916,
+      37611.25,
+      35387.125,
+      33383.625
     ],
     "scalarSamples": [
-      36773.792,
-      35388.292,
-      37015.375,
-      38499.958,
-      37137.083,
-      38054.333,
-      37291.333,
-      37143,
-      37242.208,
-      36752.792,
-      36303.875,
-      36932.791,
-      37258.417,
-      40224.583,
-      37164.209
+      36074.042,
+      35324.834,
+      34428.459,
+      36894,
+      34571.916,
+      35389,
+      34205.542,
+      42785.875,
+      44686.667,
+      36988.959,
+      36645.916,
+      38212,
+      35397.291,
+      36125.875,
+      38535.583
     ],
     "panel": [
       [
@@ -1724,7 +1724,7 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 36.73 ms with compiler optimisations and 37.14 ms with them disabled. The two times differ by 1.1%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 33.38 ms with compiler optimisations and 36.13 ms with them disabled. The two times differ by 7.6%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1743,10 +1743,10 @@
     "sourceHashes": [
       "38cb4b8d2b767dffac31c8b14d7402f8ba8caaaebb567d3bd1e22f747c758f25"
     ],
-    "moduleHash": "d0be9f65e79c41741805dd6c21483ffbcb23733d23cfe2a9915f31233fdc19c5",
-    "scalarModuleHash": "76bda3f92727526b266e83436801d3d252d1158108717aec5a2492e4a1c75097",
+    "moduleHash": "30f718e27261f6c7e5d09474a943a0dd8e386533328f394fce6fdc0d18a0d020",
+    "scalarModuleHash": "8df67e4506c0270817ce4a5195536708d2a889a7bf1e6c4364e8adc86664f1ee",
     "lines": 148,
-    "bytes": 8974,
+    "bytes": 9758,
     "memory": 65536,
     "footprint": {
       "payload": 1504,
@@ -1759,41 +1759,41 @@
     "unit": "blue output",
     "value": 147.1890869140625,
     "batch": 2048,
-    "optimized": 1.0608,
-    "scalar": 1.4006,
+    "optimized": 0.9229,
+    "scalar": 1.3479,
     "samples": [
-      1.0978,
-      1.1769,
-      1.0651,
-      1.0317,
-      1.0059,
-      1.0123,
-      1.0617,
-      1.0204,
-      1.0432,
-      1.0802,
-      1.2429,
-      1.0608,
-      1.0668,
-      1.0575,
-      1.0129
+      0.9326,
+      0.9267,
+      1.3231,
+      0.917,
+      1.0143,
+      0.9218,
+      0.9229,
+      0.915,
+      0.9012,
+      0.9022,
+      0.9221,
+      0.9993,
+      0.928,
+      0.9762,
+      0.9082
     ],
     "scalarSamples": [
-      1.42,
-      1.3432,
-      1.3778,
-      1.4006,
-      1.6485,
-      1.3878,
-      1.5108,
-      1.6156,
-      1.3182,
-      1.5447,
-      1.4072,
-      1.3625,
-      1.4622,
-      1.3994,
-      1.3572
+      1.3531,
+      1.3219,
+      1.3351,
+      1.3542,
+      1.4418,
+      1.3479,
+      1.3056,
+      1.3165,
+      1.3444,
+      1.3204,
+      1.3624,
+      1.5128,
+      1.3612,
+      1.3203,
+      1.3569
     ],
     "panel": [
       [
@@ -1810,7 +1810,7 @@
       ],
       [
         "Less time with optimisations",
-        "The same Veyra code took 1.06 µs with compiler optimisations and 1.40 µs with them disabled. Turning on the optimisations took 24% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
+        "The same Veyra code took 922.9 ns with compiler optimisations and 1.35 µs with them disabled. Turning on the optimisations took 32% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1827,12 +1827,12 @@
       "gallery/draw/sim.vey"
     ],
     "sourceHashes": [
-      "dd537d34247f56b7c0be3622fb73013f75a04b45ea05e3b924d0a230db790cc2"
+      "f5f58ce1cbb1a795f6e3ee3f8106a9641537322492417df99f720bda1cbd9be7"
     ],
-    "moduleHash": "4dfbeeef6b3619340d3ebf14fdcc705a03c745ad6202ce94491fdf99e3ae71b3",
-    "scalarModuleHash": "1719ff494f2c3d8c05b6259413bfcf702d016c2520b4e1acb33390143fbc6923",
+    "moduleHash": "2c91e68bee10dbabf5c4ee02398ce572b4ac29bda42f3055ba1cc99e60f3d324",
+    "scalarModuleHash": "6a507952e4985f879beffdd20b66ba79731ca4ea0b98310af6e1465086999b3e",
     "lines": 570,
-    "bytes": 20956,
+    "bytes": 23873,
     "memory": 4128768,
     "footprint": {
       "payload": 4095265,
@@ -1845,41 +1845,41 @@
     "unit": "class index",
     "value": 2,
     "batch": 1,
-    "optimized": 7565.292,
-    "scalar": 8547.75,
+    "optimized": 7196.209,
+    "scalar": 8188.875,
     "samples": [
-      7542.125,
-      7836.375,
-      7939.958,
-      7739.792,
-      7508.416,
-      7404.542,
-      7565.292,
-      7405.333,
-      7679.583,
-      7371,
-      7379.125,
-      7779.833,
-      7707.166,
-      7469.708,
-      7663.625
+      7178.209,
+      7007.458,
+      6840.625,
+      6888.666,
+      6828.625,
+      6862.25,
+      7489.333,
+      7428.042,
+      7182.083,
+      7196.209,
+      8282.833,
+      7760.584,
+      7459.75,
+      7197.917,
+      7463.958
     ],
     "scalarSamples": [
-      8536.291,
-      8326.917,
-      9110.459,
-      8340.667,
-      8949.5,
-      8383.959,
-      8419.916,
-      8464.125,
-      8616.959,
-      8631.833,
-      8939.25,
-      8590.167,
-      8547.75,
-      8523.75,
-      9065.917
+      7893.458,
+      8007.708,
+      7879.583,
+      7923.75,
+      7823.375,
+      7827.958,
+      7897.209,
+      8248.375,
+      8188.875,
+      9394.125,
+      8605.083,
+      10010,
+      8665.458,
+      8370.959,
+      8266.875
     ],
     "panel": [
       [
@@ -1896,7 +1896,7 @@
       ],
       [
         "Less time with optimisations",
-        "The same Veyra code took 7.57 ms with compiler optimisations and 8.55 ms with them disabled. Turning on the optimisations took 11% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
+        "The same Veyra code took 7.20 ms with compiler optimisations and 8.19 ms with them disabled. Turning on the optimisations took 12% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -1915,10 +1915,10 @@
     "sourceHashes": [
       "44092d7176b82d0e516d111e8b4f6ea4d2d56e1c6785990668c63e43135c46b5"
     ],
-    "moduleHash": "6d315861c05bd5ce672ad6692bfbeee178a790b8f410fc6978df0c20faa3745a",
-    "scalarModuleHash": "c98c747d23031f96bf809e655b615be274467d02687bbeadfe73ac589eaf267c",
+    "moduleHash": "574c00a859949f2b6523a0063c659f6c95aae8515183ff657b29bc8fcfd3a243",
+    "scalarModuleHash": "f9400ee73f07760185759f6925c048d9c4b8dbeee90bd96e19b022a8057301a7",
     "lines": 185,
-    "bytes": 4641,
+    "bytes": 5559,
     "memory": 65536,
     "footprint": {
       "payload": 416,
@@ -1931,41 +1931,41 @@
     "unit": "longest float",
     "value": 4,
     "batch": 512,
-    "optimized": 4.6782,
-    "scalar": 4.6443,
+    "optimized": 4.9993,
+    "scalar": 4.7344,
     "samples": [
-      4.7673,
-      4.9005,
-      4.6262,
-      4.6646,
-      4.5365,
-      4.5757,
-      4.6782,
-      5.1916,
-      4.3914,
-      4.6457,
-      4.5877,
-      4.7514,
-      4.7519,
-      4.973,
-      4.76
+      4.4181,
+      5.3523,
+      4.3787,
+      5.7022,
+      4.9993,
+      5.9328,
+      4.4832,
+      4.5545,
+      4.4687,
+      4.6042,
+      4.4841,
+      5.076,
+      5.9784,
+      6.5219,
+      5.0724
     ],
     "scalarSamples": [
-      4.8293,
-      4.6776,
-      4.6231,
-      4.8967,
-      4.4394,
-      4.5105,
-      5.5484,
-      4.6443,
-      4.6021,
-      5.3835,
-      4.6082,
-      4.6394,
-      4.8101,
-      4.8803,
-      4.6388
+      4.5995,
+      5.165,
+      4.629,
+      4.6624,
+      4.6505,
+      4.7761,
+      6.4784,
+      6.2623,
+      5.7829,
+      4.8285,
+      4.6296,
+      4.7344,
+      4.7258,
+      4.6621,
+      4.936
     ],
     "panel": [
       [
@@ -1982,7 +1982,7 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 4.68 µs with compiler optimisations and 4.64 µs with them disabled. The two times differ by 0.7%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 5.00 µs with compiler optimisations and 4.73 µs with them disabled. The two times differ by 5.6%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -2001,10 +2001,10 @@
     "sourceHashes": [
       "3887caafe0048f5bd961423a339f15aa9b240f080b2986bfe8a7673f58a68265"
     ],
-    "moduleHash": "7a46023bf12c134679234eacc1fef85d0e9b5fd0457b65b727f035f07893e3ca",
-    "scalarModuleHash": "549f704c56e06af5c501a900d23f827e6dd3a37180fafc763df3dfd5492a1431",
+    "moduleHash": "b987cd8a28593df20020046c71959ef9b7bdf5bdd72ec438d1fd24896cedfd43",
+    "scalarModuleHash": "fc24d62a4df392cc902e2022e5689cb7332badc2f0a2a8b737a31845148434d2",
     "lines": 745,
-    "bytes": 14579,
+    "bytes": 16874,
     "memory": 196608,
     "footprint": {
       "payload": 175240,
@@ -2016,42 +2016,42 @@
     "work": "Classify a synthetic hidden-ink trajectory against six examples",
     "unit": "matched class",
     "value": 2,
-    "batch": 16,
-    "optimized": 69.2161,
-    "scalar": 70.7474,
+    "batch": 32,
+    "optimized": 65.6185,
+    "scalar": 93.8906,
     "samples": [
-      76.4739,
-      66.3984,
-      67.4818,
-      69.3906,
-      67.487,
-      69.2161,
-      69.3125,
-      66.6953,
-      67.724,
-      75.1744,
-      71.0026,
-      65.388,
-      69.6745,
-      75.9166,
-      64.4896
+      71.4115,
+      124.194,
+      64.1276,
+      68.4336,
+      65.2344,
+      62.6354,
+      69.5664,
+      62.8828,
+      65.6953,
+      65.6185,
+      63.3203,
+      66.4753,
+      64.1002,
+      71.651,
+      63.5026
     ],
     "scalarSamples": [
-      86.7213,
-      70.3281,
-      69.5781,
-      68.7031,
-      71.4089,
-      71.9297,
-      77.7005,
-      70.1198,
-      70.7474,
-      77.6406,
-      76.2604,
-      70.2812,
-      67.3073,
-      74.4062,
-      69.0261
+      92.3737,
+      168.8945,
+      94.4245,
+      95.651,
+      91.7513,
+      93.8906,
+      106.2852,
+      99.1719,
+      95.0234,
+      94.043,
+      91.6354,
+      92.2969,
+      91.7969,
+      92.2643,
+      93.2839
     ],
     "panel": [
       [
@@ -2067,8 +2067,8 @@
         "Train three trajectory classes with two synthetic examples each. Match a seventh path with a different scale and speed. It selected class 2 of three. Camera capture and video decoding are outside the timer."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 69.22 µs with compiler optimisations and 70.75 µs with them disabled. The two times differ by 2.2%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 65.62 µs with compiler optimisations and 93.89 µs with them disabled. Turning on the optimisations took 30% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -2087,10 +2087,10 @@
     "sourceHashes": [
       "29ff2c3c49a72d7202d481a7a94ad70ab0f9f3b04946c90aabf061927ac8c8a7"
     ],
-    "moduleHash": "f56f8f4a466e508e21aeb19d7286332f4fb837a7556b9731a47743fcaf908f13",
-    "scalarModuleHash": "eca2a569fbb45e99884b9b9117f788397a3129132e117d07759125dbb947e3be",
+    "moduleHash": "050065709a8f0ba612e2c2f1b01698c9876504163d46de3eac7b7ac7b1dcbf02",
+    "scalarModuleHash": "17d1e0007473b3e042f99dca215ca502073f45192e5e9e3350a2825287f736da",
     "lines": 157,
-    "bytes": 15578,
+    "bytes": 17783,
     "memory": 2686976,
     "footprint": {
       "payload": 2674251,
@@ -2103,41 +2103,41 @@
     "unit": "triangles",
     "value": 38716,
     "batch": 1,
-    "optimized": 1723.083,
-    "scalar": 1783.958,
+    "optimized": 1468.792,
+    "scalar": 1741.125,
     "samples": [
-      1787.541,
-      1716,
-      1664.583,
-      1619.25,
-      1770.167,
-      1762.25,
-      1881.375,
-      1611.833,
-      1633.417,
-      1723.083,
-      1800.459,
-      1661.209,
-      1890.833,
-      1618.583,
-      1912.417
+      1482.792,
+      1504.417,
+      1434.583,
+      1500.334,
+      1508.959,
+      1399.416,
+      1483.5,
+      1495.167,
+      1480.416,
+      1404.541,
+      1438.416,
+      1394.5,
+      1422.709,
+      1387.917,
+      1468.792
     ],
     "scalarSamples": [
-      1853.709,
-      1702.5,
-      1783.958,
-      1777.292,
-      1745.416,
-      1858.125,
-      1879.584,
-      1751.667,
-      1811.208,
+      1714.5,
+      1823.042,
+      1765.792,
+      1811.334,
       1714.875,
-      1857.458,
-      1905.583,
-      1897.084,
-      1735.833,
-      1682.542
+      1805.5,
+      1741.125,
+      1816.833,
+      1709.458,
+      1758.541,
+      1721,
+      1738.333,
+      1698.208,
+      1776,
+      1727.792
     ],
     "panel": [
       [
@@ -2153,8 +2153,8 @@
         "Keep the rock density unchanged and rebuild all 108 chunks at full resolution. This deliberately does more work than a single brush stroke. The mesh contained 38,716 triangles."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 1.72 ms with compiler optimisations and 1.78 ms with them disabled. The two times differ by 3.4%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 1.47 ms with compiler optimisations and 1.74 ms with them disabled. Turning on the optimisations took 16% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -2171,84 +2171,84 @@
       "gallery/chess/sim.vey"
     ],
     "sourceHashes": [
-      "daf7d5cccc7599897f6e1c3b10ca0863b28c8f3357f28bd6625b396a33c69b72"
+      "8228151991dd8dbb454a08af66951fc4d72c143187df4ef30fe8d5d5b3327d8f"
     ],
-    "moduleHash": "77fd467e0b981048491804d5e954366fd9b8c9dd8631282b01e87c05a6cfcbe4",
-    "scalarModuleHash": "4e12e36a5ddde61fd88b2609d2cf1177dcc38c789bf6bb4cb4b19bda65b9ce88",
-    "lines": 840,
-    "bytes": 13920,
+    "moduleHash": "f6ba95f9f2aefa250a49d5c9dcf7633933a16e00fee6b7af456732146f8db1bb",
+    "scalarModuleHash": "e808decb07356902c46897133ddace46128584648c996299fa34c0f22f74ec8f",
+    "lines": 1014,
+    "bytes": 21409,
     "memory": 1048576,
     "footprint": {
-      "payload": 993784,
+      "payload": 994040,
       "alignment": 56,
       "pages": 16,
-      "unused": 54736,
-      "globals": 88
+      "unused": 54480,
+      "globals": 136
     },
     "work": "Count all legal sequences through three plies",
     "unit": "legal move sequences",
     "value": 8902,
-    "batch": 2,
-    "optimized": 652.6665,
-    "scalar": 639.042,
+    "batch": 4,
+    "optimized": 494.0417,
+    "scalar": 589.9897,
     "samples": [
-      682.125,
-      673.625,
-      674.146,
-      720.729,
-      629.4165,
-      694.5835,
-      633.146,
-      617.333,
-      659.958,
-      652.6665,
-      632.646,
-      618.0835,
-      626.2085,
-      689.8335,
-      629.5625
+      508.7292,
+      503.8543,
+      516.8958,
+      503.0313,
+      501.698,
+      491.802,
+      494.0417,
+      491.5312,
+      489.8855,
+      495.625,
+      494.9688,
+      490.9062,
+      488.2605,
+      489.479,
+      489.5312
     ],
     "scalarSamples": [
-      609.4585,
-      702.8335,
-      639.042,
-      653.9165,
-      611.771,
-      601.5,
-      612.646,
-      664.229,
-      640.979,
-      670.2295,
-      629.3955,
-      645.021,
-      589.979,
-      659,
-      613.0625
+      602.5625,
+      606.7293,
+      604.1562,
+      628.9898,
+      595.7395,
+      584.979,
+      593.2602,
+      582.2917,
+      587.9792,
+      582.5207,
+      585.5938,
+      589.9897,
+      583.8438,
+      585.5625,
+      595.1875
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "One Veyra move generator drives the board, the opponent and the explanation of a rejected move. A rejected castle supplies the attacked square and the attacker. Six independent perft positions check the generator, including 4,865,609 move paths over five plies from the initial position."
+        "The game checks the move actually played against all legal replies. A missed mate creates a local puzzle. The notebook rebuilds the position in its own Veyra instance so an experiment cannot move a piece on the live board."
       ],
       [
         "Try it",
-        "Open Mate in two. Promote on c8 to a queen and Black has no legal reply. Reset and choose a rook. After the forced king move, play Ra8 for mate. The Pinned rook study shows the attack line on a rejected move."
+        "Open Game, then Missed mates. Choose the example or a saved position. Replay the missed move, try a defence and inspect the squares around the king. Retry to find the mate."
       ],
       [
         "How many ways can a game start?",
         "From the opening board, enumerate one white move, one black reply and the next white move. Discard lines that put the moving side in check. The game found 8,902 legal three-move sequences."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 652.67 µs with compiler optimisations and 639.04 µs with them disabled. The two times differ by 2.1%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 494.04 µs with compiler optimisations and 589.99 µs with them disabled. Turning on the optimisations took 16% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A chess library could supply the legal moves. Keeping the validation in the same module also gives the interface a concrete blocker or attack line. The board and its rights fit in a bounded history with exact comparisons for repetitions."
+        "Saving just a diagram would lose castling rights and en passant. The notebook restores the position needed by the original move generator and checks the move again before showing it."
       ],
       [
         "Limits",
-        "The local opponent searches up to three plies plus two tactical plies. Draws include claims, automatic repetition and move-count rules, stalemate, standard insufficient material and sealed pawn walls. The engine cannot prove every blocked dead position. There is no tournament clock."
+        "A card needs a legal move that passed up immediate mate. Stalemate has no legal reply but does not count as mate. The notebook stores positions on this device when browser storage is available."
       ]
     ]
   },
@@ -2257,84 +2257,85 @@
       "gallery/maze/sim.vey"
     ],
     "sourceHashes": [
-      "e01a8e0fdd4e98cd39cbf4e649425d1821ec4be00bef4dc27f4d2325152565d1"
+      "66c5920e6e9d226c1d354d23e75f51d6ec0c6d27e7beed763ceae8cfdcd4c66a"
     ],
-    "moduleHash": "6f6347c300b487491113e58426f089faece4324808acebacff4580ec98c90b91",
-    "scalarModuleHash": "c9671ef14d84973820fc05017c788c5cc258f9dcefa7351b822521589dd701c3",
-    "lines": 263,
-    "bytes": 5194,
+    "moduleHash": "dac9968055b6035e0e446cc8065d98ffa31b888ba728d7949d6f71b20c3c5449",
+    "scalarModuleHash": "4b83ffe52e76413d44db83ad4045da2e2f407e5a96b6ad8956aae0c916f9bb9c",
+    "lines": 757,
+    "bytes": 21349,
     "memory": 65536,
     "footprint": {
-      "payload": 11276,
-      "alignment": 0,
+      "payload": 20436,
+      "alignment": 76,
+      "scratch": 3072,
       "pages": 1,
-      "unused": 54260,
-      "globals": 72
+      "unused": 41952,
+      "globals": 176
     },
     "work": "Generate floor 1987, follow the route and recover the tapes",
     "unit": "steps",
     "value": 42,
-    "batch": 64,
-    "optimized": 29.3711,
-    "scalar": 29.2337,
+    "batch": 8,
+    "optimized": 27.4739,
+    "scalar": 31.8229,
     "samples": [
-      30.8288,
-      28.2838,
-      32.0182,
-      28.5436,
-      29.6497,
-      27.8906,
-      29.3711,
-      29.026,
-      30.4277,
-      31.3034,
-      31.7585,
-      28.5814,
-      27.7038,
-      30.1797,
-      28.6107
+      27.698,
+      27.2553,
+      27.625,
+      27.4428,
+      28.2136,
+      27.5,
+      27.5,
+      27.4583,
+      27.4739,
+      27.4635,
+      27.4636,
+      27.4167,
+      27.6667,
+      27.4166,
+      27.6042
     ],
     "scalarSamples": [
-      34.5215,
-      32.5059,
-      31.1654,
-      27.6732,
-      27.472,
-      28.2598,
-      28.9147,
-      28.5326,
-      29.7448,
-      27.3717,
-      30.7337,
-      37.8971,
-      27.6536,
-      29.8092,
-      29.2337
+      31.9584,
+      31.7969,
+      33.625,
+      31.8021,
+      31.7447,
+      31.8438,
+      31.75,
+      31.8438,
+      31.7031,
+      31.8229,
+      32.2918,
+      33.0364,
+      33.5364,
+      30.8957,
+      30.7084
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "A recursive Veyra function joins four smaller wings at each scale. At least three of their four seams stay open, keeping the whole floor connected. One four-bit door mask drives movement, the remembered map and the geometry built by the host."
+        "At each cut, two searches compare the old doors with the new floor. Keep the best shortcut or store a rewind. An erase head consumes rooms in the order you recorded them. Route checks which passages will still be open when you get there."
       ],
       [
         "Try it",
-        "On floor 1987, mark the lift and walk three rooms forward. Picking up the tape changes 42 passages. The notebook keeps your mark and hatches old corridors. Compare your return trip with Route, then try the 16 by 16 complex."
+        "Choose Side B on floor 1987. Take the first option at each cut. The second keeps F05 connected to F04, saving six steps. Follow Master for the gold tape. Rewind just after collecting it to see it return to its stand."
       ],
       [
         "Can you escape the moving floor?",
         "Generate floor 1987. Follow one suggested turn at a time through all three corridor changes, then return to the lift. The guided trip took 42 steps."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 29.37 µs with compiler optimisations and 29.23 µs with them disabled. The two times differ by 0.5%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 27.47 µs with compiler optimisations and 31.82 µs with them disabled. Turning on the optimisations took 14% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "Opening doors at random can strand the player. Here every fold preserves a path by construction. A separate breadth-first search in the tests checks walls in both directions. The in-game search gives one optional direction at a time."
+        "A shortest path through the current floor can disappear on the next step. Checking the arrival time at each door lets a route avoid a passage that is about to be erased."
       ],
       [
         "Limits",
-        "Movement uses room centres and quarter turns. There are 10,000 codes at each of two sizes. The test visits all 20,000 combinations with guidance. The analog camera effect comes from a WebGL shader. A simpler ray caster runs when WebGL 2 is unavailable."
+        "Only forward steps spend tape. Turns, marks and the map are free. The first three tapes remain safe when you retry the final leg. Only local bests persist after a reload when browser storage is available."
       ]
     ]
   },
@@ -2345,10 +2346,10 @@
     "sourceHashes": [
       "48ac14e9ccbefde61776d67f2fc936bdd1f74caf8b50b0910e8a124dd105efaa"
     ],
-    "moduleHash": "4c23f111ecc0f215963bfe0607cef6b1deace3dce8ce939c98c85dedd89ade76",
-    "scalarModuleHash": "55cda2288cef7b6a743ffac238083bd81abe8a1d0dd8a98dcd9a1553f81d28c0",
+    "moduleHash": "23bc541ad6fe4657629db45f399fe7968aaa43204533d226947b5cc57e080fff",
+    "scalarModuleHash": "262b02af5fac02f7aebaaac51b42b88444ded657edfb35418b16b714fe304281",
     "lines": 153,
-    "bytes": 3946,
+    "bytes": 4377,
     "memory": 65536,
     "footprint": {
       "payload": 65536,
@@ -2361,41 +2362,41 @@
     "unit": "sum of red channels",
     "value": 938830,
     "batch": 1,
-    "optimized": 3079.125,
-    "scalar": 3071.75,
+    "optimized": 2996.542,
+    "scalar": 2979.875,
     "samples": [
-      3033.542,
-      3122.375,
-      3102.25,
-      3036.375,
-      3079.125,
-      2963.458,
-      3103.583,
-      3089.875,
-      3171.042,
-      3016.5,
-      3215.084,
-      3129.084,
-      2986.708,
-      3069.292,
-      2983.167
+      2957.666,
+      3032.667,
+      2935.875,
+      2981.792,
+      2926.125,
+      3019.125,
+      3041.458,
+      2932,
+      2996.542,
+      3062.417,
+      3113.708,
+      2904.875,
+      3015.125,
+      3017.416,
+      2906
     ],
     "scalarSamples": [
-      3047.959,
-      2990.667,
-      3094.125,
-      2999.334,
-      3159.917,
-      3174,
-      2928.375,
-      3031.833,
-      3071.75,
-      3149.5,
-      3121.667,
-      3201.292,
-      3179.042,
-      2944.583,
-      3046.875
+      2979.875,
+      2977,
+      3052.416,
+      2960,
+      3045.417,
+      2975.833,
+      2982.375,
+      3012.208,
+      2900.666,
+      2974.625,
+      2902.25,
+      2985.666,
+      3036.916,
+      2922.792,
+      3008.083
     ],
     "panel": [
       [
@@ -2412,7 +2413,7 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 3.08 ms with compiler optimisations and 3.07 ms with them disabled. The two times differ by 0.2%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 3.00 ms with compiler optimisations and 2.98 ms with them disabled. The two times differ by 0.6%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -2431,10 +2432,10 @@
     "sourceHashes": [
       "eea067c4c698d52df872c54575564127110a77bc960f520e8fc1eecb2f00341d"
     ],
-    "moduleHash": "58841a14edf124421f015f8c25e4f4afbbb2c16a93c880b69da4236b79627180",
-    "scalarModuleHash": "35c56821bb4ac9af791752d4733458b2105c3050e011133ef52c3ec88c09474b",
+    "moduleHash": "521f547fe6e8026e6a819b32213959299634deac60fd489a629fcdd8111bb160",
+    "scalarModuleHash": "be45836cf29876b78f49f0a716acd34741bf67843d0f52383a8cc44295ab4dc4",
     "lines": 280,
-    "bytes": 8142,
+    "bytes": 8785,
     "memory": 131072,
     "footprint": {
       "payload": 98304,
@@ -2447,41 +2448,41 @@
     "unit": "sum of red channels",
     "value": 143404,
     "batch": 1,
-    "optimized": 4999.958,
-    "scalar": 5034.75,
+    "optimized": 4774.459,
+    "scalar": 4770.959,
     "samples": [
-      5096.916,
-      5173.375,
-      4816.708,
-      5192.583,
-      4999.958,
-      5105.708,
-      5200.958,
-      4946.417,
-      5397.083,
-      4786.166,
-      5435.958,
-      4759.667,
-      4973.833,
-      4976.916,
-      4974.292
+      4835.125,
+      4842.375,
+      4774.459,
+      4867.625,
+      4868.5,
+      4780.584,
+      4774.959,
+      4745.292,
+      4770.291,
+      4727.333,
+      4732.916,
+      4691.292,
+      4667.375,
+      4787.084,
+      4739.084
     ],
     "scalarSamples": [
-      5302.542,
-      5034.75,
-      5008.25,
-      5153.917,
-      5189.334,
-      5165.666,
-      4942.417,
-      6939.167,
-      6650.875,
-      4929.208,
-      4840.584,
-      4784.542,
-      4933.25,
-      5040.084,
-      4929.458
+      4816.833,
+      4829.167,
+      4869.666,
+      4803.542,
+      4800.084,
+      4804.333,
+      4772.167,
+      4766,
+      4756.166,
+      4763.917,
+      4755.542,
+      4682.416,
+      4709.167,
+      4734.709,
+      4770.959
     ],
     "panel": [
       [
@@ -2498,7 +2499,7 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 5.00 ms with compiler optimisations and 5.03 ms with them disabled. The two times differ by 0.7%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 4.77 ms with compiler optimisations and 4.77 ms with them disabled. The two times differ by 0.1%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -2517,10 +2518,10 @@
     "sourceHashes": [
       "bca11d4b8dff290744447f8a5f7b7cf1c818f095abf20cb4593bfc11fa54f153"
     ],
-    "moduleHash": "fe989c2866dc5ad3f6cec047efd55dc28899b4d30a0c4207ce1cd32cce4d4d61",
-    "scalarModuleHash": "769224e5b22b0e75ba154bf41899d66f714ab7d9016687a2f57eda32c3beacef",
+    "moduleHash": "477b933ef2f3e683be5b27552c1037d05c0e3b8dcdc6972e9e5261fdfd679bf4",
+    "scalarModuleHash": "4a6894808ccf4ab5249dd271260d6ce6019fd55240ac9a5b7175c260f9ce470e",
     "lines": 536,
-    "bytes": 14095,
+    "bytes": 19629,
     "memory": 16908288,
     "footprint": {
       "payload": 16847120,
@@ -2533,41 +2534,41 @@
     "unit": "newly visible background pixels",
     "value": 2028,
     "batch": 1,
-    "optimized": 7320.417,
-    "scalar": 7350.917,
+    "optimized": 5301.833,
+    "scalar": 6671.416,
     "samples": [
-      7145.917,
-      6942.75,
-      7392,
-      7201.833,
-      7171.875,
-      7364.042,
-      7029.292,
-      7320.417,
-      7400.958,
-      7056.167,
-      7590.333,
-      7451.417,
-      7262.083,
-      7484.5,
-      7632
+      5295.042,
+      5550.5,
+      5336.458,
+      5394.584,
+      5507.791,
+      5485.584,
+      5461.167,
+      5301.833,
+      5295.958,
+      5326.958,
+      5271.792,
+      5174.083,
+      5168.791,
+      5232.667,
+      5280.917
     ],
     "scalarSamples": [
-      7124.292,
-      7260.5,
-      9270.292,
-      7165,
-      8419,
-      7350.917,
-      7575.084,
-      7248.959,
-      7310.375,
-      7084.666,
-      7373.666,
-      7535.792,
-      7397.542,
-      7399.958,
-      7300.084
+      6606.042,
+      6819.75,
+      6671.416,
+      6842.583,
+      6837.208,
+      6895.333,
+      6844.708,
+      6782.584,
+      6737.959,
+      6609.5,
+      6555.792,
+      6560.583,
+      6527.541,
+      6617.791,
+      6614.333
     ],
     "panel": [
       [
@@ -2583,8 +2584,8 @@
         "Generate a still life with known depth and move the camera sideways. Project a 256 × 144 depth grid onto a 320 × 180 image. The background layer filled 2,028 pixels that the foreground mesh no longer covered."
       ],
       [
-        "No clear speed difference",
-        "The same Veyra code took 7.32 ms with compiler optimisations and 7.35 ms with them disabled. The two times differ by 0.4%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "Less time with optimisations",
+        "The same Veyra code took 5.30 ms with compiler optimisations and 6.67 ms with them disabled. Turning on the optimisations took 21% less time for this task. The difference went in the same direction in 15 of 15 rounds. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -2603,10 +2604,10 @@
     "sourceHashes": [
       "18cf2b624309de663604362da188fa8a19ceaa18be412db0b455c24da7d77f57"
     ],
-    "moduleHash": "77da1f99b500edbf5394a25516592cb7f3414c1e7c8a949d545af78795364ace",
-    "scalarModuleHash": "4d7a6c3b62a8b714b8b9e180281f26175eb1b899c8378685b6678fc5581fda7a",
+    "moduleHash": "b2d651f9b6f5baee285809f4ce72a17073a8c56cb0c93e7f39f413165aba9df8",
+    "scalarModuleHash": "d9566c75b0e176e1f911273caa139fe104ca9cbd311685d6c707a98909fa3be0",
     "lines": 528,
-    "bytes": 12161,
+    "bytes": 13456,
     "memory": 524288,
     "footprint": {
       "payload": 520865,
@@ -2619,41 +2620,41 @@
     "unit": "nats per character",
     "value": 0.7884553812585703,
     "batch": 1,
-    "optimized": 2888.875,
-    "scalar": 2929.25,
+    "optimized": 2558.208,
+    "scalar": 2664.5,
     "samples": [
-      2870.542,
-      2897.458,
-      2961.875,
-      2756.041,
-      2938.167,
-      3049.625,
-      2812.959,
-      2888.875,
-      2908.584,
-      2824.75,
-      2891.458,
-      2864.709,
-      2776.042,
-      2839.75,
-      2952.709
+      2500.042,
+      2567.25,
+      2535.542,
+      2518.75,
+      2504.75,
+      2508.25,
+      2519.583,
+      2623.375,
+      2673.209,
+      2560.625,
+      2575.667,
+      2558.208,
+      2572.75,
+      2594.709,
+      2555.083
     ],
     "scalarSamples": [
-      3129.25,
-      3089.75,
-      3046.334,
-      2850.375,
-      2730.5,
-      2901.125,
-      2911.333,
-      2805.542,
-      3070.375,
-      2920.958,
-      2995.833,
-      3001.5,
-      2891.666,
-      2929.25,
-      3178.625
+      2608.167,
+      2664.5,
+      2612.667,
+      2688.25,
+      2666.583,
+      2714.334,
+      2692.583,
+      2749.208,
+      2800.541,
+      2673.417,
+      2614.459,
+      2621.042,
+      2622.708,
+      2624.542,
+      2629.958
     ],
     "panel": [
       [
@@ -2670,7 +2671,7 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 2.89 ms with compiler optimisations and 2.93 ms with them disabled. The two times differ by 1.4%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 2.56 ms with compiler optimisations and 2.66 ms with them disabled. The two times differ by 4.0%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
@@ -2687,68 +2688,68 @@
       "gallery/bridge/sim.vey"
     ],
     "sourceHashes": [
-      "5127df333420eee5cc1cb8d8938fae778767d513e9e43b2de43b22c8562bff66"
+      "cbe2d8b83175cb7ffa16ca44f4ffca9b0b8739b69fe5c1b2242a454c027305c8"
     ],
-    "moduleHash": "02ba43be4f7ceefee4fe2fe95c2c793c2f530819cf868a695ae3fd0461d8a001",
-    "scalarModuleHash": "98386b4dca6c692ab763657116c411f8e119d6bd3f4a22fb7368aa5b5109990a",
-    "lines": 981,
-    "bytes": 25581,
+    "moduleHash": "71cc55ba0fc4bf73d9975aab21e2d669ef0cb7d348effc822d1f583dbc8312ec",
+    "scalarModuleHash": "aa31e4cc357f892d006fbe9854993544004b26d59ab75938e62623064f693bd6",
+    "lines": 1184,
+    "bytes": 32939,
     "memory": 65536,
     "footprint": {
-      "payload": 36196,
-      "alignment": 60,
+      "payload": 55428,
+      "alignment": 108,
       "pages": 1,
-      "unused": 29280,
-      "globals": 144
+      "unused": 10000,
+      "globals": 212
     },
     "work": "Assemble three beams and simulate the loaded train to the far bank",
     "unit": "simulation steps",
     "value": 483,
     "batch": 1,
-    "optimized": 1514.292,
-    "scalar": 1537.75,
+    "optimized": 1311.375,
+    "scalar": 1362.667,
     "samples": [
-      1548.583,
-      1537.417,
-      1494.416,
-      1472.542,
-      1590,
-      1478.083,
-      1561.375,
-      1568.333,
-      1482.542,
-      1512.708,
-      1514.292,
-      1511.125,
-      1579.917,
-      1460.708,
-      1650.916
+      1318.291,
+      1334.541,
+      1309.666,
+      1312.25,
+      1320.75,
+      1309.75,
+      1310.291,
+      1381.125,
+      1316.125,
+      1308.959,
+      1309.75,
+      1313,
+      1310.541,
+      1311.375,
+      1309.375
     ],
     "scalarSamples": [
-      1559.541,
-      1612.875,
-      1537.5,
-      1537.75,
-      1625.334,
-      1440.208,
-      1618.292,
-      1453.541,
-      1529.75,
-      1614.417,
-      1539.458,
-      1478.834,
-      1497.875,
-      1519.917,
-      1690.167
+      1375,
+      1360.5,
+      1356.875,
+      1360.625,
+      1387.208,
+      1361.459,
+      1367.667,
+      1375.75,
+      1354.541,
+      1362.667,
+      1402.417,
+      1360.542,
+      1371.959,
+      1365,
+      1357.833
     ],
     "panel": [
       [
         "Why Veyra fits",
-        "The same Veyra physics kernel can be loaded on its own or compiled with the game. Each wheel applies its load to the two ends of the moving rail beneath it. A fold can push or pull. A ribbon only pulls. The first bend and tear remain marked after rewinding."
+        "Two tracks share the same simulated supports. Contact impulses from both trains load the deck. A stripe in the history shows each contact period, so the first broken joint can be compared with the moment the loads overlap."
       ],
       [
         "Try it",
-        "At Mill Brook, send the train before building. Bend jumps to tick 19 and Tear to tick 135. Return to Build and connect F to B, C and D with folds. Run again. Open Plan to save an editable drawing and replay or a self-contained Veyra test."
+        "Choose Twin on the first site. Build the span to F. Start red, then use Signal to release blue. Open Peak to find the highest stress. Pause before that point and try another departure."
       ],
       [
         "Can this paper bridge carry the train?",
@@ -2756,15 +2757,15 @@
       ],
       [
         "No clear speed difference",
-        "The same Veyra code took 1.51 ms with compiler optimisations and 1.54 ms with them disabled. The two times differ by 1.5%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
+        "The same Veyra code took 1.31 ms with compiler optimisations and 1.36 ms with them disabled. The two times differ by 3.8%. This run does not show a reliable benefit from enabling the compiler optimisations for this task. Only the calculation is timed."
       ],
       [
         "When to use another approach",
-        "A puzzle could compare a drawing with a solution. Here the last wheel must physically reach the far bank. One test crosses Gull Sound with five ribbons instead of the six shown in Hints. Separate tests check the contact impulse, the break delay and an exact replay of the damaged deck."
+        "A single heavier train cannot reproduce the timing of two trains meeting over one joint. Here changing the departure alone can save a design that broke on the previous run."
       ],
       [
         "Limits",
-        "This is a toy model for games. Deformation and failure limits are fictional. Collision tests use discs and moving capsules at discrete substeps, so very fast objects can tunnel. Braces sit behind the train. Crossing strips connect only at shared points."
+        "The five paired challenges use a toy solver with fictional units. The outcome depends on the construction and departure time. Original plans and paired plans are checked against separate recording formats."
       ]
     ]
   }

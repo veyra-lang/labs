@@ -2,6 +2,17 @@
 
 Open the [interactive results](https://veyra-lang.github.io/veyra/benchmarks/), select a target and choose an opponent. The right edge of each row names the faster implementation. Open a row to see the fastest language overall, the time for one call and what each implementation calculates. The raw report divides the other implementation's median by Veyra's median. A ratio below one favours the other implementation.
 
+## Choose the target CPU
+
+The recorded native comparison lists the processor, OS and compiler flags under **Method** on the results page. For a local experiment, compare the same inputs on the same machine and record the processor with the flags. These two commands produce a portable build and a build specialized for the current CPU.
+
+```sh
+veyra build game.vey --native -o portable
+veyra build game.vey --native --cpu native -o local
+```
+
+The native CPU option also works for libraries. A binary built this way can use instructions missing on a different machine. Leave the option out for distribution. It does not affect WebAssembly.
+
 ## What the 120 tasks measure
 
 Twelve groups contain ten independent algorithms each. The same source generator emits an implementation in five target languages from a restricted Python reference. This keeps loop bounds and representations close. It also excludes many optimisations an experienced author could introduce by changing the algorithm.
@@ -12,14 +23,14 @@ In the table, a win requires the entire paired 95% bootstrap interval for that t
 
 | Input | Target | Veyra faster | Unclear | Rust faster | Median ratio |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Random A | WebAssembly | 103 | 15 | 2 | 1.351× |
-| Random A | Native | 64 | 55 | 1 | 1.129× |
-| Random B | WebAssembly | 88 | 31 | 1 | 1.321× |
-| Random B | Native | 56 | 64 | 0 | 1.145× |
-| Ramps | WebAssembly | 106 | 13 | 1 | 1.326× |
-| Ramps | Native | 73 | 43 | 4 | 1.137× |
-| Constant | WebAssembly | 106 | 13 | 1 | 1.449× |
-| Constant | Native | 70 | 47 | 3 | 1.132× |
+| Random A | WebAssembly | 105 | 8 | 7 | 1.302× |
+| Random A | Native | 76 | 40 | 4 | 1.133× |
+| Random B | WebAssembly | 103 | 9 | 8 | 1.308× |
+| Random B | Native | 76 | 39 | 5 | 1.136× |
+| Ramps | WebAssembly | 106 | 5 | 9 | 1.317× |
+| Ramps | Native | 76 | 35 | 9 | 1.132× |
+| Constant | WebAssembly | 106 | 7 | 7 | 1.402× |
+| Constant | Native | 72 | 43 | 5 | 1.139× |
 
 ## Why a task wins or loses
 

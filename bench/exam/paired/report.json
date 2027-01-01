@@ -1,0 +1,5137 @@
+{
+  "format": "veyra.paired.report.1",
+  "compilerHash": "7e334e8b7c7b19fca8dc579a0e186dfc9fd05f24e47db6507bc31d1778d26da8",
+  "calibrationHash": "ca8ff7df518748995fad455bbabaf4fdb19e1de4ad9963ae252d0064bdb75af7",
+  "conditions": [
+    "bare",
+    "examples",
+    "feedback"
+  ],
+  "models": [
+    {
+      "model": "mlx-community/Qwen2.5-Coder-1.5B-Instruct-4bit",
+      "revision": "b3252a2f97102b1fb1571fec2c9b27219a8536be",
+      "transcript": "894c21632fdf6ea433b152cb48b97dd9460b919c13fe442134d7e45359bedd3f",
+      "generations": 626,
+      "scores": {
+        "veyra": {
+          "bare": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "examples": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "feedback": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 6,
+            "meanSolved": null,
+            "byRound": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "zig": {
+          "bare": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "examples": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "feedback": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 6,
+            "meanSolved": null,
+            "byRound": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "moonbit": {
+          "bare": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "examples": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "feedback": {
+            "solved": 1,
+            "total": 30,
+            "percent": 3.3,
+            "meanRounds": 5.867,
+            "meanSolved": 2,
+            "byRound": [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "tasks": [
+        {
+          "id": "veyra/cargo",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/healing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/shields",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/gap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/fuel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/speed",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/peak",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/coins",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/cap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/edge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/blocks",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/perfect",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/delivery",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/landing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/lamp",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/area",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/fence",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/squared",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/turn",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/bonus",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/empty",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/line",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/gate",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/deadline",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/duel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/stack",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/repair",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/pause",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/race",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/friends",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/cargo",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/healing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/shields",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/gap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/fuel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/speed",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/peak",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/coins",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/cap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/edge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/blocks",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/perfect",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/delivery",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/landing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/lamp",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/area",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/fence",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/squared",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/turn",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/bonus",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/empty",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/line",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/gate",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/deadline",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/duel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/stack",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/repair",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/pause",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/race",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/friends",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/cargo",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/healing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/shields",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/gap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/fuel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/speed",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/peak",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/coins",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/cap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/edge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/blocks",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/perfect",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/delivery",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/landing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/lamp",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/area",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/fence",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "moonbit/squared",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/turn",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/bonus",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/empty",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/line",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/gate",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/deadline",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/duel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/stack",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/repair",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/pause",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/race",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/friends",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        }
+      ]
+    },
+    {
+      "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+      "revision": "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b",
+      "transcript": "5c293562fcf542f62ac3fb0b4fe752ba1713746f37b7ed6cdc7c00b0ae5d70fe",
+      "generations": 450,
+      "scores": {
+        "veyra": {
+          "bare": {
+            "solved": 18,
+            "total": 30,
+            "percent": 60,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              18
+            ]
+          },
+          "examples": {
+            "solved": 11,
+            "total": 30,
+            "percent": 36.7,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              11
+            ]
+          },
+          "feedback": {
+            "solved": 18,
+            "total": 30,
+            "percent": 60,
+            "meanRounds": 3.333,
+            "meanSolved": 1.556,
+            "byRound": [
+              11,
+              5,
+              1,
+              1,
+              0,
+              0
+            ]
+          }
+        },
+        "zig": {
+          "bare": {
+            "solved": 6,
+            "total": 30,
+            "percent": 20,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              6
+            ]
+          },
+          "examples": {
+            "solved": 6,
+            "total": 30,
+            "percent": 20,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              6
+            ]
+          },
+          "feedback": {
+            "solved": 14,
+            "total": 30,
+            "percent": 46.7,
+            "meanRounds": 3.967,
+            "meanSolved": 1.643,
+            "byRound": [
+              6,
+              7,
+              1,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "moonbit": {
+          "bare": {
+            "solved": 5,
+            "total": 30,
+            "percent": 16.7,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              5
+            ]
+          },
+          "examples": {
+            "solved": 7,
+            "total": 30,
+            "percent": 23.3,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              7
+            ]
+          },
+          "feedback": {
+            "solved": 8,
+            "total": 30,
+            "percent": 26.7,
+            "meanRounds": 4.7,
+            "meanSolved": 1.125,
+            "byRound": [
+              7,
+              1,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "tasks": [
+        {
+          "id": "veyra/cargo",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/healing",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/shields",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/gap",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/fuel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/speed",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/peak",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "veyra/coins",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 4
+          }
+        },
+        {
+          "id": "veyra/cap",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "veyra/edge",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/blocks",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/perfect",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "veyra/delivery",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/landing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/lamp",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "veyra/area",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/fence",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "veyra/squared",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/turn",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/bonus",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/empty",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/line",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/gate",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/deadline",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/duel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/stack",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 3
+          }
+        },
+        {
+          "id": "veyra/repair",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/pause",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "veyra/race",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "veyra/friends",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "zig/cargo",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "zig/healing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/shields",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/gap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/fuel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "zig/speed",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "zig/peak",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/coins",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "zig/cap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "zig/edge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/blocks",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/perfect",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/delivery",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/landing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/lamp",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "zig/area",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "zig/fence",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "zig/squared",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "zig/turn",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "zig/bonus",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "zig/empty",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "zig/line",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "zig/gate",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "zig/deadline",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/duel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "zig/stack",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/repair",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 3
+          }
+        },
+        {
+          "id": "zig/pause",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/race",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/friends",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/cargo",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "moonbit/healing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/shields",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/gap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/fuel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/speed",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "moonbit/peak",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/coins",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "moonbit/cap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/edge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/blocks",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "moonbit/perfect",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/delivery",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/landing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/lamp",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 2
+          }
+        },
+        {
+          "id": "moonbit/area",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "moonbit/fence",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "moonbit/squared",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "moonbit/turn",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "moonbit/bonus",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/empty",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "moonbit/line",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "moonbit/gate",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "moonbit/deadline",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/duel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": true,
+            "rounds": 1
+          },
+          "feedback": {
+            "solved": true,
+            "rounds": 1
+          }
+        },
+        {
+          "id": "moonbit/stack",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "moonbit/repair",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "held-out"
+          }
+        },
+        {
+          "id": "moonbit/pause",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/race",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "moonbit/friends",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        }
+      ]
+    },
+    {
+      "model": "mlx-community/SmolLM3-3B-4bit",
+      "revision": "d3a7e0594d6642dbcfb7d149bed8b0bdf49f95ce",
+      "transcript": "e5aef47a27968343e7b685d67be602530049b68354f29c5143e32c2bac02242f",
+      "generations": 630,
+      "scores": {
+        "veyra": {
+          "bare": {
+            "solved": 1,
+            "total": 30,
+            "percent": 3.3,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              1
+            ]
+          },
+          "examples": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "feedback": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 6,
+            "meanSolved": null,
+            "byRound": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "zig": {
+          "bare": {
+            "solved": 2,
+            "total": 30,
+            "percent": 6.7,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              2
+            ]
+          },
+          "examples": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "feedback": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 6,
+            "meanSolved": null,
+            "byRound": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "moonbit": {
+          "bare": {
+            "solved": 1,
+            "total": 30,
+            "percent": 3.3,
+            "meanRounds": 1,
+            "meanSolved": 1,
+            "byRound": [
+              1
+            ]
+          },
+          "examples": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 1,
+            "meanSolved": null,
+            "byRound": [
+              0
+            ]
+          },
+          "feedback": {
+            "solved": 0,
+            "total": 30,
+            "percent": 0,
+            "meanRounds": 6,
+            "meanSolved": null,
+            "byRound": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "tasks": [
+        {
+          "id": "veyra/cargo",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/healing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/shields",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/gap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/fuel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/speed",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/peak",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/coins",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/cap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/edge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/blocks",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/perfect",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/delivery",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/landing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/lamp",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/area",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/fence",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/squared",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/turn",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/bonus",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/empty",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/line",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/gate",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/deadline",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/duel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/stack",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/repair",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/pause",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/race",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "veyra/friends",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/cargo",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/healing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/shields",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/gap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "compile"
+          }
+        },
+        {
+          "id": "zig/fuel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/speed",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/peak",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/coins",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/cap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/edge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/blocks",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/perfect",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/delivery",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/landing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/lamp",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/area",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/fence",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/squared",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/turn",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/bonus",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/empty",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/line",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/gate",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/deadline",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/duel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/stack",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/repair",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/pause",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/race",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "zig/friends",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/cargo",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/healing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/shields",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/gap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/fuel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/speed",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/peak",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/coins",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/cap",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/edge",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/blocks",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/perfect",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/delivery",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/landing",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/lamp",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/area",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/fence",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/squared",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/turn",
+          "bare": {
+            "solved": true,
+            "rounds": 1
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/bonus",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/empty",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/line",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/gate",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/deadline",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/duel",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/stack",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "compile"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/repair",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/pause",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/race",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "held-out"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        },
+        {
+          "id": "moonbit/friends",
+          "bare": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "examples": {
+            "solved": false,
+            "rounds": 1,
+            "failure": "format"
+          },
+          "feedback": {
+            "solved": false,
+            "rounds": 6,
+            "failure": "format"
+          }
+        }
+      ]
+    }
+  ]
+}

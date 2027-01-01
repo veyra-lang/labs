@@ -37,8 +37,12 @@ export function installationInfo() {
     const requires = Object.keys(pkg.dependencies ?? {})
       .filter(key => key.startsWith('@veyra-lang/'))
       .map(name => name.split('/')[1])
+    // The Engine runtime and Studio don't need the CLI's optional
+    // browser and bundler. Include those only in CLI workflows.
     const relevant = Object.keys(pkg.peerDependencies ?? {}).filter(
-      key => !key.startsWith('@types/'),
+      key =>
+        !key.startsWith('@types/') &&
+        !(id === 'engine' && pkg.peerDependenciesMeta?.[key]?.optional),
     )
     items[id] = {
       name: pkg.name,

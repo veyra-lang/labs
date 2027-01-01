@@ -553,11 +553,15 @@ export function bench(host, pack) {
     const { credits: price } = wounds(own().damage)
     if (price > credits()) return deny()
     if (
-      !change(() => {
-        host.profile().credits -= price
-        host.profile().wear = null
-        own().damage = null
-      },false,price?{type:'repair',id:pack.garage.current,damage:own().damage}:null)
+      !change(
+        () => {
+          host.profile().credits -= price
+          host.profile().wear = null
+          own().damage = null
+        },
+        false,
+        price ? { type: 'repair', id: pack.garage.current, damage: own().damage } : null,
+      )
     )
       return
     host.clean()
@@ -594,10 +598,14 @@ export function bench(host, pack) {
     const bought = o.act === 'buy'
     const before = credits()
     if (
-      !change(() => {
-        if (bought) host.profile().credits -= buy(own(), at, before, half)
-        else equip(own(), at)
-      },false,bought?{type:'part',id:pack.garage.current,key:at}:null)
+      !change(
+        () => {
+          if (bought) host.profile().credits -= buy(own(), at, before, half)
+          else equip(own(), at)
+        },
+        false,
+        bought ? { type: 'part', id: pack.garage.current, key: at } : null,
+      )
     )
       return
     if (bought) {

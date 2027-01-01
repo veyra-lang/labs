@@ -38,6 +38,7 @@ export async function playerTemplate(preview, stage) {
     alias: stage
       ? {}
       : {
+          '@veyra-lang/engine/audio': './engine/audio.mjs',
           '@veyra-lang/engine/play': './engine/play/index.mjs',
           '@veyra-lang/engine/paint': './engine/paint/index.mjs',
         },

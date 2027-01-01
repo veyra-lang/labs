@@ -1,11 +1,13 @@
 """Verify the stored Atlas review without running supplied binaries."""
 from hashlib import sha256
 from pathlib import Path
+import json
 import math
 import struct
 import subprocess
 import sys
 import tempfile
+from verify_history import AFTER, verified_archive
 
 HERE = Path(__file__).resolve().parent
 LAB = HERE.parents[1]
@@ -25,6 +27,43 @@ def check(ok, label):
 
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
+
+
+# 0.4.0 added Wasm optimization labels to some functions. Lock the precise
+# changes by shape and function. All input bytes, traps, results, native
+# labels and even the negative controls must match the accepted 0.2.1 run.
+LABEL_CHANGES = {
+    "optimizer-1579204061.json": (72, "f2b57fe075fbcd0b01992e90f239f9cd376cca74a61c08b8a70e07eebc098269"),
+    "optimizer-20948194.json": (74, "1aefd6e0c04d7486192f6b4554b5c7a32c09881201afb13bb4ddb350a32cda88"),
+    # The prediction loop now carries its f32 state between iterations.
+    "numeric.json": (3, "659b37815749af885f48ab8ac1219997914969a0397c52200f145c847339605d"),
+}
+
+
+def compare_previous(name, record):
+    with verified_archive(AFTER) as archive:
+        base = strict_json(archive.read("results/atlas-review/" + name).decode("utf8"))
+
+    def functions(row):
+        if "shapes" in row:
+            return {str(s["index"]) + "/" + fn: flags
+                    for s in row["shapes"] for fn, flags in s["functions"].items()}
+        labels = {p["id"]: p["labels"] for p in row["programs"]}
+        check(len(labels) == len(row["programs"]), "unique numeric program IDs")
+        return labels
+
+    old, new = functions(base), functions(record)
+    check(old.keys() == new.keys(), "same optimizer cases")
+    delta = {k: v["wasm"] for k, v in new.items() if v["wasm"] != old[k]["wasm"]}
+    fingerprint = sha256(json.dumps(delta, sort_keys=True).encode("ascii")).hexdigest()
+    check((len(delta), fingerprint) == LABEL_CHANGES[name], "recorded Wasm label changes")
+    # Only the archived in-memory copy is adjusted. The caller's report
+    # and the two archives remain immutable.
+    for key, labels in delta.items():
+        check(set(old[key]["wasm"]) <= set(labels), "previous labels retained")
+        old[key]["wasm"] = labels
+    check(base["compiler"] != record["compiler"], "independent compiler revisions")
+    check(dict(base, compiler=record["compiler"]) == record, "cross-release matched-input replay")
 
 
 def validate_numeric(compiler):
@@ -49,6 +88,7 @@ def validate_numeric(compiler):
         strict[key] = numeric[key]
     strict["contract"]["strict"] = False
     check(numeric == strict, "numeric and all-bits observations differ")
+    compare_previous("numeric.json", numeric)
 
 
 def differences(record):
@@ -89,14 +129,18 @@ def validate_optimizer(compiler, seed):
     found = differences(record)
     check(found and all(key[2] in ("special", "payload") for key in found),
           "keep the canonical NaN control separate")
-    # These are two frozen releases of the same experiment. Compare the entire
-    # workload, flags and every failure, including the raw before/after bits.
+    compare_previous(f"optimizer-{seed}.json", record)
+    with verified_archive(AFTER) as archive:
+        prefix = "results/atlas-review/"
+        previous = strict_json(archive.read(prefix + f"optimizer-{seed}.json").decode("utf8"))
+        for name in (f"0.2.0-{seed}.json", f"0.2.0-pilot-{seed}.json", f"0.2.1-pilot-{seed}.json"):
+            item = "input-history/" + name
+            check(archive.read(prefix + item) == (RESULTS / item).read_bytes(), item)
     before = read(f"input-history/0.2.0-{seed}.json")
-    check(before["compiler"] != compiler, "independent compiler revisions")
-    check(dict(before, compiler=compiler) == record, "cross-release matched-input replay")
+    check(dict(before, compiler=previous["compiler"]) == previous, "previous releases")
     # Reconstruct each early report using the actual per-shape input digest.
     # This rejects a changed failure count even if the labels still look right.
-    for version, parent in (("0.2.0", before), ("0.2.1", record)):
+    for version, parent in (("0.2.0", before), ("0.2.1", previous)):
         pilot = read(f"input-history/{version}-pilot-{seed}.json")
         check(pilot["compiler"] == parent["compiler"] and pilot["seed"] == seed and
               len(pilot["shapes"]) == 6 and pilot["modes"] == modes[:-1], "pilot identity")

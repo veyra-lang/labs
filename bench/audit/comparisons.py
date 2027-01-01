@@ -4,6 +4,7 @@ from statistics import median, geometric_mean
 from hashlib import sha256
 from collections import Counter
 import csv, json, sys
+from comparison_notes import comparison_notes
 
 if not __debug__: raise RuntimeError("Run checks without -O")
 here = Path(__file__).resolve().parent
@@ -206,4 +207,7 @@ save('evidence.json',dict(archive=legacy,selection=first,summaries=summaries,tot
     acceptedRunFiles=[dict(path='results/'+n,sha256=sha((repo/'results'/n).read_bytes()),when=reports[k]['when']) for k,n,_ in inputs],
     source=artifact['source'],compiler=artifact['backend']['compiler'],references={name:sha((repo/name).read_bytes()) for name in
       ['bench/atlas/history/measurements.json','bench/atlas/generated/suite.vey','bench/atlas/generated/suite.rs','results/atlas-counts.json','bench/atlas/protocol.json']}))
+publish('README.md',comparison_notes(
+    load(target/'evidence.json'), load(target/'references.json'), paths,
+    load(target/'release.json'), load(target/'machine.json'), inputs))
 print('Verified', len(cells),'comparisons for two targets, four inputs and 120 tasks.')

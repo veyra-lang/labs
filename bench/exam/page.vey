@@ -1,0 +1,36 @@
+// Veyra examples. A body begins with = or { and ends before the next declaration.
+fn square(n: int) -> int = n * n
+
+fn countdown(n: int) -> int {
+    guard n > 0 else { return 0 }
+    var remaining = n
+    while remaining > 1 { remaining -= 1 }
+    return remaining
+}
+
+fn fade(t: real, limit: real = 1.0) -> real {
+    let fraction = clamp(t, 0.0, limit)
+    return t < 0.0 ? 0.0 : fraction * 0.75
+}
+
+buffer values: int[16]
+state size = 0
+fn remember(x: int) -> bool {
+    for i in 0..size {
+        if values[i] == x { return true }
+    }
+    if size >= values.len { return false }
+    values[size] = x
+    size += 1
+    return true
+}
+
+fn percent(amount: int, total: int) -> real {
+    if total <= 0 || amount < 0 { return 0.0 }
+    return 100.0 * real(amount) / real(total)
+}
+
+test "bounds" {
+    assert square(4) == 16
+    assert remember(7) && remember(7) && size == 1
+}

@@ -1,5 +1,6 @@
 import { createCompiler } from '../../compiler/browser.mjs'
-import { readFileSync as read } from 'node:fs'
+import { readFileSync as read, writeFileSync as write } from 'node:fs'
+import { moduleBodies, tasks } from './atlas_identity.mjs'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 const digest = data => createHash('sha256').update(data).digest('hex')
@@ -36,11 +37,11 @@ function split(binary) {
   }
   return sections
 }
-function build(record, path) {
+function build(record, path, compiler) {
   const bytes = read(path)
   assert.equal(digest(bytes), record.backend.compiler)
   assert.equal(digest(input), record.source)
-  const cc = createCompiler(bytes)
+  const cc = compiler(bytes)
   const wasm = cc.compile(input, { metadata: true }).bytes
   assert.equal(digest(wasm), record.wasm.after)
   const sections = split(wasm)
@@ -54,7 +55,8 @@ function build(record, path) {
   return {
     sections,
     metadata,
-    code,
+    bodies: moduleBodies(wasm),
+    cBytes: Buffer.byteLength(code),
     compiler: record.backend.compiler,
     source: record.source,
     measuredNativeLibrary: record.libraries.veyra,
@@ -62,54 +64,48 @@ function build(record, path) {
     wasm: record.wasm.after,
   }
 }
-const old = build(records.old, '.tmp/compare-releases/prior.wasm')
-const current = build(records.current, 'compiler/veyrac.wasm')
-const modules = x => x.sections.filter(s => s.code !== 0)
-assert.deepEqual(modules(old), modules(current))
-const changes = current.sections.filter((v, i) => v.digest !== old.sections[i].digest)
-assert.equal(old.sections.length, current.sections.length)
-assert.deepEqual(
-  changes.map(s => s.name),
-  ['veyra'],
-)
+// The adapter is self-contained. Verify the exact snapshot before loading it.
+const directory = '.tmp/compare-releases/'
+const priorAdapter = read(directory + 'browser.mjs')
+const hash = digest(priorAdapter)
+assert.equal(hash, 'f71d08d0282ddd886fe356681e528499236c62c85a641e437591bf3aa4a2091d')
+assert.equal(hash, records.old.files['../../compiler/browser.mjs'])
+const { createCompiler: previousCompiler } = await import('../../.tmp/compare-releases/browser.mjs')
+const old = build(records.old, directory + 'veyrac.wasm', previousCompiler)
+const current = build(records.current, 'compiler/veyrac.wasm', createCompiler)
+
+assert.equal(old.metadata.version, '0.2.1')
+assert.equal(current.metadata.version, '0.4.0')
+assert.equal(old.bodies.length, 120)
+assert.equal(current.bodies.length, tasks.length)
+assert.equal(tasks.length, 120)
 const changedFields = [
   ...new Set([...Object.keys(old.metadata), ...Object.keys(current.metadata)]),
 ].filter(k => JSON.stringify(old.metadata[k]) !== JSON.stringify(current.metadata[k]))
-assert.deepEqual(changedFields, ['version'])
-assert.equal(old.metadata.version, '0.2.0')
-assert.equal(current.metadata.version, '0.2.1')
-old.version = old.metadata.version
-current.version = current.metadata.version
-console.log('Custom metadata fields', changedFields)
-delete old.metadata
-delete current.metadata
-const lhs = old.code.split('\n'),
-  rhs = current.code.split('\n')
-assert.equal(lhs.length, rhs.length)
-const sourceLineChanges = lhs.flatMap((line, i) =>
-  line === rhs[i] ? [] : [{ line: i + 1, before: line.slice(0, 120), after: rhs[i].slice(0, 120) }],
+const changes = tasks.flatMap(({ id }, i) => (old.bodies[i] === current.bodies[i] ? [] : [id]))
+const differentLibraries = Object.keys(records.old.libraries).filter(
+  name => records.old.libraries[name] !== records.current.libraries[name],
 )
-assert.equal(sourceLineChanges.length, 6)
-for (const [i, t] of lhs.entries()) if (t !== rhs[i]) assert.equal(t, rhs[i].replace('={0}', ''))
-delete current.code
-delete old.code
+for (const item of [old, current]) {
+  item.version = item.metadata.version
+  delete item.metadata
+  delete item.bodies
+}
 const result = {
-  changedFields,
   archive: records.archive,
   old,
   current,
-  unchangedStandardSections: modules(current).length,
-  changedCustomSections: changes.map(s => s.name),
-  sourceLineChanges,
+  changedFields,
+  changedBodies: changes,
+  differentLibraries,
+  python: records.python,
+  note: 'Function bodies are compared as bytes. Native library hashes also changed for the comparator builds. These records alone do not establish a speed change.',
 }
-assert.equal(
-  read('results/atlas-comparison/release.json', 'utf8'),
-  JSON.stringify(result, null, 2) + '\n',
-)
-console.log(
-  'Different custom sections',
-  result.changedCustomSections,
-  'Same standard sections',
-  result.unchangedStandardSections,
-)
-console.log('Generated C changes', sourceLineChanges.length, 'zero initializers')
+const output = 'results/atlas-comparison/release.json'
+const content = JSON.stringify(result, null, 2) + '\n'
+if (process.argv.length === 3 && process.argv[2] === '--write') write(output, content)
+else {
+  assert.equal(process.argv.length, 2, 'Use --write to regenerate or no flag to verify.')
+  assert.equal(read(output, 'utf8'), content)
+}
+console.log(changes.length, 'of', tasks.length, 'Wasm bodies differ in 0.2.1 and 0.4.0.')

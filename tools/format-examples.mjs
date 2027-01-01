@@ -1,13 +1,33 @@
 import { readFileSync as read, writeFileSync as write, readdirSync as ls } from 'node:fs'
 import { sources as arcadeSources } from '../web/arcade/compile.mjs'
 import { compilerSource, units } from '../compiler/source.mjs'
+import { galleryPaths } from './lib/gallery-source.mjs'
 import { worldLayout } from '../tests/reference/world-layout.mjs'
 import { assemble } from '../packages/engine/physics/layout.mjs'
+import { createHash } from 'node:crypto'
 import { displaySource } from './style.mjs'
 import { verifyPlaytestSources } from './lib/format-playtests.mjs'
 import { compile, format } from '../src/index.mjs'
 import assert from 'node:assert/strict'
 const changes = new Map()
+const games = new Set()
+// Exclude generated trees before traversing them. A concurrent CLI build
+// can rename or remove its private .veyra-* staging directory at any time.
+function authored(dir) {
+  const files = []
+  for (const entry of ls(dir, { withFileTypes: true })) {
+    const path = dir + '/' + entry.name
+    if (entry.isDirectory()) {
+      if (
+        entry.name.startsWith('.veyra-') ||
+        ['generated', 'prebuilt', 'node_modules', 'dist', 'gen'].includes(entry.name)
+      )
+        continue
+      files.push(...authored(path))
+    } else if (entry.isFile() && entry.name.endsWith('.vey')) files.push(path)
+  }
+  return files
+}
 const files = [
   'gallery',
   'game',
@@ -20,13 +40,7 @@ const files = [
   'packages',
   'bench',
   'tools/arena-map',
-].flatMap(dir =>
-  ls(dir, { recursive: true })
-    .filter(
-      p => p.endsWith('.vey') && !/(?:^|\/)(?:generated|prebuilt|node_modules|dist|gen)\//.test(p),
-    )
-    .map(p => dir + '/' + p),
-)
+].flatMap(authored)
 const module = source => Buffer.from(compile(source, { metadata: false }).bytes)
 let longest = 0,
   large = 0
@@ -43,11 +57,38 @@ for (const file of files) {
   large += lengths.filter(n => n > 88).length
   assert.ok(format(after) === after && layout(after, file) === after, 'Unstable listing ' + file)
   // Recorded units have already passed the assembly, byte and replay checks.
+  if (file === 'bench/independent/suite.vey') {
+    // The recorded source, including byte offsets in the checked build,
+    // is fixed across compilers. Also check the narrower display layout.
+    assert.equal(
+      createHash('sha256').update(before).digest('hex'),
+      '08d2171afb91ded1b84eda9b51444daa42392d6c42472965f8122db048dfa52b',
+    )
+    assert.equal(format(before), before)
+    for (const checked of [false, true]) {
+      const build = text => Buffer.from(compile(text, { metadata: false, checked }).bytes)
+      assert.ok(build(before).equals(build(after)), 'Reflow changed a measured program')
+    }
+    continue
+  }
+  if (file === 'bench/exam/fixtures/echo/sim.vey') {
+    assert.equal(
+      after,
+      read('gallery/echo/sim.vey', 'utf8'),
+      'The recorded courier and formatted program differ',
+    )
+    assert.ok(module(before).equals(module(after)), 'The recorded courier executes differently')
+    continue
+  }
   if (before === after || recordings.has(file)) continue
+  const gallery = /^gallery\/([a-z0-9_-]+)\/(sim|extension)\.vey$/.exec(file)
+  if (gallery) games.add(gallery[1])
   if (
+    !gallery &&
     ![
       'game/',
       'web/arcade/',
+      'web/rover-pack/sim/',
       'tools/arena-map/',
       'packages/engine/kernels/',
       'packages/engine/play/arena.vey',
@@ -59,6 +100,9 @@ for (const file of files) {
     ].some(prefix => file.startsWith(prefix))
   )
     assert.ok(module(before).equals(module(after)), 'Executable changed in ' + file)
+  // The model experiment replays an exact prompt. Verify executable
+  // equivalence above and keep the original example page byte for byte.
+  if (file === 'bench/exam/page.vey') continue
   changes.set(file, after)
 }
 {
@@ -159,10 +203,22 @@ for (const names of [
 }
 for (const [label, paths] of [
   ['Fizz Riot', arcadeSources.map(n => 'web/arcade/' + n + '.vey')],
+  [
+    'Rover Rally',
+    ['base', 'road', 'touch', 'wheels', 'drive', 'loose', 'pilot', 'step'].map(
+      name => 'web/rover-pack/sim/' + name + '.vey',
+    ),
+  ],
   ['Arena builder', ['layout', 'dusk', 'dusk-light'].map(n => 'tools/arena-map/' + n + '.vey')],
   ['BSP lighting', ['web/goldsrc/hull.vey', 'tools/arena-map/sun.vey']],
 ])
   verifyAssembly(label + ' changed', pretty => paths.map(p => sample(p, pretty)).join('\n'))
+// An extension reads names defined by its own base program. Compare the
+// same joined source that runs in the player, including both edited units.
+for (const id of games) {
+  const paths = galleryPaths(id)
+  verifyAssembly(id + ' gallery changed', pretty => paths.map(p => sample(p, pretty)).join('\n'))
+}
 if (process.argv.includes('--write')) {
   for (const [file, s] of changes) write(file, s)
 } else if (changes.size)

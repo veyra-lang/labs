@@ -216,7 +216,12 @@ For this two-statement pattern, WebAssembly can compute the sum and the final aw
 ## Convert a measurement to an integer
 
 ```veyra
-pub fn pixels(distance: double) -> int = int(distance)
+pub fn pixels(distance: double) -> int {
+    if distance != distance {
+        return 0
+    }
+    return int(clamp(distance, -2147483648.0f64, 2147483647.0f64))
+}
 
 test "discard the fractional part" {
     assert pixels(-2.75f64) == -2
@@ -227,13 +232,13 @@ test "keep the upper limit" {
 }
 ```
 
-A finite number inside the range loses its fractional part toward zero. Larger values and positive infinity give 2,147,483,647. Smaller values and negative infinity give −2,147,483,648. NaN gives zero. The native compiler limits the value in floating point before converting it. This keeps the conversion defined even when the C compiler processes several samples at once.
+Integer conversion truncates toward zero. A checked conversion stops with V3009 for NaN, infinity or an out-of-range result. This function chooses explicit bounds before conversion and maps NaN to zero. A plain release build already uses saturating conversion, including zero for NaN.
 
 ## Keep the state after a partial update
 
 Suppose an image has 256 brightness bins and you add one to a bin for every pixel. Two pixels with the same brightness must both contribute. When the input contains an invalid bin, the earlier pixels must still count. A native build can check several indices together. It updates them in order only when the check succeeds. Otherwise it starts the original checked loop at the beginning of that group. The first bad index stops the update at exactly the same point.
 
-A request to fill a buffer follows the same rule. Asking for 260 cells in a buffer of 256 writes the first 256, then reports an error. When a loop only fills consecutive cells with one integer, the compiler can calculate that boundary once.
+A loop that writes 260 consecutive cells into a buffer of 256 writes the first 256 and then reports an error. The built-in `fill` checks its complete range before any store. When a loop only fills consecutive cells with one integer, the compiler can calculate that boundary once.
 
 For a [rolling request count](scans.md), a native build can add four changes at once and still expose the individual totals in order. It treats the start of the window separately, before any old sample is available to subtract. An overlapping write to a neighboring input, a call with side effects or an unproved address keeps the ordinary loop. The [loop audit](https://github.com/veyra-lang/labs/blob/main/bench/compile/README.md#recheck-loop-transformations) checks these cases across compilation modes.
 

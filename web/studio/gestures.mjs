@@ -1,3 +1,4 @@
+import { bases, localVector } from '../../packages/engine/transforms.mjs'
 import { family } from './document.mjs'
 const $ = id => document.getElementById(id)
 export function gestures(api) {
@@ -33,9 +34,10 @@ export function gestures(api) {
         if (n.player) vm.exports['player' + key.toUpperCase()].value = next
       }
     }
+    const change = localVector(d.parent, delta)
     for (const key of ['x', 'y', 'z']) {
       const el = $('prop-' + key)
-      if (el && doc.id === d.id) el.value = String(+(d.values[key] + delta[key]).toFixed(3))
+      if (el && doc.id === d.id) el.value = String(+(d.values[key] + change[key]).toFixed(3))
     }
     api.dirty()
   }
@@ -48,9 +50,10 @@ export function gestures(api) {
     if (!d || d.type !== 'select' || !d.delta || d.vm !== doc.game.vm) return
     preview(d, zero)
     if (ok && d.id === doc.id) {
+      const change = localVector(d.parent, d.delta)
       commit(n => {
         for (const key of ['x', 'y', 'z']) {
-          if (d.delta[key] !== 0) n[key] = +(d.values[key] + d.delta[key]).toFixed(3)
+          if (change[key] !== 0) n[key] = +(d.values[key] + change[key]).toFixed(d.parent ? 8 : 3)
         }
       })
     }
@@ -110,6 +113,7 @@ export function gestures(api) {
         origin,
         vm,
         values: { ...doc.selection },
+        parent: bases(objs, doc.level.mode === '2d').get(doc.selection.parent),
         owner: e.pointerId,
         nodes,
         from: view.point(p.x, p.y, origin.y),
@@ -152,8 +156,8 @@ export function gestures(api) {
       const end = view.point(p.x, p.y, d.origin.y)
       if (!end || !d.from) return
       const snap = $('snap').checked ? 0.25 : 0.01
-      const rounded = (key, amount) =>
-        Math.round((d.values[key] + amount) / snap) * snap - d.values[key]
+      const base = d.parent ? d.origin : d.values
+      const rounded = (key, amount) => Math.round((base[key] + amount) / snap) * snap - base[key]
       const delta = (d.delta = { x: rounded('x', end.x - d.from.x), y: 0, z: 0 })
       if (doc.level.mode === '2d') delta.y = rounded('y', end.y - d.from.y)
       else if (d.vertical || e.shiftKey) {

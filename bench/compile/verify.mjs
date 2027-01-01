@@ -40,7 +40,10 @@ export function evidenceIdentity() {
   const read = path => readFileSync(new URL(path, import.meta.url))
   const files = [
     '../../compiler/driver.c',
-    ...['abi', 'agent', 'library', 'messages'].map(name => '../../compiler/host/' + name + '.h'),
+    ...['abi', 'agent', 'imports', 'library', 'messages', 'snapshots'].map(
+      name => '../../compiler/host/' + name + '.h',
+    ),
+    '../../compiler/runtime/traps.h',
     ...['stage', 'seed'].map(name => '../../compiler/boot/' + name + '.c'),
     '../../compiler/runtime/pool.h',
     '../../compiler/engine/order',

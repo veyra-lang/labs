@@ -14,7 +14,7 @@ export const padding = 79
 export const suite = read(join(atlas, 'generated/suite.vey'), 'utf8')
 export const tasks = JSON.parse(read(join(atlas, 'generated/tasks.json'), 'utf8'))
 const api = createCompiler(read(join(compiler, 'veyrac.wasm')))
-function moduleBodies(bytes) {
+export function moduleBodies(bytes) {
   let index = 8
   function uint() {
     let n = 0,

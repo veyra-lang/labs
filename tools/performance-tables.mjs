@@ -110,7 +110,61 @@ const text =
   '. Together they made ' +
   comparisons.toLocaleString('en-US') +
   ' comparisons.'
-const updated = replaceBetween(rebuilt, 'Generated test [', ' Every observed differing value', text)
+const numericText = replaceBetween(
+  rebuilt,
+  'Generated test [',
+  ' Every observed differing value',
+  text,
+)
+const coverage = JSON.parse(read(review + 'application.json')).summary
+const { identity } = JSON.parse(read(review + 'correctness.json'))
+assert.ok(identity.permutedCodeEqual && identity.wasmCodeEqual && identity.nativeTextEqual)
+assert.deepEqual(identity.labelDifferences, [])
+assert.equal(data[0].artifacts.backend.compiler, identity.compiler)
+const changed = identity.paddedLabelDifferences.map(x => x.id + ' (' + x.target + ')')
+const application = ['web', 'native']
+  .map(target => {
+    const r = coverage[target]
+    return (
+      (target === 'web' ? 'WebAssembly' : 'Native') +
+      ' used ' +
+      r.suiteLabels +
+      ' labels. The other programs used ' +
+      r.seenOutside +
+      ' of them, including ' +
+      r.singleSeenOutside +
+      ' of the ' +
+      r.singleUse +
+      ' labels unique to one Atlas task.'
+    )
+  })
+  .join(' ')
+const changedText = changed.length ? 'The affected tasks were ' + changed.join(', ') + '. ' : ''
+const controls = [
+  '- **Source dependence.** Renaming functions and buffers preserved the Wasm bodies, generated C after restoring the exported names, and optimization labels. Reversing declarations preserved the checked Wasm bodies. Growing buffers by ' +
+    identity.padding +
+    ' entries changed ' +
+    changed.length +
+    ' label sets. ' +
+    changedText +
+    'Results and memory still matched. These controls cannot rule out every specialization.',
+  '- **Use outside the suite.** [The application sample](application.json) includes full gallery programs with extension rules, examples and generated shapes. ' +
+    application +
+    ' A label records emitted code. It does not count how often the runtime condition succeeded.',
+].join('\n')
+const scoped = replaceBetween(
+  numericText,
+  '- **Source dependence.**',
+  '\n- **Measurement.**',
+  controls,
+)
+const intro =
+  'The ' +
+  data[0].when.slice(0, 10) +
+  ' run with Veyra ' +
+  data[0].tools.veyra +
+  ' compared 120 programs on each of four input pairs.'
+const updated = replaceBetween(scoped, '\n\nThe ', ' These are 480 observations', '\n\n' + intro)
 if (process.argv.includes('--write')) write(record, updated)
 else
   assert.ok(

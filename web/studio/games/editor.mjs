@@ -6,6 +6,7 @@ import { termHelp } from '../../site/term-help.mjs'
 import { icon } from '../icons.mjs'
 import { studioRoute, receiveTake, fillTimeline } from '../courses.mjs'
 import { library, projectLink } from '../library.mjs'
+import { studioAudio } from '../sounds.mjs'
 import { Playback, playbackBar } from '../playback.mjs'
 import { departure } from '../departure.mjs'
 import { inspectTake } from '../compare.mjs'
@@ -104,6 +105,7 @@ async function start() {
     input,
     dirty = true
   const playback = new Playback()
+  const sound = studioAudio()
   const playbackStatus = playbackBar({
     playback,
     tr,
@@ -356,6 +358,7 @@ async function start() {
       )
     }
     if (!running) input.clear()
+    if (mode === 'paused' || mode === 'edit') sound.pause()
     const name = tr(doc.project.name)
     put('projectName', name)
     document.title = name + ' · Veyra Studio'
@@ -391,6 +394,7 @@ async function start() {
     if (mode === 'edit' || mode === 'done' || restart) newRun()
     if (small.matches || pane === 'script') show('tune')
     mode = 'run'
+    sound.play(doc.engine, doc.project)
     refresh()
     canvas.focus({ preventScroll: true })
     if (code.changed) notify('Playing the applied code. Your draft is still in Code.')

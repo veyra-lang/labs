@@ -1,12 +1,12 @@
 {
   "tools": {
-    "veyra": "0.2.1",
+    "veyra": "0.4.0",
     "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
     "zig": "0.17.1",
     "cc": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
     "cxx": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
     "go": "go version go1.27.5 darwin/arm64",
-    "python": "Python 3.12.10",
+    "python": "Python 3.13.3",
     "node": "v25.9.0",
     "v8": "14.1.146.11-node.25"
   },
@@ -58,29 +58,29 @@
     "compiler": "ebaff27dc5c6e370b7da9599e4e2afe15914c1032a05e389a27fdb796f7fa5cb",
     "wasm": {
       "before": "b052d1e8110ba61e1fdb5ef8f566a0d51e54e63d23334cc6b14feca50b2946a2",
-      "after": "72495e8080186fd25ae5f2ab5911f0543cd6bc0e56b85c7b3e34320774ec983b",
+      "after": "1b6fe83e8d42c80b3c58c7636c1a1c9215db880928f058964fa9c79604547bce",
       "rust": "19b2a0476293e4958f8e329b08c1a92546fa7dcafe2d993d15306430d42a4cff",
       "cpp": "e2415e304979a04ada9e9059419a68f0842efff74ee64dd7c935b5089e6035e4",
       "go": "b1be280d0efc0c3fa2e8afca413074aa174580921bf3439d0765e82ac7ba2b29"
     },
     "native": {
       "before": "ad8027ddea0fbfbb91def6c4d828a42011ebd3877e1601a430cf06b32541a531",
-      "after": "d44860f9693472214ba86e11e0adaf3544aa2d07d426133e886a6881d03d4712"
+      "after": "71f3ebb32a0e37fc691e33b623c7da1e8573be1f682a4038933314257885b6ce"
     },
     "backend": {
       "implementation": "Veyra",
-      "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
-      "source": "1feea1948c061c84c534548fc801205af4f0ae115c60b98b045604e785b3613a"
+      "compiler": "a1bef36bbe56af690843d2b18ad58368c86d714a0a4ea8d289c568e6a0c3264b",
+      "source": "f325ad21a6cd21db0dda91d121487f3f1201fa0519f155440d51ed43f5a45fd2"
     },
     "glue": {
       "before": "e26308478543a4221cd18e02d7b756359a5cc001c33fe4c3b51c136da2a44ba0",
       "after": "1de201d04660c4faa5f9efa680b12dc664740cdab4b6ab460520f803ee934030"
     },
     "libraries": {
-      "veyra": "a7b0f4be192ae30ccb914226676a86f3ec96485e9ed32cdd72ea40e1355928ec",
-      "before": "6c8f199bb5d430746a2b65803d85f8c75bce44aef2e6b98b6232c5d102281235",
-      "rust": "6a21123da6c8d29db432827d2d156bd3834f40838a0e2d5c3121ac7234841406",
-      "cpp": "ded6617b7d03b9650a1432e7d03db1b810cc451a9e396e2f1ca600456bf4db3c"
+      "veyra": "100a656f22ba97eb86d0bdab559cd519171c813bf1e038e209c6789ada7db2af",
+      "before": "7fcd4e139b5368463157a8a09ce309c9881f474050cf7b85962ae620c008eb23",
+      "rust": "d2d4dc8c767f6531716fa309b20caa3f55ff208302f590590c574ca5f2257cfb",
+      "cpp": "cc05de55db1ff2ca7ca8cbb7003b794e037b16b44d65aafa71272c77a98dd621"
     },
     "controls": "cd3178e72715f70d4eca65156c2998ec65c5cbef6316f0d8f52ff08360fecefb",
     "driver": "515dd1316289d5cf4773405e4273a0b399d6abac336b294de0949978d42ed5a3",
@@ -108,8 +108,8 @@
       "changes.mjs": "66b996576a582b6c1224b16199e8df14c20c4f591118dab9d01d98d8b35395e2",
       "baseline.mjs": "8efcfcd4b426def23954c47488e380d7973f598e0c031966a19d85ee2441be37",
       "current.mjs": "a8f0ba6e87193cb2d1888c6224535c5e1572f0c2cd73228c766e62745209fcc6",
-      "../../compiler/browser.mjs": "f71d08d0282ddd886fe356681e528499236c62c85a641e437591bf3aa4a2091d",
-      "../../compiler/veyrac.wasm": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+      "../../compiler/browser.mjs": "60c193b7401611d2f00d504e584c1047eb2bee4a09652a292fc3bb8e3b0cdadb",
+      "../../compiler/veyrac.wasm": "a1bef36bbe56af690843d2b18ad58368c86d714a0a4ea8d289c568e6a0c3264b",
       "../../web/benchmarks/standings.mjs": "bbd57838e1ced35e385e9f3d58ba08090b1134152fcf755e94e30e297f0a4cc8"
     }
   }

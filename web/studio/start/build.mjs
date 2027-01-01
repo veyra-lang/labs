@@ -22,7 +22,12 @@ function buildSamples() {
     const project = stage ? sampleScene(id) : templates[id].create()
     const input = stage ? expandInputs(courses[id]) : templates[id].run()
     const program = stage ? sceneSources(project) : gameSources(project)
-    const target = compile(program, { simd: false, fuel: 300000, maxBytes: 1048576 })
+    const target = compile(program, {
+      simd: false,
+      fuel: 300000,
+      optimize: 'speed',
+      maxBytes: 1048576,
+    })
     const vm = instantiate(target)
     vm.call(stage ? 'start' : 'playReset')
     for (const word of input) {

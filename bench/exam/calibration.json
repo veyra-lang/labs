@@ -1,0 +1,340 @@
+{
+  "format": "veyra.exam.calibration.1",
+  "compilerHash": "7e334e8b7c7b19fca8dc579a0e186dfc9fd05f24e47db6507bc31d1778d26da8",
+  "limits": {
+    "maxBytes": 67108864,
+    "budget": 10000000
+  },
+  "tasks": [
+    {
+      "id": "blast",
+      "originalFault": "V3003",
+      "revision": "faccddc06bdabc92254ef7a34c74e29831b0803b37c1da7cb8bea270be9aba3f",
+      "checks": 0,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "4cef2e872dd620141c521c728fe0269d99f920d47ad3c1212393b0f51e9620a0",
+      "examples": "1072509aa843fa08b8e56abd1942a5374e6a638bb7c433491514d525a67acdf1"
+    },
+    {
+      "id": "flight",
+      "originalFault": "V3003",
+      "revision": "0dc9290d02efccab5d02cf1e31abbe5e048b2098c0464c26314c20ebe111e868",
+      "checks": 9,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "cbf5ef3fc8d6007c6b69d93875a70fa97588e20cf05fc2b585c788194395bc63",
+      "examples": "b009c8c64d25307b15302944ce2e579f0acd24bb49853e1f5456c59573d29803"
+    },
+    {
+      "id": "rail",
+      "originalFault": "V3003",
+      "revision": "bd1516a08aedfb943dc7f0f003c340e9145efda411574718ebe5adba4ae3cd60",
+      "checks": 4,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "415a36c4a6f69d250d5e9586d046a65827f07c218532b0903c9fa24ea1467a9a",
+      "examples": "37b4e8056b09674cbfaad71cce0438886af8728551f1e44119b3bca377c78a7c"
+    },
+    {
+      "id": "cards",
+      "originalFault": "V3003",
+      "revision": "079024e32fb57c245f442529dcf62a49b7ac98670d24297905f76402ba9168c6",
+      "checks": 4,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "d1562a9ef17a44f173317e8b59c266b844b5cfb2fbe6848a5d6dbbb2dbf4ac7e",
+      "examples": "1630a4c86df47abc28647007bf22de779bb053cba01ed65bfcad9ef68f3b546e"
+    },
+    {
+      "id": "courier",
+      "originalFault": "V3003",
+      "revision": "90d026b2a8b337c28855ae37195e2e1780354c4fed925d04932e96bcca770b15",
+      "checks": 3,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "f0dd84f326acdc150b14a563fcc1a10881583f9b485bd09418b0db8ad6e08d66",
+      "examples": "62766571749426bcf9fbaca054bc415be5eb63e5478d24b8bb0d82c98cef19c0"
+    },
+    {
+      "id": "radio",
+      "originalFault": "V3003",
+      "revision": "68871c039d883867f3223e8d492ebfff5630083735c838b7245766b4d6291bda",
+      "checks": 3,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "8fd856c93201a37db62aa2252721164daf2dafc33157ad4d0b9e5f6e87974204",
+      "examples": "bf4252588ea28496da03244e2cfcd5292089e4c452ab1686c893935448af01bc"
+    },
+    {
+      "id": "mirrors",
+      "originalFault": "V3003",
+      "revision": "397db4f03d9dae64c8ae1c58ace601affa033a75dc1316c1c6d37134b555346e",
+      "checks": 3,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "43b0fbf0c46ff3290660af641d431cee872e92c8f5ec58580abc09f62e11ee7e",
+      "examples": "287631c1c49f56d9881688a9475148adbb06c0c13814d09ec6fae3ba352b8e81"
+    },
+    {
+      "id": "rain",
+      "originalFault": "V3003",
+      "revision": "316146e4d6c816846371949acd0051e9db35ca6fb8b4542c42456ec8bfe0fe6d",
+      "checks": 3,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "c3e5999e4ccc10873196f423500c6aba8751003ad7a21aa3e7867b383976bab3",
+      "examples": "89b495fe53a2676b3ae8acdbcfb9a3f848fb56a65ebcd2df933e47d02c7b35a1"
+    },
+    {
+      "id": "bridge",
+      "originalFault": "V3003",
+      "revision": "a6be691f9d0e4a6f284a1d224235ba59c6fae7789b26c213d8e6471a67591d26",
+      "checks": 3,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "02a8df63181fae191810bec0590528a85103ffde0630e866e8baac759be1a3fb",
+      "examples": "fcbf91ffa43015b64cadef2776d87b136b6f6c8038236cdfe0a10aa00dd19e75"
+    },
+    {
+      "id": "ink",
+      "originalFault": "V3003",
+      "revision": "fe3686bb4a24b47eb2a6eac56a4df8a3c931ba92dfc5c0ab99539240001f294a",
+      "checks": 2,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "0027580a601cfe2b1496d35cbb36c85115bc10c2489bf871574f6988a78c3ffd",
+      "examples": "156cc8a2e77afe0491d390bf0b19d2bd88849fda789d8b3fd42602fb8a0b6664"
+    },
+    {
+      "id": "attention",
+      "originalFault": "V3003",
+      "revision": "f77ae308ba1ef0e046add478b7b2fe94013f03e9c23a92bb6bdf7689e3f75c10",
+      "checks": 2,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "7ccb820369d1ca034c41647398419c69dc043bda554d598d2d9455ccc15f2bf0",
+      "examples": "841d0d8dd2fb9388910b09d55c8ae0aefd3713c9352f26c0c7e206e747d7f07a"
+    },
+    {
+      "id": "growth",
+      "originalFault": "V3003",
+      "revision": "faaf505f118e307d76a9f88541756d90e5f2d46664f4bf195a4b4ec68f8f1268",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "6ef0b924b32f45c42c6cee540f464e7c4d61727bc6f2590219664ba1d54f3f00",
+      "examples": "017f3902f42111e969544b83466e6d907b4325a6af39eb0500164d5f0e13885d"
+    },
+    {
+      "id": "mill",
+      "originalFault": "V3003",
+      "revision": "5f4d1dbd5bedb27fc763a2c7b1c94b0d510f4644c61834c691da94f9ca894dac",
+      "checks": 2,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "ebed4f530abf869d6247946471a68998a480cafc361b0d22ac94073a200a5014",
+      "examples": "39b9aefbc111d93ec8436eb7741781fb6b2b2a02c8f2f1dc77521755a56f4f41"
+    },
+    {
+      "id": "service",
+      "originalFault": "V3003",
+      "revision": "107c0fe0581bb262bc92d86dfffa473e9b35f350e837d31aa6df6194d14281a6",
+      "checks": 2,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "7fe10e6514e0e24f6fa3e9b93bc99a228813a509035f505c10e543d45cf0f281",
+      "examples": "12f692fced1632df269739d510b2918d29a80f9974494488193c9797790be8da"
+    },
+    {
+      "id": "prediction",
+      "originalFault": "V3003",
+      "revision": "1ba9dfe50ec68a61eb4ab1f4749b6bc04d8185477df67b0d7b9afd41781f49f4",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "44eafd7fcd6f445b4b45251f9bc6b94fb61993807afee95f92a840f7540fdab3",
+      "examples": "3d226e5cbfd9a4b152986799d2b797721d1b4af9d0126876a2565dd581f6166e"
+    },
+    {
+      "id": "retry",
+      "originalFault": "V3009",
+      "revision": "453018a8773b7bf1747b42e3831a611548a3d5fac0aa2692d129a0c8032fd835",
+      "checks": 2,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "ce7406eb48d4f63cd3d0b842c21c417b1063c85fe65e751583d566b25263f3df",
+      "examples": "a0e41cee870fd2c61c3c286b1db345bdc1cbee4bdddff757d428684b2832e7b2"
+    },
+    {
+      "id": "signals",
+      "originalFault": "V3003",
+      "revision": "eeaff63e74c2479ce2024db8c5f72f06d303b6fb88cb212945f9561378271ec9",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "b65e3ddad46c7b9788b8dfcc30e4452157c62b2ee57401ee165903e67bc02bc1",
+      "examples": "f5a03a123217bbd22213a9f977258c7bf317cd1eb609d8eab3dfa42a2425ce42"
+    },
+    {
+      "id": "lesson-arch",
+      "originalFault": "V3003",
+      "revision": "8e4f5a43c7c947e8c4707240219c78673c3d4b4731fc472c80275a506a27be7f",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "b2dfa63f432f08325086ebc658e37a9c6b724bcbf25559bf1a055365cdac2f02",
+      "examples": "43860127c1052360dd91822409833c8685a42b84e99b5b060a79b25c8bc223cf"
+    },
+    {
+      "id": "lesson-lamps",
+      "originalFault": "V3003",
+      "revision": "817bac072d6004f9cdcd57e65df7ecbf87249c707335e29ac729a3ffce4e5c93",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "19176c3a50d0d4804ccb71aeb7316a3d4aa93d25daa5b503f987bd25befaa80d",
+      "examples": "adf397f7ad501e3930d992ac8e16b661df698ebf545b797b262514748edbe64b"
+    },
+    {
+      "id": "lesson-samples",
+      "originalFault": "V3003",
+      "revision": "80e3217323a43ecf16d8157191442816e49e060ca49ad84d4c7210fc1e978235",
+      "checks": 2,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "650ebe151b46b590e41c12a7d7211545624dccae24faf61c2f7ce618f2e1a68d",
+      "examples": "47d8073df7e2b23fe357804a39425662a4f7b40681666bde3f961bd97e8165eb"
+    },
+    {
+      "id": "lesson-damping",
+      "originalFault": "V3003",
+      "revision": "2d187b6a8e004a6045bf191b77745713187ee2daa4e03fdfabdfba979de72f32",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "92a8e6e39015958a03eab4c16a0040724ad685ba9451701f9fa694e097e5d8ef",
+      "examples": "69fb3f1a2643ff5b7d9bccb299e0301eead80505945883caf828c40810e03f39"
+    },
+    {
+      "id": "lesson-flight",
+      "originalFault": "V3003",
+      "revision": "920c3d33c4f2e71dd95a10656d7756613fa7fa84d4638d3b1c4b7b05fcde82b6",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "d29cae8bb7a4550ab226624d1c22ae58bfd15f7fb85a2ddb6123988efd3ee15e",
+      "examples": "8904b4c1b68b0da99c9499cabc5e60fa3d8071035677ef6eae6812c4a416d264"
+    },
+    {
+      "id": "lesson-jump",
+      "originalFault": "V3003",
+      "revision": "bd0d70b9a4d282a84475c2a9ccddaa09565b136066f13b643b111892710f9611",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "166237ff540971179365f64de0357b0f1002edc4c313c3b5feabadc1b0ddca6a",
+      "examples": "865fda15706507179fc491b85fad97fd63d1157010ef3aac4cef0f5992f936a4"
+    },
+    {
+      "id": "lesson-quarry",
+      "originalFault": "V3003",
+      "revision": "0d2fbcea15d7ac3d1be0b2d4b899fe06a53aacf6fd10caa72a75bb3e39b3deb3",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "556cda4e2b54accd4b1b861c7ee3e40ef6d50087ab7b05586a01cb28dd9f9bc5",
+      "examples": "5fd8d2caf8cb2a2a0ae851a52966adcbd4158fd79bdf7a802a701fc9ec8d70ba"
+    },
+    {
+      "id": "lesson-replay",
+      "originalFault": "V3003",
+      "revision": "b24a2ab8d1a0085a570dea23027188b3239a3b67a3992be1b84688ba4d548fce",
+      "checks": 2,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "5b080cc655ae12ee99facd4e5c1cde13f4cff1a060601575f1fa52e66b5baa2c",
+      "examples": "5e811ad4483c36c21191c264ec0d77e05a14f63b1ea78c0bc3331cd3febff429"
+    },
+    {
+      "id": "lesson-tickets",
+      "originalFault": "V3003",
+      "revision": "aa8f4386085ce00e1781d05597496ede2a47a28638f5b54d972c1620b3c3a4cb",
+      "checks": 2,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "fe9023e8e23f0a8f353eb1f0dbda7db3e15bcc2765002a5740e461bad9fce7a3",
+      "examples": "1edcf675feb5fae18b467e16e39826c528c48ec2e1848dd86f73667ea0185f3b"
+    },
+    {
+      "id": "lesson-wire",
+      "originalFault": "V3003",
+      "revision": "cb9d0fa8039162c39850d2111bea022ea8c98a980eb10068db52c6f7d8a4e112",
+      "checks": 1,
+      "added": 1,
+      "distinguished": 1,
+      "sideEffect": false,
+      "bare": "60ae99d101aaf56f380529b87797043bd2adeb282b5f7e30357f967c0b4963d2",
+      "examples": "eb3c3ad5d8770a4b2a8899fcb6365543266b5674b1afd4538db2a4087e24623c"
+    },
+    {
+      "id": "bells",
+      "originalFault": "V3003",
+      "revision": "01ff5d5f87c4b79817dca96c0c295541f3bd9a97554822a6f3d76aae76d2aa9f",
+      "checks": 1,
+      "added": 2,
+      "distinguished": 2,
+      "sideEffect": true,
+      "bare": "3845fcc177569d2e46c3f18ad5419f4ef091a50bb40b6cc5b5070460d95bb54c",
+      "examples": "8804a01c689db424d22d4edca930616d881eef9177624a34a88758918339701a"
+    },
+    {
+      "id": "salvage",
+      "originalFault": "V3003",
+      "revision": "c8b731deba978ddf7662fc01e8e470f6470dbc073f22e90bf6bc363be72fcee9",
+      "checks": 1,
+      "added": 2,
+      "distinguished": 2,
+      "sideEffect": true,
+      "bare": "5509ad8eb531cb13bdd358634c81f58026102838b04b0718d0f62b05978056d0",
+      "examples": "154d6059a61110e726a9e14affbc1f537d793aa79940238f2060b5a5723a731d"
+    },
+    {
+      "id": "stairs",
+      "originalFault": "V3003",
+      "revision": "998a2b14cb330c1684fc558f678a6c767f7898a42ee97907c352137deb461cfe",
+      "checks": 1,
+      "added": 2,
+      "distinguished": 2,
+      "sideEffect": true,
+      "bare": "924fff63310d211806115f5691bb42a1a59d922d7502940067d7f5d1449c18ab",
+      "examples": "7bcb098a76fd3c1a0ed653c53b8fad69013b31fe03fa07247f9cd90de5240e10"
+    }
+  ]
+}

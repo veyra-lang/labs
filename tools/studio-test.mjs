@@ -305,6 +305,21 @@ async function run(width, height) {
     await size('new light')
     const changed = await take()
     assert.equal(changed.nodes.length, base.nodes.length + 1)
+    if (touch && !(await page.locator('#properties').isVisible())) await select('properties')
+    for (const [field, value] of [
+      ['rotationZ', '33'],
+      ['scaleX', '1.75'],
+    ]) {
+      const input = page.locator('#prop-node-' + field)
+      await input.fill(value)
+      await input.blur()
+    }
+    await size('rotated light')
+    const oriented = await take()
+    assert.deepEqual(oriented.nodes.at(-1).transform, { rotationZ: 33, scaleX: 1.75 })
+    checkMarkup((await exporting('saveGame')).toString(), oriented)
+    await click('#resetTransform')
+    assert.deepEqual(await take(), changed)
     await click('#act-clone')
     await click('#act-delete')
     assert.deepEqual(await take(), changed)

@@ -149,8 +149,35 @@ async function inspect(browser, width) {
     await result('failed')
     await use('small')
     assert.match(await select('summary').textContent(), /short lessons/)
-    await page.locator('summary')[touch ? 'tap' : 'click']()
+    await page.locator('#study summary')[touch ? 'tap' : 'click']()
     assert.deepEqual(JSON.parse(await saved('report')), report)
+    const exam = JSON.parse(read('bench/exam/report.json'))
+    assert.equal(await page.locator('#exam-scores tbody tr').count(), exam.models.length)
+    assert.match(await select('exam-link').textContent(), /\d+\/30/)
+    await page.locator('#exam summary')[touch ? 'tap' : 'click']()
+    assert.deepEqual(JSON.parse(await saved('exam-download')), exam)
+    const paired = JSON.parse(read('bench/exam/paired/report.json'))
+    for (const value of ['veyra', 'moonbit', 'zig', 'projects']) {
+      await select('exam-track').selectOption(value)
+      const edit = value === 'projects'
+      const language = edit ? 'veyra' : value
+      const source = edit ? exam : paired
+      const order = source.models.toSorted(
+        (a, b) => b.scores[language].feedback.solved - a.scores[language].feedback.solved,
+      )
+      const expected = order.flatMap(model =>
+        source.conditions.map(condition => model.scores[language][condition].solved + '/30'),
+      )
+      assert.deepEqual(await page.locator('#exam-scores tbody td span').allTextContents(), expected)
+      assert.match(await select('exam-title').textContent(), edit ? /edit/ : /expression/)
+      assert.match(await select('exam-note').textContent(), edit ? /signature/ : /2,116/)
+      assert.deepEqual(JSON.parse(await saved('exam-download')), source)
+      if (value === 'moonbit')
+        await page.locator('#exam').screenshot({ path: out + '/' + tag + '-expressions.png' })
+      await clean()
+    }
+    await page.locator('#exam summary')[touch ? 'tap' : 'click']()
+    await page.locator('#exam').screenshot({ path: out + '/' + tag + '-exam.png' })
     await clean()
     if (!short && width === 1440 && type === 'chromium') {
       for (const entry of rows) {

@@ -1,4 +1,5 @@
 // UI only. Scope, revision, splicing, checks and replay run inside the worker.
+import { showExam } from './exam.mjs'
 const programs = __PROGRAMS__
 const study = __REPORT__
 const engine = URL.createObjectURL(new Blob([__WORKER__], { type: 'text/javascript' }))
@@ -674,3 +675,5 @@ metrics()
 document.fonts.ready.then(grow)
 const start = location.hash.slice(1)
 load(Object.hasOwn(programs, start) ? start : 'flight')
+
+showExam(__EXAM__, __PAIRED__, save)

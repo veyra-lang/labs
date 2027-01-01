@@ -60,14 +60,16 @@ buffer pixels: byte[64]
 
 pub fn main() -> int {
     samples[3] = 45.875
-    pixels[0] = 257
+    pixels[0] = 257 & 255
     return int(samples[3]) + pixels[0]
 }
 
-test "byte writes keep the low eight bits" {
+test "an explicit mask keeps the low eight bits" {
     assert main() == 46
 }
 ```
+
+A checked byte store rejects a value outside 0 through 255. The mask in the example deliberately keeps the low eight bits. A release store also keeps the low eight bits when the mask is absent.
 
 A constant invalid index is a compile-time error. A dynamic invalid index traps unless the compiler proves the access is within the same allocation. Both negative indices and indices equal to `buffer.len` are outside the buffer. A Wasm bounds check alone would miss a write into the next column, so the language checks the logical allocation too.
 

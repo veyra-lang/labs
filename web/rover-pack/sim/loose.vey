@@ -15,8 +15,10 @@ fn dirt(k: int, pace: real, shock: real) {
     var archMud = wheel[k].archMud
     var archSnow = wheel[k].archSnow
     let fling = sat((abs(wheel[k].omega) - 53.0) * .028)
-    wheel[k].wet = sat(wheel[k].wet + TICK * ((wet ? 3.32 : clay ? .53 : white ? .16 : 0.0) * h - .044))
-    mud += TICK * ((clay ? 1.15 * h : 0.0) * (1.0 - mud) - mud * (wash + .088 * g + .17 * fling))
+    wheel[k].wet = sat(wheel[k].wet +
+            TICK * ((wet ? 3.32 : clay ? .53 : white ? .16 : 0.0) * h - .044))
+    mud += TICK * ((clay ? 1.15 * h : 0.0) * (1.0 - mud) -
+            mud * (wash + .088 * g + .17 * fling))
     archMud += TICK * (mud * (.269 + .46 * fling) * h * (1.0 - archMud) -
             archMud * (.54 * wash + .006 * g))
     snow += TICK * ((white ? 1.24 : ice ? .088 : 0.0) * h * (1.0 - snow) -
@@ -24,7 +26,8 @@ fn dirt(k: int, pace: real, shock: real) {
     archSnow += TICK * (snow * h * (.35 + .61 * fling) * (1.0 - archSnow) -
             archSnow * (.617 * wash + (white || ice ? 0.0 : .041 * g)))
     let lost = sat((shock - 1.29) * .24 + fling * .023)
-    wheel[k].shed = max(wheel[k].shed - .030167, sat(lost * (snow + archSnow + mud + archMud)))
+    wheel[k].shed = max(wheel[k].shed - .030167,
+        sat(lost * (snow + archSnow + mud + archMud)))
     wheel[k].snow = sat(snow * (1.0 - lost * .37))
     wheel[k].mud = sat(mud * (1.0 - lost * .069))
     wheel[k].archSnow = sat(archSnow * (1.0 - lost * .46))
@@ -50,9 +53,11 @@ fn swing(c: int, pull: V3, pitchup: real, rollup: real) {
         let stiff = (326.0 - 129.0 * u) * clamp(1.0 - k * .0035, .76, 1.17)
         let part = .65 + .28 * u
         let high = .42 + .48 * u
-        let ax = clamp(l + rollup * high, -120.0, 120.0) * part + 355.0 * (x0 + x1 - 2.0 * mast[t].x) -
+        let ax = clamp(l + rollup * high, -120.0, 120.0) * part +
+            355.0 * (x0 + x1 - 2.0 * mast[t].x) -
             stiff * mast[t].x
-        let az = clamp(n - pitchup * high, -120.0, 120.0) * part + 355.0 * (z0 + z1 - 2.0 * mast[t].z) -
+        let az = clamp(n - pitchup * high, -120.0, 120.0) * part +
+            355.0 * (z0 + z1 - 2.0 * mast[t].z) -
             stiff * mast[t].z
         let calm = 8.86 - 2.56 * u
         let vx = mast[t].vx + TICK * (ax - calm * mast[t].vx + 2.0 * p * mast[t].vz)
@@ -111,7 +116,8 @@ fn drop(c: int) {
     land(roadS, roadD)
     let p = cargo[c].pitch
     let r = cargo[c].roll
-    let low = height + .268 * abs(sinus(p)) + abs(cosinus(p)) * (.227 * abs(sinus(r)) + .019 * abs(cosinus(r)))
+    let low = height + .268 * abs(sinus(p)) +
+        abs(cosinus(p)) * (.227 * abs(sinus(r)) + .019 * abs(cosinus(r)))
     if cargo[c].y < low {
         let hit = max(0.0, -cargo[c].vy)
         cargo[c].y = low
@@ -141,13 +147,16 @@ fn hatch(c: int, forward: real, up: real, pitchup: real) {
             body[c].lid = 1
             body[c].lidRate += 1.28 * hit
         } else {
-            body[c].lidRate += TICK * (-1240.0 * q - 21.0 * body[c].lidRate - .17 * up + .093 * pitchup)
+            body[c].lidRate += TICK * (-1240.0 * q -
+                    21.0 * body[c].lidRate - .17 * up + .093 * pitchup)
             body[c].lidAngle = clamp(q + body[c].lidRate * TICK, -.008, .034)
             return
         }
     }
-    let pull = -2.804 * ((G * body[c].upright + up) * cosinus(q) + forward * sinus(q)) + pitchup
-    body[c].lidRate = clamp(body[c].lidRate + TICK * (pull - .842 * body[c].lidRate), -15.0, 15.0)
+    let pull = -2.804 * ((G * body[c].upright + up) * cosinus(q) +
+            forward * sinus(q)) + pitchup
+    body[c].lidRate = clamp(body[c].lidRate +
+            TICK * (pull - .842 * body[c].lidRate), -15.0, 15.0)
     let next = q + TICK * body[c].lidRate
     body[c].lidAngle = clamp(next, 0.0, 1.48)
     if (q > .34 && hit > 3.17) || (next > 1.48 && body[c].lidRate > 8.18) {

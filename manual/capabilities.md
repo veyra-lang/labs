@@ -1,29 +1,29 @@
 # Evaluate a language before adopting it
 
-Start with the constraints of one product. A browser game, a data pipeline and a payment service give different weights to asset loading, data layout and recovery from failure. The table below describes the 0.2 implementation. A host feature requires JavaScript, an operating system library or another runtime.
+Start with the constraints of one product. A browser game, a data pipeline and a payment service give different weights to asset loading, data layout and recovery from failure. The table describes the source build in this checkout. Check the version of any installed binary separately. A host feature requires JavaScript, an operating system library or another runtime.
 
 ## Engineering checklist
 
-| Area | Available in this release | Boundary to test |
+| Area | Available in the source build | Boundary to test |
 | --- | --- | --- |
-| Types and inference | Monomorphic functions, local inference, numeric conversions, bool and checked tensor shapes | No generic user-defined types, traits, unions or nullable references |
-| Names and scope | Unicode identifiers, nested lexical scopes, immutable and mutable locals | Source units share a namespace. No module-level privacy beyond non-exported functions |
+| Types and inference | Local inference, nested records, enums, `int?`, checked tensor shapes and private `T: number` functions | Specialization covers int, real and double. User-defined generic types and traits are unavailable. |
+| Names and scope | Unicode identifiers, nested scopes, private module state, explicit imports and local file resolution | Unnamed units share application scope. The host can inspect module state. |
 | Data layout | Fixed arrays, fixed and growable lists, circular buffers, bounded UTF-8 text, columns and bit sets | Unbounded containers and object graphs live in the host |
 | Ownership and lifetime | Per-instance state, views and explicit native lifetime | No borrow checker. A host can retain or mutate a view |
-| Numeric semantics | Wrapping 32-bit integers, exact integers up to 65,536 decimal digits, f32 and f64, explicit casts, strict expression order | Transcendental functions and GPU rounding can differ |
+| Numeric semantics | Checked arithmetic in source runs and tests, explicit wrapping, signed and unsigned words, exact big integers, f32 and f64 | Transcendental functions and GPU rounding can differ |
 | Safety | Logical bounds checks, static checks for literal indices, memory ceilings and optional metering | Host imports, C pointers, compilation resources and recursion need separate controls |
-| Error handling | Diagnostics with locations, assertions, traps and native status codes | No typed exception system or general result type |
-| Control flow | Ranges, masks, match, guards, pipelines, named parameters and parallel assignment | No closures or first-class functions |
+| Error handling | Up to 20 body diagnostics, indexed bounds errors, assertions, traps and native status codes | No typed exception system or general result type |
+| Control flow | Exhaustive match, guarded enum cases, ranges, optional bindings, pipelines and parallel assignment | No closures or first-class functions |
 | Game engine | [Studio feature comparison](engine-comparison.md), [scenes and replay](studio.md), [portable frame interface and native game](desktop.md), [animation curves](motion.md), [particle constraints](bridge.md) and [rollback](rollback.md) | Use [the target guide](ports.md) to choose between native players, browser exports and mobile projects. Test the collision shape, timing and renderer on the target device. |
-| AI-assisted changes | [Project tasks and independent checks](first-project.md), editor diagnostics and a [visual timeline](trace.md) | A change can pass an incomplete original test suite |
+| AI-assisted changes | [Project tasks and independent checks](first-project.md), [recorded model results](agent-context.md) and a [visual timeline](trace.md) | A change can pass an incomplete original test suite |
 | Web builds | [A local server and static builds](builder.md), hot updates and compilation of selected numeric functions | Check the import graph, framework hooks, browser support and build plugins |
 | Algorithms and libraries | Tensor operations, dense training, voxel and density operations, packets, ten packaged kernels | No general filesystem or string library |
 | Parallel work | [Kernel passes and flows](parallel.md), a native worker pool, persistent browser workers and explicit WebGPU compute | The browser team transfers private slices. The host still coordinates I/O and mutable shared data. Small passes can run faster locally. |
 | Interoperability | JavaScript views, C headers, Node loader, TypeScript declarations, Vite and esbuild integration | Native ABI and binary formats may change during preview |
-| Testability | Embedded checks, seeded integer samples, statement coverage and replay | Sampled integer failures have bounded shrinking. Statement coverage does not count branches. |
+| Testability | Embedded checks, reviewable snapshot updates, seeded integer samples, statement coverage and replay | Sampled integer failures have bounded shrinking. Statement coverage does not count branches. |
 | Editing | Formatting, syntax colours, outline and [language service support for linked files](assistants.md). Definitions, references, completions and diagnostics follow explicit project groups. | No automated rename. The editor needs every linked file open. |
 | Debugging | [Declared views and paired runs](views.md), CLI and browser timelines, locals, network weights and replayable game tests | No native source-level debugger adapter |
-| Release engineering | A self-hosted compiler, native commands on six targets, a browser compiler, tested npm upgrades and [release records](https://github.com/veyra-lang/veyra/tree/main/releases) | The native command and Labs offer different tools. Preview releases can require migrations. |
+| Release engineering | A self-hosted compiler, native and browser tools, upgrade tests and [release records](https://github.com/veyra-lang/veyra/tree/main/releases) | The native command and Labs offer different tools. Preview releases can require migrations. |
 | Performance | Raw measurements, checked results, independent baselines, SIMD and shader output | No universal speed claim or guaranteed deadline on a specific device |
 | Documentation | Executable examples, memory accounting, case studies and source links | A preview guide is not a formal standard |
 | Licence | MIT | Read the [actual licence](https://github.com/veyra-lang/veyra/blob/main/LICENSE) before using or distributing the work |

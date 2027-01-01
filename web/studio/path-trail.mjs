@@ -6,10 +6,15 @@ export function trail(canvas, controller, viewFor) {
   const c = canvas.getContext('2d')
   let points = [],
     drag,
-    origin
-  const screen = point =>
-    viewFor().project(point.x + origin.x, point.y + origin.y, point.z + origin.z)
-  function draw(point, current) {
+    origin,
+    vector
+  const screen = point => {
+    const { x, y, z } = vector(point)
+    return viewFor().project(x + origin.x, y + origin.y, z + origin.z)
+  }
+  function draw(point, current, projectVector) {
+    vector = projectVector
+    const offset = vector(point)
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       s = Math.min(3, devicePixelRatio || 1)
@@ -20,7 +25,7 @@ export function trail(canvas, controller, viewFor) {
     }
     c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
     c.clearRect(0, 0, w, h)
-    origin = { x: current.x - point.x, y: current.y - point.y, z: current.z - point.z }
+    origin = { x: current.x - offset.x, y: current.y - offset.y, z: current.z - offset.z }
     const { path, chosen } = controller
     points = path.track.keys.map(screen)
     c.lineJoin = 'round'

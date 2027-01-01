@@ -1,5 +1,5 @@
 {
-  "transcript": "358d8109ea16f6a84e13aec3cc1710e6c8624432dfc3454a2b24a04f8ed792d9",
+  "transcript": "3aef3145bc7a6bc9a524d2f17c4ba1716ef63b07488a3c1c36da73e10cd536d6",
   "tokenizer": {
     "encoding": "o200k_base",
     "version": "0.12.0",
@@ -8,30 +8,30 @@
   "totals": {
     "inspect": {
       "calls": 13,
-      "cold": 5839,
-      "exchange": 3061,
-      "protocol": 10064,
+      "cold": 5851,
+      "exchange": 3073,
+      "protocol": 10080,
       "bytes": 35289
     },
     "only": {
       "calls": 12,
-      "cold": 4836,
-      "exchange": 2058,
-      "protocol": 8006,
+      "cold": 4844,
+      "exchange": 2066,
+      "protocol": 8018,
       "bytes": 29136
     },
     "rules": {
       "calls": 12,
-      "cold": 3498,
-      "exchange": 2058,
-      "protocol": 6698,
+      "cold": 3506,
+      "exchange": 2066,
+      "protocol": 6710,
       "bytes": 23745
     },
     "edit": {
       "calls": 6,
-      "cold": 2621,
-      "exchange": 1082,
-      "protocol": 4248,
+      "cold": 2629,
+      "exchange": 1090,
+      "protocol": 4260,
       "bytes": 15342
     }
   },
@@ -366,16 +366,16 @@
         "bytes": 3790
       },
       "exchange": {
-        "tokens": 1390,
+        "tokens": 1402,
         "bytes": 4188
       },
       "wire": {
-        "tokens": 4096,
+        "tokens": 4112,
         "bytes": 13945
       },
-      "cold": 2316,
+      "cold": 2328,
       "result": {
-        "revision": "998a2b14cb330c1684fc558f678a6c767f7898a42ee97907c352137deb461cfe",
+        "revision": "b521d122f8b52bba9f571efeeac016dcb569c32b9712e9307a108851a8e3748a",
         "rank": 1,
         "changes": [
           {
@@ -398,16 +398,16 @@
         "bytes": 3790
       },
       "exchange": {
-        "tokens": 749,
+        "tokens": 757,
         "bytes": 2416
       },
       "wire": {
-        "tokens": 2780,
+        "tokens": 2792,
         "bytes": 10024
       },
-      "cold": 1675,
+      "cold": 1683,
       "result": {
-        "revision": "998a2b14cb330c1684fc558f678a6c767f7898a42ee97907c352137deb461cfe",
+        "revision": "b521d122f8b52bba9f571efeeac016dcb569c32b9712e9307a108851a8e3748a",
         "rank": 1,
         "changes": [
           {
@@ -430,16 +430,16 @@
         "bytes": 1963
       },
       "exchange": {
-        "tokens": 749,
+        "tokens": 757,
         "bytes": 2416
       },
       "wire": {
-        "tokens": 2344,
+        "tokens": 2356,
         "bytes": 8227
       },
-      "cold": 1229,
+      "cold": 1237,
       "result": {
-        "revision": "998a2b14cb330c1684fc558f678a6c767f7898a42ee97907c352137deb461cfe",
+        "revision": "b521d122f8b52bba9f571efeeac016dcb569c32b9712e9307a108851a8e3748a",
         "rank": 1,
         "changes": [
           {
@@ -462,16 +462,16 @@
         "bytes": 2088
       },
       "exchange": {
-        "tokens": 351,
+        "tokens": 359,
         "bytes": 1170
       },
       "wire": {
-        "tokens": 1385,
+        "tokens": 1397,
         "bytes": 5052
       },
-      "cold": 864,
+      "cold": 872,
       "result": {
-        "revision": "998a2b14cb330c1684fc558f678a6c767f7898a42ee97907c352137deb461cfe",
+        "revision": "b521d122f8b52bba9f571efeeac016dcb569c32b9712e9307a108851a8e3748a",
         "checks": {
           "original": 1,
           "added": 1,
@@ -496,14 +496,14 @@
         "bytes": 3790
       },
       "exchange": {
-        "tokens": 1272,
+        "tokens": 1288,
         "bytes": 4143
       },
       "wire": {
-        "tokens": 3870,
+        "tokens": 3890,
         "bytes": 13867
       },
-      "cold": 2198,
+      "cold": 2214,
       "result": {
         "name": "playerY",
         "first": 207,
@@ -725,10 +725,10 @@
     32,
     108,
     36,
-    213,
-    86,
+    217,
+    90,
     545,
-    93,
+    97,
     108,
     47,
     983,
@@ -737,10 +737,10 @@
     79,
     285,
     84,
-    498,
-    134,
+    506,
+    138,
     1162,
-    140,
+    144,
     287,
     926,
     21,
@@ -749,8 +749,8 @@
     32,
     108,
     36,
-    213,
-    91,
+    217,
+    95,
     100,
     47,
     983,
@@ -759,8 +759,8 @@
     79,
     285,
     84,
-    498,
-    138,
+    506,
+    142,
     269,
     480,
     21,
@@ -769,8 +769,8 @@
     32,
     108,
     36,
-    213,
-    91,
+    217,
+    95,
     100,
     47,
     539,
@@ -779,20 +779,20 @@
     79,
     287,
     84,
-    500,
-    138,
+    508,
+    142,
     271,
     513,
     21,
     37,
-    153,
-    87,
+    157,
+    91,
     53,
     47,
     570,
     85,
-    378,
-    135,
+    386,
+    139,
     170,
     926,
     21,
@@ -801,12 +801,12 @@
     32,
     108,
     36,
-    213,
-    91,
+    217,
+    95,
     126,
-    99,
+    103,
     126,
-    99,
+    103,
     173,
     47,
     983,
@@ -815,12 +815,12 @@
     79,
     285,
     84,
-    498,
-    138,
+    506,
+    142,
     324,
-    146,
+    150,
     324,
-    146,
+    150,
     419
   ]
 }

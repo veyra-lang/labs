@@ -20,13 +20,13 @@ A session starts with a fresh process. The client lists the tools, checks the re
 
 | Playtest route | Bell Current | Ink Salvage | Brine Stairs | Total tokens | Calls | Protocol bytes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Six tools, inspect the fields in groups | 1,721 | 1,802 | 2,316 | 5,839 | 13 | 35,289 |
-| Six tools, check the change with `only` | 1,569 | 1,592 | 1,675 | 4,836 | 12 | 29,136 |
-| Three tools with `--rules` and the same `only` check | 1,123 | 1,146 | 1,229 | 3,498 | 12 | 23,745 |
+| Six tools, inspect the fields in groups | 1,721 | 1,802 | 2,328 | 5,851 | 13 | 35,289 |
+| Six tools, check the change with `only` | 1,569 | 1,592 | 1,683 | 4,844 | 12 | 29,136 |
+| Three tools with `--rules` and the same `only` check | 1,123 | 1,146 | 1,237 | 3,506 | 12 | 23,745 |
 
-The first approach needs a second comparison to see the last two fields of Brine Stairs. `only` checks every field in one call. The smaller tool list saves another 446 tokens each time the client loads it. If the client already has the tool definitions, both `only` routes exchange exactly the same 2,058 tokens across these tasks.
+The first approach needs a second comparison to see the last two fields of Brine Stairs. `only` checks every field in one call. The smaller tool list saves another 446 tokens each time the client loads it. If the client already has the tool definitions, both `only` routes exchange exactly the same 2,066 tokens across these tasks.
 
-The language server offers a separate `--edit` route when the target function is known. Its two calls per task use 2,621 cold tokens across the three examples. It compiles and runs the tests. It does not replay the games.
+The language server offers a separate `--edit` route when the target function is known. Its two calls per task use 2,629 cold tokens across the three examples. It compiles and runs the tests. It does not replay the games.
 
 ## How to repeat the measurement
 
@@ -45,4 +45,4 @@ To count from scratch, follow the [local vocabulary setup](../prompts/README.md#
 
 Each token total includes the tool list once per game, the task text and each request and response, encoded independently with `o200k_base`. The protocol columns keep both the text and structured copies where the protocol sends both. They count request and response bytes, including newlines, without the separate user task. Service metadata identifies the two server modes. The [runner](report.mjs) checks the mode name and retains it in the raw bytes.
 
-These are scripted edits under Veyra 0.2.1, with no model, sampling, retries or prompt cache. They measure message size. Actual model bills, reasoning, edit quality and time to finish a game require a separate study. A passing replay describes the recorded inputs and exposed fields only.
+These are scripted edits on the local 0.4.0 packages, with no model, sampling, retries or prompt cache. They measure message size. Actual model bills, reasoning, edit quality and time to finish a game require a separate study. A passing replay describes the recorded inputs and exposed fields only.

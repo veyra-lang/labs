@@ -91,7 +91,8 @@ fn roll(c: int) {
             h = h0 + max(0.0, (h1 + h2) * .5 - h0 - .008)
         }
         let lean = clamp(gx * rh.x + gz * rh.z, -4.0, 4.0)
-        let n = unit(V3(x: -slope * fh.x - lean * rh.x, y: 1.0, z: -slope * fh.z - lean * rh.z))
+        let n = unit(V3(x: -slope * fh.x - lean * rh.x,
+                y: 1.0, z: -slope * fh.z - lean * rh.z))
         patch[k].contactY = h
         patch[k].grade = slope
         patch[k].bank = lean
@@ -185,7 +186,8 @@ fn roll(c: int) {
             let speed = sqrt(slip * slip + vs * vs)
             let much = sat((speed / (way + 1.0) - .12) * 2.0)
             // Whoever hardly moves finds something to hold on to: no tire is stuck for good.
-            let hold = max(rubber[c * 9 + on].grip * film[k].hold, CRAWL * (1.0 - sat((abs(vf) + abs(vs)) * .26)))
+            let hold = max(rubber[c * 9 + on].grip * film[k].hold,
+                CRAWL * (1.0 - sat((abs(vf) + abs(vs)) * .26)))
             let limit = hold * GRIP * axes[c].bite * (1.0 - wheel[k].worn) * load *
                 (z > .05 ? wish[c].rear : 1.0) *
                 clamp(1.05 - .05 * load / still, .8, 1.06) * (1.0 - SLIDE[on] * much) *

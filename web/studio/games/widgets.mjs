@@ -1,3 +1,4 @@
+import { soundFields } from '../sounds.mjs'
 import { referenceField } from '../object-reference.mjs'
 import { icon } from '../icons.mjs'
 import { freshId } from './project.mjs'
@@ -217,6 +218,13 @@ export function panels(api) {
       field('Ticks per second', 'hz', { min: 1, max: 240, step: 1 }),
     )
     if (project.events.length) {
+      soundFields(
+        group('Event sounds'),
+        project,
+        project.events.map(e => [e.id, e.label]),
+        (key, label, ...fields) => entryControl(label, key, ...fields),
+        edit,
+      )
       const fx = group('Effects')
       for (const [i, e] of project.events.entries()) {
         const effect = entryControl(

@@ -198,7 +198,7 @@ export function animate(api) {
     replace(t, Number.isInteger(next) ? next : chosen, record)
   }
   function focus() {
-    const values = path.track.keys
+    const values = path.track.keys.map(ghost.vector)
     const mid = { ...ghost.origin }
     let span = 0
     for (const key of axes) {
@@ -208,11 +208,15 @@ export function animate(api) {
       span = Math.max(span, hi - lo)
       mid[key] += (hi + lo) / 2
     }
-    mid.y += target.kind === 'floor' ? -0.4 : Math.min(1.5, target.height * 0.38)
+    const { center, radii } = ghost.bounds
+    mid.x += center[0]
+    mid.y += center[1]
+    if (!flat) mid.z += center[2]
     view.recenter(mid)
     view.zoom = Math.min(
       3.2,
-      doc.level.camera / Math.max(11, span * 2.35 + 6, target.width * 1.6, target.height * 3.1),
+      doc.level.camera /
+        Math.max(11, span * 2.35 + 6, radii[0] * 3.2, radii[1] * 6.2, flat ? 0 : radii[2] * 3.2),
     )
   }
   function selectTarget(id) {
@@ -272,7 +276,7 @@ export function animate(api) {
       const point = path.position(head)
       ghost.pose(head, point)
       view.render({ editing: true, selection: ghost.index, time: head / stepRate })
-      overlay.draw(point, ghost.center())
+      overlay.draw(point, ghost.center(), ghost.vector)
       text('pathTime', format(head / stepRate) + ' s')
       text(
         'pathReadout',

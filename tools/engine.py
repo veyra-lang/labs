@@ -17,12 +17,15 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = "https://github.com/veyra-lang/engine"
 LOCK = ROOT / "engine.lock.json"
-AREAS = ("packages/engine", "packages/studio", "web/studio", "web/island", "web/covers/light")
+AREAS = ("web/lighting", "packages/engine", "packages/studio", "web/studio", "web/island", "web/covers/light")
 ILLUSTRATIONS = ("web/covers/canal.jpg", "web/covers/garden.jpg", "web/covers/terrace.jpg")
 PATTERNS = (
     "tools/studio-*.mjs", "tools/engine-*.mjs", "tools/ports-*.mjs",
     "tools/render-*.mjs", "tools/arena-template.mjs", "tools/glass-template.mjs",
     "tools/gamepad-source.mjs", "tests/gamepad-input.test.mjs",
+    "tools/character-source.mjs", "tools/physics3-source.mjs", "tools/nav-source.mjs",
+    "tools/lighting-kernel.mjs", "tools/directory.mjs", "tests/nav-reference.mjs", "tests/native-file.mjs",
+    "tests/nav.test.mjs", "tests/physics3.test.mjs", "tests/lighting.test.mjs",
     "tools/bridge-source.mjs", "tools/lib/studio-*", "tests/engine*.mjs",
     "tests/tiles.test.mjs", "tests/prefabs*.mjs", "tests/projection-fixture.mjs",
     "tests/godot.test.mjs", "tests/studio-*.mjs", "tests/bridge-physics*.mjs",
@@ -48,8 +51,11 @@ LABS_TESTS = {
 
 
 def selected(name):
-    if name in ILLUSTRATIONS:
+    if name in ILLUSTRATIONS or name == "packages/engine/cli/templates/common/package.json":
         return True
+    if name.startswith("web/lighting/"):
+        return Path(name).name in {"address.mjs", "prompts.mjs", "catalog.mjs", "instrument.mjs",
+                                   "observatory.mjs", "form.mjs"}
     if name.startswith(tuple(area + "/" for area in AREAS)):
         return (Path(name).name not in ("package.json", "LICENSE", ".DS_Store")
                 and not (name.startswith("packages/studio/gen/") and name.endswith(".html.gz"))
@@ -70,6 +76,22 @@ def relocate(name, raw):
     if name.startswith("web/studio/"):
         text = text.replace("'vendor/veyra/compiler/UNICODE-LICENSE.txt'",
                             "'compiler/UNICODE-LICENSE.txt'")
+    if name == "tests/engine-cli.test.mjs":
+        # Run the upstream assertions unchanged, including its two child
+        # processes. Their self imports require the actual package manifest.
+        text = text.replace("import {\n  findBrowser,", """import { enginePackage } from '../tools/lib/engine-package.mjs'
+const fixture = enginePackage()
+test.after(fixture.remove)
+const {
+  findBrowser,""")
+        text = text.replace("} from '../packages/engine/cli/index.mjs'",
+                            "} = await import(new URL('cli/index.mjs', fixture.root))")
+        text = text.replace("import { compileGame } from '../packages/engine/cli/project.mjs'",
+                            "const { compileGame } = await import(new URL('cli/project.mjs', fixture.root))")
+        text = text.replace("new URL('../packages/engine/cli/main.mjs', import.meta.url)",
+                            "new URL('cli/main.mjs', fixture.root)")
+        require(text.count("fixture.root") == 3 and "enginePackage()" in text,
+                "Review the engine CLI integration test.")
     if name == "web/studio/project-build.mjs":
         text = re.sub(r"function compiler\(files\) \{\s*const pkg\s*=\s*JSON.parse\(read\(local \+ 'package.json'\)\)",
                       "function compiler(files, pkg) {", text)

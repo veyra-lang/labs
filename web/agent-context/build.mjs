@@ -115,6 +115,8 @@ export async function buildAgentContext(out = 'docs') {
     __WORKER__: JSON.stringify(worker),
     __PROGRAMS__: JSON.stringify(projects),
     __REPORT__: JSON.stringify(report),
+    __EXAM__: text('bench/exam/report.json'),
+    __PAIRED__: text('bench/exam/paired/report.json'),
   })
   const { css, licenses } = fonts()
   const body = text('web/agent-context/screen.html').replace(

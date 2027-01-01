@@ -214,9 +214,9 @@ pub fn begin(map: int, rules: int, level: int, total: int,
     receipts = 0
     reward = 0
     ribbons = 0
-    dice.seed(seed + 793)
-    brain.seed(seed + 179)
-    spray.seed(seed + 291)
+    dice.seed(seed +% 793)
+    brain.seed(seed +% 179)
+    spray.seed(seed +% 291)
     if map < 4 {
         makeTown(map)
     } else {

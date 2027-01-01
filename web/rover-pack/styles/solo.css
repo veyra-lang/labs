@@ -561,7 +561,8 @@ button.funds.wallet {
 .bot-count :disabled {
   opacity: 0.6;
 }
-@media (max-aspect-ratio: 107/100) and (max-width: 560px), (min-aspect-ratio: 107/100) and (max-height: 535px) {
+@media (max-aspect-ratio: 107/100) and (max-width: 560px),
+  (min-aspect-ratio: 107/100) and (max-height: 535px) {
   .solo-grid .bot-count {
     grid-template-columns: minmax(44px, 1fr) auto;
     gap: 2px;

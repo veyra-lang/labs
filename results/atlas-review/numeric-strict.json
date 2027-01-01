@@ -20,7 +20,7 @@
       "tests/checked-scans.test.mjs"
     ]
   },
-  "compiler": "4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21",
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
   "host": {
     "node": "v25.9.0",
     "platform": "darwin",
@@ -1343,7 +1343,8 @@
         ],
         "wasm": [
           "f32x4",
-          "proved-bounds"
+          "proved-bounds",
+          "foot-tested-loop"
         ]
       },
       "visible": [
@@ -2895,6 +2896,8 @@
         ],
         "wasm": [
           "proved-bounds",
+          "branchless-choice",
+          "foot-tested-loop",
           "f64x2-offsets"
         ]
       },
@@ -3655,7 +3658,11 @@
       ],
       "labels": {
         "native": [],
-        "wasm": []
+        "wasm": [
+          "loop-state",
+          "branchless-choice",
+          "split-conditions"
+        ]
       },
       "visible": [
         {

@@ -80,6 +80,17 @@ for (const cfg of configs) {
       examined++
       for (const spec of imports(path)) {
         if (isBuiltin(spec)) continue
+        // The two application templates import the in-memory project
+        // installed by the Engine bundler's onResolve and onLoad hooks.
+        if (
+          spec === 'veyra:game' &&
+          ['2d', '3d'].some(kind => path === resolve(dir, 'cli/templates', kind, 'main.mjs')) &&
+          cfg.id === 'engine'
+        ) {
+          if (!read(resolve(dir, 'cli/bundle.mjs'), 'utf8').includes('filter: /^veyra:game$/'))
+            problem(label, 'missing virtual project module')
+          continue
+        }
         if (spec.startsWith('.')) {
           const target = resolve(dirname(path), spec)
           if (!existsSync(target)) problem(label, 'missing ' + spec)

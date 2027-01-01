@@ -52,7 +52,7 @@ export class Playback {
     } else if (loop.tick < loop.latest) {
       // A historical step preserves both the following checkpoints and
       // the range of the time slider, even after a live code replacement.
-      game.seek(loop.tick + 1)
+      game.stepRecorded()
     } else {
       game.step(this.#commands[loop.tick])
     }

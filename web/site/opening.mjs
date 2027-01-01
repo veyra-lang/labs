@@ -6,6 +6,7 @@ import { createCompiler } from '../../compiler/browser.mjs'
 import { focus, patchFunction } from '../../src/agent-context.mjs'
 import { text } from '../../tools/build.mjs'
 import { html, highlight, file, repo } from './base.mjs'
+import { verifyHeldout } from '../../bench/heldout/verify.mjs'
 
 export const grains = () => text('web/site/grains.vey')
 
@@ -52,7 +53,7 @@ export async function opening({ command, info, demos }) {
   const wgsl = [...shaderLines.slice(0, 5), ...shaderLines.slice(-9)].join('\n')
   const cLoop = cText.match(/for\(;v\d+<\d+;v\d+\+=L\)\{\n(?:.*\n){9}/)?.[0].trimEnd() ?? ''
 
-  // A real session: the agent asks for one function, the compiler runs the
+  // The demo uses hand-written replies. The compiler runs the
   // new test against both bodies and refuses the first attempt.
   const body = change => {
     const at = source.indexOf('pub kernel fn step')
@@ -102,7 +103,18 @@ export async function opening({ command, info, demos }) {
   const hand = `${repo}/blob/main/bench/handwritten`
   if (!byHand.sameBits || byHand.browser.veyra > byHand.browser.simd * 1.05)
     throw Error('The page says that Veyra ties with SIMD by hand')
-  const bench = JSON.parse(text('results/heldout.json'))
+  const bench = verifyHeldout()
+  const exam = JSON.parse(text('bench/exam/report.json'))
+  const scores = exam.models.map(model => model.scores.veyra.feedback)
+  if (scores.length !== 3 || scores.some(score => score.total !== 30))
+    throw Error('Incomplete local model results')
+  const solved = scores.map(score => score.solved)
+  const resultLabel =
+    'Local models passed ' +
+    Math.min(...solved) +
+    ' to ' +
+    Math.max(...solved) +
+    ' of 30 edits with feedback.'
   const speed = [
     ['Veyra', lead(bench.tasks, 'veyra', 'js')],
     ['Rust', lead(bench.tasks, 'rust', 'js')],
@@ -115,13 +127,7 @@ export async function opening({ command, info, demos }) {
     .map(t => ({ ...t, lead: t.rust / t.veyra }))
     .sort((a, b) => b.lead - a.lead)
 
-  const rival = Math.min(speed[0][1] / speed[1][1], speed[0][1] / speed[2][1])
-  const headline =
-    rival > 1.05
-      ? 'Ahead of Rust and C++'
-      : rival > 0.94
-        ? 'As fast as Rust and C++'
-        : 'Close to Rust and C++'
+  const headline = 'Twelve game workloads'
 
   const cover = (id, name, href) =>
     `<a href="${href}"><img src="assets/${id}.jpg" alt="" width="1120" height="630" loading="lazy" decoding="async"><b>${name}</b></a>`
@@ -189,9 +195,9 @@ export async function opening({ command, info, demos }) {
 
   <section class="act" data-look="hot" id="fast"><div class="panel split">
     <div class="copy"><h2>${headline}</h2>
-      <p>Twelve programs from games and tools that the compiler was never tuned for. The same algorithms in every language, all of them running in V8, the engine inside Chrome.</p>
+      <p>These tests guided later compiler improvements. The original runs are preserved. Veyra, C++ and Rust ran as WebAssembly alongside JavaScript in V8 on ${html(bench.machine.cpu)}.</p>
       <ul class="tasks">${rows.map(t => `<li class="${t.lead < 0.98 ? 'behind' : ''}"><span>${t.name}</span><b>${ratio(t.lead)}</b></li>`).join('')}</ul>
-      <p class="fine">The list shows speed against Rust. Below 1.00× Veyra is slower. <a href="${repo}/tree/main/bench/heldout">Programs and raw runs</a> <a href="benchmarks/index.html">120 more tasks</a></p></div>
+      <p class="fine">The list compares each task with Rust. Below 1.00× Veyra takes longer. Bars show the geometric mean relative to JavaScript. <a href="${repo}/tree/main/bench/heldout">Programs and raw runs</a> <a href="${repo}/tree/main/bench/independent">16 tasks with both Veyra profiles</a> <a href="benchmarks/index.html">120 more tasks</a></p></div>
     <div class="bars">${speed.map(([name, v]) => `<div class="bar"><span>${name}</span><b>${ratio(v)}</b><i data-grain="box" style="--w:${((v / most) * 100).toFixed(1)}%"></i></div>`).join('')}</div>
   </div></section>
 
@@ -219,7 +225,7 @@ export async function opening({ command, info, demos }) {
   <section class="act" data-look="sea" id="agents"><div class="panel split flip">
     <div class="forms">${shape(CROSS, undefined, 'data-step="0"')}${shape(CHECK, undefined, 'data-step="1" hidden')}</div>
     <div class="copy"><h2>Hand it to an agent</h2>
-      <p>The agent asks for one function and gets only the code it needs. The compiler runs a new test on the old and the new version, then answers in JSON.</p>
+      <p>The compiler selects code around one function and tests both versions. <a href="context/index.html#exam">${html(resultLabel)}</a></p>
       <div class="term" id="term"><pre tabindex="0"><code><b>Make the letters snap back faster.</b>
 <i>$ veyra focus grains.vey step</i>
 Base ${base} · ${context.prompt.length} characters

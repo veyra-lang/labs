@@ -1,3 +1,4 @@
+import { bases, envelope, worldVector } from '../../../packages/engine/transforms.mjs'
 import { element as el, labels } from '../panels.mjs'
 import { channelsIn, descendants } from '../../../packages/engine/prefabs/format.mjs'
 
@@ -15,16 +16,18 @@ const number = (id, value, min = -4096, max = 4096, step = 'any') => {
   })
   return input
 }
-function spacing(nodes) {
+function spacing(nodes, side) {
+  const frames = bases(nodes, side)
   const x = new Map()
   let min = 0,
     max = 0
   for (const n of nodes) {
-    const centre = (x.get(n.parent) ?? 0) + n.x
+    const centre = (x.get(n.parent) ?? 0) + worldVector(frames.get(n.parent), n).x
     x.set(n.id, centre)
     if (n.kind === 'group') continue
-    min = Math.min(min, centre - n.width * 0.5)
-    max = Math.max(max, centre + n.width * 0.5)
+    const { center, radii } = envelope(n, frames.get(n.id))
+    min = Math.min(min, centre + center[0] - radii[0])
+    max = Math.max(max, centre + center[0] + radii[0])
   }
   return Math.max(1, Math.ceil((max - min) * 4) / 4)
 }
@@ -45,7 +48,7 @@ export function placementForm({ api, host, template, instance, bind, button, fie
   const origin = nodes.find(n => n.id === instance?.root)
   const parent = origin?.parent ?? null
   if (!bind) {
-    const step = spacing(template.nodes)
+    const step = spacing(template.nodes, level.mode === '2d')
     const start = origin ? { x: origin.x + step, y: origin.y, z: origin.z } : api.placement()
     const count = number('pfCount', 1, 1, 64, 1)
     const occupied = new Set(doc.linked.instances.map(i => i.root))

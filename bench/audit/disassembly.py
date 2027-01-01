@@ -2,7 +2,7 @@
 from pathlib import Path
 from hashlib import sha256
 from collections import Counter
-import json,re
+import json,re,sys
 
 if not __debug__: raise RuntimeError("Run checks without -O")
 here=Path(__file__).resolve().parent
@@ -56,16 +56,27 @@ for tag in ('before','veyra','rust'):
           firstAddress=hex(int(lines[0].split()[0],16)),lastAddress=hex(int(lines[-1].split()[0],16)),listedInstructions=len(lines),
           operations=dict(sorted(counts.items())),sequenceDigest=sha(' '.join(instructions).encode()))
 assert samples['lis']['before']['operations']['smaxv.4s']>0
+# 0.4.0 produces two vector reductions in this symbol. The earlier
+# identical 31-instruction listings belong to the archived 0.2.1 build.
+assert samples['lis']['veyra']['listedInstructions'] == 101
+assert samples['lis']['veyra']['operations']['smaxv.4s'] == 2
+assert samples['lis']['rust']['listedInstructions'] == 31
+assert 'smaxv.4s' not in samples['lis']['rust']['operations']
 for tag in ('veyra','rust'):
-    assert samples['lis'][tag]['listedInstructions']==31
-    assert 'smaxv.4s' not in samples['lis'][tag]['operations']
     assert samples['topk'][tag]['operations']['b.le']==8
 assert samples['mad']['rust']['operations']['saba.4s']==4
 assert samples['mad']['veyra']['operations']['abs.4s']==4
 assert samples['impulses']['veyra']['operations']['fdiv.2d']==2
 assert 'fdiv.2d' not in samples['impulses']['rust']['operations']
 result=dict(note='Static ARM64 instructions by symbol including untaken branches. No cycle or runtime instruction counts. Short export stubs are identified separately.',identity=static,functions=samples)
-assert (repo/'results/atlas-comparison/machine.json').read_text()==(json.dumps(result,indent=2)+'\n')
+path = repo / 'results/atlas-comparison/machine.json'
+text = json.dumps(result, indent=2) + '\n'
+if sys.argv[1:] == ['--write']:
+    path.write_text(text, encoding='utf8')
+elif sys.argv[1:]:
+    raise SystemExit('Use --write to regenerate or no flag to verify.')
+else:
+    assert path.read_text(encoding='utf8') == text
 print('Hash-checked ARM64 binaries and the original C/glue boundaries. Static results only.')
 for name,rows in samples.items():
     a,b=rows['veyra'],rows['rust']

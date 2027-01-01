@@ -24,8 +24,8 @@ buffer sign = [
 ]
 
 fn mottling(x: int, y: int) -> int {
-    let v = (x + 1) * 0x21832947 ^ (y + 123) * 0x1656436f
-    return ((v ^ (v >>> 16)) * 0x585725f5) >>> 24
+    let v = (x +% 1) *% 0x21832947 ^ (y +% 123) *% 0x1656436f
+    return ((v ^ (v >>> 16)) *% 0x585725f5) >>> 24
 }
 
 fn adjust(c: int, n: int) -> int {

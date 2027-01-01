@@ -1,0 +1,53 @@
+{
+  "linux-1": {
+    "sha256": "5575482f1e5525fa473cdcfe6951cbd92868b6a383fb5c1ea0296b747672e4ce",
+    "checks": [
+      "Digest verification 0",
+      "Beginning linux-arm64",
+      "Compiler fixed points passed linux-arm64",
+      "Language and independent diagnostics passed linux-arm64",
+      "Cross-built native game passed linux-arm64",
+      "Completed linux-arm64",
+      "Target exit 0",
+      "Beginning linux-x64",
+      "Compiler fixed points passed linux-x64",
+      "Language and independent diagnostics passed linux-x64",
+      "Cross-built native game passed linux-x64",
+      "Completed linux-x64",
+      "Target exit 0",
+      "Guest stopped."
+    ]
+  },
+  "windows-1": {
+    "sha256": "659289c3b4765c270b15364697c7ee0aa1b02cde475f35c5efd618177d76f7d6",
+    "checks": [
+      "Digest verification 0",
+      "Beginning win32-arm64",
+      "Compiler fixed points passed win32-arm64",
+      "Language and independent diagnostics passed win32-arm64",
+      "Native edits, words, record ABI and overflow passed win32-arm64",
+      "Native run and test passed win32-arm64",
+      "npm CMD shim passed win32-arm64",
+      "Windows cold bootstrap passed win32-arm64",
+      "Completed win32-arm64",
+      "Target exit 0",
+      "Guest stopped."
+    ]
+  },
+  "windows-x64-1": {
+    "sha256": "f308c2d609be22ba59c381632765925be96c48011a3187e18f796767b2c8ea28",
+    "checks": [
+      "Digest verification 0",
+      "Beginning win32-x64",
+      "Compiler fixed points passed win32-x64",
+      "Language and independent diagnostics passed win32-x64",
+      "Native edits, words, record ABI and overflow passed win32-x64",
+      "Native run and test passed win32-x64",
+      "npm CMD shim passed win32-x64",
+      "Windows cold bootstrap passed win32-x64",
+      "Completed win32-x64",
+      "Target exit 0",
+      "Guest stopped."
+    ]
+  }
+}

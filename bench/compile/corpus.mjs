@@ -19,6 +19,7 @@ import { atlas } from './cases.mjs'
 import { recordHost } from './host.mjs'
 import { recordedGames } from './recorded-games.mjs'
 import { corpusInputs, playtests } from './corpus-inputs.mjs'
+import { projects, fragments as shared, additional } from './scenarios.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const read = path => readFileSync(resolve(root, path), 'utf8')
@@ -56,6 +57,7 @@ const fragments = [
   'examples/ledger/transformer.vey',
   ...arcadeSources.map(n => 'web/arcade/' + n + '.vey'),
   ...assemblies.flatMap(([, parts]) => parts),
+  ...shared,
 ]
 const game = (...names) => names.map(name => read('game/' + name + '.vey')).join('\n;\n')
 export function inventory() {
@@ -116,6 +118,7 @@ export function inventory() {
       source: parts.map(name => read(name).trimEnd()).join('\n\n') + '\n',
     })),
     ...games,
+    ...projects(read),
   )
   return entries
 }
@@ -188,7 +191,15 @@ export function exercise(path, vm, bytes, route) {
     assert.ok(a.depth[840] > 0.24)
     return a.picture[840]
   }
+  if (path.endsWith('/extended') || path === 'web/powder/night-mail') return additional(path, vm)
+  if (path === 'bench/exam/fixtures/echo/sim.vey') return workload('echo', vm)()
   if (path.startsWith('gallery/')) return workload(path.split('/')[1], vm)()
+  if (path === 'examples/dispatch') {
+    const distance = vm.call('main')
+    assert.equal(distance, 10)
+    assert.equal(e['Depot.serial'].value, 1)
+    return distance
+  }
   if (e.main) {
     const params = m.functions.find(f => f.name === 'main').params
     return vm.call('main', ...params.map(p => p.default ?? 0))
@@ -545,7 +556,7 @@ export function exercise(path, vm, bytes, route) {
       e.search(2)
       return a['top.score'][0]
     default:
-      throw Error('Provide an executable check for ' + path)
+      return additional(path, vm)
   }
 }
 
@@ -620,7 +631,11 @@ function checkProgram(entry, engine, dir) {
   // and edits. A gallery may export main and call it with a non-default
   // input, so using the signature defaults for native would test a
   // different program state.
-  const replayHost = entry.record || path.startsWith('gallery/') || playtests.has(path)
+  const replayHost =
+    entry.record ||
+    path.startsWith('gallery/') ||
+    playtests.has(path) ||
+    path === 'web/powder/night-mail'
   const main = replayHost ? undefined : normal.manifest.functions.find(f => f.name === 'main')
   const c = engine.emitC(source, { ...options, module: !main, file: path })
   const run = route => checkInstance(entry, emitted, normal, main, c, dir, route)

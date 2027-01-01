@@ -47,6 +47,8 @@ try {
       'ImageIO',
       '-framework',
       'QuartzCore',
+      '-framework',
+      'AudioToolbox',
     ]
     run(cc, ['-std=c11', '-O3', '-ffp-contract=off', '-c', 'game.c', 'board.c'])
     run(cc, [...base, '-c', 'drawing.m', '-o', 'cached.o'])
@@ -91,7 +93,17 @@ try {
     if (!timed) continue
     for (const mode of ['cached', 'direct']) {
       const flags = mode === 'cached' ? ['cached.o'] : ['-DVG_DIRECT', 'drawing.m']
-      run(cc, [...base, 'player.m', 'game.o', 'board.o', ...flags, ...frameworks, '-o', mode])
+      run(cc, [
+        ...base,
+        'player.m',
+        'audio.m',
+        'game.o',
+        'board.o',
+        ...flags,
+        ...frameworks,
+        '-o',
+        mode,
+      ])
     }
     record.direct = []
     record.cached = []

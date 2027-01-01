@@ -7,6 +7,53 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const source = `
 import * as R from './packages/engine/render/index.mjs'
+import {Stage} from './packages/engine/runtime.mjs'
+import {StageView} from './packages/engine/view.mjs'
+import {worldBases,worldVector} from './packages/engine/scene.mjs'
+import {depthScene} from './tests/projection-fixture.mjs'
+
+window.checkPose=()=>{
+  const level=depthScene()
+  level.appearance={backdrop:'transparent'}
+  level.nodes.find(n=>n.id==='rail').transform={rotationY:90,scaleX:1.75,scaleZ:0.65}
+  level.nodes.find(n=>n.id==='deck').transform={rotationY:8,rotationZ:12}
+  const game=new Stage(level),m=worldBases(level).get('deck')
+  for(let k=0;k<60;k++)game.step()
+  const i=game.objects.findIndex(n=>n.id==='deck')
+  const a=game.vm.arrays
+  const x=a['item.x'][i],y=a['item.y'][i],z=a['item.z'][i]
+  a['item.enabled'].fill(0)
+  a['item.enabled'][i]=1
+  const offset=worldVector(m,{x:2.35,y:-0.22,z:0})
+  const host=document.body.appendChild(document.createElement('div'))
+  host.style.cssText='width:640px;height:420px'
+  const result=[]
+  for(const software of [false,true]){
+    const view=new StageView(host,{software,quality:1})
+    view.setup(game)
+    view.recenter({x,y,z})
+    view.render({time:0.5})
+    const p=view.project(x+offset.x,y+offset.y,z+offset.z)
+    const selection=view.pick(p.x,p.y)
+    let alpha
+    if(software){
+      alpha=view.canvas.getContext('2d').getImageData(p.x,p.y,1,1).data[3]
+    }else{
+      const gl=view.canvas.getContext('webgl2')
+      const pixel=new Uint8Array(4)
+      gl.readPixels(Math.floor(p.x),view.canvas.height-1-Math.floor(p.y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+      alpha=pixel[3]
+      const e=view.view.objects[i].group.matrixWorld.elements
+      const pose=[m[0],m[1],m[2],0,m[3],m[4],m[5],0,m[6],m[7],m[8],0,x,y,z,1]
+      if(pose.some((v,k)=>Math.abs(e[k]-v)>1e-5))throw Error('The rendered basis differs from the controller.')
+    }
+    result.push([view.path,selection===i,alpha>0])
+    view.dispose()
+  }
+  game.dispose()
+  host.remove()
+  return result
+}
 function check(){
  const renderer=new R.Renderer({canvas:document.createElement('canvas'),antialias:false})
  const gl=renderer.getContext()
@@ -77,7 +124,12 @@ for (const type of [chromium, webkit]) {
     assert.deepEqual(frames[1], [[255, 0, 0, green, 0, 0, 0, 0, 255], 3])
     assert.deepEqual(frames[2], [[255, 0, 0, green, 0, 0, 0, 0, 0], 2])
     assert.deepEqual(frames[3], [Array(9).fill(0), 0])
-    console.log(type.name(), 'four GPU readbacks passed')
+    const pose = await tab.evaluate(() => window.checkPose())
+    assert.deepEqual(pose, [
+      ['WebGL 2', true, true],
+      ['Canvas axonometric', true, true],
+    ])
+    console.log(type.name(), 'four GPU readbacks and transformed WebGL and Canvas picking passed')
   } finally {
     await browser.close()
   }

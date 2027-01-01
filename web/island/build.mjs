@@ -4,6 +4,7 @@ import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createCompiler } from '@veyra-lang/veyra/compiler'
 import { islandSource } from '../../packages/engine/island/index.mjs'
+import { directory } from '../../tools/directory.mjs'
 import { recipeSource } from './recipes.mjs'
 const folder = dirname(fileURLToPath(import.meta.url))
 export function compileIsland(logic = '', test = false) {
@@ -15,7 +16,7 @@ export function compileIsland(logic = '', test = false) {
 }
 export async function buildIsland(out = 'docs', { root = process.cwd(), inspect = false } = {}) {
   const { protect } = await import(pathToFileURL(resolve(root, 'tools/policy.mjs')).href)
-  const program = compileIsland(recipeSource)
+  const program = directory(compileIsland(recipeSource))
   let font = ''
   for (const weight of [600, 800]) {
     const file = resolve(

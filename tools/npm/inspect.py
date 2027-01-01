@@ -22,7 +22,18 @@ for item in reports:
             assert all(not part.startswith(".") for part in Path(name).parts)
             seen.add(name)
             content = tar.extractfile(member).read()
-            if name.endswith("/package.json"):
+            if name == "package/cli/templates/common/package.json":
+                # A template is copied only by the Engine CLI into a new
+                # game. Its script list and placeholders are fixed data.
+                assert item["name"] == "@veyra-lang/engine"
+                assert json.loads(content) == {
+                    "name": "__ID__", "version": "0.1.0", "private": True, "type": "module",
+                    "scripts": {"start": "veyra-engine run", "test": "veyra-engine verify",
+                                "build": "veyra-engine build"},
+                    "dependencies": {"@veyra-lang/engine": "__ENGINE__"},
+                }
+            elif name.endswith("/package.json"):
+                assert name == "package/package.json"
                 pkg = json.loads(content)
                 assert pkg["name"] == item["name"] and pkg["name"].startswith("@veyra-lang/")
                 assert pkg["version"] == item["version"] and pkg["publishConfig"]["access"] == "public"

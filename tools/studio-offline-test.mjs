@@ -1,5 +1,5 @@
 // Real browser profiles, a loopback-only origin under a non-root prefix,
-// and a server that can drop *every* request after the first download.
+// and a server that drops every Studio request while offline.
 // No shortcuts are installed in the operating system by this test.
 import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
@@ -58,12 +58,15 @@ function site() {
     requests: [],
     delivered: 0,
     offline: false,
+    watch: false,
     broken: false,
     hold: false,
   }
   const prefix = '/veyra/studio/'
   const server = createServer((req, res) => {
-    if (state.watch && !state.offline && req.url === observerPath && req.method === 'GET') {
+    // Only the one-shot observer outside Studio's scope may load offline.
+    // WebKit can check studio-worker.js for updates during this navigation.
+    if (state.watch && state.offline && req.url === observerPath && req.method === 'GET') {
       state.watch = false
       return res
         .writeHead(200, {
@@ -72,7 +75,8 @@ function site() {
         })
         .end('<!doctype html><title>Worker observer</title>')
     }
-    if (req.url === '/favicon.ico') return res.writeHead(204).end()
+    if (req.url === '/favicon.ico')
+      return state.offline ? req.socket.destroy() : res.writeHead(204).end()
     const name = req.url.slice(prefix.length)
     state.requests.push([req.method, req.url, req.headers['content-length']])
     if (state.offline) return req.socket.destroy()
@@ -376,13 +380,13 @@ async function check(browser) {
     if (browser === webkit) {
       // Unregister can resolve while a client still owns the worker. Observe
       // it from the same origin, outside its scope, before closing WebKit.
-      await reconnect()
+      assert.equal(state.offline, true)
+      assert.equal(state.delivered, lastDelivery)
       observer = await context.newPage()
       state.watch = true
       await observer.goto(observerURL)
       assert.equal(state.watch, false)
       assert.equal(state.delivered, lastDelivery)
-      await goOffline()
       oldWorker = await observer.evaluateHandle(async url => {
         if (navigator.serviceWorker.controller) throw Error('Observer must be uncontrolled')
         return (await navigator.serviceWorker.getRegistration(url)).active

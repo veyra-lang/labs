@@ -7,7 +7,7 @@ import { chromium, webkit } from 'playwright-core'
 const base = process.argv.find(s => s.startsWith('http')) ?? 'http://127.0.0.1:42173/'
 assert.match(base, /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/$/)
 const url = base + 'benchmarks/pools.html'
-const study = JSON.parse(read('results/memory-study.json'))
+const study = JSON.parse(read('bench/memory-lab/history/pools-0.2.1.json'))
 const design = JSON.parse(read('bench/memory-lab/decisions.json'))
 const result = '.tmp/visual-review/pools'
 mkdirSync(result, { recursive: true })

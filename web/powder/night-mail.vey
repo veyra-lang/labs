@@ -74,7 +74,7 @@ state markY = .0
 state markDepth = .0
 
 fn pull(n: int) -> int {
-    nightDice = nightDice * 1664525 + 1013904223
+    nightDice = nightDice *% 1664525 +% 1013904223
     return (nightDice >>> 8) % n
 }
 
@@ -133,7 +133,7 @@ fn addBox(lane: real, d: real, kind: int) {
 }
 
 fn layLeg(leg: int) -> bool {
-    nightDice = nightBase ^ (leg * 7368787)
+    nightDice = nightBase ^ (leg *% 7368787)
     repeat 3 {
         chance()
     }
@@ -462,7 +462,7 @@ fn closeLeg() {
     arriveLetters()
     postage += leftovers() + (fullRound() ? 60 : 0)
     nightPhase = 1
-    nightDice = nightBase ^ (nightLeg * 9151391 + 77)
+    nightDice = nightBase ^ (nightLeg *% 9151391 +% 77)
     repeat 2 {
         chance()
     }

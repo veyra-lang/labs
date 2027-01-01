@@ -14,6 +14,7 @@
         Prepare a short request for a coding assistant. Test a reply against the original program in
         this tab.
       </p>
+      <a class="under" id="exam-link" href="#exam">Local model results</a>
     </div>
     <a class="counter" href="#study" aria-label="See how the lengths were measured">
       <span class="overline" id="unit">Measured prompt tokens</span>
@@ -109,6 +110,29 @@
         </section>
       </article>
     </div>
+  </section>
+  <section id="exam" aria-labelledby="exam-title">
+    <div class="exam-copy">
+      <span class="overline">Local model evaluation</span>
+      <h2 id="exam-title">How often did the edit pass?</h2>
+      <label class="exam-filter" hidden>Task set
+        <select id="exam-track"><option value="projects">Veyra · 30 project edits</option></select>
+      </label>
+      <p id="exam-note" aria-live="polite"></p>
+    </div>
+    <div class="exam-results">
+      <table id="exam-scores" aria-label="Tasks passed by model" aria-describedby="exam-method">
+        <thead><tr><th scope="col">Model</th><th scope="col">Task only</th><th scope="col">With examples</th><th scope="col">Plus feedback</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="exam-method">The first two columns allow one answer. The third starts with the same example-assisted answer and allows up to five corrections. Mean tries include failures.</p>
+    </div>
+    <details>
+      <summary>Model versions and scoring</summary>
+      <p>Qwen2.5 Coder 1.5B Instruct, Qwen3 4B Instruct 2507 and SmolLM3 3B ran locally in MLX with 4-bit weights, greedy decoding and up to 512 generated tokens per answer. The task, original code and response format are always present. Examples add one page of Veyra code for the project edits or five matching examples for the integer rules. Feedback gives the previous answer and a diagnostic or the outcome of a check. The model never sees the new tests.</p>
+      <p>Score comparisons across languages apply only to the 30 integer rules. Each score includes format errors. These small, fixed sets cannot establish performance on other tasks. The token study below counts separate, hand-written messages.</p>
+      <div class="actions"><button id="exam-download" class="under">Save scores and attempts</button><a href="../guide/agent-context.html" data-site>Read the method</a></div>
+    </details>
   </section>
   <section id="study" aria-labelledby="study-title">
     <div>

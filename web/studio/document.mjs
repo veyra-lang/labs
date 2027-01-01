@@ -1,3 +1,9 @@
+import {
+  bases,
+  hasDepthTransform,
+  localVector,
+  relativeTransform,
+} from '../../packages/engine/transforms.mjs'
 import { Stage } from '../../packages/engine/runtime.mjs'
 import {
   node,
@@ -331,26 +337,48 @@ export class Document {
   reparent(id) {
     const at = this.world(),
       offset = this.world(id)
+    const frames = bases(this.objects, false)
+    const parent = frames.get(id)
     if (this.level.mode === '2d') {
       // In projection the VM correctly reports zero depth. Reparenting
       // must use the authored depth of each ancestor at tick zero instead.
+      if (hasDepthTransform(this.selection))
+        throw Error('Switch to 3D to change the parent of a tilted object.')
       const all = new Map(this.level.nodes.map(n => [n.id, n]))
       const depthAtStart = key => {
         let z = 0
         for (let n = all.get(key); n; n = all.get(n.parent)) {
-          z += n.z
-          if (n.axis === 'z') z += n.travel * Math.sin(Math.PI * 2 * n.phase)
+          const p = all.get(n.parent)
+          if (p && hasDepthTransform(p))
+            throw Error('Switch to 3D to change a parent that tilts out of the side view.')
+          const travel = n.axis === 'z' ? n.travel * Math.sin(Math.PI * 2 * n.phase) : 0
+          z += (n.z + travel) * (frames.get(n.parent)?.[8] ?? 1)
         }
         return z
       }
       at.z = depthAtStart(this.id)
       offset.z = depthAtStart(id)
     }
+    const local = localVector(parent, {
+      x: at.x - offset.x,
+      y: at.y - offset.y,
+      z: at.z - offset.z,
+    })
     return this.edit(obj => {
+      const current = frames.get(obj.id)
+      const transformed = current || parent || frames.has(obj.parent)
+      if (obj.kind !== 'player' && (current || parent)) {
+        const t = relativeTransform(parent, current, obj.id)
+        if (t) obj.transform = t
+        else delete obj.transform
+      }
       obj.parent = id
       for (const key of ['x', 'y', 'z']) {
-        const delta = at[key] - offset[key]
-        obj[key] = key === 'z' && this.level.mode === '2d' ? delta : Math.round(delta * 1000) / 1000
+        const delta = local[key]
+        obj[key] =
+          transformed || (key === 'z' && this.level.mode === '2d')
+            ? delta
+            : Math.round(delta * 1000) / 1000
       }
       if (obj.axis !== 'none') obj[obj.axis] -= obj.travel * Math.sin(Math.PI * 2 * obj.phase)
     })

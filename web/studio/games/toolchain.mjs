@@ -106,6 +106,7 @@ async function produce(project, preview) {
   const { bytes } = compile(gameSources(project), {
     simd: false,
     fuel: gameLimits.budget,
+    optimize: 'speed',
     maxBytes: gameLimits.bytes,
   })
   const page = await playerTemplate(preview, false)

@@ -3,6 +3,7 @@
 import { registerHooks } from 'node:module'
 
 const modules = new Map([
+  ['@veyra-lang/engine/audio', 'audio.mjs'],
   ['@veyra-lang/engine/scene', 'scene.mjs'],
   ['@veyra-lang/engine/mesh', 'mesh/index.mjs'],
   ['@veyra-lang/engine/play', 'play/index.mjs'],

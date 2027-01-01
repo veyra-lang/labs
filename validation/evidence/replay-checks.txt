@@ -1,0 +1,140 @@
+--- checked
+{
+  "compared": 74,
+  "oldBytes": 118467,
+  "newBytes": 114530,
+  "identical": 0,
+  "lengthsOnly": 35,
+  "otherChanges": [
+    "veyra/tests/buffer-iteration.vey",
+    "veyra/tests/buffer-parameters.vey",
+    "veyra/tests/enums.vey",
+    "veyra/tests/local-buffers.vey",
+    "veyra/tests/local-records.vey",
+    "veyra/tests/population.vey",
+    "veyra/tests/record-calls.vey",
+    "veyra/tests/records.vey",
+    "veyra/tests/scratch.vey",
+    "veyra/tests/wrapping.vey",
+    "veyra/tests/writable.vey",
+    "veyra/examples/arch.vey",
+    "veyra/examples/checked.vey",
+    "veyra/examples/classifier.vey",
+    "veyra/examples/collections.vey",
+    "veyra/examples/factorial.vey",
+    "veyra/examples/flow.vey",
+    "veyra/examples/grow.vey",
+    "veyra/examples/island.vey",
+    "veyra/examples/lift.vey",
+    "veyra/examples/mill.vey",
+    "veyra/examples/pilot.vey",
+    "veyra/examples/prediction.vey",
+    "veyra/examples/properties.vey",
+    "veyra/examples/radar.vey",
+    "veyra/examples/route.vey",
+    "veyra/examples/scratch.vey",
+    "veyra/examples/turn.vey",
+    "veyra/examples/xor.vey",
+    "veyra/examples/tour/quarry.vey",
+    "veyra/examples/tour/route-run.vey",
+    "veyra/examples/tour/switches.vey",
+    "veyra/examples/ten/arch.vey",
+    "veyra/examples/ten/flight.vey",
+    "veyra/examples/ten/jump.vey",
+    "veyra/examples/ten/lamps.vey",
+    "veyra/examples/ten/quarry.vey",
+    "veyra/examples/ten/samples.vey",
+    "veyra/examples/ten/wire.vey"
+  ],
+  "programs": 112,
+  "calls": 57344,
+  "traps": 16286,
+  "optimized": 112
+}
+--- hot
+nested [ 'run' ]
+early [ 'run' ]
+twoloops [ 'run' ]
+div [ 'run' ]
+overflow [ 'run' ]
+reset [ 'run' ]
+{ count: 2592, trap: 1192 }
+matched memory and return 256
+--- columns
+{
+  "programs": 216,
+  "trials": 20736,
+  "traps": 3645,
+  "bytes": {
+    "totalBefore": 36710,
+    "totalNow": 35136,
+    "smaller": 176,
+    "same": 36,
+    "larger": 4
+  },
+  "single": {
+    "before": 259,
+    "after": 231,
+    "manual": 231,
+    "identical": true
+  },
+  "current": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28"
+}
+--- windows
+{
+  "programs": 1239,
+  "changed": 1239,
+  "vector": 555,
+  "prefix": 198,
+  "select": 189,
+  "trials": 29736,
+  "traps": 11661,
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28"
+}
+--- guards
+{
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
+  "programs": 2286,
+  "calls": 41148,
+  "traps": 5864,
+  "differentModules": 4572,
+  "byCategory": {
+    "arithmetic": 324,
+    "discarded": 324,
+    "arms": 576,
+    "flags": 648,
+    "counter": 54,
+    "overlap": 360
+  }
+}
+--- float-wire
+Canonical wire bytes verified for 16777214 binary32 NaNs and 1048576 binary64 inputs.
+--- gallery
+{
+  "games": 31,
+  "withTests": 31,
+  "checks": 96,
+  "traps": [],
+  "largest": {
+    "id": "islands",
+    "test": "a lit beacon and a spare kite save a late flyer once",
+    "units": 111620730
+  }
+}
+--- cards
+size 15938 15620 8331 8102
+3000 comparisons passed
+--- nav
+{ sizes: [ 10598, 10420 ], paths: 1600, blocked: 361, snapshots: 640 }
+--- game
+{ ticks: 1204, hash: '27267b29', modules: 1, bytes: 10534 }
+--- rover
+Rover 2.8.0 6352b3c7586aa724 candidate 8795c36d2c27c9f2 2e64aad6ac6eab1c85b02210ec6c6e17c081a2bd3f4428ea94dcc0902e4a024a
+bytes [ 88021, 92191, 227884, 84018 ]
+{"id":12,"n":6,"checkpoints":30,"final":3011015447,"times":[199,160,181,188]}
+{"id":39,"n":6,"checkpoints":30,"final":103277688,"times":[131,203,154,147]}
+{"id":7,"n":1,"checkpoints":30,"final":2929451017,"times":[50,42,85,94]}
+{"id":3,"n":31,"checkpoints":30,"final":2466426951,"times":[2276,1781,1821,2060]}
+{"id":1,"n":201,"checkpoints":30,"final":432507228,"times":[19885,16016,15920,17249]}
+--- godot
+Godot dispatch C passed record, unsigned, signed, last-bit and atomic channel checks.

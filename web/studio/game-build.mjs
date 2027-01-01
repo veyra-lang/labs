@@ -3,7 +3,7 @@
 import { readFileSync as read, existsSync, lstatSync } from 'node:fs'
 import { options, playerTemplate, writeOutputs } from './build-support.mjs'
 import { compile, instantiate } from '@veyra-lang/veyra'
-import { readScene, sceneSources, standalone, expandInputs } from './engine/scene.mjs'
+import { readScene, sceneMemory, sceneSources, standalone, expandInputs } from './engine/scene.mjs'
 import { Stage } from './engine/runtime.mjs'
 import { assetLimits, importAsset, assetInfo, remapClip } from './engine/assets/index.mjs'
 import { gamePage } from './standalone.mjs'
@@ -91,7 +91,7 @@ function verifyReplay(level, replay) {
 function verify(level, replay) {
   const sources = sceneSources(level)
   const tested = compile(sources, {
-    maxBytes: 1048576,
+    maxBytes: sceneMemory(level),
     tests: true,
     debug: true,
     fuel: 10000000,
@@ -100,7 +100,8 @@ function verify(level, replay) {
   const tests = tested.manifest.tests
   const debug = new WebAssembly.Module(tested.bytes)
   const built = new WebAssembly.Module(
-    compile(sources, { maxBytes: 1048576, tests: true, fuel: 10000000, simd: false }).bytes,
+    compile(sources, { maxBytes: sceneMemory(level), tests: true, fuel: 10000000, simd: false })
+      .bytes,
   )
   for (const test of tests) {
     try {
@@ -145,7 +146,12 @@ async function desktop(level, replay) {
 try {
   const { mode, selected } = options()
   const level = project()
-  const { bytes } = compile(sceneSources(level), { maxBytes: 1048576, fuel: 300000, simd: false })
+  const { bytes } = compile(sceneSources(level), {
+    maxBytes: sceneMemory(level),
+    fuel: 300000,
+    optimize: 'speed',
+    simd: false,
+  })
   const vm = instantiate(bytes)
   if (vm.manifest.growth) throw TypeError('Use fixed capacities for the replayable stage.')
   vm.call('start')

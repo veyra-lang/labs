@@ -1,8 +1,14 @@
 import { referenceField } from './object-reference.mjs'
+import { soundFields } from './sounds.mjs'
 import { appearancePanel } from './appearance.mjs'
 import { icon } from './icons.mjs'
 import { family } from './document.mjs'
-import { events, actionSource, hasDepthMotion } from '../../packages/engine/scene.mjs'
+import {
+  events,
+  actionSource,
+  hasDepthMotion,
+  hasDepthTransform,
+} from '../../packages/engine/scene.mjs'
 import { veyraCode } from '../lab/highlight.mjs'
 import { assetInfo } from '../../packages/engine/assets/index.mjs'
 
@@ -34,7 +40,7 @@ export const effectNames = {
   LOCKED: 'Lights missing',
 }
 export const hints = {
-  group: 'Move all children together. They inherit motion from their parent.',
+  group: 'Move, rotate or scale the group to change every child and its path.',
   player: 'Move with A and D. Hold Space for a longer jump. In 3D, W and S change depth.',
   floor: 'Y marks the top. Add motion to carry the player or a group of objects.',
   light: 'The player must collect every light to unlock the goal.',
@@ -265,6 +271,50 @@ export function panels(api) {
           choices: [['', 'Scene'], ...parents.map(o => [o.id, o.name + ' · ' + o.id])],
         }),
       )
+    if (n.kind !== 'player') {
+      const transform = section(host, 'Node transform')
+      const side = l.mode === '2d'
+      for (const rotation of [true, false]) {
+        const row = element('div', null, 'vector')
+        const axes = side ? (rotation ? ['Z'] : ['X', 'Y']) : ['X', 'Y', 'Z']
+        row.style.gridTemplateColumns = 'repeat(' + axes.length + ',minmax(0,1fr))'
+        for (const axis of axes) {
+          const key = (rotation ? 'rotation' : 'scale') + axis
+          row.append(
+            field(
+              'node-' + key,
+              axis + (rotation ? ' °' : ' ×'),
+              n.transform?.[key] ?? (rotation ? 0 : 1),
+              v =>
+                commit(obj => {
+                  obj.transform = { ...obj.transform, [key]: v }
+                }),
+              rotation ? { min: -360, max: 360, step: 1 } : { min: 0.05, max: 16, step: 0.05 },
+            ),
+          )
+        }
+        transform.append(row)
+      }
+      const note =
+        side && hasDepthTransform(n)
+          ? 'X and Y angles are saved. Switch to 3D to use them.'
+          : 'Rotates and scales this object, its contacts and all children.'
+      transform.append(element('p', tr(note), 'note'))
+      if (n.transform) {
+        const reset = button(
+          'Reset transform',
+          () =>
+            commit(obj => {
+              delete obj.transform
+            }),
+          'reset',
+          'bordered',
+        )
+        reset.id = 'resetTransform'
+        reset.disabled = api.playing
+        transform.append(reset)
+      }
+    }
     if (n.kind !== 'player' && n.kind !== 'group') {
       const dims = section(host, 'Size in metres')
       dims.append(
@@ -379,12 +429,15 @@ export function panels(api) {
     if (l.projection === 'xy') {
       const depth = element(
         'p',
-        '2D keeps depth motion in the project. Switch to 3D to use it again.',
+        '2D preserves depth motion and tilt. Switch to 3D to use them again.',
         'note',
       )
       depth.id = 'preserved-depth'
       scene.append(depth)
     }
+    soundFields(section(host, 'Event sounds'), l, Object.entries(effectNames), field, change =>
+      commit((_, level) => change(level)),
+    )
     appearancePanel(api, host, { section, field, element, button })
     const health = section(host, 'During play')
     const text = element('p', null, 'note')
@@ -538,7 +591,9 @@ export function panels(api) {
     draw(null, 0)
     if (!count) list.append(element('p', 'No matches', 'muted'))
     list.scrollTop = top
-    $('count').textContent = count + ' / ' + doc.level.nodes.length
+    const total = doc.level.nodes.length
+    // Four digits twice do not fit beside the two buttons.
+    $('count').textContent = count === total && total > 999 ? total : count + ' / ' + total
   }
   return { tree, rules, inspect }
 }

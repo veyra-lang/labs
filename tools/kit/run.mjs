@@ -104,7 +104,6 @@ async function check() {
 async function build() {
   if (project.renderer) {
     await import('./tools/render-program.mjs')
-    await import('./tools/render-shapes.mjs')
   }
   switch (project.kind) {
     case 'flight': {

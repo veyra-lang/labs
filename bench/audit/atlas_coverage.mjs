@@ -4,6 +4,7 @@ import { readFileSync as read, writeFileSync as write } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { createCompiler } from '../../compiler/browser.mjs'
 import { catalog } from '../../gallery/catalog.mjs'
+import { gallerySource } from '../../tools/lib/gallery-source.mjs'
 import { geometry, program } from './programs.mjs'
 import { digest, suite, tasks } from './atlas_identity.mjs'
 
@@ -11,6 +12,7 @@ const { values } = parseArgs({
   options: {
     seed: { type: 'string', default: '2601287331' },
     out: { type: 'string' },
+    check: { type: 'boolean' },
   },
 })
 const seed = Number(values.seed)
@@ -44,11 +46,14 @@ function inspect(group, tag, source) {
 
 inspect('suite', 'atlas', suite)
 for (const { id } of catalog) {
-  const paths =
+  // Include extension rules in the exact order used by the player.
+  const source =
     id === 'play'
-      ? ['profile', 'flight', 'bridge', 'bot'].map(k => 'game/' + k + '.vey')
-      : ['gallery/' + id + '/sim.vey']
-  inspect('gallery', id, paths.map(name => file(name).toString('utf8')).join('\n'))
+      ? ['profile', 'flight', 'bridge', 'bot']
+          .map(k => file('game/' + k + '.vey').toString('utf8'))
+          .join('\n')
+      : gallerySource(id).source
+  inspect('gallery', id, source)
 }
 inspect('gallery', 'islands/raster', file('gallery/islands/raster.vey').toString('utf8'))
 for (const id of ['stars', 'compute', 'offsets', 'prediction']) {
@@ -72,8 +77,8 @@ for (const [target, table] of Object.entries(tables)) {
   }
   console.log(target, summary[target])
 }
-if (values.out)
-  write(
-    values.out,
-    JSON.stringify({ seed, compiler: digest(wasm), modules, summary, tables }, null, 2) + '\n',
-  )
+assert.ok(!(values.check && values.out), 'Choose either a new output or a comparison')
+const result = { seed, compiler: digest(wasm), modules, summary, tables }
+if (values.check)
+  assert.deepEqual(result, JSON.parse(file('results/atlas-review/application.json')))
+if (values.out) write(values.out, JSON.stringify(result, null, 2) + '\n')

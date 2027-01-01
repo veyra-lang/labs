@@ -2,7 +2,7 @@
 
 For 1,024 active fragments, the fixed pool reserved **4,194,400 bytes** and the growing pool reserved **32,768 bytes**. That is 4,161,632 fewer reserved bytes, or 99.22%, for the same live state. Both reached **4,194,400 bytes** when the pool filled. Clearing retained that capacity. Reset released the growing pool.
 
-**Actual native memory was different.** With those first 1,024 particles, the median resident process sizes for Veyra were 1,540,096 bytes with fixed capacity and 1,490,944 bytes with growing capacity. The gap was 49,152 bytes. Reserving space and placing physical pages in memory are separate events. The median whole-process peaks were 5.44 MiB fixed and 6.55 MiB growing. A percentage reduction in reserved bytes must never be treated as the same reduction in resident memory.
+**Actual native memory was different.** With those first 1,024 particles, the median resident process sizes for Veyra were 1,523,712 bytes with fixed capacity and 1,474,560 bytes with growing capacity. The gap was 49,152 bytes. Reserving space and placing physical pages in memory are separate events. The median whole-process peaks were 5.42 MiB fixed and 6.53 MiB growing. A percentage reduction in reserved bytes must never be treated as the same reduction in resident memory.
 
 All implementations use eight signed 32-bit words per fragment and follow the same capacity rule. They therefore need the same live bytes and the same logical capacity at each step. This exercise measures the consequences of the storage policy and runtime around that data. It cannot establish a universal language ranking.
 
@@ -86,36 +86,36 @@ Snapshots include the process, libraries, language runtime, allocator, kernel, c
 
 | Target | Policy | Runtime | At full | Delta | After clear | After reset | After collection | Peak median | Peak range |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Veyra | fixed | 1.39 | 5.44 | 4.05 | 5.44 | 5.44 | 5.44 | 5.44 | 5.44–5.45 |
-| Veyra | grow | 1.39 | 6.52 | 5.12 | 6.52 | 6.52 | 6.52 | 6.55 | 6.53–6.62 |
-| C++ | fixed | 1.41 | 5.45 | 4.05 | 5.45 | 5.45 | 5.45 | 5.45 | 5.45–5.45 |
-| C++ | grow | 1.39 | 6.75 | 5.36 | 6.75 | 6.75 | 6.75 | 6.75 | 6.69–6.75 |
-| Rust | fixed | 1.42 | 5.50 | 4.08 | 5.50 | 5.50 | 5.50 | 5.50 | 5.50–5.50 |
-| Rust | grow | 1.42 | 6.58 | 5.16 | 6.58 | 6.58 | 6.58 | 6.59 | 6.59–6.69 |
-| Go | fixed | 4.17 | 8.91 | 4.70 | 8.94 | 8.94 | 9.05 | 9.06 | 8.98–9.23 |
-| Go | grow | 4.28 | 10.14 | 5.86 | 10.14 | 10.14 | 10.25 | 10.34 | 10.23–10.50 |
+| Veyra | fixed | 1.38 | 5.42 | 4.05 | 5.42 | 5.42 | 5.42 | 5.42 | 5.42–5.42 |
+| Veyra | grow | 1.38 | 6.52 | 5.14 | 6.52 | 6.52 | 6.52 | 6.53 | 6.53–6.53 |
+| C++ | fixed | 1.39 | 5.44 | 4.05 | 5.44 | 5.44 | 5.44 | 5.44 | 5.42–5.44 |
+| C++ | grow | 1.39 | 6.72 | 5.33 | 6.72 | 6.72 | 6.72 | 6.72 | 6.70–6.72 |
+| Rust | fixed | 1.41 | 5.48 | 4.08 | 5.48 | 5.48 | 5.48 | 5.48 | 5.48–5.48 |
+| Rust | grow | 1.39 | 6.58 | 5.19 | 6.58 | 6.58 | 6.58 | 6.59 | 6.58–6.59 |
+| Go | fixed | 4.23 | 8.91 | 4.70 | 8.92 | 8.92 | 9.06 | 9.08 | 8.97–9.12 |
+| Go | grow | 4.25 | 10.16 | 5.89 | 10.16 | 10.16 | 10.25 | 10.34 | 10.22–10.44 |
 | Zig | fixed | 1.44 | 5.48 | 4.05 | 5.48 | 5.48 | 5.48 | 5.48 | 5.48–5.48 |
-| Zig | grow | 1.44 | 6.58 | 5.14 | 6.58 | 6.58 | 6.58 | 6.59 | 6.58–6.69 |
-| Swift | fixed | 1.55 | 5.59 | 4.05 | 5.59 | 5.59 | 5.59 | 5.59 | 5.59–5.61 |
-| Swift | grow | 1.55 | 6.88 | 5.33 | 6.88 | 6.88 | 6.88 | 6.88 | 6.88–6.91 |
+| Zig | grow | 1.44 | 6.58 | 5.14 | 6.58 | 6.58 | 6.58 | 6.59 | 6.59–6.61 |
+| Swift | fixed | 1.55 | 5.59 | 4.05 | 5.59 | 5.59 | 5.59 | 5.59 | 5.59–5.59 |
+| Swift | grow | 1.55 | 6.88 | 5.33 | 6.88 | 6.88 | 6.88 | 6.88 | 6.88–6.88 |
 
 ### WebAssembly hosted by Node
 
 | Target | Policy | Runtime | At full | Delta | After clear | After reset | After collection | Peak median | Peak range |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Veyra Wasm | fixed | 75.88 | 82.80 | 6.98 | 82.81 | 82.88 | 83.33 | 83.48 | 83.27–86.48 |
-| Veyra Wasm | grow | 77.47 | 84.59 | 7.08 | 84.61 | 84.64 | 81.05 | 85.19 | 83.17–86.41 |
-| Rust Wasm | fixed | 75.67 | 82.84 | 7.08 | 82.86 | 82.89 | 83.33 | 83.50 | 83.19–85.31 |
-| Rust Wasm | grow | 75.95 | 84.23 | 8.28 | 84.25 | 84.28 | 79.48 | 84.73 | 84.38–87.66 |
+| Veyra Wasm | fixed | 75.78 | 82.80 | 6.98 | 82.81 | 82.89 | 83.31 | 83.42 | 83.19–83.72 |
+| Veyra Wasm | grow | 75.92 | 83.00 | 7.09 | 83.02 | 83.03 | 79.44 | 83.45 | 83.20–83.53 |
+| Rust Wasm | fixed | 75.80 | 82.83 | 7.05 | 82.84 | 82.86 | 83.33 | 83.47 | 83.42–83.72 |
+| Rust Wasm | grow | 75.98 | 84.17 | 8.22 | 84.19 | 84.22 | 79.44 | 84.69 | 84.42–84.72 |
 
 ### TypeScript and Python processes
 
 | Target | Policy | Runtime | At full | Delta | After clear | After reset | After collection | Peak median | Peak range |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| TypeScript | fixed | 75.61 | 84.47 | 8.83 | 84.48 | 84.52 | 84.95 | 85.09 | 84.81–86.97 |
-| TypeScript | grow | 75.69 | 84.80 | 9.17 | 84.81 | 84.83 | 85.28 | 85.42 | 85.03–88.11 |
-| CPython | fixed | 14.39 | 18.42 | 4.03 | 18.42 | 18.44 | 18.44 | 18.45 | 18.42–18.48 |
-| CPython | grow | 14.34 | 19.56 | 5.22 | 19.56 | 19.56 | 19.56 | 19.59 | 19.56–19.66 |
+| TypeScript | fixed | 75.80 | 84.59 | 8.75 | 84.61 | 84.62 | 85.05 | 85.22 | 84.91–85.31 |
+| TypeScript | grow | 75.84 | 84.98 | 9.16 | 85.00 | 85.03 | 85.44 | 85.58 | 85.36–85.80 |
+| CPython | fixed | 15.16 | 19.20 | 4.05 | 19.20 | 19.20 | 19.20 | 19.22 | 19.12–19.23 |
+| CPython | grow | 15.12 | 20.27 | 5.14 | 20.27 | 20.27 | 20.27 | 20.28 | 20.23–20.34 |
 
 On macOS the observer also captures physical footprint separately using `proc_pid_rusage`. This is a different operating-system accounting measure from resident bytes and must not be added to them. Both are included in the raw rows. The reported resident peak comes from `wait4`.
 
@@ -125,29 +125,18 @@ The native game and its compiler run without JavaScript. The inspected block is 
 
 | Policy | Event | Live | Capacity | State control | Inspected block | Resident | Physical footprint |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| fixed | Create | 0 | 4,194,400 | 224 | 4,210,688 | 1,507,328 | 1,098,064 |
-| fixed | Initial burst | 32,768 | 4,194,400 | 224 | 4,210,688 | 1,540,096 | 1,130,832 |
-| fixed | Fill to limit | 4,194,400 | 4,194,400 | 224 | 4,210,688 | 5,701,632 | 5,292,368 |
-| fixed | Clear | 0 | 4,194,400 | 224 | 4,210,688 | 5,701,632 | 5,292,368 |
-| fixed | Reset | 0 | 4,194,400 | 224 | 4,210,688 | 5,701,632 | 5,292,368 |
-| fixed | Destroy | 0 | 0 | 0 | 0 | 5,701,632 | 5,292,368 |
-| grow | Create | 0 | 0 | 240 | 0 | 1,458,176 | 1,032,504 |
-| grow | Initial burst | 32,768 | 32,768 | 240 | 32,768 | 1,490,944 | 1,065,272 |
+| fixed | Create | 0 | 4,194,400 | 224 | 4,210,688 | 1,490,944 | 1,098,064 |
+| fixed | Initial burst | 32,768 | 4,194,400 | 224 | 4,210,688 | 1,523,712 | 1,130,832 |
+| fixed | Fill to limit | 4,194,400 | 4,194,400 | 224 | 4,210,688 | 5,685,248 | 5,292,368 |
+| fixed | Clear | 0 | 4,194,400 | 224 | 4,210,688 | 5,685,248 | 5,292,368 |
+| fixed | Reset | 0 | 4,194,400 | 224 | 4,210,688 | 5,685,248 | 5,292,368 |
+| fixed | Destroy | 0 | 0 | 0 | 0 | 5,685,248 | 5,292,368 |
+| grow | Create | 0 | 0 | 240 | 0 | 1,441,792 | 1,032,504 |
+| grow | Initial burst | 32,768 | 32,768 | 240 | 32,768 | 1,474,560 | 1,065,272 |
 | grow | Fill to limit | 4,194,400 | 4,194,400 | 240 | 4,210,688 | 6,832,128 | 6,422,864 |
 | grow | Clear | 0 | 4,194,400 | 240 | 4,210,688 | 6,832,128 | 6,422,864 |
 | grow | Reset | 0 | 0 | 240 | 0 | 6,832,128 | 6,422,864 |
-| grow | Destroy | 0 | 0 | 0 | 0 | 6,864,896 | 6,472,040 |
-
-## Independent repeat runs
-
-The main tables use the final complete series. The other series below used identical executable hashes, game inputs, seed and policy order, each time starting fresh child processes. In total 18,480 rows from 420 processes passed verification. All series agreed on active counts, checksums, requested particle capacity and linear memory.
-
-| Control | UTC start | Trials per pair | Largest median peak gap | Largest relative peak gap |
-| --- | --- | ---: | ---: | ---: |
-| [Series 1](../results/memory-control-1.csv.gz) | 22:14:27 | 7 | 2048 KiB | 2.35% |
-| [Series 2](../results/memory-control-2.csv.gz) | 22:14:49 | 7 | 2112 KiB | 2.42% |
-
-Gaps compare the same target and policy with the main series. The absolute and relative maxima can come from different targets. These observations cannot isolate a causal effect of unrelated background activity.
+| grow | Destroy | 0 | 0 | 0 | 0 | 6,848,512 | 6,455,656 |
 
 ## Failure and recovery
 
@@ -158,13 +147,13 @@ Gaps compare the same target and policy with the main series. The absolute and r
 
 ## Reproduction record
 
-Measured on 2026-12-28 UTC. Darwin 25.4.0, arm64. Each of 10 implementations ran with both policies and 7 independent processes per combination. The order was shuffled deterministically in each round. The main run contains 140 processes and 6,160 individually verified checkpoint rows. The separate differential test adds 143 generated commands per policy, including checks against the uninstrumented Veyra archives.
+Measured on 2027-01-01 UTC. Darwin 25.4.0, arm64. Each of 10 implementations ran with both policies and 7 independent processes per combination. The order was shuffled deterministically in each round. The main run contains 140 processes and 6,160 individually verified checkpoint rows. The separate differential test adds 143 generated commands per policy, including checks against the uninstrumented Veyra archives.
 
-The compiler bootstrapped from source and reproduced its C and Wasm outputs. Compiler Wasm SHA-256 is `4d7d1a381d488b0ed7ad2fdd9e02bd1439357fb0665816ccf9169124b8840f21`. The report records hashes of the measured programs, the source files and the reference tape. Rebuild and rerun after changes. Generated executables and observed process memory may differ between runs.
+The compiler bootstrapped from source and reproduced its C and Wasm outputs. Compiler Wasm SHA-256 is `6aaf4d0fe8f410d01482b1dd36aebd0ef501fe28671f8c449f4cd02559501700`. The report records hashes of the measured programs, the source files and the reference tape. Rebuild and rerun after changes. Generated executables and observed process memory may differ between runs.
 
 | Tool | Version |
 | --- | --- |
-| veyra | Veyra 0.2.1 |
+| veyra | Veyra 0.4.0 |
 | cc | Apple clang version 17.0.0 (clang-1700.6.3.2) |
 | cxx | Apple clang version 17.0.0 (clang-1700.6.3.2) |
 | rust | rustc 1.99.1 (58cf8f9c3 2026-10-13) |
@@ -172,7 +161,7 @@ The compiler bootstrapped from source and reproduced its C and Wasm outputs. Com
 | zig | 0.17.1 |
 | swift | Apple Swift version 6.2.3 (swiftlang-6.2.3.3.21 clang-1700.6.3.2) |
 | node | v25.9.0 |
-| python | CPython 3.12.10 |
+| python | CPython 3.13.3 |
 
 ## Counter references
 

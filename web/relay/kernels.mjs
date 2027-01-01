@@ -18,7 +18,7 @@ export function buildKernels({ format = false } = {}) {
     const src = read(path, 'utf8')
     const input = format ? displaySource(src, file) : src
     if (src !== input) write(path, input)
-    const checks = compile(input, { tests: true, file, simd: false })
+    const checks = compile(input, { tests: true, checked: true, file, simd: false })
     for (const t of checks.manifest.tests) instantiate(checks).call(t.name)
     const { bytes, manifest } = compile(input, { simd: false, metadata: false, file })
     const layout = Object.fromEntries(manifest.arrays.map(a => [a.name, a.offset]))

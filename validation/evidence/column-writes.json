@@ -1,0 +1,19 @@
+{
+  "programs": 216,
+  "trials": 20736,
+  "traps": 3645,
+  "bytes": {
+    "totalBefore": 36710,
+    "totalNow": 35136,
+    "smaller": 176,
+    "same": 36,
+    "larger": 4
+  },
+  "single": {
+    "before": 259,
+    "after": 231,
+    "manual": 231,
+    "identical": true
+  },
+  "current": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28"
+}

@@ -1,0 +1,171 @@
+{
+  "format": "veyra.play.build.1",
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
+  "revision": "11636ed125bb7983afefc65a0d78d0e632b2c74b",
+  "engine": "c70d5998ff84d5c1929796062efa3ad83e8c621b",
+  "sources": {
+    "protocol.md": "71737a587a2e7bd4295e081d1b6dda02d5a9a95496d7bf3903e814b10d265f06",
+    "rules.cpp": "5e79702aa143412f4bae2520bc0440bd02d22b1a02b800a95da221064ff9dab2",
+    "rules.rs": "1afac31efe112bc9a6933e09912e182712c52958836d110b370365aa4f0e99cd",
+    "fixtures.mjs": "41de6f117ddb0f94107ec48080e40137dfe4f8b93e56bbf041e2d41a27396231",
+    "build.mjs": "adc54145b6cd07e5eb07f8341c9672081b71c75286afb70d81829af354c51bd3",
+    "run.mjs": "830f0c4dd969f6560c84a0caaaf95be36578b98cb68b5ce8de72328861ca5b3e",
+    "runner.c": "b18b1225e5c4e6f62467c40e185c17d6b270a0ffc03a80a472d6b3de2fdef337",
+    "project/game.json": "e2c2ab32ea221d470dca6bc19c50e95a27f846881cd62f5dd3c0c9d9b82e52ac",
+    "project/rules.vey": "3d4adb1c152f38eae648db2e66b918e95db60b12163aa1eb41247a58dcd20214",
+    "project/bot.mjs": "ad10577933e494962095c79bc4c0946cae2b537505727de31fcd103934b6b4fe",
+    "project/motion.vey": "54414fd681f538c22c32c6a21ee9586d0d5ac50cbb1fdc4d24f4a4e38a4743a8",
+    "unit/bindings.vey": "6d65cfdabe6769ea5dba63674e42bfef7e429705e8e5ac260b1cf83057fa6f82",
+    "unit/motion.vey": "54414fd681f538c22c32c6a21ee9586d0d5ac50cbb1fdc4d24f4a4e38a4743a8",
+    "unit/rules.vey": "3d4adb1c152f38eae648db2e66b918e95db60b12163aa1eb41247a58dcd20214"
+  },
+  "settings": {
+    "cpp.wasm": [
+      "zig",
+      "c++",
+      "-target",
+      "wasm32-freestanding",
+      "-std=c++20",
+      "-O3",
+      "-msimd128",
+      "-mbulk-memory",
+      "-ffp-contract=off",
+      "-fno-math-errno",
+      "-nostdlib",
+      "-Wl,--no-entry,--export-memory,--export=restart,--export=step,--export=observe",
+      "rules.cpp"
+    ],
+    "rust.wasm": [
+      "rustc",
+      "--edition=2021",
+      "-Copt-level=3",
+      "-Clto=fat",
+      "-Ccodegen-units=1",
+      "-Cpanic=abort",
+      "-Cstrip=symbols",
+      "--crate-type=cdylib",
+      "--target",
+      "wasm32-unknown-unknown",
+      "-Ctarget-feature=+simd128",
+      "rules.rs"
+    ],
+    "cpp.dylib": [
+      "clang++",
+      "-O3",
+      "-ffp-contract=off",
+      "-fno-math-errno",
+      "-fPIC",
+      "-mcpu=native",
+      "-dynamiclib",
+      "-std=c++20",
+      "rules.cpp"
+    ],
+    "rust.dylib": [
+      "rustc",
+      "--edition=2021",
+      "-Copt-level=3",
+      "-Clto=fat",
+      "-Ccodegen-units=1",
+      "-Cpanic=abort",
+      "-Cstrip=symbols",
+      "--crate-type=cdylib",
+      "-Ctarget-cpu=native",
+      "rules.rs"
+    ],
+    "veyra.dylib": [
+      "clang",
+      "-O3",
+      "-ffp-contract=off",
+      "-fno-math-errno",
+      "-fPIC",
+      "-mcpu=native",
+      "-dynamiclib",
+      "-std=c11",
+      "veyra.c"
+    ],
+    "checked.dylib": [
+      "clang",
+      "-O3",
+      "-ffp-contract=off",
+      "-fno-math-errno",
+      "-fPIC",
+      "-mcpu=native",
+      "-dynamiclib",
+      "-std=c11",
+      "checked.c"
+    ],
+    "driver": [
+      "clang",
+      "-O3",
+      "-ffp-contract=off",
+      "-fno-math-errno",
+      "-fPIC",
+      "-mcpu=native",
+      "-std=c11",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "runner.c"
+    ]
+  },
+  "versions": {
+    "cc": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+    "cpp": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+    "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "zig": "0.17.1"
+  },
+  "artifacts": {
+    "rules.cpp": "5e79702aa143412f4bae2520bc0440bd02d22b1a02b800a95da221064ff9dab2",
+    "rules.rs": "1afac31efe112bc9a6933e09912e182712c52958836d110b370365aa4f0e99cd",
+    "runner.c": "b18b1225e5c4e6f62467c40e185c17d6b270a0ffc03a80a472d6b3de2fdef337",
+    "veyra.wasm": "f27c14324236a852155c2056f04f134206c41139e9e6f56fc5fedd0ba599b366",
+    "veyra.c": "96277382a70c198f4262cb7b5a59e10d8d54e675ffef2bddaa70452406e4445d",
+    "checked.wasm": "9aa67bfe8be675925cc00355fec574e655d60bdf8f35750b67b9b74b880344f8",
+    "checked.c": "a1bd00f043665d1387abaa02c665e8869ce6763b842b5834a7c90a216c4cd171",
+    "engine.wasm": "f6e4ae8e7f80a7e1d0b37befec167f54beea8de3001813a1733fab815d84a9d0",
+    "cpp.wasm": "b45eac7b916582af247be984407b44d9d992eb77cbf50527c1415715a2c4612f",
+    "rust.wasm": "42a1ee37292673b9ca0c631b3588f4cb3d7ee2b455070e04d2af15dd8d93663f",
+    "cpp.dylib": "649b56136e7eb1763b5249dc5ee83004966454c8bda1a9dae620dc6026a5dc61",
+    "rust.dylib": "b6ea71ee69ad671fe3ac65b7e5b0eb6e74baa95de4f34084333afb0830177f0b",
+    "veyra.dylib": "385b1a5679e7469682073a6816857261619f500059768ad9250e8cddb06b1f5d",
+    "checked.dylib": "c7d065dc03dd86fe65bf7c471ffdb5f8aada2ac6313219ad1fa76f65fcaffff5",
+    "driver": "512c7e3ec1e6333fd52350a99b7e10c07a8b341c8e9d91175ccd647308ee967a"
+  },
+  "tape": "6e2a802800c313a2e915887e39fbc4446a8d0b9e4e45ee092658ca2c4e91a881",
+  "traces": [
+    {
+      "key": "player",
+      "ticks": 1204,
+      "result": "won",
+      "events": 15,
+      "hash": "27267b29",
+      "commands": "ee05e479429578c62cf666f6ca312d4d0cb0cf7c3906f0da6f209b5af4a18696",
+      "states": "880c8c98703fc29bc1eac3805ec31a3a5f8277f211054625f612197675c6b17d",
+      "bytes": 9452020
+    },
+    {
+      "key": "idle",
+      "ticks": 416,
+      "result": "lost",
+      "events": 3,
+      "hash": "2dd03e7d",
+      "commands": "755ba9519eb08efb2d4c68ccfee9d69ceb372301b3a701ad6a3ac309ba37edb6",
+      "states": "5d58ee11724cba13098b1732adf6e29ada054c7101a6d19e7afd780226bf5ce7",
+      "bytes": 3270948
+    },
+    {
+      "key": "changes",
+      "ticks": 631,
+      "result": "lost",
+      "events": 9,
+      "hash": "392e69df",
+      "commands": "96b8bd5fc073502c4fe58b5b9a4d08657cb34e8614906bd6d570e87739b50904",
+      "states": "63264d744c87a304202680d2f0f0243512f7fe8aa2a6daaa0ff02585c1b2bb24",
+      "bytes": 4957408
+    }
+  ],
+  "checked": {
+    "web": 11270,
+    "native": 9016
+  }
+}

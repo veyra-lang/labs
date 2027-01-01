@@ -135,14 +135,18 @@ export function desk(host, pack, page) {
         const paid = o.act === 'buy'
         const next = tidy({ ...worn(), [line]: o.x.id })
         if (
-          !pack.garage.change(() => {
-            if (paid) {
-              pack.profile.flags[line + ':' + o.x.id] = 1
-              host.profile().credits -= o.x.price
-            }
-            if (next) pack.garage.own.flag = next
-            else delete pack.garage.own.flag
-          },false,paid?{type:'flag',id:pack.garage.current,key:line+':'+o.x.id}:null)
+          !pack.garage.change(
+            () => {
+              if (paid) {
+                pack.profile.flags[line + ':' + o.x.id] = 1
+                host.profile().credits -= o.x.price
+              }
+              if (next) pack.garage.own.flag = next
+              else delete pack.garage.own.flag
+            },
+            false,
+            paid ? { type: 'flag', id: pack.garage.current, key: line + ':' + o.x.id } : null,
+          )
         )
           return
         if (paid) page.paid(o.x.price)

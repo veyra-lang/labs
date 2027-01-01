@@ -57,6 +57,20 @@ Run `node host.mjs`. The first step moves the particle about 0.00286 units. The 
 
 History stores the entire used array layout and eight bytes per captured scalar global. `$fuel` is excluded. Read `history.width` for the size of one new snapshot and `history.bytes` for the sum of retained snapshot sizes. This count excludes unused slots and host objects. `history.capacity` is the maximum frame count. A growing list can make each new frame larger. `history.effectiveCapacity` estimates how many copies of today's state would fit. A value of zero means that the next save will fail without evicting earlier frames. Keep large particle clouds and other disposable effects in a second instance.
 
+### Exchange floating-point results
+
+Two targets can return NaN from the same calculation with different signs or payloads. When a protocol needs identical bytes, call `canonicalFloatBytes` on the floating-point output before hashing or transmitting it. Both ends need to agree on the element type. The returned bytes are little-endian, with every NaN encoded as `0x7fc00000` for `real` or `0x7ff8000000000000` for `double`. Finite values, subnormals, both signs of zero and infinities keep every bit.
+
+```js
+import { canonicalFloatBytes } from '@veyra-lang/veyra'
+
+const results = new Float32Array([0, -0, NaN])
+const packet = canonicalFloatBytes(results)
+console.log(packet.length) // 12
+```
+
+The function allocates a new byte array. The simulation and its rewind history stay unchanged. Send a raw byte copy when the payload itself is data. In Veyra code, `ReplayMath.canonicalBits` also provides a canonical 32-bit word for one `real` value.
+
 ## Edit a running function
 
 ```js

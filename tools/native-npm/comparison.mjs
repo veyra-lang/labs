@@ -83,7 +83,7 @@ export function changelog(value, comparison) {
   const a = [
     '# Native Veyra ' + kit.version,
     '',
-    'Built from [the pinned compiler](' + kit.repository + '/commit/' + kit.revision + ').',
+    'Compiler revision `' + kit.revision + '`.',
     '',
     'The six direct packages contain only the compiler, notices and documentation. The automatic selector runs once during installation. Direct installations work when npm scripts are disabled.',
     '',

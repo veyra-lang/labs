@@ -1,4 +1,4 @@
-import { engineFiles } from '../../../tools/engine-files.mjs'
+import { engineFiles, checkPlayerBundle } from '../../../tools/engine-files.mjs'
 import { projectTools } from '../project-build.mjs'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
@@ -15,7 +15,11 @@ const engine = 'packages/engine/'
 const generated = 'packages/studio/gen/'
 const get = path => read(path, 'utf8')
 const config = JSON.parse(get('package.json'))
-const licenses = ['LICENSE', 'node_modules/fflate/LICENSE', 'compiler/UNICODE-LICENSE.txt']
+const licenses = [
+  'LICENSE',
+  'node_modules/fflate/LICENSE',
+  'compiler/UNICODE-LICENSE.txt',
+]
   .map(get)
   .join('\n\n')
 const escapeScript = s => s.replaceAll(/<\/script/gi, '<\\/script')
@@ -26,12 +30,14 @@ async function bundle(entry, define = {}) {
     format: 'iife',
     platform: 'browser',
     write: false,
+    metafile: entry === 'player',
     minify: true,
     target: 'es2022',
     legalComments: 'none',
     charset: 'utf8',
     define,
     alias: {
+      '@veyra-lang/engine/audio': resolve(engine + 'audio.mjs'),
       '@veyra-lang/engine/play': resolve(engine + 'play/index.mjs'),
       '@veyra-lang/engine/paint': resolve(engine + 'paint/index.mjs'),
       '@veyra-lang/engine/assets': resolve(engine + 'assets/index.mjs'),
@@ -42,6 +48,7 @@ async function bundle(entry, define = {}) {
       '@veyra-lang/veyra': resolve('src/index.mjs'),
     },
   })
+  if (result.metafile) checkPlayerBundle(result.metafile)
   return escapeScript(result.outputFiles[0].text)
 }
 async function archive() {
@@ -52,6 +59,8 @@ async function archive() {
   // A local user may have a C compiler and no Node or network at all.
   for (const name of [
     'board.h',
+    'audio.h',
+    'audio.m',
     'drawing.h',
     'drawing.m',
     'player.m',
@@ -64,6 +73,7 @@ async function archive() {
   add(
     'engine/board.mjs',
     get('packages/studio/desktop/bridge.mjs')
+      .replace("'@veyra-lang/engine/audio'", "'./audio.mjs'")
       .replace("'@veyra-lang/engine/play'", "'./play/index.mjs'")
       .replace("'@veyra-lang/engine/assets'", "'./assets/index.mjs'"),
   )
@@ -72,7 +82,12 @@ async function archive() {
   add('LICENSE', get('LICENSE'))
   add('CREDITS.txt', licenses)
   add('standalone.mjs', get('packages/studio/standalone.mjs'))
-  for (const [path, data] of engineFiles(['play/index.mjs', 'paint/index.mjs', 'assets/index.mjs']))
+  for (const [path, data] of engineFiles([
+    'audio.mjs',
+    'play/index.mjs',
+    'paint/index.mjs',
+    'assets/index.mjs',
+  ]))
     add('engine/' + path, data)
   await projectTools(files, config, false)
   return Buffer.from(zipSync(files, { level: 9, mtime: new Date(2025, 0, 1) })).toString('base64')

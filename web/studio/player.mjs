@@ -1,3 +1,4 @@
+import { createAudio } from '@veyra-lang/engine/audio'
 import { instantiate } from '@veyra-lang/veyra'
 import { ordered, readScene } from '@veyra-lang/engine/scene'
 import { StageView } from '@veyra-lang/engine/view'
@@ -6,6 +7,26 @@ import { bindInputs, gameClock } from './inputs.mjs'
 const $ = id => document.getElementById(id)
 const data = JSON.parse($('data').textContent)
 const level = readScene(data.scene)
+const audio = level.sounds ? createAudio(level) : null
+let muted = false
+if (audio) {
+  const unlock = () => {
+    if (!muted && !audio.enabled) void audio.resume()
+  }
+  $('mute').hidden = false
+  $('mute').onclick = () => {
+    muted = !muted
+    if (muted) audio.pause()
+    else unlock()
+    $('mute').textContent = muted ? 'Unmute' : 'Mute'
+  }
+  window.addEventListener('pointerdown', unlock)
+  window.addEventListener('keydown', unlock)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) audio.pause()
+    else unlock()
+  })
+}
 const bytes = Uint8Array.from(atob(data.wasm), v => v.charCodeAt(0))
 const module = new WebAssembly.Module(bytes)
 document.title = level.name
@@ -32,6 +53,7 @@ function score() {
 function reset() {
   vm = instantiate(module)
   vm.call('start')
+  audio?.sync(vm)
   view.setup({ vm, level, objects: ordered(level) })
   inputs?.clear()
   $('finish').hidden = true
@@ -47,6 +69,7 @@ function step() {
   try {
     vm.exports.$fuel.value = 300000
     vm.call('advance', inputs.mask)
+    audio?.step(vm)
     dirty = true
     const e = vm.exports
     if (e.tick.value > 620) $('tip').hidden = true
@@ -65,6 +88,7 @@ function step() {
     }
   } catch (error) {
     run = false
+    audio?.pause()
     $('error').hidden = false
     $('error').textContent = String(error)
   }

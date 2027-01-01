@@ -1,0 +1,15 @@
+{
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
+  "programs": 2286,
+  "calls": 41148,
+  "traps": 5864,
+  "differentModules": 4572,
+  "byCategory": {
+    "arithmetic": 324,
+    "discarded": 324,
+    "arms": 576,
+    "flags": 648,
+    "counter": 54,
+    "overlap": 360
+  }
+}

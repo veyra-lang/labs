@@ -12,6 +12,21 @@ Veyra is open source under the [MIT License](LICENSE).
 
 **Export your first game.** Pick Orchard run in [Studio](https://veyra-lang.github.io/engine/studio/start.html#orchard), choose **Open in editor**, then **Export** and **Play offline**. Open the downloaded `index.html` to play without a server.
 
+## Run the 0.4.0 source build
+
+[Download the main branch](https://github.com/veyra-lang/labs/archive/refs/heads/main.zip) and extract the archive, or clone this repository. Open a terminal inside the extracted folder. With Node.js 22.18 or later, these commands use the checked-in Wasm compiler. They work offline without an npm install.
+
+```sh
+node src/cli.mjs --version
+node src/cli.mjs run examples/dispatch/run.vey
+node src/cli.mjs test examples/dispatch/run.vey
+node src/cli.mjs test examples/dispatch/run.vey --update
+```
+
+The [delivery route](examples/dispatch/run.vey) moves a bicycle by six and eight units, so its distance from the starting point is `10`. It loads the [depot](examples/dispatch/depot.vey) automatically. Two tests check delivery, empty slots and the counter reset between runs. The last command previews snapshot changes without writing to the source.
+
+Source runs and tests check integer overflow. Use `+%`, `-%` or `*%` where the calculation deliberately wraps. For a compiled module, request the checks with `--checked`. See the [language guide](https://github.com/veyra-lang/veyra/blob/main/docs/language.md), [native build](https://github.com/veyra-lang/veyra#try-it) and [cross-project checks](validation/README.md). This checkout has its own version. The npm registry and the hosted playground have separate release schedules.
+
 ## Three things to try
 
 **Turn a missed jump into a test.** Open [Orchard run](https://veyra-lang.github.io/veyra/studio/#orchard/en), choose **Show a run** and take over before the first gap. Pause and rewind. Under **Export**, save a regression test. The browser and the native test can replay the same inputs.

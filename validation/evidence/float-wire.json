@@ -1,0 +1,23 @@
+{
+  "compiler": "2af4dc318e7edd0f91f6cd868937a99368ecbeb5d907db1f9a951eb271b6ab28",
+  "host": {
+    "node": "v25.9.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cc": "Apple clang version 17.0.0 (clang-1700.6.3.2)",
+    "flags": [
+      "-O3",
+      "-std=c11",
+      "-ffp-contract=off",
+      "-fno-math-errno"
+    ]
+  },
+  "rawDriver": "6a4c380cdf8f5d4cadb410b38cfa36c3887ff283c1c486adfcecfc02b6abbb2e",
+  "observedDriver": "2461a182af1617304c8403cf1557df262c2c3492379699525bbc587aff92b65b",
+  "fields": 468,
+  "bytes": 19549280,
+  "floatBytes": 19548224,
+  "distinctNaNs32": 5408,
+  "distinctNaNs64": 88,
+  "sha256": "5a06f220b579b149182ea8af2e5a4bccf7574bfc321fabcd24839b26ba55e998"
+}

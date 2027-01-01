@@ -1,6 +1,6 @@
 import { strToU8, zipSync, unzipSync, gunzipSync, strFromU8 } from 'fflate'
 import { compile, instantiate } from '@veyra-lang/veyra'
-import { standalone, sceneSources, readScene } from '@veyra-lang/engine/scene'
+import { standalone, sceneMemory, sceneSources, readScene } from '@veyra-lang/engine/scene'
 import { bakeScene } from '@veyra-lang/engine/mesh'
 import { generateStage } from '../../packages/studio/desktop/stage.mjs'
 import { assetBytes, assetInfo, frozenClip } from '../../packages/engine/assets/index.mjs'
@@ -11,7 +11,12 @@ const text = s => strFromU8(gunzipSync(decode(s)))
 const html = () => text(__GAME_PAGE__)
 export function exportGame(level) {
   const scene = readScene(level)
-  const { bytes } = compile(sceneSources(scene), { maxBytes: 1048576, fuel: 300000, simd: false })
+  const { bytes } = compile(sceneSources(scene), {
+    maxBytes: sceneMemory(scene),
+    fuel: 300000,
+    optimize: 'speed',
+    simd: false,
+  })
   const vm = instantiate(bytes)
   vm.call('start')
   if (vm.manifest.growth) throw TypeError('Use fixed capacities for the replayable stage.')

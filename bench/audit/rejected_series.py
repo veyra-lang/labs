@@ -5,6 +5,7 @@ from pathlib import Path
 from statistics import median
 import sys
 import zipfile
+from verify_history import AFTER, verified_archive
 
 ROOT = Path(__file__).resolve().parents[2]
 ATLAS = ROOT / 'bench/atlas'
@@ -25,7 +26,7 @@ def main():
     path = ATLAS / 'history/version-0.2.1-first/verification.zip'
     check(sha256(path.read_bytes()).hexdigest() == ARCHIVE, 'Archived series changed')
     count, short = 0, []
-    with zipfile.ZipFile(path) as archive:
+    with zipfile.ZipFile(path) as archive, verified_archive(AFTER) as retry:
         check(sha256(archive.read('inputs.json')).hexdigest() == LOCK, 'Driver inventory changed')
         inventory = strict_json(archive.read('inputs.json').decode())
         for name, digest in inventory.items():
@@ -33,7 +34,7 @@ def main():
             check(sha256(archive.read(entry)).hexdigest() == digest, 'Archived input ' + name)
         for file in REPORTS:
             failed = strict_json(archive.read('results/' + file).decode())
-            accepted = strict_json((ROOT / 'results' / file).read_text(encoding='utf8'))
+            accepted = strict_json(retry.read('results/' + file).decode('utf8'))
             for key in ('cpu', 'os', 'tools', 'options', 'protocol', 'seeds', 'order',
                         'timedSeed', 'timedInput', 'calibration', 'rounds', 'artifacts'):
                 check(failed[key] == accepted[key], file + ' changed ' + key)

@@ -19,6 +19,7 @@ export function publication(input) {
   const { bytes, manifest } = compile(program, {
     simd: false,
     fuel: gameLimits.budget,
+    optimize: 'speed',
     maxBytes: gameLimits.bytes,
   })
   if (manifest.growth) throw Error('Use fixed storage for a replayable game.')
